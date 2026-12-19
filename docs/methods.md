@@ -184,7 +184,11 @@ against their known answers by `examples/scripts/score.py`:
 - **Inversion (`lant inv`) and checkerboard (`lant checker`) of part 2** (`inv.weight: 1.0` on the areal array and `0.1`
   on the line, each at the corner of `lant lcurve`, at the nodes with data): the correlation of the recovered with the
   true Vs perturbation is 0.87–0.92 at 0–0.2 km, 0.70–0.83 at 0.3–0.5 km, 0.72–0.74 at 0.75–1.0 km and 0.63 at 1.5 km
-  on the areal array; on the line it is 0.65–0.71 at 0–0.4 km and -0.04–0.08 at 0.6–1.5 km. The 2.5 km checkerboard is
+  on the areal array. On the line, counting only the nodes under its stations (the nodes beside it take their values
+  from the smoothing), it is 0.82–0.85 at 0–0.4 km and 0.34–0.39 at 0.6–1.5 km: the phase velocities accepted at
+  0.70–0.95 Hz are all mixed phases of a first higher mode at least as strong as the fundamental (class L1 above), 2–3 %
+  slower than the truth, and pull the basin down to 0.6–1.0 km; with the true dispersion in place of the measurements
+  it is 0.45–0.84 at 0.6–1.5 km. The 2.5 km checkerboard is
   recovered with a correlation of 0.63–0.98 (areal) and 0.61–0.88 (line), its amplitude by 11–82 % and 17–68 %.
 
 ## References

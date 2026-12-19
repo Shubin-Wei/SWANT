@@ -13,7 +13,9 @@ with the group velocity).  The true values are interpolated in ln f to the measu
           for U the latter only;
   within  the rest.
 Part 2 also: per inverted depth node, the correlation and slope of the recovered on the true Vs perturbation (each
-from the median of its depth over the nodes with data, DWS > 0), and the recovery.csv of the checkerboards.
+from the median of its depth over the nodes with data, DWS > 0; for a line only the nodes under it, within half a
+node spacing of a station: the nodes beside it get values from the smoothing, not from data), and the recovery.csv of
+the checkerboards.
 """
 
 import argparse
@@ -133,17 +135,28 @@ def output_dir(work):
     return os.path.join(work, cfg["output_dir"])
 
 
-def inversion(out):
-    """Per inverted depth: nodes with data, correlation and slope of the recovered on the true perturbation."""
+def inversion(out, line):
+    """Per inverted depth: nodes with data, correlation and slope of the recovered on the true perturbation; line: only
+    the nodes within half a node spacing of a station."""
     import arrays
     import model3d
 
     r = np.loadtxt(os.path.join(out, "4_inv", "data", "vs_model.csv"), delimiter=",", skiprows=1)
     inverted = np.loadtxt(os.path.join(out, "4_inv", "data", "dsurftomo", "DSurfTomo.inMeasure.dat"), ndmin=2)
+    nodes = arrays.to_xy(r[:, 0], r[:, 1])
+    under = np.ones(len(r), bool)
+    if line:
+        st = np.loadtxt(
+            os.path.join(out, "1_clean", "data", "stations_used.csv"), delimiter=",", skiprows=1, usecols=(1, 2)
+        )
+        sxy = arrays.to_xy(st[:, 0], st[:, 1])
+        spacing = min(np.diff(np.unique(np.round(nodes[:, k], 3))).min() for k in (0, 1))
+        near = np.min(np.hypot(*(nodes[:, None, :] - sxy[None, :, :]).transpose(2, 0, 1)), axis=1)
+        under = near <= 0.5 * spacing
     rows = []
     for z in np.unique(np.round(inverted[:, 2], 4)):
-        m = (np.round(r[:, 2], 4) == z) & (r[:, 5] > 0)
-        xy = arrays.to_xy(r[m, 0], r[m, 1])
+        m = (np.round(r[:, 2], 4) == z) & (r[:, 5] > 0) & under
+        xy = nodes[m]
         t = model3d.vs(xy[:, 0], xy[:, 1], z)
         x, y = 100 * (t / np.median(t) - 1), 100 * (r[m, 3] / np.median(r[m, 3]) - 1)
         ok = m.sum() > 10 and np.std(x) > 0.5  # a perturbation to recover
@@ -255,7 +268,9 @@ def main():
             print("%-3s %-7s %8d %10s %10s %12s" % (key, cls, n, fmt(med, "%.2f"), fmt(p95, "%.2f"), fmt(half, "%.2f")))
     if part2 and os.path.exists(os.path.join(out, "4_inv", "data", "vs_model.csv")):
         print("inversion: depth_km, nodes with data, correlation, slope")
-        for z, n, cc, sl in inversion(out):
+        with open(ap.parse_args().config) as fh:
+            line = yaml.safe_load(fh)["data"]["array"] == "line"
+        for z, n, cc, sl in inversion(out, line):
             print("  %.3f %6d %7s %7s" % (z, n, fmt(cc, "%.3f"), fmt(sl, "%.3f")))
         for rec in sorted(glob.glob(os.path.join(out, "5_checker_*", "data", "recovery.csv"))):
             print("%s: depth_km, nodes with data, correlation, slope" % rec.split(os.sep)[-3])
