@@ -81,6 +81,16 @@ Each gap-free segment is detrended and screened by its peak relative to the stat
 | `figures/noise_direction.png` | The roses show median branch SNR by direction of energy travel (sources are on the opposite side). A marked lobe indicates possible directional bias. Missing panels can occur when there are no sufficiently long pairs. |
 | `log.txt` | Check counts of stations and pairs, rejected segments and spectral-line warnings. A high rejection rate is a reason to inspect waveforms and station correlations. |
 
+**When to drop days or stations, or change the branch:** lant does not remove whole stations or days because of their correlations; the table shows how to decide from the existing outputs. Drop days with `data.start_date` and `data.end_date` and stations with `data.exclude_stations`; both take effect by rerunning this step, without cleaning again.
+
+| Symptom | Check first | Response |
+|---|---|---|
+| Many rejected segments at a few stations: the log line `segments not used ... per station` gives the median, the largest station and those above 50 % | The station's hours per day in `1_clean/data/availability.csv` and the correlations involving it | Drop the days if only a few are affected; exclude the station for persistent problems such as clock errors, broken sensors or overlapping records |
+| The cumulative SNR of an example pair stops growing when some days are added, or a few sub-stacks have different arrivals (`ccf_time_*.png`) | The station counts and hours of those days in `availability.csv`; the down-weighted fraction on the `robust stack` log line | The robust stack already down-weights outlying sub-stacks. Drop the days if the same days are anomalous on several pairs |
+| A marked lobe in a band, with different directions in different bands (`noise_direction.png`, the `noise direction` log lines) | Whether most pairs in that band still have signal on both branches | Keep `disp.branch: symmetric`: the symmetric component uses the energy of both branches, and neither branch corrects the directional bias (Methods §8). Use `stronger` only when the weak branch of most pairs has no signal and the symmetric component cannot be measured |
+| Very different acceptance of phase and group velocities (`rejections.png` in the next step) | The rejection reasons of each | They are screened separately: group velocities need 3 wavelengths, phase velocities also face the cycle-count and slip checks. `inv.data` uses phase velocities by default |
+| No arrival moving out with distance in a band of the sections | The SNR of that band in `ccf_time_*.png` | No need to rerun correlation: the dispersion step rejects them (`snr` and others), and `inv.band_hz` selects the band to invert |
+
 The stack is `data/stack.h5`; `data/days/*.h5` holds the sub-stacks. Changes to the selected dates or excluded stations can be applied at this step using the already cleaned days, provided the requested days and stations are available.
 
 To use the correlations in another program, export SAC files. To redraw correlation figures, specify a separate output folder:
@@ -111,6 +121,43 @@ Inspect in this order in `output/3_disp/`.
 2. **`figures/phase_curves.png`, `figures/group_curves.png`** — expect coherent curves, a plausible median and enough pairs across the intended band. Large or abrupt deviations from the reference can indicate wrong cycle counts. Compare the 16–84% range and `data/median_vs_reference.csv`; deviation beyond the assumed `disp.reference_error` is a warning. Even agreement can conceal wrong cycle counts.
 3. **`figures/rejections.png`** — inspect rejection fractions. At each frequency and for each velocity type, the plot counts each pair with a correlation once, under accepted or the first applicable rejection reason in check order (the order of `REASONS` in `lant/dispersion.py`). The fractions therefore sum to 100%, while the log counts every applicable reason and can count a rejected value several times. Short paths commonly limit the low frequencies, poor SNR limits high frequencies, and cycle ambiguity and phase slips (including inconsistent group velocity inferred from phase) limit phase measurements. Retain the quality thresholds until the cause is understood. Missing or large jackknife errors call for checking the duration and quality of the sub-stacks.
 4. **`figures/pair_*.png`** — phase picks should follow a continuous phase crest and group picks a coherent energy ridge. Check the arrival windows against the waveform.
+
+**Rejection reasons of one pair:** `measurements.h5` stores the measurement and a bit mask of rejection reasons for every pair and frequency; `lant.dispersion.reason_names` turns a mask into reason names (empty means accepted). The two station names are in the order of `dispersion.csv`. For example:
+
+```python
+import h5py
+from lant.dispersion import reason_names
+
+with h5py.File("output/3_disp/data/measurements.h5", "r") as h:
+    pairs = list(zip(h["sta1"][:].astype(str), h["sta2"][:].astype(str)))
+    q = pairs.index(("SY.S001", "SY.S012"))
+    for f, c, r, u, ru in zip(h["freqs"][:], h["c"][q], h["reason"][q], h["u"][q], h["reason_u"][q]):
+        print("%5.2f Hz  c %.3f %-24s U %.3f %s" % (f, c, " ".join(reason_names(r)), u, " ".join(reason_names(ru))))
+```
+
+Rejected values are stored as well (nan where nothing was measured). The reasons, in check order:
+
+| Reason | Meaning |
+|---|---|
+| `no_data` | The pair has no correlation |
+| `no_reference` | No reference curve at this frequency (e.g. outside `disp.fj_band_hz`) |
+| `path_short` | The path is shorter than `disp.min_wavelengths` (c) or `disp.group_min_wavelengths` (U) wavelengths |
+| `no_arrival` | No arrival in the group-velocity window, or an instantaneous frequency too far from the filter centre |
+| `snr` | SNR below `disp.snr_min` |
+| `cycle_ambiguous` | At the frequency where the cycle count is set, the path exceeds 1/(2 `disp.reference_error`) wavelengths or the group velocity departs from the reference by more than `disp.group_window` |
+| `phase_slip` | The phase tracking departs from the prediction by more than `disp.slip_cycles` cycles, or the group velocity implied by the phase velocities disagrees with the measured one |
+| `jackknife` | Jackknife error above `disp.max_jackknife_rel` |
+| `short_run` | The contiguous run is shorter than `disp.min_points` frequencies |
+| `not_longest_run` | The pair has a longer accepted run (one run per pair) |
+
+**How the four band settings relate:**
+
+- `cc.fmin_hz`–`cc.fmax_hz` is the band of whitening and correlation; changing it means rerunning `lant cc`.
+- `disp.fmin_hz`–`disp.fmax_hz` sets the measurement frequencies; by default the correlation band narrowed inwards (Methods §5).
+- `disp.fj_band_hz` limits only the F-J reference curve, but frequencies without a reference are marked `no_reference` and neither velocity is measured there, so it also limits the measurable band. Each pair's run must lie inside the reference band, and runs shorter than `disp.min_points` are rejected (`short_run`). The cycle count is set by the reference at the lowest frequency of each run (Methods §5, step 6): raising the lower end of `fj_band_hz` raises that start frequency, the path spans more wavelengths, and pairs beyond 1/(2 `disp.reference_error`) wavelengths are rejected (`cycle_ambiguous`).
+- `inv.band_hz` only selects which measurements of `dispersion.csv` are inverted; it does not change the measurements and needs no new dispersion run.
+
+**Half-cycle changes between runs:** on a rerun, the log line `against the previous dispersion.csv` gives how many phase velocities accepted in both runs changed their phase travel time by more than half a period, i.e. changed cycle count. These values depend on the reference and at least one of the two runs is wrong; they occur mostly on long paths and where the reference changed most. If the change of reference is justified (a guide point corrected a pick on a higher mode, or a more credible model reference was used), keep the new result. If switching between two equally plausible references moves many values, the cycle counts of those pairs are not determined: increase `disp.reference_error` (a larger assumed reference error accepts only shorter paths) or avoid those frequencies with `inv.band_hz`. Update a 3-D model reference only once (below).
 
 Rerun dispersion after editing the reference settings. `data/dispersion.csv` contains the accepted measurements (one row per pair and frequency, a rejected velocity left empty); `measurements.h5` contains the measurements and rejection flags, and `reference.csv` records the reference.
 
@@ -159,6 +206,17 @@ lant checker -c my.yaml --size 3 --flip-depth 0.5
 The test uses the starting model with alternating perturbations (default ±10%), the same paths and periods, and noise estimated from the real inversion residuals. The optional depth reversal tests vertical resolution. Run several scales appropriate to your target structure.
 
 Inspect the `5_checker_*` folders in `output`. In `figures/checker.png`, compare input and recovered patterns at each depth. In `data/recovery.csv`, correlation describes the pattern match and slope describes the amplitude recovery among nodes with sensitivity (DWS > 0). For a line array, the statistics count only nodes within half a horizontal grid spacing of a station. Poor recovery means the feature is weakly resolved at that scale and depth. A successful checkerboard assesses coverage and regularization; directional noise, mode contamination and wrong cycle counts can still bias the actual model.
+
+### Judging the resolved depths and sizes
+
+Read these together; none is enough on its own:
+
+1. **Coverage:** `paths.png` and the DWS in `vs_model.csv`. Nodes with zero DWS have no data. DWS is relative and lant sets no threshold; areas of small DWS usually also fade in the checkerboard recovery, which is the test to rely on.
+2. **Fit:** the variance reduction and `robust_sd_final_s` of each period in `residuals.csv`. A period with clearly lower variance reduction and larger remaining spread has travel times inconsistent with each other or with the model; check its dispersion first.
+3. **Velocity limits:** the log reports the number of nodes at `inv.vs_min_kms` or `inv.vs_max_kms` when there are any. Those values are clipped and cannot be read as velocities; check the data at those depths before widening the limits.
+4. **Checkerboard:** test at least two sizes. Read `recovery.csv` depth by depth: the correlation tells whether position and sign of the anomalies are recovered, the slope how much of their amplitude. A high correlation with a low slope means the position is reliable and the amplitude underestimated.
+
+In part 2 of the areal example ([Methods §9](methods.md#9-accuracy-on-synthetic-data)), the 2.5 km checkerboard correlation is 0.94–0.98 at 0–0.5 km, 0.84 at 1.5 km and 0.63 at 3 km; the slope falls from 0.82 at the surface to 0.33 at 1.5 km and 0.11 at 3 km. So the positions of 2.5 km anomalies down to 1.5 km can be interpreted, about a third of their amplitude is recovered at 1.5 km, and at 3 km only their rough position shows. The checkerboard tests only the paths and regularization: in the line example the checkerboard correlation is 0.73–0.97, but measurements mixed with a higher mode bring the correlation with the true structure at 0.6–1.5 km down to 0.34–0.39.
 
 ## Rerunning and troubleshooting
 

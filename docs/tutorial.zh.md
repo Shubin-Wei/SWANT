@@ -81,6 +81,16 @@ lant cc -c my.yaml
 | `figures/noise_direction.png` | 玫瑰图显示各能量传播方向的分支 SNR 中位数（噪声源在反方向）。明显波瓣提示方向性偏差。没有足够长的台对时某些频带可无图。 |
 | `log.txt` | 检查台站和台对数、剔段比例和谱线警告。剔段率高时检查波形及该台站的互相关。 |
 
+**何时去掉日期、台站或改分支**：lant 不按互相关的好坏去掉整个台站或整天，下表是按现有输出判断的办法。去掉日期用 `data.start_date`、`data.end_date`，去掉台站用 `data.exclude_stations`，两者都在本步重跑即可，不必重新清洗。
+
+| 现象 | 先看 | 处理 |
+|---|---|---|
+| 个别台站剔段多：日志 `segments not used ... per station` 一行给出中位数、最大的台站和超过 50 % 的台站 | 该台在 `1_clean/data/availability.csv` 中的逐日小时数，以及含该台的互相关 | 只在个别日子异常时去掉那些天；时钟、仪器或记录重叠这类持续问题，排除该台 |
+| 示例台对的累计 SNR 在加入某几天后不再增长，或个别子叠加的到时与其余不同（`ccf_time_*.png`） | 这几天在 `availability.csv` 中的台站数和小时数；日志 `robust stack` 一行的降权比例 | 稳健叠加已压低离群的子叠加。同一批日子在多个台对上都异常时，去掉这些天 |
+| 某频带玫瑰图有明显波瓣，各频带方向不同（`noise_direction.png`、日志 `noise direction` 各行） | 该频带两支都有信号的台对是否仍占多数 | 保留 `disp.branch: symmetric`：对称分量同时用两支的能量，方向性偏差两支都改正不了（方法第 8 节）。只有多数台对弱支无信号、对称分量测不出时，才用 `stronger` |
+| 相速度与群速度的通过比例差别大（下一步 `rejections.png`） | 两者各自的剔除原因 | 两者分别质控：群速度要求 3 个波长，相速度另有整周数和跳周检查。`inv.data` 默认只用相速度 |
+| 某频带在剖面上看不到随台距移动的到时 | 该频带在 `ccf_time_*.png` 中的 SNR | 不必重跑互相关：频散一步会以 `snr` 等原因剔除，反演频段用 `inv.band_hz` 选 |
+
 叠加结果为 `data/stack.h5`，子叠加在 `data/days/*.h5`。所需日期和台站已清洗的情况下，可在本步调整日期及排除台站，复用已有清洗结果。
 
 若需要将互相关交给其他程序，可导出 SAC；若只需重画互相关图，可另存到新目录：
@@ -111,6 +121,43 @@ lant disp -c my.yaml
 2. **`figures/phase_curves.png`、`figures/group_curves.png`** —— 目标频带内应有连贯曲线、合理的中位数及足够的台对。偏离参考曲线很大或突然跳变可能表示整周数错误。对照 16–84% 范围及 `data/median_vs_reference.csv`；偏离超过假设的 `disp.reference_error` 是警讯。即使吻合也可能隐藏整周数错误。
 3. **`figures/rejections.png`** —— 查看剔除比例。每个频率、每种速度的图中，有互相关的台对各计一次，归入通过或按检查顺序（`lant/dispersion.py` 中 `REASONS` 的顺序）遇到的第一个剔除原因，因此各项比例之和为 100%。日志按所有适用原因计数，同一个剔除值可能计入多项。低频常受路径长度限制，高频受 SNR 限制，整周不确定性和跳周（包括相速度推导出的群速度与实测群速度不一致）限制相速度测量。弄清原因前保留质控阈值。刀切误差缺失或偏大时检查子叠加的时长和质量。
 4. **`figures/pair_*.png`** —— 相速度拾取应沿连续相位峰，群速度拾取应沿连贯能量脊。结合波形检查到时窗。
+
+**按台对查剔除原因**：`measurements.h5` 中每个台对、每个频率都存有测量值和剔除原因的位掩码，`lant.dispersion.reason_names` 把掩码换成原因名（为空即通过）。台对的两个台名与 `dispersion.csv` 中的顺序相同。例如：
+
+```python
+import h5py
+from lant.dispersion import reason_names
+
+with h5py.File("output/3_disp/data/measurements.h5", "r") as h:
+    pairs = list(zip(h["sta1"][:].astype(str), h["sta2"][:].astype(str)))
+    q = pairs.index(("SY.S001", "SY.S012"))
+    for f, c, r, u, ru in zip(h["freqs"][:], h["c"][q], h["reason"][q], h["u"][q], h["reason_u"][q]):
+        print("%5.2f Hz  c %.3f %-24s U %.3f %s" % (f, c, " ".join(reason_names(r)), u, " ".join(reason_names(ru))))
+```
+
+被剔除的值也照样存着（测不出时为 nan）。原因按检查顺序为：
+
+| 原因 | 含义 |
+|---|---|
+| `no_data` | 该台对没有互相关 |
+| `no_reference` | 该频率没有参考曲线（例如在 `disp.fj_band_hz` 之外） |
+| `path_short` | 路径短于 `disp.min_wavelengths`（c）或 `disp.group_min_wavelengths`（U）个波长 |
+| `no_arrival` | 群速度窗内没有到时，或瞬时频率偏离滤波器中心太多 |
+| `snr` | 信噪比低于 `disp.snr_min` |
+| `cycle_ambiguous` | 定整周数的频率处路径超过 1/(2 `disp.reference_error`) 个波长，或该处群速度偏离参考超过 `disp.group_window` |
+| `phase_slip` | 相位递推与预测值相差超过 `disp.slip_cycles` 周，或由相速度推出的群速度与实测不符 |
+| `jackknife` | 刀切误差超过 `disp.max_jackknife_rel` |
+| `short_run` | 所在的连续段短于 `disp.min_points` 个频点 |
+| `not_longest_run` | 该台对另有一段更长的合格段（每个台对只留一段） |
+
+**四个频带参数的关系**：
+
+- `cc.fmin_hz`–`cc.fmax_hz` 是谱白化和互相关的频带，改它要重跑 `lant cc`。
+- `disp.fmin_hz`–`disp.fmax_hz` 是测量频率；默认由互相关频带向内收（方法第 5 节）。
+- `disp.fj_band_hz` 只限定 F-J 参考曲线，但参考之外的频率记为 `no_reference`，相速度和群速度都不测，所以它也限定了能测的频段。每个台对的连续段只能落在参考频段之内，短于 `disp.min_points` 的段被剔除（`short_run`）。整周数在每段的最低频率处由参考确定（方法第 5 节第 6 步）：抬高 `fj_band_hz` 的下端，起点频率随之升高，路径上的波长数增多，超过 1/(2 `disp.reference_error`) 个波长的台对被剔除（`cycle_ambiguous`）。
+- `inv.band_hz` 只从 `dispersion.csv` 中选反演用的测量，不改变测量本身，改它不必重跑频散。
+
+**跨次的半周变化**：重跑时日志 `against the previous dispersion.csv` 一行给出两次都接受的相速度中，相走时变化超过半个周期的个数和比例，即整周数变了的值。这些值取决于参考，至少有一次是错的，多出现在长路径和参考改动大的频率。参考的改动有依据时（如引导点纠正了跳到高阶的拾取，或换成更可信的模型参考），以新结果为准。在两个都说得通的参考之间切换就有不少值变动时，说明这些台对的整周数定不准：增大 `disp.reference_error`（假设参考误差更大，只接受更短的路径）或用 `inv.band_hz` 避开这些频率。用三维模型作参考时只更新一次（见下文）。
 
 修改参考设置后重跑频散。`data/dispersion.csv` 包含通过质控的测量（每个台对、频率一行，被剔除的速度留空）；`measurements.h5` 包含测量值及剔除标记；`reference.csv` 记录参考曲线。
 
@@ -159,6 +206,17 @@ lant checker -c my.yaml --size 3 --flip-depth 0.5
 测试用起始模型叠加正负交替扰动（默认 ±10%），采用相同的路径和周期，以及真实反演残差估计的噪声。可选的深度反号用于测试垂向分辨率。根据目标结构测试多个尺度。
 
 检查 `output` 下的 `5_checker_*` 文件夹。在 `figures/checker.png` 中逐深度比较输入和恢复图形；`data/recovery.csv` 给出有灵敏度（DWS > 0）节点上恢复图形的相关系数和振幅恢复斜率。测线的统计只计离任一台站不超过半个水平网格间距的节点。恢复差提示该尺度和深度的特征分辨率弱。棋盘恢复良好表明覆盖和正则化能分辨该图形；方向性噪声、高阶面波干扰及整周数错误仍可能使真实模型存在偏差。
+
+### 怎样判断能分辨的深度和尺度
+
+把下面几项放在一起看，任何一项单独都不够：
+
+1. **覆盖**：`paths.png` 和 `vs_model.csv` 的 DWS。DWS 为零的节点没有数据。DWS 是相对量，lant 不设门限；DWS 小的区域在棋盘恢复图上通常也褪色，以棋盘为准。
+2. **拟合**：`residuals.csv` 中各周期的方差降低和 `robust_sd_final_s`。个别周期方差降低明显低、剩余离差明显大，说明这些走时彼此不一致或与模型不符，先回到频散检查这一周期。
+3. **速度上下限**：日志在有节点顶到 `inv.vs_min_kms` 或 `inv.vs_max_kms` 时给出节点数。这些节点的值是被截断的，不能按数值解释；先查对应深度的数据，再考虑放宽上下限。
+4. **棋盘**：至少做两个尺度。逐深度看 `recovery.csv`：相关系数说明异常的位置和符号能否恢复，斜率说明幅度恢复了多少。相关高而斜率低时，异常的位置可信、幅度被低估。
+
+例如面阵示例第二部分（[方法第 9 节](methods.zh.md#9-合成数据上的准确度)），2.5 km 棋盘的相关在 0–0.5 km 为 0.94–0.98，1.5 km 为 0.84，3 km 为 0.63；斜率由地表的 0.82 降到 1.5 km 的 0.33 和 3 km 的 0.11。所以 1.5 km 以浅 2.5 km 大小的异常位置可以解释，1.5 km 处的幅度只恢复约三分之一，3 km 处只能看出大致位置。棋盘只检验路径和正则化：测线示例的棋盘相关为 0.73–0.97，但 0.6–1.5 km 混有高阶的测量值使真实构造的相关只有 0.34–0.39。
 
 ## 重跑和故障排查
 
