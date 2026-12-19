@@ -1167,3 +1167,9 @@ def test_reference_build_logs_guide_snapping_and_plots_connectors(tmp_path):
     cfg_file["disp"].update(reference="file", reference_file=str(curve_file), fj_points=[[1.0, 2.0]])
     ref_file = reference.build(cfg_file, None, None, f, log=lambda *_: None, fj_image=img)
     assert ref_file["fj_guides"] is None
+
+
+def test_reason_names_of_a_bit_mask():
+    R = D.REASONS
+    assert D.reason_names(0) == []
+    assert D.reason_names(np.uint16(R["snr"] | R["short_run"])) == ["snr", "short_run"]

@@ -751,6 +751,11 @@ def reason_counts(reason):
     return {k: int(((reason & v) > 0).sum()) for k, v in REASONS.items()}
 
 
+def reason_names(mask):
+    """The names of the reasons in one bit mask of measurements.h5 (reason, reason_u); [] for an accepted value."""
+    return [k for k, v in REASONS.items() if int(mask) & v]
+
+
 # ------------------------------------------------------------------------------------------------- all pairs
 G = {}
 
