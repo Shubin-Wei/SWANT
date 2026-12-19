@@ -83,8 +83,8 @@ def fj_reference(ref, med, vrange, out, dpi):
             label="Guide point" if len(p) == 1 else "Guide points",
         )
         if guides:
-            snapped_active = [g for g in guides if g["row_f"] is not None and not g.get("overridden")]
-            snapped_overridden = [g for g in guides if g["row_f"] is not None and g.get("overridden")]
+            snapped_active = [g for g in guides if not g["overridden"]]
+            snapped_overridden = [g for g in guides if g["overridden"]]
             for g in snapped_overridden:
                 xs, ys = [g["guide_f"], g["row_f"]], [g["guide_c"], g["peak_c"]]
                 ax.plot(xs, ys, "--", color="white", lw=2.6, zorder=6.8)

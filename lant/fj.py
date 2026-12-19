@@ -192,13 +192,13 @@ def _ridge_path(img, c, rows, candidates, weight, log_spacing=None):
     return out
 
 
-def trace(img, c, freqs, points, band=None, return_snapped=False):
+def trace(img, c, freqs, points, band=None):
     """Find one F-J ridge constrained by all guide points simultaneously.
 
     Each guide fixes the nearest positive interior peak in the nearest row with peaks. The score rewards
     the square root of the relative peak height and penalizes the integrated squared slope
     in log frequency and log velocity. Rows without peaks supply no pick or amplitude score.
-    When return_snapped is True, also return a list of dicts describing where each guide point snapped.
+    -> (picks, where each guide snapped: dicts of its row, peak velocity and number of peaks in the row).
     """
     log_freqs = np.log(freqs)
     rows, candidates = [], []
@@ -241,22 +241,9 @@ def trace(img, c, freqs, points, band=None, return_snapped=False):
             peaks = candidates[k]
             candidates[k] = peaks[[np.argmin(np.abs(c[peaks] - v))]]
         out[rows] = _ridge_path(img, c, rows, candidates, weight=10.0, log_spacing=np.diff(log_rows))
-    else:
-        for f, v in points:
-            snapped.append(
-                dict(
-                    guide_f=float(f),
-                    guide_c=float(v),
-                    row_f=None,
-                    peak_c=None,
-                    n_peaks=0,
-                    in_band=False,
-                    overridden=False,
-                )
-            )
     if band is not None:
         out[(freqs < band[0] * (1 - 1e-9)) | (freqs > band[1] * (1 + 1e-9))] = np.nan
-    return (out, snapped) if return_snapped else out
+    return out, snapped
 
 
 # the farthest of the nearest points has tricube weight 0: 7 points leave 6 with weight, so that a robust refit can

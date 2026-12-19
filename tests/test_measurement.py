@@ -343,7 +343,7 @@ def test_trace_follows_the_ridge_through_the_guide_points():
     )
     jumped = fj.pick(img, c, f)
     assert np.max(np.abs(jumped / slow - 1)) > 0.2
-    traced = fj.trace(img, c, f, [(1.0, 2.0), (6.0, 2.0 * 6.0**-0.35)])
+    traced = fj.trace(img, c, f, [(1.0, 2.0), (6.0, 2.0 * 6.0**-0.35)])[0]
     assert np.max(np.abs(traced / slow - 1)) < 0.01
 
 
@@ -355,7 +355,7 @@ def test_guided_ridge_uses_the_later_guide_across_a_gap():
     img = np.exp(-(((c - slow[:, None]) / 0.009) ** 2))
     img[8:18] += 1.5 * np.exp(-(((c - flat[8:18, None]) / 0.01) ** 2))
     img[11] = 0
-    traced = fj.trace(img, c, f, [(f[0], slow[0]), (f[20], slow[20])])
+    traced = fj.trace(img, c, f, [(f[0], slow[0]), (f[20], slow[20])])[0]
     assert np.isnan(traced[11])
     np.testing.assert_allclose(traced[:8], slow[:8], atol=0.012)
     np.testing.assert_allclose(traced[12:], slow[12:], atol=0.012)
@@ -616,7 +616,7 @@ def test_fj_picks_look_inside_the_velocity_range():
     inside the range behind a larger one outside was missed."""
     c = np.arange(0.5, 4.5, 0.01)
     img = (np.exp(-(((c - 2.0) / 0.05) ** 2)) + 2 * np.exp(-(((c - 4.0) / 0.05) ** 2)))[None, :]
-    picks = reference.fj_picks(img, c, np.array([2.0]), None, None, [1.0, 3.0])
+    picks = reference.fj_picks(img, c, np.array([2.0]), None, None, [1.0, 3.0])[0]
     assert np.isclose(picks[0], 2.0)
 
 
@@ -968,7 +968,7 @@ def test_fj_ridge_restarts_after_gap_and_obeys_limits():
     img[3, 6] = 3  # edge of the allowed scan, no interior peak
     img[4:, 10] = 0.9
     img[4:, 20] = 1.0
-    picks = reference.fj_picks(img, c, f, None, [2, 6], [c[6], c[26]], smoothness=10)
+    picks = reference.fj_picks(img, c, f, None, [2, 6], [c[6], c[26]], smoothness=10)[0]
     np.testing.assert_allclose(picks, [np.nan, 1.5, 1.5, np.nan, 2.5, 2.5, np.nan])
 
 
@@ -991,7 +991,7 @@ def test_guided_dp_ridge_avoids_spurious_faster_jump_between_points():
     mid = (f > 3.5) & (f < 6.5)
     img = np.exp(-(((c - fund[:, None]) / 0.05) ** 2))
     img[mid] += 2.5 * np.exp(-(((c - spurious[mid, None]) / 0.05) ** 2))
-    picks = reference.fj_picks(img, c, f, [[1.0, 2.4], [7.0, 2.4 * 7.0**-0.55]], None, [0.5, 3.0], smoothness=10.0)
+    picks = reference.fj_picks(img, c, f, [[1.0, 2.4], [7.0, 2.4 * 7.0**-0.55]], None, [0.5, 3.0], smoothness=10.0)[0]
     assert np.max(np.abs(picks / fund - 1)) < 0.02
 
 
@@ -1095,9 +1095,7 @@ def test_trace_reports_snapped_guides_and_preserves_picks():
     img[3] = 0.0  # blank row: guide near f[3] must snap to nearest non-empty row
 
     pts = [(f[3] * 0.99, 1.5), (f[3] * 0.991, float(fund[2])), (f[10], float(fund[10]))]
-    picks_plain = fj.trace(img, c, f, pts, band=[f[4], f[12]])
-    picks_with, snapped = fj.trace(img, c, f, pts, band=[f[4], f[12]], return_snapped=True)
-    np.testing.assert_array_equal(picks_plain, picks_with)
+    picks_with, snapped = fj.trace(img, c, f, pts, band=[f[4], f[12]])
 
     assert len(snapped) == 3
     assert snapped[0]["row_f"] == pytest.approx(float(f[2]))
@@ -1115,19 +1113,8 @@ def test_trace_reports_snapped_guides_and_preserves_picks():
     assert snapped[2]["in_band"] is True
     assert snapped[2]["peak_c"] == pytest.approx(float(picks_with[10]), abs=1e-12)
 
-    empty_picks, empty_snapped = fj.trace(np.zeros_like(img), c, f, pts[:1], return_snapped=True)
-    assert np.all(np.isnan(empty_picks))
-    assert empty_snapped == [
-        dict(
-            guide_f=float(pts[0][0]),
-            guide_c=float(pts[0][1]),
-            row_f=None,
-            peak_c=None,
-            n_peaks=0,
-            in_band=False,
-            overridden=False,
-        )
-    ]
+    empty_picks, empty_snapped = fj.trace(np.zeros_like(img), c, f, pts[:1])
+    assert np.all(np.isnan(empty_picks)) and empty_snapped == []
 
 
 def test_reference_build_logs_guide_snapping_and_plots_connectors(tmp_path):
