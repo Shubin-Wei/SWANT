@@ -62,6 +62,43 @@ def test_detect_spectral_lines_and_zero_phase_notch():
     assert np.allclose(out[0], out[0, ::-1], atol=1e-12)
 
 
+def test_spectral_half_width_follows_peak_shoulders_and_not_group_span():
+    from lant.correlate import spectral_diagnostics
+
+    fs, n = 10.0, 1001
+    f = np.fft.rfftfreq(n, 1 / fs)
+    amplitude = np.ones(f.size)
+    amplitude[100] = 9
+    amplitude[99] = 2.5
+    amplitude[101:103] = 2.5
+    amplitude[106] = 5  # same detection group, separated by a return to background
+    amplitude[250] = 8  # isolated one-bin spike
+    sig = np.fft.irfft(amplitude, n=n)
+    freqs, med, bg, lines = spectral_diagnostics(np.tile(sig, (5, 1)), fs, 0.5, 4.0)
+    np.testing.assert_allclose(freqs, f)
+    np.testing.assert_allclose(med, amplitude)
+    np.testing.assert_allclose(bg, 1)
+    np.testing.assert_allclose(lines, [(f[100], f[103] - f[100], 9), (f[250], f[1], 8)])
+
+
+def test_spectral_line_log_lists_suggestions_and_incomplete_notches():
+    import json
+    from types import SimpleNamespace
+
+    from lant.correlate import report_spectral_lines
+
+    messages = []
+    lines = [(1.0, 0.02, 5.0), (2.0, 0.04, 6.0), (3.0, 0.03, 7.0)]
+    report_spectral_lines(SimpleNamespace(say=messages.append), lines, 0.01, [(2, 0.02), (3, 0.03)])
+    log = "\n".join(messages)
+    assert "frequency spacing: 0.01 Hz" in log
+    assert "1 Hz is not covered" in log
+    assert "2 Hz: configured half-width 0.02 Hz is narrower than suggested" in log
+    assert "3 Hz: configured" not in log
+    suggestion = next(x for x in messages if x.startswith("cc.notch_hz: "))
+    assert json.loads(suggestion.split(": ", 1)[1]) == [[fc, hw] for fc, hw, _ in lines]
+
+
 def test_detrended_window_qc_leaves_out_interference_despite_drift():
     from lant.correlate import day_ccf, segment_starts
 

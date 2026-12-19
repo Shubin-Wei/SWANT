@@ -1,5 +1,7 @@
 """Figures of step 2 (2_cc/figures):
 
+ccf_spectrum.png    median amplitude spectrum of all pairs with data, running median background, detected lines
+                    and suggested notch bands; when notched, also the final spectrum and applied stopbands.
 ccf_sections.png    the stacked correlations against distance in sub-bands of the correlation band, side by side
                     ((a), (b), ... as report figures of record sections show them), with edges at periods on the 1-2-5
                     sequence (... 0.5, 1, 2, 5, 10 s), all periods below SHORT_S (0.5 s) in one band (a correlation
@@ -112,6 +114,52 @@ def _fmt_period(t):
     return "%g" % float("%.2g" % t)
 
 
+def spectrum_figure(h, step, idx, fmin, fmax, dpi):
+    """Show the original diagnostic spectrum and the actual filtered spectrum on the same amplitude scale."""
+    from ..correlate import median_spectrum, spectral_diagnostics, stack_days
+
+    notches = json.loads(h.attrs.get("notches_hz", "[]"))
+    if "spectrum" in h:
+        spec = h["spectrum"]
+        f, med, bg, lines = (spec[key][:] for key in ("frequency_hz", "median_before", "background", "lines"))
+        after = spec["median_after"][:] if notches else None
+    else:  # redraw stacks written before spectral diagnostics were saved
+        x = h["ccf"][idx]
+        after = median_spectrum(x) if notches else None
+        if notches:
+            files = [step.path("days", day.decode()) for day in h["days"][:]]
+            x = stack_days(files, *h["ccf"].shape, h.attrs["stack_method"])[0][idx]
+        f, med, bg, lines = spectral_diagnostics(x, float(h.attrs["fs"]), fmin, fmax)
+
+    fig, ax = plt.subplots(figsize=(9, 4))
+    show = (f >= fmin) & (f <= fmax)
+    ax.plot(f[show], med[show], color="0.2", lw=1.1, label="Before notches" if notches else "Median amplitude")
+    ax.plot(f[show], bg[show], color="0.5", ls="--", lw=1.1, label="Background")
+    if notches:
+        ax.plot(f[show], after[show], color=style.BLUE, lw=1.0, label="After notches")
+    for i, (fc, hw, _) in enumerate(lines):
+        ax.axvspan(fc - hw, fc + hw, color=style.RED, alpha=0.15, lw=0, label="Suggested stopband" if i == 0 else None)
+        ax.plot(
+            fc, med[np.argmin(np.abs(f - fc))], "v", color=style.RED, ms=5, label="Detected line" if i == 0 else None
+        )
+    for i, (fc, hw) in enumerate(notches):
+        ax.axvspan(
+            fc - hw,
+            fc + hw,
+            facecolor="none",
+            edgecolor=style.BLUE,
+            hatch="///",
+            lw=0.9,
+            label="Applied stopband" if i == 0 else None,
+        )
+    ax.set_xlim(fmin, fmax)
+    ax.set_ylim(bottom=0)
+    ax.set_xlabel("Frequency (Hz)")
+    ax.set_ylabel("Median FFT amplitude")
+    ax.legend(loc="upper right")
+    style.save(fig, step.fig("ccf_spectrum"), dpi)
+
+
 def make(cfg, step):
     style.apply()
     dpi = int(cfg["plots"]["dpi"])
@@ -120,6 +168,8 @@ def make(cfg, step):
         fmin, fmax = float(h.attrs["fmin"]), float(h.attrs["fmax"])
         cnt, dist, az = h["count"][:], h["dist_km"][:], h["az_deg"][:]
         idx = np.where(cnt > 0)[0]
+        if idx.size:
+            spectrum_figure(h, step, idx, fmin, fmax, dpi)
         if idx.size < 2:
             return
         names = ["%s_%s" % (a.decode(), b.decode()) for a, b in zip(h["sta1"][:], h["sta2"][:])]

@@ -81,13 +81,31 @@ def test_records_to_sac_with_responses_a_changed_setting_and_a_stopped_step(tmp_
     figures = sorted(os.listdir(tmp_path / "out" / "2_cc" / "figures"))
     with pytest.raises(config.ConfigError, match="fmax"):  # a mistake found before the step starts
         correlate.run(_config(tmp_path, data=data, clean=dict(fs_hz=5), cc=dict(cc, fmax_hz=2.5)))
-    assert sorted(os.listdir(tmp_path / "out" / "2_cc" / "figures")) == figures and figures
+    assert sorted(os.listdir(tmp_path / "out" / "2_cc" / "figures")) == figures and "ccf_spectrum.png" in figures
+    with h5py.File(need(cfg, "2_cc", "stack.h5"), "r") as h:
+        assert "median_after" not in h["spectrum"]
+        np.testing.assert_allclose(h["spectrum/median_before"][:], correlate.median_spectrum(h["ccf"][:]))
     need(cfg, "2_cc", "stack.h5")  # still the finished step
     narrow = _config(  # with a notch: the sub-stacks of the figures get it as well
         tmp_path, data=dict(data, exclude_stations=["XX.C"]), clean=dict(fs_hz=5), cc=dict(cc, notch_hz=[[1.0, 0.05]])
     )
     correlate.run(narrow)  # a station left out without cleaning again (tutorial)
     assert export.run(narrow, str(tmp_path / "sac_ab")) == 1
+    assert (tmp_path / "out" / "2_cc" / "figures" / "ccf_spectrum.png").is_file()
+    with h5py.File(need(narrow, "2_cc", "stack.h5"), "r") as h:
+        np.testing.assert_allclose(h["spectrum/median_after"][:], correlate.median_spectrum(h["ccf"][:]))
+        before = h["spectrum/median_before"][:]
+        assert not np.array_equal(before, h["spectrum/median_after"][:])
+    from lant.plotting import cc_figures
+
+    redrawn = tmp_path / "cc_redrawn"
+    cc_figures.main(["-c", str(tmp_path / "config.yaml"), "-o", str(redrawn)])
+    assert (redrawn / "ccf_spectrum.png").is_file()
+    # Earlier stacks have no saved spectral diagnostics: regenerate from the original sub-stacks.
+    with h5py.File(need(narrow, "2_cc", "stack.h5"), "r+") as h:
+        del h["spectrum"]
+    cc_figures.main(["-c", str(tmp_path / "config.yaml"), "-o", str(redrawn)])
+    assert (redrawn / "ccf_spectrum.png").is_file()
     table = tmp_path / "stations.csv"
     text = table.read_text()
     table.write_text(text.replace("117.000000", "117.020000"))  # a coordinate corrected in place

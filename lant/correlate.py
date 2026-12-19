@@ -333,36 +333,76 @@ def stack_days(day_files, npair, nlag, method="linear", threads=1):
     return tot.astype(np.float32), cnt, weights, down, active
 
 
-def detect_spectral_lines(ccf, fs, fmin, fmax, ratio_min=4.0, bg_hz=0.5):
-    """Coherent narrowband spectral spikes in the stacked correlations -> [(fc_Hz, half_width_Hz, ratio), ...]."""
+def median_spectrum(ccf):
+    """Median FFT amplitude over every supplied pair, with the FFT workspace bounded by pair chunks."""
+    ccf = np.atleast_2d(ccf)
+    amplitudes = np.empty((ccf.shape[1] // 2 + 1, len(ccf)), dtype=np.float64)
+    for start in range(0, len(ccf), PAIR_CHUNK):
+        stop = start + PAIR_CHUNK
+        amplitudes[:, start:stop] = np.abs(np.fft.rfft(ccf[start:stop].astype(np.float64), axis=1)).T
+    return np.median(amplitudes, axis=1, overwrite_input=True)
+
+
+def spectral_diagnostics(ccf, fs, fmin, fmax, ratio_min=4.0, bg_hz=0.5):
+    """Frequency grid, median amplitude, running median background and lines of the unnotched stack."""
     from scipy.ndimage import median_filter
 
     ccf = np.atleast_2d(ccf)
-    if ccf.shape[0] == 0 or ccf.shape[1] < 16:
-        return []
-    sub = ccf[:: max(1, len(ccf) // 4000)]
-    med = np.median(np.abs(np.fft.rfft(sub.astype(np.float64), axis=1)), axis=0)
-    freqs = np.fft.rfftfreq(sub.shape[1], 1.0 / fs)
+    med = median_spectrum(ccf)
+    freqs = np.fft.rfftfreq(ccf.shape[1], 1.0 / fs)
     df = freqs[1] - freqs[0]
     w = max(9, int(round(bg_hz / df)))
     if w % 2 == 0:
         w += 1
     bg = median_filter(med, size=w)
+    ratio = med / np.maximum(bg, 1e-30)
     inside = (freqs >= fmin * 1.15) & (freqs <= fmax * 0.92)
-    ratio = np.where(inside, med / np.maximum(bg, 1e-30), 0.0)
-    idx = np.where(ratio >= ratio_min)[0]
-    if not idx.size:
-        return []
-    gap = max(1, int(round(0.06 / df)))
-    groups = np.split(idx, np.where(np.diff(idx) > gap)[0] + 1)
+    idx = np.flatnonzero(inside & (ratio >= ratio_min))
     lines = []
-    for g in groups:
-        pk = g[int(np.argmax(ratio[g]))]
-        fc = float(freqs[pk])
-        span = float(freqs[g[-1]] - freqs[g[0]])
-        hw = float(round(min(0.15 * fc, max(0.05, 0.5 * span + 0.03)), 3))
-        lines.append((fc, hw, float(ratio[pk])))
-    return lines
+    if ccf.shape[1] >= 16 and idx.size:
+        gap = max(1, int(round(0.06 / df)))
+        groups = np.split(idx, np.where(np.diff(idx) > gap)[0] + 1)
+        for g in groups:
+            pk = g[int(np.argmax(ratio[g]))]
+            fc = float(freqs[pk])
+            left = right = pk
+            while left > 0 and ratio[left] >= 2:
+                left -= 1
+            while right < len(freqs) - 1 and ratio[right] >= 2:
+                right += 1
+            hw = float(max(df, fc - freqs[left], freqs[right] - fc))
+            lines.append((fc, hw, float(ratio[pk])))
+    return freqs, med, bg, lines
+
+
+def detect_spectral_lines(ccf, fs, fmin, fmax, ratio_min=4.0, bg_hz=0.5):
+    """Coherent narrowband spectral spikes in the stacked correlations -> [(fc_Hz, half_width_Hz, ratio), ...]."""
+    ccf = np.atleast_2d(ccf)
+    if ccf.shape[0] == 0 or ccf.shape[1] < 16:
+        return []
+    return spectral_diagnostics(ccf, fs, fmin, fmax, ratio_min, bg_hz)[-1]
+
+
+def report_spectral_lines(step, lines, df, notches):
+    step.say("stack spectrum frequency spacing: %.6g Hz (approximately 1 / (2 x maxlag))" % df)
+    if lines:
+        step.say("WARNING: %d narrowband spectral line(s) in the stack; inspect ccf_spectrum.png" % len(lines))
+    for fc, hw, ratio in lines:
+        step.say("  %.6g Hz: %.2fx background, suggested half-width %.6g Hz" % (fc, ratio, hw))
+        if notches:
+            covering = [(f, w) for f, w in notches if abs(fc - f) <= w]
+            if not covering:
+                step.say("    WARNING: %.6g Hz is not covered by a configured notch stopband" % fc)
+            elif max(w for _, w in covering) < hw:
+                step.say(
+                    "    WARNING: %.6g Hz: configured half-width %.6g Hz is narrower than suggested"
+                    % (fc, max(w for _, w in covering))
+                )
+            elif max(w - abs(fc - f) for f, w in covering) < hw:
+                step.say("    WARNING: %.6g Hz: configured stopbands do not cover the suggested band" % fc)
+    step.say("cc.notch_hz: " + json.dumps([[fc, hw] for fc, hw, _ in lines]))
+    if lines:
+        step.say("Review the suggested bands in ccf_spectrum.png, edit cc.notch_hz if desired and run lant cc again.")
 
 
 def apply_notches(ccf, fs, notches):
@@ -535,15 +575,9 @@ def run(cfg):
                 "no selected pair has a common usable segment. Check cc.segment_s, gaps in 1_clean, flat "
                 "records and the cc.max_over_std rejection rates"
             )
-        lines = detect_spectral_lines(ccf[valid], fs, opt["fmin"], opt["fmax"]) if valid.any() else []
+        freqs, med, bg, lines = spectral_diagnostics(ccf[valid], fs, opt["fmin"], opt["fmax"])
         notches = [(float(fc), float(hw)) for fc, hw in (cfg["cc"]["notch_hz"] or [])]
-        if lines and not notches:
-            desc = ", ".join("%.2f Hz (%.1fx)" % (fc, r) for fc, _, r in lines[:8]) + (" ..." * (len(lines) > 8))
-            step.say(
-                "WARNING: %d narrowband spectral line(s) in the stack: %s; they leave vertical stripes in the pair "
-                "figures of lant disp; to notch them, list them in cc.notch_hz ([[f_Hz, half_width_Hz], ...]) and "
-                "run `lant cc` again" % (len(lines), desc)
-            )
+        report_spectral_lines(step, lines, freqs[1] - freqs[0], notches)
         if notches:
             ccf = apply_notches(ccf, fs, notches)
             step.say(
@@ -552,6 +586,13 @@ def run(cfg):
             )
             step.number("notches_hz", [[round(fc, 4), round(hw, 4)] for fc, hw in notches])
         with h5py.File(step.path("stack.h5.tmp"), "w") as h:
+            spectrum = h.create_group("spectrum")
+            spectrum["frequency_hz"] = freqs
+            spectrum["median_before"] = med
+            spectrum["background"] = bg
+            spectrum["lines"] = np.asarray(lines).reshape(-1, 3)
+            if notches:
+                spectrum["median_after"] = median_spectrum(ccf[valid])
             h["ccf"] = ccf
             h["count"] = cnt
             if weights is not None:
