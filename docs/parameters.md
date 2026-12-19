@@ -94,7 +94,7 @@ Whitening uses F / max(|F|, A), where A is a running mean of |F| over 11 FFT bin
 | `iterations` | 6 | iterations of the 3-D inversion |
 | `damping` | 0.03 | damping of relative velocity perturbation towards the starting model (same dimensionless units as `weight`); keeps nodes without rays near the starting model. Convention |
 | `outlier_mad` | 3 | Huber IRLS threshold k × 1.4826 MAD on the relative residuals of a period, phase and group apart (Leys et al. 2013: 3 "very conservative"; pool nearby periods of the same kind when fewer than 20 rows; weight 1 when MAD is zero) |
-| `vs_min_kms`, `vs_max_kms` | `null` | Vs bounds; `null`: 0.6 × slowest (rounded down) and 1.4 × fastest Vs of the starting model (rounded up) (convention) |
+| `vs_min_kms`, `vs_max_kms` | `null` | Vs bounds; `null`: 0.6 × slowest (rounded down) and 1.4 × fastest Vs of the starting model (rounded up) (convention). Every update is clipped to them; the log reports how many inverted nodes end at a bound |
 
 ## checker
 

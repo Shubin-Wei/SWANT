@@ -386,6 +386,16 @@ def with_half_space(pdir, a, dws):
     return np.r_[a, half], np.r_[dws, np.zeros(n)]
 
 
+def at_limits(pdir, v):
+    """How many of the inverted Vs v sit at DSurfTomo's velocity bounds (inv.vs_min_kms, inv.vs_max_kms; each update
+    is clipped to them) -> (bounds, [at the lower, at the upper])."""
+    from . import dsurf_input
+
+    c = dsurf_input.read_control(os.path.join(pdir, "DSurfTomo.in"))
+    lo, hi = float(c.minvel), float(c.maxvel)
+    return (lo, hi), [int((v <= lo * (1 + 1e-4)).sum()), int((v >= hi * (1 - 1e-4)).sum())]
+
+
 def results(pdir, out, z, vs, step):
     a, dws = with_half_space(pdir, *model_table(pdir, "DSurfTomo.inMeasure.dat"))
     base = np.interp(a[:, 2], z, vs)
@@ -424,3 +434,10 @@ def results(pdir, out, z, vs, step):
     step.number("rms residual of all travel times, start-final (s)", [round(rms0_all, 5), round(rms1_all, 5)])
     v = a[a[:, 2] < a[:, 2].max(), 3]  # the inverted nodes, without the fixed half-space
     step.number("Vs range of the model (km/s)", [round(float(v.min()), 3), round(float(v.max()), 3)])
+    (lo, hi), n = at_limits(pdir, v)
+    step.number("inverted nodes at the Vs limits (lower, upper)", n)
+    if any(n):
+        step.say(
+            "  note: %d of %d inverted nodes at the lower Vs limit %g km/s, %d at the upper %g km/s: the model is"
+            " clipped there (inv.vs_min_kms, inv.vs_max_kms)" % (n[0], len(v), lo, n[1], hi)
+        )

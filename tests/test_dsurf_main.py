@@ -87,6 +87,20 @@ def test_vs_model_keeps_the_fixed_half_space_below_the_inverted_nodes(tmp_path):
     assert np.array_equal(dws_full[-n:], np.zeros(n))
 
 
+def test_nodes_clipped_to_the_velocity_bounds_are_counted(tmp_path):
+    from lant.inversion.run import at_limits, model_table
+
+    folder = project(tmp_path, iterations=1)
+    text = (folder / "DSurfTomo.in").read_text().replace("1.0 5.0  ", "2.0 2.4  ")
+    (folder / "DSurfTomo.in").write_text(text)
+    dsurf_main.run(folder, "DSurfTomo.in", kernels=fake_kernels(folder), screen=io.StringIO(), dws_file="dws.txt")
+    v = model_table(folder, "DSurfTomo.inMeasure.dat")[0][:, 3]
+    bounds, n = at_limits(folder, v)
+    assert np.allclose(bounds, (2.0, 2.4))
+    assert n == [int((v <= 2.0002).sum()), int((v >= 2.39976).sum())] and n[0] > 0 and n[1] > 0
+    assert sum(n) < len(v)
+
+
 def test_synthetic_branch_writes_true_and_inverted_models(tmp_path):
     folder = project(tmp_path, iterations=1, synthetic=True)
     dsurf_main.run(folder, "DSurfTomo.in", kernels=fake_kernels(folder), screen=io.StringIO())
