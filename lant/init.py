@@ -302,6 +302,10 @@ def run(path, raw_dir, station_file, out_dir, vrange, channel="*Z", n_cores=None
         "  sub-stack hours: estimated overlapping pairs with fewer than 3 groups, size of 2_cc/data/days:  "
         + ",  ".join("%d h: %d, %.3g GB" % row for row in sub_table)
     )
+    print(
+        "the suggested correlation band corresponds approximately to depths %.3g-%.3g km (lambda/3 heuristic)"
+        % (vrange[0] / (3 * sug["cc.fmax_hz"][0]), vrange[1] / (3 * sug["cc.fmin_hz"][0]))
+    )
     nsd, fs = sum(per_day.values()), sug["clean.fs_hz"][0]
     print(
         "the cleaned days will take about %.3g GB (%d station-days x 86400 s x %g Hz x 4 bytes); a lower "
