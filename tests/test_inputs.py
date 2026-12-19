@@ -729,6 +729,23 @@ def test_checker_keeps_the_true_and_recovered_model(tmp_path):
     assert rec[1, 1] == 6 and np.isclose(rec[1, 2], 1.0) and np.isclose(rec[1, 3], 0.5)
 
 
+def test_checker_recovery_line_counts_only_nodes_near_stations():
+    from lant.inversion import checker
+
+    # Three nodes close to stations, three with DWS beside the line or past
+    # its end, and one near a station but with zero DWS.
+    lon = np.array([0.0, 0.01, 0.02, 0.0, 0.01, 0.03, 0.02])
+    lat = np.array([0.0, 0.0049, 0.0, 0.0051, -0.01, 0.0, 0.0])
+    true = np.array([-10, 0, 10, -10, 0, 10, 10])
+    recovered = np.array([-5, 0, 5, 10, 0, -10, -100])
+    m = np.c_[lon, lat, np.zeros(7), true, recovered, [1, 1, 1, 1, 1, 1, 0]]
+    stations = {str(i): {"lon": i * 0.01, "lat": 0.0} for i in range(3)}
+    line = checker.recovery(m, stations=stations, grid={"dvxd": 0.01, "dvzd": 0.01})
+    np.testing.assert_allclose(line, [[0, 3, 1.0, 0.5]])
+    areal = checker.recovery(m)
+    np.testing.assert_allclose(areal, [[0, 6, np.corrcoef(true[:6], recovered[:6])[0, 1], -0.25]])
+
+
 def test_the_checkerboard_leaves_the_fixed_nodes_and_has_at_least_two_nodes_per_cell():
     from lant.inversion import checker
     from lant.inversion import project as P

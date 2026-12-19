@@ -14,7 +14,8 @@ Results in OUTPUT/5_checker_<size>km[_flip<depth>km]/data (the figures in its fi
   model.csv      lon, lat, depth, true and recovered dVs (% of the starting model), DWS (0: no data), at the nodes
                  of the inversion
   recovery.csv   per depth: nodes with data (DWS > 0), correlation and regression slope of recovered on true
-                 perturbation; the slope is the fraction of the anomaly the inversion recovers at that size
+                 perturbation; for a line array only nodes within half a grid spacing of a station are counted.
+                 The slope is the fraction of the anomaly the inversion recovers at that size.
 """
 
 import os
@@ -76,7 +77,8 @@ def run(cfg, size, flip=None):
         from ..stations import used
 
         is_line = cfg["data"]["array"] == "line"
-        lines = section_lines(used(cfg), line=is_line)
+        stations = used(cfg)
+        lines = section_lines(stations, line=is_line)
         pattern, sign = true_pattern(g, z, float(size), amp, lines[0] if is_line else None, flip)
         P.write_model(os.path.join(pdir, "MOD.true"), z, vs1d, g, header=False, pattern=pattern, depth_sign=sign)
         inv = dict(
@@ -130,7 +132,9 @@ def run(cfg, size, flip=None):
             header="lon,lat,depth_km,true_dvs_percent,dvs_percent,dws",
             comments="",
         )
-        rec = recovery(m)
+        if is_line:
+            step.say("recovery: counting nodes with data within half a horizontal grid spacing of a station")
+        rec = recovery(m, stations=stations if is_line else None, grid=g)
         np.savetxt(
             step.path("recovery.csv"),
             rec,
@@ -183,11 +187,28 @@ def model_rows(pdir, z, vs1d):
     return np.c_[syn[:, :3], 100 * (true[:, 3] / b - 1), 100 * (syn[:, 3] / b - 1), dws]
 
 
-def recovery(m):
-    """Per depth of the model_rows m: nodes with data, correlation and slope of recovered on true dVs."""
+def recovery(m, stations=None, grid=None):
+    """Per depth of model_rows m: nodes with data, correlation and slope of recovered on true dVs.
+
+    For a line array, pass its stations and inversion grid to count only the nodes within half
+    a horizontal node spacing of a station.
+    """
+    covered = m[:, 5] > 0
+    if stations is not None:
+        from scipy.spatial import cKDTree
+
+        coords = np.array([(s["lon"], s["lat"]) for s in stations.values()])
+        lat0 = 0.5 * (coords[:, 1].min() + coords[:, 1].max())
+        scale = P.KM_PER_DEG * np.array([np.cos(np.radians(lat0)), 1.0])
+        # Use the same local spherical coordinates and half-spacing criterion
+        # as the example inversion score, with the actual inversion grid.
+        origin = coords[0]
+        distance, _ = cKDTree((coords - origin) * scale).query((m[:, :2] - origin) * scale)
+        spacing = min(grid["dvzd"] * scale[0], grid["dvxd"] * scale[1])
+        covered &= distance <= 0.5 * spacing
     rows = []
     for zk in np.unique(np.round(m[:, 2], 4)):
-        k = (np.abs(m[:, 2] - zk) < 1e-4) & (m[:, 5] > 0)
+        k = (np.abs(m[:, 2] - zk) < 1e-4) & covered
         x, y = m[k, 3], m[k, 4]
         if k.sum() < 3 or np.std(x) == 0:
             rows.append((zk, int(k.sum()), np.nan, np.nan))
