@@ -96,7 +96,7 @@ def test_spectral_line_log_lists_suggestions_and_incomplete_notches():
     assert "2 Hz: configured half-width 0.02 Hz is narrower than suggested" in log
     assert "3 Hz: configured" not in log
     suggestion = next(x for x in messages if x.startswith("cc.notch_hz: "))
-    assert json.loads(suggestion.split(": ", 1)[1]) == [[fc, hw] for fc, hw, _ in lines]
+    assert json.loads(suggestion.split(": ", 1)[1]) == [[1.0, 0.02], [2.0, 0.04], [3.0, 0.03]]
 
 
 def test_detrended_window_qc_leaves_out_interference_despite_drift():

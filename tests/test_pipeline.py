@@ -101,11 +101,6 @@ def test_records_to_sac_with_responses_a_changed_setting_and_a_stopped_step(tmp_
     redrawn = tmp_path / "cc_redrawn"
     cc_figures.main(["-c", str(tmp_path / "config.yaml"), "-o", str(redrawn)])
     assert (redrawn / "ccf_spectrum.png").is_file()
-    # Earlier stacks have no saved spectral diagnostics: regenerate from the original sub-stacks.
-    with h5py.File(need(narrow, "2_cc", "stack.h5"), "r+") as h:
-        del h["spectrum"]
-    cc_figures.main(["-c", str(tmp_path / "config.yaml"), "-o", str(redrawn)])
-    assert (redrawn / "ccf_spectrum.png").is_file()
     table = tmp_path / "stations.csv"
     text = table.read_text()
     table.write_text(text.replace("117.000000", "117.020000"))  # a coordinate corrected in place

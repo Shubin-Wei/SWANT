@@ -334,13 +334,10 @@ def stack_days(day_files, npair, nlag, method="linear", threads=1):
 
 
 def median_spectrum(ccf):
-    """Median FFT amplitude over every supplied pair, with the FFT workspace bounded by pair chunks."""
+    """Median FFT amplitude of the correlations, over at most about 4000 of them (evenly spaced)."""
     ccf = np.atleast_2d(ccf)
-    amplitudes = np.empty((ccf.shape[1] // 2 + 1, len(ccf)), dtype=np.float64)
-    for start in range(0, len(ccf), PAIR_CHUNK):
-        stop = start + PAIR_CHUNK
-        amplitudes[:, start:stop] = np.abs(np.fft.rfft(ccf[start:stop].astype(np.float64), axis=1)).T
-    return np.median(amplitudes, axis=1, overwrite_input=True)
+    sub = ccf[:: max(1, len(ccf) // 4000)]
+    return np.median(np.abs(np.fft.rfft(sub.astype(np.float64), axis=1)), axis=0)
 
 
 def spectral_diagnostics(ccf, fs, fmin, fmax, ratio_min=4.0, bg_hz=0.5):
@@ -400,7 +397,11 @@ def report_spectral_lines(step, lines, df, notches):
                 )
             elif max(w - abs(fc - f) for f, w in covering) < hw:
                 step.say("    WARNING: %.6g Hz: configured stopbands do not cover the suggested band" % fc)
-    step.say("cc.notch_hz: " + json.dumps([[fc, hw] for fc, hw, _ in lines]))
+    dec = int(np.ceil(-np.log10(df))) + 1  # a tenth of the frequency spacing
+    step.say(
+        "cc.notch_hz: [%s]"
+        % ", ".join("[%.*f, %.*f]" % (dec, fc, dec, np.ceil(hw * 10**dec) / 10**dec) for fc, hw, _ in lines)
+    )
     if lines:
         step.say("Review the suggested bands in ccf_spectrum.png, edit cc.notch_hz if desired and run lant cc again.")
 

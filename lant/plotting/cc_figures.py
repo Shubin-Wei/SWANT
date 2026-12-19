@@ -114,22 +114,14 @@ def _fmt_period(t):
     return "%g" % float("%.2g" % t)
 
 
-def spectrum_figure(h, step, idx, fmin, fmax, dpi):
+def spectrum_figure(h, step, fmin, fmax, dpi):
     """Show the original diagnostic spectrum and the actual filtered spectrum on the same amplitude scale."""
-    from ..correlate import median_spectrum, spectral_diagnostics, stack_days
-
+    if "spectrum" not in h:  # a stack of an earlier version: run lant cc again for this figure
+        return
+    spec = h["spectrum"]
+    f, med, bg, lines = (spec[key][:] for key in ("frequency_hz", "median_before", "background", "lines"))
     notches = json.loads(h.attrs.get("notches_hz", "[]"))
-    if "spectrum" in h:
-        spec = h["spectrum"]
-        f, med, bg, lines = (spec[key][:] for key in ("frequency_hz", "median_before", "background", "lines"))
-        after = spec["median_after"][:] if notches else None
-    else:  # redraw stacks written before spectral diagnostics were saved
-        x = h["ccf"][idx]
-        after = median_spectrum(x) if notches else None
-        if notches:
-            files = [step.path("days", day.decode()) for day in h["days"][:]]
-            x = stack_days(files, *h["ccf"].shape, h.attrs["stack_method"])[0][idx]
-        f, med, bg, lines = spectral_diagnostics(x, float(h.attrs["fs"]), fmin, fmax)
+    after = spec["median_after"][:] if notches else None
 
     fig, ax = plt.subplots(figsize=(9, 4))
     show = (f >= fmin) & (f <= fmax)
@@ -153,10 +145,11 @@ def spectrum_figure(h, step, idx, fmin, fmax, dpi):
             label="Applied stopband" if i == 0 else None,
         )
     ax.set_xlim(fmin, fmax)
-    ax.set_ylim(bottom=0)
+    ax.set_yscale("log")
+    ax.set_ylim(0.01 * np.percentile(med[show], 5), 3 * med[show].max())  # the zeros of a notch off the scale
     ax.set_xlabel("Frequency (Hz)")
     ax.set_ylabel("Median FFT amplitude")
-    ax.legend(loc="upper right")
+    ax.legend(loc="lower center", ncol=3, fontsize=10, frameon=True, framealpha=0.9, edgecolor="none")
     style.save(fig, step.fig("ccf_spectrum"), dpi)
 
 
@@ -169,7 +162,7 @@ def make(cfg, step):
         cnt, dist, az = h["count"][:], h["dist_km"][:], h["az_deg"][:]
         idx = np.where(cnt > 0)[0]
         if idx.size:
-            spectrum_figure(h, step, idx, fmin, fmax, dpi)
+            spectrum_figure(h, step, fmin, fmax, dpi)
         if idx.size < 2:
             return
         names = ["%s_%s" % (a.decode(), b.decode()) for a, b in zip(h["sta1"][:], h["sta2"][:])]
