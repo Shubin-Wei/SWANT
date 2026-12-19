@@ -25,10 +25,14 @@ import fnmatch
 import hashlib
 import os
 from collections import defaultdict
+from concurrent.futures import FIRST_COMPLETED, wait
+from itertools import islice
+from time import monotonic
 
 import numpy as np
 
 DAY = 86400.0
+INDEX_PROGRESS_S = 60  # report progress even if no header has finished during this interval
 
 
 class DataError(ValueError):
@@ -73,10 +77,6 @@ def _scan_context(want_codes, channel):
     """Fingerprint of what _scan keeps in detail: the table's station codes and data.channel."""
     codes = None if want_codes is None else sorted(map(str, want_codes))
     return hashlib.sha1(repr((codes, channel)).encode()).hexdigest()[:16]
-
-
-def _scan_task(args):
-    return _scan(*args)
 
 
 def _scan(path, want_codes=None, channel=None):
@@ -157,21 +157,43 @@ def build_index(raw_dir, index_csv, n_cores=1, log=print, table=None, channel=No
     if todo:
         from .resources import processes
 
-        tasks = [(f, want, channel) for f in todo]
-        every = max(1, len(todo) // 10)  # a line per tenth of the files
-        with processes(max(1, min(n_cores, len(todo)))) as ex:
-            for k, (path, got, err) in enumerate(ex.map(_scan_task, tasks, chunksize=8), 1):
-                if got is None:
-                    unreadable.append((path, err))
-                    st = os.stat(path)
-                    bad_rows.append(
-                        dict.fromkeys(INDEX_COLUMNS, "")
-                        | {"file": path, "size": st.st_size, "mtime": st.st_mtime_ns, "context": context}
+        tasks = iter(todo)
+        every = max(1, len(todo) // 10)  # a line per tenth of the files, or every INDEX_PROGRESS_S seconds
+        workers = max(1, min(n_cores, len(todo)))
+        completed = reported = 0
+        start = last = monotonic()
+        failed = {}
+        with processes(workers) as ex:
+            # Keep a bounded queue and collect completed files in any order. A
+            # slow earlier file must not hide progress on the other files.
+            pending = {ex.submit(_scan, f, want, channel) for f in islice(tasks, 8 * workers)}
+            while pending:
+                finished, pending = wait(
+                    pending, timeout=max(0, INDEX_PROGRESS_S - (monotonic() - last)), return_when=FIRST_COMPLETED
+                )
+                for future in finished:
+                    path, got, err = future.result()
+                    if got is None:
+                        failed[path] = err
+                        st = os.stat(path)
+                        bad_rows.append(
+                            dict.fromkeys(INDEX_COLUMNS, "")
+                            | {"file": path, "size": st.st_size, "mtime": st.st_mtime_ns, "context": context}
+                        )
+                    else:
+                        rows += got
+                pending.update(ex.submit(_scan, f, want, channel) for f in islice(tasks, len(finished)))
+                completed += len(finished)
+                now = monotonic()
+                if completed - reported >= every or now - last >= INDEX_PROGRESS_S or not pending:
+                    elapsed = now - start
+                    remaining = "%.1f s" % (elapsed * (len(todo) - completed) / completed) if completed else "unknown"
+                    log(
+                        "  headers read: %d / %d files, elapsed %.1f s, estimated remaining %s"
+                        % (completed, len(todo), elapsed, remaining)
                     )
-                else:
-                    rows += got
-                if k % every == 0 or k == len(todo):
-                    log("  headers read: %d / %d files" % (k, len(todo)))
+                    last, reported = now, completed
+        unreadable.extend((f, failed[f]) for f in todo if f in failed)
     rows.sort(key=lambda r: (r["file"], r["start"]))
     all_rows = sorted(rows + bad_rows, key=lambda r: (r["file"], str(r["start"])))
     os.makedirs(os.path.dirname(index_csv), exist_ok=True)

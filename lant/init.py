@@ -249,6 +249,7 @@ def run(path, raw_dir, station_file, out_dir, vrange, channel="*Z", n_cores=None
         raw_dir,
         os.path.join(out_dir, "1_clean", "data", "record_index.csv"),
         resources.cores(cores)[0],
+        log=lambda text: print(text, flush=True),
         table=table,
         channel=channel,
     )

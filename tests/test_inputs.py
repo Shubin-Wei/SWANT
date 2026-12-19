@@ -101,6 +101,43 @@ def test_index_and_station_day(tmp_path):
         records.read_day(rows, t0, 3.0)
 
 
+def test_index_progress_reports_elapsed_and_remaining_even_during_a_slow_read(tmp_path, monkeypatch):
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    _mseed(raw / "a.mseed", "A", np.arange(100), 20.0, 0.0)
+    (raw / "b.txt").write_text("not a seismic record")
+    (raw / "c.txt").write_text("not a seismic record")
+    idx = str(tmp_path / "out" / "record_index.csv")
+    clock = 0.0
+
+    def poll(pending, timeout, return_when):
+        nonlocal clock
+        if clock == 0:
+            clock = 60.0
+            assert timeout == records.INDEX_PROGRESS_S
+            return set(), pending
+        future = next(iter(pending))
+        future.result()
+        clock += 10.0
+        return {future}, pending - {future}
+
+    monkeypatch.setattr(records, "monotonic", lambda: clock)
+    monkeypatch.setattr(records, "wait", poll)
+    msgs = []
+    rows, bad = records.build_index(str(raw), idx, 2, log=msgs.append)
+    assert len(rows) == 1 and [path.rsplit("/", 1)[-1] for path, _ in bad] == ["b.txt", "c.txt"]
+    assert msgs[1:] == [
+        "  headers read: 0 / 3 files, elapsed 60.0 s, estimated remaining unknown",
+        "  headers read: 1 / 3 files, elapsed 70.0 s, estimated remaining 140.0 s",
+        "  headers read: 2 / 3 files, elapsed 80.0 s, estimated remaining 40.0 s",
+        "  headers read: 3 / 3 files, elapsed 90.0 s, estimated remaining 0.0 s",
+    ]
+    original_index = (tmp_path / "out" / "record_index.csv").read_bytes()
+    rows2, bad2 = records.build_index(str(raw), idx, 1, log=msgs.append)
+    assert rows2 == rows and len(bad2) == len(bad)
+    assert (tmp_path / "out" / "record_index.csv").read_bytes() == original_index
+
+
 def test_nonfinite_overlap_can_be_recovered_but_conflicting_samples_remain_a_gap(tmp_path):
     fs, t0 = 20.0, 1.7e9 - (1.7e9 % 86400)
     x = np.random.default_rng(4).normal(size=6000).astype(np.float32)
