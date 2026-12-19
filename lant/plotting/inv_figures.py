@@ -203,8 +203,11 @@ def lcurve(a, k, off, out, dpi):
     if k is not None:
         ax.loglog(100 * a[k, 1], 100 * a[k, 2], "o", ms=11, mfc="none", mec=style.RED, mew=1.8, label="corner")
     if k is not None or off.any():
-        ax.legend(loc="lower left")  # below the corner: the empty side of an L
-    ax.margins(0.1)  # the labels of the end points inside the frame
+        # Reserve space below the x label, away from the curve and its weight labels.
+        fig.set_figheight(5.0)
+        fig.subplots_adjust(bottom=0.23)
+        fig.legend(*ax.get_legend_handles_labels(), loc="lower center", ncol=2, bbox_to_anchor=(0.5, 0.025))
+    ax.margins(x=0.15, y=0.1)  # the labels of the end points inside the frame
     style.plain_log(ax.xaxis)
     style.plain_log(ax.yaxis)
     ax.set_xlabel("rms relative travel-time residual of the final model (%)")
