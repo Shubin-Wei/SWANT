@@ -196,6 +196,85 @@ def test_clean_stalled_progress_names_all_active_station_days(tmp_path, monkeypa
     assert "day 2024-01-01: 3 stations" in log and "day 2024-01-02: 3 stations" in log
 
 
+def test_clean_reports_unused_stations_and_maps_all_table_locations(tmp_path, monkeypatch):
+    import obspy
+
+    from lant import stations
+    from lant.plotting import maps
+
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    for name, day, channel, n in (
+        ("A", 0, "DPZ", 5000),
+        ("B", 0, "DPZ", 5000),
+        ("D", 0, "DPN", 5000),
+        ("E", 1, "DPZ", 5000),
+        ("F", 0, "DPZ", 4),
+        ("G", 0, "DPZ", 5000),
+        ("H", 0, "DPZ", 5000),
+    ):
+        tr = obspy.Trace(
+            np.arange(n, dtype=np.float32),
+            dict(
+                network="XX",
+                station=name,
+                channel=channel,
+                sampling_rate=20,
+                starttime=obspy.UTCDateTime(T0 + 86400 * day),
+            ),
+        )
+        tr.write(str(raw / (name + ".mseed")), format="MSEED")
+    (tmp_path / "stations.csv").write_text(
+        "network,station,longitude,latitude,start,end\n"
+        "XX,A,10.00,0.00,,\n"
+        "XX,B,10.02,0.01,,\n"
+        "XX,C,10.05,0.04,,\n"
+        "XX,D,10.04,0.01,,\n"
+        "XX,E,10.01,0.03,,\n"
+        "XX,F,10.03,0.02,,\n"
+        "XX,G,10.06,0.02,,\n"
+        "XX,H,10.07,0.04,2024-01-03,2024-01-04\n"
+    )
+    data = dict(
+        raw_dir="raw",
+        station_file="stations.csv",
+        velocity_range_kms=[1, 3],
+        start_date="2024-01-01",
+        end_date="2024-01-01",
+        exclude_stations=["XX.G"],
+    )
+    cfg = _config(tmp_path, data=data, clean=dict(fs_hz=5), plots=dict(relief=None, dpi=150))
+    original = maps.station_map
+    plotted = []
+
+    def station_map(cfg, used, out, log, *, unused):
+        plotted.append((set(used), set(unused)))
+        return original(cfg, used, out, log, unused=unused)
+
+    monkeypatch.setattr(maps, "station_map", station_map)
+    clean.run(cfg)
+    step = tmp_path / "out" / "1_clean"
+    assert set(stations.read_csv(step / "data" / "stations_used.csv")) == {"XX.A", "XX.B"}
+    assert plotted == [({"XX.A", "XX.B"}, {"XX.C", "XX.D", "XX.E", "XX.F", "XX.G", "XX.H"})]
+    log = (step / "log.txt").read_text()
+    reason_lines = (
+        "XX.C: not used - no matching *Z records (UTC dates: none)",
+        "XX.D: not used - no matching *Z records (UTC dates: 2024-01-01)",
+        "XX.E: not used - all matching records outside selected dates (UTC dates: 2024-01-02)",
+        "XX.F: not used - no valid cleaned data (records too short or all gaps) (UTC dates: 2024-01-01)",
+        "XX.G: not used - excluded by data.exclude_stations (UTC dates: 2024-01-01)",
+        "XX.H: not used - all matching records outside station table times (UTC dates: 2024-01-01)",
+    )
+    assert all(line in log for line in reason_lines)
+    if maps.G.available():
+        assert (step / "figures" / "stations.png").is_file()
+    clean.run(cfg)  # also report the same reasons when a cleaned day is reused
+    reused_log = (step / "log.txt").read_text().split("=" * 116)[-1]
+    assert "reused (same settings and raw files)" in reused_log
+    assert all(line in reused_log for line in reason_lines)
+    assert plotted[-1] == plotted[0]
+
+
 def test_lant_clean_names_the_stations_it_cannot_decimate_before_reading(tmp_path):
     _records(tmp_path, ["A", "B"], [(0, 0), (1, 0)])
     data = dict(raw_dir="raw", station_file="stations.csv", velocity_range_kms=[1.5, 3.5])

@@ -194,19 +194,26 @@ def _typed(r):
 
 
 # ------------------------------------------------------------------------------------------------ the stations
-def match(rows, table, channel="*Z", exclude=()):
+def match(rows, table, channel="*Z", exclude=(), *, unmatched=None):
     """Records of each table station -> (records {name: [rows]}, notes [str]).
 
     The name of a station is the table's: NET.STA, or STA for a table without networks (then the header network
-    must be unique for that code)."""
+    must be unique for that code). If supplied, unmatched receives each rejected table name's
+    (reason, relevant indexed rows) for the cleaning log."""
     notes = []
-    by_code = defaultdict(list)
+    by_code, indexed = defaultdict(list), defaultdict(list)
     for r in rows:
+        if unmatched is not None:
+            indexed[(r["network"], r["station"])].append(r)
+            indexed[r["station"]].append(r)
         if fnmatch.fnmatch(r["channel"], channel):
             by_code[(r["network"], r["station"])].append(r)
     found, all_time, used_time = {}, {}, defaultdict(float)
     for name, s in table.items():
+        code = (s["network"], s["station"]) if s["network"] else s["station"]
         if name in exclude:
+            if unmatched is not None:
+                unmatched[name] = ("excluded by data.exclude_stations", indexed[code])
             continue
         if s["network"]:
             got = by_code.get((s["network"], s["station"]), [])
@@ -217,17 +224,26 @@ def match(rows, table, channel="*Z", exclude=()):
                     "%s: records of networks %s carry this station code; give the network in the table"
                     % (name, ", ".join(nets))
                 )
+                if unmatched is not None:
+                    unmatched[name] = ("ambiguous station code (networks %s)" % ", ".join(nets), indexed[code])
                 continue
             got = by_code.get((nets[0], s["station"]), []) if nets else []
-        if got and "start" in s:  # the records within the station's time at this place (lant.stations: moved)
+        if not got:
+            if unmatched is not None:
+                unmatched[name] = ("no matching %s records" % channel, indexed[code])
+            continue
+        if "start" in s:  # the records within the station's time at this place (lant.stations: moved)
             code = "%s.%s" % (got[0]["network"], got[0]["station"])
             on, off = s["start"], s["end"]
             all_time[code] = sum(r["end"] - r["start"] for r in got)
+            before = got
             got = [dict(r, start=max(r["start"], on), end=min(r["end"], off), on=on, off=off) for r in got]
             got = [r for r in got if r["end"] > r["start"]]
             used_time[code] += sum(r["end"] - r["start"] for r in got)
-        if not got:
-            continue
+            if not got:
+                if unmatched is not None:
+                    unmatched[name] = ("all matching records outside station table times", before)
+                continue
         found[name] = _one_sensor(name, got, notes)
     outside = [
         (code, (all_time[code] - used_time[code]) / 3600)

@@ -19,6 +19,7 @@ Results in OUTPUT/1_clean/data (the figures in OUTPUT/1_clean/figures):
 import hashlib
 import os
 import time
+from collections import defaultdict
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from multiprocessing import Array, Value
 from uuid import uuid4
@@ -179,6 +180,11 @@ def _write_availability(path, hours, names, day_names):
             fh.write(",".join([s] + ["%.2f" % hours[d].get(s, 0.0) for d in day_names]) + "\n")
 
 
+def _report_unused(step, name, reason, days):
+    dates = ", ".join(R.day_name(t) for t in days) or "none"
+    step.say("  %s: not used - %s (UTC dates: %s)" % (name, reason, dates))
+
+
 def run(cfg):
     C.check_clean(cfg)
     with Step(cfg, "1_clean", ["data", "clean", "cores"]) as step:
@@ -199,15 +205,29 @@ def run(cfg):
                 step.say("  not a seismic record (skipped): %s (%s)" % (f, why))
         else:
             step.say("  %d files skipped (not seismic records): %s ..." % (len(bad), ", ".join(f for f, _ in bad[:5])))
-        recs, notes = R.match(rows, table, cfg["data"]["channel"], set(cfg["data"]["exclude_stations"]))
+        unmatched = {}
+        recs, notes = R.match(
+            rows, table, cfg["data"]["channel"], set(cfg["data"]["exclude_stations"]), unmatched=unmatched
+        )
         for n in notes:
             step.say("  " + n)
+        for name, (reason, indexed) in sorted(unmatched.items()):
+            _report_unused(step, name, reason, R.days({name: indexed}))
         if len(recs) < 2:
             raise R.DataError("fewer than two stations of the table have %s records" % cfg["data"]["channel"])
         days = R.days(recs, cfg["data"]["start_date"], cfg["data"]["end_date"])
+        names = sorted(recs)
+        station_days = [
+            (t, s) for t in days for s in names if any(r["end"] > t and r["start"] < t + R.DAY for r in recs[s])
+        ]
+        attempted = defaultdict(list)
+        for t, s in station_days:
+            attempted[s].append(t)
+        for s in names:
+            if s not in attempted:
+                _report_unused(step, s, "all matching records outside selected dates", R.days({s: recs[s]}))
         if not days:
             raise R.DataError("no UTC day with records within data.start_date / end_date")
-        names = sorted(recs)
         step.say("%d stations, %d days (%s to %s)" % (len(names), len(days), R.day_name(days[0]), R.day_name(days[-1])))
         opt = settings(cfg)
         off = ["%s (%g Hz)" % (s, recs[s][0]["fs"]) for s in names if R.decimation(recs[s][0]["fs"], opt["fs"]) is None]
@@ -237,9 +257,6 @@ def run(cfg):
         )
         out_dir = step.path("days")
         os.makedirs(out_dir, exist_ok=True)
-        station_days = [
-            (t, s) for t in days for s in names if any(r["end"] > t and r["start"] < t + R.DAY for r in recs[s])
-        ]
         shared = dict(
             opt=opt,
             records=recs,
@@ -282,8 +299,8 @@ def run(cfg):
         total = {s: sum(hours[d].get(s, 0.0) for d in day_names) for s in names}
         used = [s for s in names if total[s] > 0]
         for s in names:
-            if total[s] == 0:
-                step.say("  %s: no valid cleaned data (records too short or all gaps)" % s)
+            if total[s] == 0 and s in attempted:
+                _report_unused(step, s, "no valid cleaned data (records too short or all gaps)", attempted[s])
         extra = {
             s: dict(
                 hours=round(total[s], 1),
@@ -302,4 +319,4 @@ def run(cfg):
         step.number("median hours per station", round(float(np.median([total[s] for s in used])), 1) if used else 0)
         from .plotting import clean_figures
 
-        clean_figures.make(cfg, step)
+        clean_figures.make(cfg, step, table)

@@ -57,7 +57,10 @@ def test_matching_is_exact_and_reports_what_does_not_match():
         "XX.C": dict(network="XX", station="C"),
         "E": dict(network="", station="E"),
     }
-    found, notes = records.match(rows, table, "*Z")
+    unmatched = {}
+    found, notes = records.match(rows, table, "*Z", unmatched=unmatched)
+    assert unmatched["B"][0] == "ambiguous station code (networks XX, YY)"
+    assert unmatched["E"] == ("no matching *Z records", [])
     assert set(found) == {"XX.A"}  # B: two networks share the code; C: no vertical channel; E: no records
     assert all(r["fs"] == 100.0 for r in found["XX.A"])  # the sensor with most data
     text = " ".join(notes)

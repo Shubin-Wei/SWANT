@@ -16,45 +16,56 @@ SECTION_SAMPLES = (1000, 400)  # samples along and down a section for display: e
 TOPO_GAP = 0.4  # cm between a section and the relief above it: room for the station symbols
 
 
-def station_map(cfg, stations, out, log=print):
-    """stations {name: dict(lon, lat)}."""
+def station_map(cfg, stations, out, log=print, *, unused=None):
+    """Stations with cleaned data and unused table stations, each {name: dict(lon, lat)}."""
     import pygmt
     from pygmt.params import Box, Position
 
-    lon = [s["lon"] for s in stations.values()]
-    lat = [s["lat"] for s in stations.values()]
-    W, E, S, N = G.region(lon, lat)
+    unused = unused or {}
+    all_stations = stations | unused
+    W, E, S, N = G.region([s["lon"] for s in all_stations.values()], [s["lat"] for s in all_stations.values()])
     width = min(12.0, 14.0 / G.mercator_height(1.0, W, E, S, N))
     R, J = [W, E, S, N], "M%gc" % width
     dx, dy = G.nice_step(E - W, 3), G.nice_step(N - S, 4)
     km = G.scale_km(W, E, S, N)
-    sym = 0.2 if len(stations) < 120 else 0.15
+    sym = 0.2 if len(all_stations) < 120 else 0.15
 
     def make(cv, relief):
         fig = cv.fig
         if relief:
             fig.grdimage(relief["topo"], shading=relief["shade"], cmap=relief["cpt"], region=R, projection=J)
-        fig.plot(
-            x=lon,
-            y=lat,
-            style="t%.2fc" % sym,
-            fill="#d62728",
-            pen="0.5p,black",
-            region=R,
-            projection=J,
-            label="Stations (%d)" % len(stations),
-        )
+        if unused:
+            fig.plot(
+                x=[s["lon"] for s in unused.values()],
+                y=[s["lat"] for s in unused.values()],
+                style="c%.2fc" % (1.5 * sym),
+                pen="0.8p,black",
+                region=R,
+                projection=J,
+                label="Not used (%d)" % len(unused),
+            )
+        if stations:
+            fig.plot(
+                x=[s["lon"] for s in stations.values()],
+                y=[s["lat"] for s in stations.values()],
+                style="t%.2fc" % sym,
+                fill="#d62728",
+                pen="0.5p,black",
+                region=R,
+                projection=J,
+                label="With cleaned data (%d)" % len(stations),
+            )
         with pygmt.config(**G.geo_format(dx, dy)):
             fig.basemap(region=R, projection=J, frame=["WSne", "xa%gf%g" % (dx, dx / 4), "ya%gf%g" % (dy, dy / 4)])
         fig.scalebar(
             length="%gk" % km,
-            position=Position("BL", cstype="inside", offset=("0.4c", "0.4c")),
+            position=Position("BC", cstype="outside", offset=("0c", "0.7c")),
             scale_loc=0.5 * (S + N),
             label="%g km" % km,
             fancy=True,
             box=Box(fill="white@30", clearance="0.1c"),
         )
-        fig.legend(position="jTR+o0.15c", box="+p0.3p,gray60+gwhite@10")
+        fig.legend(position="JTC+o0/0.15c", box="+p0.3p,gray60+gwhite")
 
     return G.draw(cfg, make, out, log, region=(W, E, S, N), palette="gray")
 

@@ -60,8 +60,8 @@ Records are matched to the station table, put on a UTC day grid, cleaned and low
 
 | Inspect in `output/1_clean/` | What to look for and how to respond |
 |---|---|
-| `figures/stations.png` | Stations should occupy the expected locations. Correct coordinates, codes or the channel pattern if stations are missing or misplaced. |
-| `data/availability.csv`, `log.txt` | Check hours of valid data and station matching. If progress stalls for a minute, the log lists the UTC dates and stations currently being read. Investigate missing days, wrong clocks, unreadable files or multiple sensors. Adjust dates or exclude persistently bad stations as needed. |
+| `figures/stations.png` | All table stations should occupy the expected locations. Red triangles mark stations with cleaned data and open circles mark unused stations. Correct misplaced coordinates and consult the log for unused stations. |
+| `data/availability.csv`, `log.txt` | Check hours of valid data and station matching. The log lists each unused station, the reason and relevant UTC dates from the record index or the days cleaned. If progress stalls for a minute, the log lists the UTC dates and stations currently being read. Investigate missing days, wrong clocks, unreadable files or multiple sensors. Adjust dates or exclude persistently bad stations as needed. |
 
 The cleaned daily HDF5 arrays in `data/days/` and `data/stations_used.csv` are the inputs of the correlation step.
 
