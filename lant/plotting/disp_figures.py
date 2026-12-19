@@ -59,6 +59,7 @@ def fj_reference(ref, med, vrange, out, dpi):
     fig, ax = plt.subplots(figsize=(8.0, 5.2))
     pm = ax.pcolormesh(f, c, Y.T, cmap=style.ENERGY, vmin=0, vmax=1, shading="gouraud", rasterized=True)
     points = ref.get("fj_points")
+    guides = ref.get("fj_guides")
     ax.plot(
         f,
         ref["fj_picks"],
@@ -78,9 +79,32 @@ def fj_reference(ref, med, vrange, out, dpi):
             ms=11,
             mew=2.0,
             color=style.RED,
-            zorder=8,
+            zorder=10,
             label="Guide point" if len(p) == 1 else "Guide points",
         )
+        if guides:
+            snapped_active = [g for g in guides if g["row_f"] is not None and not g.get("overridden")]
+            snapped_overridden = [g for g in guides if g["row_f"] is not None and g.get("overridden")]
+            for g in snapped_overridden:
+                xs, ys = [g["guide_f"], g["row_f"]], [g["guide_c"], g["peak_c"]]
+                ax.plot(xs, ys, "--", color="white", lw=2.6, zorder=6.8)
+                ax.plot(xs, ys, "--", color=style.RED, lw=1.3, zorder=7)
+            for g in snapped_active:
+                xs, ys = [g["guide_f"], g["row_f"]], [g["guide_c"], g["peak_c"]]
+                ax.plot(xs, ys, "-", color="white", lw=3.0, zorder=6.8)
+                ax.plot(xs, ys, "-", color=style.RED, lw=1.6, zorder=7)
+            if snapped_active:
+                ax.plot(
+                    [g["row_f"] for g in snapped_active],
+                    [g["peak_c"] for g in snapped_active],
+                    "o",
+                    ms=6.0,
+                    mfc=style.RED,
+                    mec="k",
+                    mew=1.0,
+                    zorder=9,
+                    label="Snapped peak" if len(snapped_active) == 1 else "Snapped peaks",
+                )
     ax.plot(f, ref["c"], "k-", lw=2.2, label="Reference (median of the pairs)" if "pair_c" in ref else "Reference")
     if med is not None:  # None: before lant disp (F-J check figures)
         ax.plot(f, med, "D", ms=4.5, mfc="#6a3d9a", mec="white", mew=0.5, label="Median of the accepted pairs")

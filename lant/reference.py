@@ -155,24 +155,52 @@ def pair_curves(path, coords, freqs, n_cores=1, log=print, vp_vs=0.0):
     return cp, np.array([group_velocity(freqs, row) for row in cp])
 
 
-def fj_picks(img, c_scan, freqs, points, band, vrange, smoothness=0.0):
+def fj_picks(img, c_scan, freqs, points, band, vrange, smoothness=0.0, return_guides=False):
     """Guide points take precedence. Search only the expected speed range."""
     inside = (c_scan >= float(vrange[0])) & (c_scan <= float(vrange[1]))
     img, c_scan = img[:, inside], c_scan[inside]
+    guides = []
     if points:
-        picks = fj.trace(img, c_scan, freqs, points, band)
+        picks, guides = fj.trace(img, c_scan, freqs, points, band, return_snapped=True)
     elif smoothness:
         picks = fj.ridge(img, c_scan, freqs, band, smoothness)
     else:
         picks = fj.pick(img, c_scan, freqs, band)
     picks[(picks < float(vrange[0])) | (picks > float(vrange[1]))] = np.nan
-    return picks
+    return (picks, guides) if return_guides else picks
+
+
+def _log_guides(guides, c_step, log):
+    """Log one line per F-J guide point showing the frequency row, snapped peak velocity, shift, and candidate count."""
+    dec = max(2, -int(np.floor(np.log10(c_step)))) if c_step > 0 else 2
+    tol = 0.5 * 10.0 ** (-dec)
+    for g in guides:
+        if g["row_f"] is None:
+            log(
+                "  guide %.4g Hz %.*f km/s -> no positive interior peak in any frequency row"
+                % (g["guide_f"], dec, g["guide_c"])
+            )
+            continue
+        dc = g["peak_c"] - g["guide_c"]
+        if abs(dc) < tol:
+            dc = 0.0
+        which = "only peak" if g["n_peaks"] == 1 else "nearest of %d peaks" % g["n_peaks"]
+        notes = []
+        if g["overridden"]:
+            notes.append("overridden by a later guide in this row")
+        if not g["in_band"]:
+            notes.append("outside disp.fj_band_hz")
+        extra = "; " + "; ".join(notes) if notes else ""
+        log(
+            "  guide %.4g Hz %.*f km/s -> peak %.*f km/s (%+.*f km/s) in the %.4g Hz row (%s)%s"
+            % (g["guide_f"], dec, g["guide_c"], dec, g["peak_c"], dec, dc, g["row_f"], which, extra)
+        )
 
 
 def build(cfg, X, dist, freqs, log=print, coords=None, n_cores=1, fj_image=None):
-    """-> dict(freqs, c, u, fj_image, fj_c, fj_picks, source); with a 3-D model also pair_c, pair_u [pairs of the
-    stack, nf] (c, u: their medians over the pairs).  X: the spectra of the pairs with data (fj.stack_spectra), at
-    distances dist; not needed with fj_image (the image of fj.h5)."""
+    """-> dict(freqs, c, u, fj_image, fj_c, fj_picks, fj_ridge, fj_points, fj_guides, source); with a 3-D model also
+    pair_c, pair_u [pairs of the stack, nf] (c, u: their medians over the pairs).  X: the spectra of the pairs with
+    data (fj.stack_spectra), at distances dist; not needed with fj_image (the image of fj.h5)."""
     d = cfg["disp"]
     c_scan = scan_velocities(cfg["data"]["velocity_range_kms"])
     if fj_image is not None:
@@ -197,7 +225,12 @@ def build(cfg, X, dist, freqs, log=print, coords=None, n_cores=1, fj_image=None)
     band = d["fj_band_hz"]
     points = d["fj_points"]
     smoothness = d["fj_smoothness"]
-    picks = fj_picks(img, c_scan, freqs, points, band, cfg["data"]["velocity_range_kms"], smoothness)
+    picks, guides = fj_picks(
+        img, c_scan, freqs, points, band, cfg["data"]["velocity_range_kms"], smoothness, return_guides=True
+    )
+    if d["reference"] == "fj" and guides:
+        c_step = float(c_scan[1] - c_scan[0]) if len(c_scan) > 1 else 0.01
+        _log_guides(guides, c_step, log)
     vp_vs = P.vp_vs(cfg)  # the model's Vp as lant inv takes it
     material = " (Vp/Vs %g)" % vp_vs if vp_vs else ""
     if d["reference"] == "fj":
@@ -231,6 +264,7 @@ def build(cfg, X, dist, freqs, log=print, coords=None, n_cores=1, fj_image=None)
         fj_picks=picks,
         fj_ridge=bool(points or smoothness),
         fj_points=points if d["reference"] == "fj" else None,
+        fj_guides=guides if (d["reference"] == "fj" and points) else None,
         source=source,
     )
     if d["reference"] == "model" and is_3d(d["reference_file"]):

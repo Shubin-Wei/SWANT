@@ -1082,3 +1082,101 @@ def test_implied_group_velocity_ends_a_run_at_a_cycle_slip():
         D.implied_u_check(out, f)
         bad = np.flatnonzero(out["reason"])
         assert (bad.size == 0) if first is None else (bad[0] == first and bad[-1] == f.size - 1)
+
+
+def test_trace_reports_snapped_guides_and_preserves_picks():
+    f = np.geomspace(1.0, 4.0, 13)
+    c = np.linspace(0.8, 3.0, 221)
+    fund = 2.0 * f**-0.35
+    fast = 2.5 * f**-0.2
+    img = np.exp(-(((c[None, :] - fund[:, None]) / 0.04) ** 2)) + 0.7 * np.exp(
+        -(((c[None, :] - fast[:, None]) / 0.04) ** 2)
+    )
+    img[3] = 0.0  # blank row: guide near f[3] must snap to nearest non-empty row
+
+    pts = [(f[3] * 0.99, 1.5), (f[3] * 0.991, float(fund[2])), (f[10], float(fund[10]))]
+    picks_plain = fj.trace(img, c, f, pts, band=[f[4], f[12]])
+    picks_with, snapped = fj.trace(img, c, f, pts, band=[f[4], f[12]], return_snapped=True)
+    np.testing.assert_array_equal(picks_plain, picks_with)
+
+    assert len(snapped) == 3
+    assert snapped[0]["row_f"] == pytest.approx(float(f[2]))
+    assert snapped[0]["n_peaks"] == 2
+    assert snapped[0]["overridden"] is True
+    assert snapped[0]["in_band"] is False
+
+    assert snapped[1]["row_f"] == pytest.approx(float(f[2]))
+    assert snapped[1]["overridden"] is False
+    assert snapped[1]["in_band"] is False
+    assert snapped[1]["peak_c"] == pytest.approx(float(fund[2]), abs=0.01)
+
+    assert snapped[2]["row_f"] == pytest.approx(float(f[10]))
+    assert snapped[2]["overridden"] is False
+    assert snapped[2]["in_band"] is True
+    assert snapped[2]["peak_c"] == pytest.approx(float(picks_with[10]), abs=1e-12)
+
+    empty_picks, empty_snapped = fj.trace(np.zeros_like(img), c, f, pts[:1], return_snapped=True)
+    assert np.all(np.isnan(empty_picks))
+    assert empty_snapped == [
+        dict(
+            guide_f=float(pts[0][0]),
+            guide_c=float(pts[0][1]),
+            row_f=None,
+            peak_c=None,
+            n_peaks=0,
+            in_band=False,
+            overridden=False,
+        )
+    ]
+
+
+def test_reference_build_logs_guide_snapping_and_plots_connectors(tmp_path):
+    from lant.config import defaults
+    from lant.plotting import disp_figures
+
+    f = np.geomspace(1.0, 4.0, 15)
+    c_scan = reference.scan_velocities([0.8, 3.0])
+    fund = 2.0 * f**-0.35
+    fast = 2.6 * f**-0.2
+    img = np.exp(-(((c_scan[None, :] - fund[:, None]) / 0.04) ** 2)) + 0.6 * np.exp(
+        -(((c_scan[None, :] - fast[:, None]) / 0.04) ** 2)
+    )
+
+    cfg = defaults()
+    cfg["data"]["velocity_range_kms"] = [0.8, 3.0]
+    cfg["disp"]["fj_band_hz"] = [float(f[2]), float(f[-1])]
+    cfg["disp"]["fj_points"] = [
+        [float(f[0]), 1.80],
+        [float(f[0]) * 1.001, float(fund[0])],
+        [float(f[10]), float(fund[10])],
+    ]
+
+    logs = []
+    ref = reference.build(cfg, None, None, f, log=logs.append, fj_image=img)
+    guide_logs = [line for line in logs if line.startswith("  guide ")]
+    assert len(guide_logs) == 3
+    assert "nearest of 2 peaks" in guide_logs[0]
+    assert "overridden by a later guide in this row" in guide_logs[0]
+    assert "outside disp.fj_band_hz" in guide_logs[0]
+    assert "outside disp.fj_band_hz" in guide_logs[1]
+    assert "overridden" not in guide_logs[1]
+    assert "in the %.4g Hz row" % f[10] in guide_logs[2]
+    assert ref["fj_guides"] is not None and len(ref["fj_guides"]) == 3
+
+    out1 = str(tmp_path / "fj_with_guides")
+    disp_figures.fj_reference(ref, None, [0.8, 3.0], out1, 100)
+    assert (tmp_path / "fj_with_guides.png").stat().st_size > 0
+
+    ref_legacy = dict(ref)
+    ref_legacy.pop("fj_guides")
+    out2 = str(tmp_path / "fj_legacy")
+    disp_figures.fj_reference(ref_legacy, None, [0.8, 3.0], out2, 100)
+    assert (tmp_path / "fj_legacy.png").stat().st_size > 0
+
+    curve_file = tmp_path / "curve.txt"
+    curve_file.write_text("1.0 2.0\n4.0 1.2\n")
+    cfg_file = defaults()
+    cfg_file["data"]["velocity_range_kms"] = [0.8, 3.0]
+    cfg_file["disp"].update(reference="file", reference_file=str(curve_file), fj_points=[[1.0, 2.0]])
+    ref_file = reference.build(cfg_file, None, None, f, log=lambda *_: None, fj_image=img)
+    assert ref_file["fj_guides"] is None
