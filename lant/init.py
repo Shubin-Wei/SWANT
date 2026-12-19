@@ -258,7 +258,7 @@ def run(path, raw_dir, station_file, out_dir, vrange, channel="*Z", n_cores=None
             print("  not a seismic record (skipped): %s (%s)" % (f, why))
     elif len(bad) > 5:
         print("  %d files skipped (not seismic records): %s ..." % (len(bad), ", ".join(f for f, _ in bad[:5])))
-    recs, notes = R.match(rows, table, channel)
+    recs, notes, _ = R.match(rows, table, channel)
     for n in notes:
         print("  " + n)
     if len(recs) < 2:

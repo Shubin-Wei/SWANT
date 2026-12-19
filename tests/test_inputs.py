@@ -57,8 +57,7 @@ def test_matching_is_exact_and_reports_what_does_not_match():
         "XX.C": dict(network="XX", station="C"),
         "E": dict(network="", station="E"),
     }
-    unmatched = {}
-    found, notes = records.match(rows, table, "*Z", unmatched=unmatched)
+    found, notes, unmatched = records.match(rows, table, "*Z")
     assert unmatched["B"][0] == "ambiguous station code (networks XX, YY)"
     assert unmatched["E"] == ("no matching *Z records", [])
     assert set(found) == {"XX.A"}  # B: two networks share the code; C: no vertical channel; E: no records
@@ -279,13 +278,13 @@ def test_moved_station_with_responses_cut_to_its_time_and_its_epochs_first(tmp_p
         )
     inv = Inventory([Network("XX", [Station("A", 30, 100, 0, channels=epochs)])])
     rows, _ = records.build_index(str(tmp_path), str(tmp_path / "index.csv"), 1, log=lambda s: None)
-    found, _ = records.match(rows, {"XX.A": dict(network="XX", station="A", start=t0 + h, end=np.inf)}, "*Z")
+    found, _, _ = records.match(rows, {"XX.A": dict(network="XX", station="A", start=t0 + h, end=np.inf)}, "*Z")
     y, ok = records.read_day(found["XX.A"], t0, 5.0, inv, (1.0, 2.0))
     assert not ok[: int(h * 5)].any()
     a, b = y[int(1.2 * h * 5) : int(1.9 * h * 5)], y[int(2.1 * h * 5) : int(2.9 * h * 5)]
     assert ok[int(1.2 * h * 5) : int(2.9 * h * 5)].sum() >= 0.98 * 1.7 * h * 5  # the guards at 02:00 only
     assert abs(np.std(b) / np.std(a) - 1) < 0.05  # the same ground motion on both sides of the change
-    found, _ = records.match(rows, {"XX.A": dict(network="XX", station="A", start=t0 + h, end=t0 + h + 0.5)}, "*Z")
+    found, _, _ = records.match(rows, {"XX.A": dict(network="XX", station="A", start=t0 + h, end=t0 + h + 0.5)}, "*Z")
     assert records.read_day(found["XX.A"], t0, 5.0) == (None, None)  # 10 samples
 
 
@@ -914,7 +913,7 @@ def test_moved_instruments_are_one_station_per_place_and_time(tmp_path):
         "XX.A@2": dict(network="XX", station="A", start=5 * day, end=np.inf),
         "XX.B": dict(network="XX", station="B"),
     }
-    found, notes = records.match(rows, table, "*Z")
+    found, notes, _ = records.match(rows, table, "*Z")
     assert [(r["start"], r["end"]) for r in found["XX.A@1"]] == [(day, 3 * day)]
     assert [(r["start"], r["end"]) for r in found["XX.A@2"]] == [(5 * day, 10 * day)]
     assert found["XX.B"] == [rows[1]] and "1 station with records outside" in " ".join(notes)
@@ -941,7 +940,7 @@ def test_index_relative_path_and_outside_summary(tmp_path, monkeypatch):
         for k in range(7)
     }
     rows[0]["end"] = 10001.0  # 1 s (< 0.001 h) dust
-    _, notes = records.match(rows, table, "*Z")
+    _, notes, _ = records.match(rows, table, "*Z")
     assert len(notes) == 1 and "6 stations with records outside" in notes[0] and notes[0].endswith(" ...")
     assert "XX.S0" not in notes[0]
 
@@ -950,7 +949,7 @@ def test_station_day_only_within_the_station_time(tmp_path):
     fs, t0 = 20.0, 1.7e9 - (1.7e9 % 86400)
     _mseed(tmp_path / "a.mseed", "A", np.random.default_rng(0).standard_normal(int(7200 * fs)), fs, t0)
     rows, _ = records.build_index(str(tmp_path), str(tmp_path / "index.csv"), 1, log=lambda s: None)
-    found, _ = records.match(rows, {"XX.A": dict(network="XX", station="A", start=t0 + 3600, end=np.inf)}, "*Z")
+    found, _, _ = records.match(rows, {"XX.A": dict(network="XX", station="A", start=t0 + 3600, end=np.inf)}, "*Z")
     y, ok = records.read_day(found["XX.A"], t0, 5.0)
     assert not ok[: 3600 * 5].any() and (y[: 3600 * 5] == 0).all()  # before the start: nothing
     assert ok[(3600 + 10) * 5 : (7200 - 10) * 5].all() and not ok[(3600 + 9) * 5]  # the guard of 10 s at the start

@@ -205,10 +205,7 @@ def run(cfg):
                 step.say("  not a seismic record (skipped): %s (%s)" % (f, why))
         else:
             step.say("  %d files skipped (not seismic records): %s ..." % (len(bad), ", ".join(f for f, _ in bad[:5])))
-        unmatched = {}
-        recs, notes = R.match(
-            rows, table, cfg["data"]["channel"], set(cfg["data"]["exclude_stations"]), unmatched=unmatched
-        )
+        recs, notes, unmatched = R.match(rows, table, cfg["data"]["channel"], set(cfg["data"]["exclude_stations"]))
         for n in notes:
             step.say("  " + n)
         for name, (reason, indexed) in sorted(unmatched.items()):
