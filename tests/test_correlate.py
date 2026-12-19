@@ -71,14 +71,30 @@ def test_spectral_half_width_follows_peak_shoulders_and_not_group_span():
     amplitude[100] = 9
     amplitude[99] = 2.5
     amplitude[101:103] = 2.5
-    amplitude[106] = 5  # same detection group, separated by a return to background
+    amplitude[106] = 5  # close peak, separated by a return to background
     amplitude[250] = 8  # isolated one-bin spike
     sig = np.fft.irfft(amplitude, n=n)
     freqs, med, bg, lines = spectral_diagnostics(np.tile(sig, (5, 1)), fs, 0.5, 4.0)
     np.testing.assert_allclose(freqs, f)
     np.testing.assert_allclose(med, amplitude)
     np.testing.assert_allclose(bg, 1)
-    np.testing.assert_allclose(lines, [(f[100], f[103] - f[100], 9), (f[250], f[1], 8)])
+    np.testing.assert_allclose(lines, [(f[100], f[103] - f[100], 9), (f[106], f[1], 5), (f[250], f[1], 8)])
+
+
+def test_spectral_background_excludes_strong_line_and_its_shoulders():
+    from lant.correlate import spectral_diagnostics
+
+    fs, n = 50.0, 3001
+    f = np.fft.rfftfreq(n, 1 / fs)
+    amplitude = np.ones(f.size)
+    # A strong peak and its shoulders occupy over half of the background
+    # window, with a weaker side peak separated by a trough.
+    amplitude[366:378] = [4, 9, 14, 18, 20, 12, 10, 24, 50, 60, 40, 6]
+    amplitude[380:390] = [2.5, 6, 9, 11, 10, 9, 7, 5, 3, 2.5]
+    sig = np.fft.irfft(amplitude, n=n)
+    _, _, bg, lines = spectral_diagnostics(np.tile(sig, (5, 1)), fs, 0.5, 20.0)
+    np.testing.assert_allclose(bg[366:390], 1)
+    np.testing.assert_allclose(lines, [(f[375], 10 * f[1], 60), (f[383], 7 * f[1], 11)])
 
 
 def test_spectral_line_log_lists_suggestions_and_incomplete_notches():

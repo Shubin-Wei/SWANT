@@ -342,7 +342,7 @@ def median_spectrum(ccf):
 
 def spectral_diagnostics(ccf, fs, fmin, fmax, ratio_min=4.0, bg_hz=0.5):
     """Frequency grid, median amplitude, running median background and lines of the unnotched stack."""
-    from scipy.ndimage import median_filter
+    from scipy.ndimage import maximum_filter1d, median_filter
 
     ccf = np.atleast_2d(ccf)
     med = median_spectrum(ccf)
@@ -352,13 +352,23 @@ def spectral_diagnostics(ccf, fs, fmin, fmax, ratio_min=4.0, bg_hz=0.5):
     if w % 2 == 0:
         w += 1
     bg = median_filter(med, size=w)
-    ratio = med / np.maximum(bg, 1e-30)
     inside = (freqs >= fmin * 1.15) & (freqs <= fmax * 0.92)
+    # A strong line and its shoulders can fill much of the median window.
+    # Exclude windows containing an initially detected bin and interpolate the
+    # background from the neighbouring windows, correcting only upward bias.
+    seed = inside & (med >= ratio_min * np.maximum(bg, 1e-30))
+    masked = maximum_filter1d(seed, size=w)
+    if masked.any() and not masked.all():
+        bg[masked] = np.minimum(bg[masked], np.interp(freqs[masked], freqs[~masked], bg[~masked]))
+    ratio = med / np.maximum(bg, 1e-30)
     idx = np.flatnonzero(inside & (ratio >= ratio_min))
     lines = []
     if ccf.shape[1] >= 16 and idx.size:
         gap = max(1, int(round(0.06 / df)))
-        groups = np.split(idx, np.where(np.diff(idx) > gap)[0] + 1)
+        # Peaks separated by a return below the shoulder threshold need
+        # separate stopbands, even when their detection bins are close.
+        below = np.cumsum(ratio < 2)
+        groups = np.split(idx, np.where((np.diff(idx) > gap) | (np.diff(below[idx]) > 0))[0] + 1)
         for g in groups:
             pk = g[int(np.argmax(ratio[g]))]
             fc = float(freqs[pk])
