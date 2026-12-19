@@ -96,7 +96,7 @@ python -m lant.plotting.cc_figures -c my.yaml -o cc_redrawn
 lant disp -c my.yaml
 ```
 
-默认由改进 F-J 谱构建参考曲线，然后测量每个台对的基阶相速度和群速度。若互相关剖面只在有限台距内有相干面波，运行前设置 `disp.fj_max_distance_km`。首次运行保留 `disp.branch: symmetric`。方向性噪声可能使任一分支的结果存在偏差。
+默认由改进 F-J 谱构建参考曲线，然后测量每个台对的基阶相速度和群速度。运行前先看 `2_cc/figures/ccf_sections.png`：`disp.fj_max_distance_km` 只限制参与 F-J 谱的台对，随后的两台法测量仍对全部台对进行（因此日志 `log.txt` 中 F-J 台对数与测量台对数不同）。由于 F-J 积分按台距 r 加权，波已不可见的台距主要增加噪声；将它设为参考最需要的频带里还能看到面波的台距（若高频可见台距短得多导致高频脊模糊，按第 1 条限制 `disp.fj_band_hz` 或改用模型参考）。首次运行保留 `disp.branch: symmetric`。方向性噪声可能使任一分支的结果存在偏差。
 
 按以下顺序检查 `output/3_disp/` 中的结果。
 

@@ -96,7 +96,7 @@ python -m lant.plotting.cc_figures -c my.yaml -o cc_redrawn
 lant disp -c my.yaml
 ```
 
-The default uses the modified F-J spectrum to construct a reference curve, then measures fundamental-mode phase and group velocities on each pair. Before running, set `disp.fj_max_distance_km` if the correlation sections show coherent waves only up to a limited distance. Keep `disp.branch: symmetric` for the first run. Directional sources may bias either choice of branch.
+The default uses the modified F-J spectrum to construct a reference curve, then measures fundamental-mode phase and group velocities on each pair. Before running, check `2_cc/figures/ccf_sections.png`: `disp.fj_max_distance_km` limits only the pairs entering the F-J spectrum, while the subsequent two-station measurements still use all pairs (so the two pair counts in `log.txt` differ). Because the F-J integral weights each pair by distance r, offsets beyond where surface waves are visible mainly add noise; set `disp.fj_max_distance_km` to the distance where surface waves remain visible in the band where the reference is needed most (if the visible distance is much shorter at high frequencies and blurs the high-frequency ridge, limit `disp.fj_band_hz` or use `disp.reference: model` as described in item 1 below). Keep `disp.branch: symmetric` for the first run. Directional sources may bias either choice of branch.
 
 Inspect in this order in `output/3_disp/`.
 
