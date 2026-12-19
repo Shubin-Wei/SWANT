@@ -100,7 +100,14 @@ lant disp -c my.yaml
 
 按以下顺序检查 `output/3_disp/` 中的结果。
 
-1. **`figures/fj_reference.png`** —— 黑色参考曲线须沿物理上合理的基阶脊。若跳到高阶，在 `disp.fj_points` 中给出基阶脊上的一个或多个 `[frequency_Hz, phase_velocity_km/s]` 点。脊变模糊或参考曲线异常上升时，将 `disp.fj_band_hz` 限在清晰频段。线状测线的 F-J 谱可能空间混叠；必要时用可信的外部一维模型（`disp.reference: model`，两列深度和 Vs，单位 km 和 km/s）或参考曲线（`disp.reference: file`，频率 Hz 和相速度 km/s）。文件填在 `disp.reference_file` 中。
+1. **`figures/fj_reference.png`** —— 黑色参考曲线须沿物理上合理的基阶脊。
+
+   ![F-J 参考谱判读示例](figures/fj_guide.png)
+
+   - **识别基阶：** 每个频率上最慢的连续脊是基阶；上方更快的脊是高阶模式（如图 a 的 0.7–2.5 Hz 和图 b 的 0.7–1.5 Hz）。
+   - **何时给引导点 `disp.fj_points`：** 若自动拾取跳到高阶，或像测线示例第一部分 0.7 Hz 以下那样滑入低速噪声瓣，在 `disp.fj_points` 中给出基阶脊上的一个或多个 `[frequency_Hz, phase_velocity_km/s]` 点。图上每个红色 `+` 会用短线连到实心圆标出的实际吸附峰，日志 `log.txt` 为每个引导点打印一行，给出吸附到的频率行、峰速度、偏移量及该行候选峰个数（如 `[0.45, 2.6]` 吸附到 0.46 Hz 行的 2.88 km/s，+0.28 km/s，5 个峰中最近）。若吸附到意外的峰或行，把引导点移到基阶脊上清晰的峰附近。
+   - **何时限频 `disp.fj_band_hz`：** 若基阶脊在高频变模糊、中断或出现空间假频（如图 b 的 2 Hz 以上，未截断时拾取值上翘），将 `disp.fj_band_hz` 限在清晰频段（如 `[0.32, 2.0]`）。
+   - **何时改用 `disp.reference: model`（或 `file`）：** 若 F-J 清晰频段只覆盖测量频带的一部分，先反演清晰频段再用保存的模型作一次模型参考（见下文）；若线状测线存在空间混叠或谱上没有连续基阶脊，用可信的外部一维 Vs 模型（`disp.reference: model`，两列深度和 Vs，单位 km 和 km/s）或手工拾取的参考曲线（`disp.reference: file`，频率 Hz 和相速度 km/s），文件填在 `disp.reference_file` 中。
 2. **`figures/phase_curves.png`、`figures/group_curves.png`** —— 目标频带内应有连贯曲线、合理的中位数及足够的台对。偏离参考曲线很大或突然跳变可能表示整周数错误。对照 16–84% 范围及 `data/median_vs_reference.csv`；偏离超过假设的 `disp.reference_error` 是警讯。即使吻合也可能隐藏整周数错误。
 3. **`figures/rejections.png`** —— 查看剔除比例。每个频率、每种速度的图中，有互相关的台对各计一次，归入通过或按检查顺序（`lant/dispersion.py` 中 `REASONS` 的顺序）遇到的第一个剔除原因，因此各项比例之和为 100%。日志按所有适用原因计数，同一个剔除值可能计入多项。低频常受路径长度限制，高频受 SNR 限制，整周不确定性和跳周（包括相速度推导出的群速度与实测群速度不一致）限制相速度测量。弄清原因前保留质控阈值。刀切误差缺失或偏大时检查子叠加的时长和质量。
 4. **`figures/pair_*.png`** —— 相速度拾取应沿连续相位峰，群速度拾取应沿连贯能量脊。结合波形检查到时窗。

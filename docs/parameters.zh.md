@@ -65,7 +65,7 @@
 | `reference_file` | `null` | `model`：`depth_km Vs_km/s`（一维），或 lant inv 的 `vs_model.csv` 放在 `output_dir` 之外的副本（三维：每个台对取模型沿其直线路径的慢度平均后倒数得到相速度，Levshin & Ritzwoller 2001；模型的相速度按 `inv.vp_vs_ratio` 计算）；`file`：`frequency_Hz c_km/s`。改动该文件，或模型参考时改动 `inv.vp_vs_ratio`，已有测量即过期 |
 | `fj_band_hz` | `null` | F-J 拾取的频段（`null`：全部测量频率；有引导点时先在全频带追踪再截取） |
 | `fj_max_distance_km` | `null` | 只用台距不超过这个值的台对算 F-J 谱（`null`：全部台对，CC-FJpy 对给它的所有台对积分）；F-J 研究自行选定台对的距离范围：从互相关图上读面波能看到多远 |
-| `fj_points` | `null` | 从 `fj_reference.png` 读取基阶脊上的引导点 `[[频率_Hz, 速度_kms], ...]`。所有引导点共同约束一条 F-J 脊。脊连续时可以只给一个点 |
+| `fj_points` | `null` | 从 `fj_reference.png` 读取基阶脊上的引导点 `[[频率_Hz, 速度_kms], ...]`。所有引导点共同约束一条 F-J 脊。脊连续时可以只给一个点。`fj_reference.png` 用短线把每个引导点连到实际吸附峰，日志 `log.txt` 逐行给出吸附的频率行、速度和候选峰数 |
 | `fj_smoothness` | 10 | 自动拾取时每个相邻速度差平方的惩罚系数（速度用 km/s）。0 恢复逐频率最大值。`fj_points` 优先 |
 | `fj_method` | `mfj` | F-J 变换核函数：`mfj`（改进 F-J，采用第一类零阶汉克尔函数 H₀⁽¹⁾，Xi et al. 2021，抑制交错假脊）或 `fj`（经典 J₀ 变换，Wang et al. 2019） |
 | `alpha_mode` | `wavelength` | 高斯滤波器宽度 α：`wavelength`（先按路径波长数的平方根缩放，隔离后按波长数线性缩放，范围 5–50）或 `distance`（EGFAnalysisTimeFreq 台距插值表） |
