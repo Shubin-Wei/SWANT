@@ -123,6 +123,12 @@ def run(cfg):
             )
         step.say("average curves: median over the pairs, periods with >= %d pairs" % need_pairs)
         lam_kind = "phase" if "phase" in avgs and len(avgs["phase"]) else "group"
+        lam_min = float((avgs[lam_kind][:, 0] * avgs[lam_kind][:, 1]).min())
+        step.say(
+            "shortest wavelength: %.3g km (%s); shallowest depth constrained by the data ~%.3g-%.3g km "
+            "(lambda/3 to lambda/2; shallower nodes are controlled mainly by smoothing)"
+            % (lam_min, lam_kind, lam_min / 3, lam_min / 2)
+        )
         if inv["depths_km"] is not None:
             z = np.array(inv["depths_km"], float)
         else:

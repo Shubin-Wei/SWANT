@@ -422,6 +422,7 @@ def test_correlations_to_a_model_and_a_checkerboard(correlations):
             pass
     disp_run.run(cfg)
     inv.run(cfg)
+    assert "shallowest depth constrained by the data" in (tmp / "out" / "4_inv" / "log.txt").read_text()
     data = tmp / "out" / "4_inv" / "data"
     a = np.loadtxt(data / "vs_model.csv", delimiter=",", skiprows=1)
     assert np.unique(a[:, 2]).tolist() == [0.0, 0.5, 1.0, 2.0] and (a[:, 5] > 0).any()
