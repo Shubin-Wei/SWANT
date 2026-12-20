@@ -2,52 +2,38 @@
 
 [中文](tutorial.zh.md) | English
 
-Run each step in order and inspect its results before continuing. In the commands below, `raw` is your waveform folder, `stations.txt` your station table, and `output` the folder for results. Use a new output directory for a new project.
+Run one step at a time and inspect its results before continuing. In the commands below, `raw` is your waveform folder, `stations.txt` your station table, and `output` the results folder. Use a new output directory for a new project.
 
-Every step has a folder with `figures/` (quality checks), `data/` (results and inputs to the next step), `log.txt` (progress and warnings), and `params.yaml` (settings, derived values, versions, dependencies and completion status).
+Processing steps write `figures/` (diagnostics), `data/` (results), `log.txt` (progress and warnings), and `params.yaml` (settings, derived values and completion status). GMT/PyGMT is needed for maps and sections. If a map is absent, consult the log and the corresponding CSV table.
 
 ## 0. Prepare inputs and configuration
 
-- Continuous vertical-component recordings in any format ObsPy reads (e.g. miniSEED or SAC), in any folder layout.
-- A station table (CSV or whitespace separated) with column names, or StationXML. For example:
+Prepare continuous vertical-component seismic recordings (e.g. miniSEED or SAC) and a station table with a header (CSV or whitespace separated), or StationXML. Example station table:
 
-  ```text
-  network station longitude latitude elevation
-  XX S001 10.12345 0.12345 0
-  ```
+```text
+network station longitude latitude elevation
+XX S001 10.12345 0.12345 0
+```
 
-  Use the network and station codes in the record headers. The network column is optional. For instruments moved during the survey, add columns `start` and `end` (UTC date or ISO date-time, empty for an open end) and one row per location. A repeated code becomes `XX.S001@1`, `@2`, etc., in time order.
+Longitude and latitude are in degrees, and elevation is in metres (optional). Network and station codes must match the waveform headers. The network column may be omitted when the station code is unique. See [Parameters](parameters.md) for the table format when instruments have been moved.
 
 ```bash
 lant init -o my.yaml --raw raw --stations stations.txt --out output --cores 2
 ```
 
-The expected Rayleigh **phase** velocities are not needed: init takes 0.15–3.2 km/s, the rule below for a site no softer than stiff soil (NEHRP class D) and no faster than crystalline crust, and says so in the log and in `my.yaml`. The slow bound makes the first `cc.maxlag_s` and `cc.segment_s` several times longer (e.g. 300 s and 750 s instead of 75 s and 200 s for 0.8 km/s on a 19 km array), so narrow the range after `lant cc` as described below. If your site's geology or prior measurements give the slowest and fastest phase velocities, pass them with `--velocity SLOW FAST` (km/s) and the first lags and segments are shorter. For a line array set `data.array: line` (or use the init option `--array line`). The default `areal` is for 2-D arrays.
+Replace the three input/output paths with your own. Use the default layout for an areal array, or add `--array line` for a linear array. Without prior Rayleigh-wave phase-velocity information, init uses 0.15–3.2 km/s (stiff soil to crystalline upper crust). If local velocity information is available, give the range with `--velocity SLOW FAST` (km/s). For particularly soft sediments or velocities outside the default range, adjust it using local information. A wide velocity range increases correlation lag, segment length and storage. Refine the range after the first pass using the arrivals and dispersion results in sections 2 and 3.
 
-Open `my.yaml` before proceeding.
+Init reads record headers, with `headers read` progress, elapsed time and estimated time remaining in the terminal. It reports the selected UTC dates, daily station counts, suggested settings and storage estimates, and writes `my.yaml`. Coverage estimates are based on headers. Check unmatched-station warnings before reading daily counts, whose denominator is the number of matched stations in the selected deployment. Check the actual valid recording times after cleaning.
 
-- **REQUIRED:** confirm input/output paths. The example command supplies these.
-- **REVIEW:** verify the velocity range, channel and array geometry, dates and instrument response. Supply response metadata for mixed instruments. Check the estimated cleaned data size and target frequency band. If you reduce `clean.fs_hz`, keep every raw rate an integer multiple of it and `cc.fmax_hz` at most 0.4 times it. The suggested upper frequency is a sampling limit. Check `cc.maxlag_s`, `cc.segment_s` and `cc.substack_hours`: jackknife errors require at least three usable sub-stacks per pair.
-- **ADVANCED:** keep the processing defaults for a first run. Revisit the reference, inversion band, Vp/Vs and model grid when inspecting subsequent results. `--cores 2` also writes `cores: 2` into the configuration for later steps. Without `--cores`, the file keeps `cores: auto`. Set `cores` to a suitable value for your machine; set `plots.relief: null` for maps without online relief.
+Open `my.yaml` and review the following before the first run.
 
-### Without prior velocity measurements
+- **REQUIRED** Check `output_dir`, `data.raw_dir` and `data.station_file`. Relative paths in the configuration are resolved from the YAML file's directory.
+- **REVIEW (records)** Check `data.channel` (default `*Z`), `data.array`, the velocity range and the dates. Supply response files or a directory in `data.response` for mixed instruments. Both dates are inclusive. Use the daily station counts from init to select a continuous interval with good coverage for an initial run.
+- **REVIEW (sampling and band)** Check `clean.fs_hz`, `cc.fmin_hz` and `cc.fmax_hz` against the storage estimate and your target. The suggested high-frequency edge is the sampling limit. When reducing the sampling rate, every raw rate must be an integer multiple of it, and `cc.fmax_hz` must be at most 0.4 times it. Keep the suggested lag and segment length initially.
+- **REVIEW (time coverage)** Check the terminal's `sub-stack hours` estimates. A sub-stack groups correlations in time for estimating their repeatability (jackknife error). Default quality control requires at least three usable sub-stacks per pair. If you shorten the date range, choose a shorter `cc.substack_hours` (a divisor of 24) to retain sufficient groups for the pairs of interest. Check the updated estimates at the start of cleaning.
+- **ADVANCED** Keep the defaults initially. `--cores 2` also sets the core count for later steps to 2. Adjust `cores` to suit your machine. Omitting the option keeps `auto`. Set `plots.relief: null` for maps without online relief.
 
-Use a geological map to estimate the softest site class within the array. The classical NEHRP classification ([FEMA 450, 2003, §3.5.1](https://www.wbdg.org/FFC/DHS/ARCHIVES/fema450_1.pdf#page=65)) gives the lower limits of Vs30 (travel-time average shear velocity in the upper 30 m) as 1500, 760, 360 and 180 m/s for classes A (hard rock), B (rock), C (dense soil/soft rock) and D (stiff soil). Multiply the appropriate lower limit by about 0.9 to estimate the slowest Rayleigh phase velocity (1.35, 0.684, 0.324 and 0.162 km/s, respectively). Class E has Vs30 below 180 m/s and no positive lower limit, and class F requires site-specific assessment. Use local shallow velocity information for these sites. The factor 0.9 approximates the Rayleigh/shear speed ratio in a homogeneous elastic half-space (0.9194 at Poisson's ratio 0.25, [Rayleigh equation](https://web.ics.purdue.edu/~nowack/geos557/lecture15b-dir/lecture15b.htm)). Vs30 is only a proxy for velocities at the wavelengths of interest.
-
-For the fast bound, use the shear velocity in crystalline upper crust a few kilometres deep, about 3.3–3.6 km/s, times 0.9 (about 3.0–3.2 km/s). For example, [Brocher (2005), table 1 and eq. 6](https://doi.org/10.1785/0120050077) give Vs = 3.27, 3.40 and 3.53 km/s for Vp = 6.00, 6.25 and 6.50 km/s. His [USGS OFR 2005-1317, eq. 22](https://pubs.usgs.gov/of/2005/1317/of2005-1317.pdf#page=22) uses Vp = 6.20 km/s at 4 km depth in granite. Choose a wider bound if the mapped geology suggests it.
-
-For a synthetic example, consider 50 stations on rock (class B), a median spacing of 0.15 km, a longest path of 10 km, 200 Hz raw sampling and target depths of about 0.05–1 km.
-
-- Start with velocities 0.68–3.2 km/s. The longest path should be at least two wavelengths for phase velocity, giving a low measurement frequency of about 2 × 3.2 / 10 = 0.64 Hz. Allow for the FTAN Gaussian filter and round down as init does: 0.64 × (1 − √(ln 2 / 5)) ≈ 0.402 Hz, hence `cc.fmin_hz: 0.4`.
-- As a depth scale use z ≈ λ/3 = c/(3f). The target endpoints suggest frequencies of order 0.68/(3 × 0.05) = 4.53 Hz and 3.2/(3 × 1) = 1.07 Hz. Keep a wider first correlation band of 0.4–10 Hz to allow for uncertainty and filter edges. At 10 Hz the slow-end wavelength is 0.068 km and two wavelengths fit a 0.15 km path. At lower frequencies longer paths are needed. Init reports the approximate depth span of its suggested correlation band as v_slow/(3 fmax) to v_fast/(3 fmin). For the edited band this is 0.023–2.67 km. Depth sensitivity kernels are broad, and the actual usable dispersion band is usually narrower than the correlation band.
-- Set `clean.fs_hz: 25` (200/8) and `cc.fmax_hz: 10` (0.4 × 25). With five complete days, the cleaned samples at 200 Hz would occupy 50 × 5 × 86400 × 200 × 4 bytes ≈ 17.28 GB by init's estimate. At 25 Hz they occupy 2.16 GB, one eighth of that amount. Select a few days initially as described below.
-- The initial lag suggestion is 10/(0.6 × 0.68) + 4/0.4 ≈ 34.5 s, rounded up to `cc.maxlag_s: 40`; `cc.segment_s: 100` follows from max(2.5 × 40, 10/0.4). Allowing slower velocities lengthens the lag and segment, and extending the frequency band downward (lower `cc.fmin_hz`) also lengthens them. A larger fast bound raises init's suggested low-frequency edge because of the two-wavelength requirement.
-
-Run the cleaning, correlation and dispersion steps below on the initial selection. Read the arrival slopes in `ccf_sections.png` and the velocities of the fundamental ridge in `fj_reference.png` (section 3). Refine `data.velocity_range_kms` and rerun the correlation step to update its figures, then dispersion. The day correlations can be reused if only the velocity range changed. Before raising the lower bound of `data.velocity_range_kms`, inspect the slowest group wavepacket on high-frequency pair figures (`pair_*.png`) so it is not cut out of the signal window. If a shorter lag window or a narrower processing band is warranted, revise `cc.maxlag_s`, `cc.segment_s`, `cc.fmin_hz` and `cc.fmax_hz` as appropriate and rerun correlation and dispersion. Rerun cleaning first if you change `clean.fs_hz`, extend the dates beyond the cleaned days, or extend the band beyond the response-removal prefilter. To narrow the measurement band alone, set `disp.fmin_hz` and `disp.fmax_hz` and rerun dispersion.
-
-During header scanning, the log reports elapsed time and estimates time remaining from the total bytes of files already scanned. The init log shows the selected deployment (the consecutive days with the most station-days), the number of stations with records on each UTC day, the suggested values and the rule for each. The daily counts and sub-stack availability are estimates from record headers, before quality screening. A station with only part of a day of records still counts for that day.
-
-To use N consecutive UTC days, look for a stretch of N days with high daily station counts and edit `data.start_date` and `data.end_date` in `my.yaml`. Both dates are inclusive, so set the end date N − 1 days after the start date. For example, `2026-01-10` through `2026-01-14` selects five days. When cleaning starts, the log recalculates the estimated disk sizes and the number of overlapping pairs with fewer than three groups for the selected dates, sampling rate and configured sub-stack length. Check `cc.substack_hours` against these estimates. After cleaning, check the actual hours in `availability.csv`. For a complete generated configuration see [example.yaml](../examples/example.yaml). [Parameters](parameters.md) explains each field.
+Init requires a new configuration filename. Edit the YAML directly to change an existing configuration. See [example.yaml](../examples/example.yaml) for a complete example and [Parameters](parameters.md) for the basis of the velocity range and the rules for sampling and band suggestions. When ready, run `lant clean -c my.yaml` in section 1.
 
 ## 1. Clean the recordings
 
@@ -55,15 +41,17 @@ To use N consecutive UTC days, look for a stretch of N days with high daily stat
 lant clean -c my.yaml
 ```
 
-Records are matched to the station table, put on a UTC day grid, cleaned and low-pass filtered. Gaps remain gaps. If response metadata is supplied, the instrumental response is removed to ground velocity.
+Clean matches records to stations, puts them on a UTC day sampling grid, removes offsets and, if requested, instrument responses, and decimates after low-pass filtering. Gaps are preserved.
+
+The log reports the estimated disk use and number of overlapping pairs with fewer than three sub-stacks for the selected dates. Check these before proceeding. During reading it reports `station-days read`, elapsed and remaining time about once a minute; when the count does not advance it lists the station-days currently being read.
 
 | Inspect in `output/1_clean/` | What to look for and how to respond |
 |---|---|
-| `figures/stations.png` | All table stations should occupy the expected locations. Red triangles mark stations with cleaned data and open circles mark unused stations. Correct misplaced coordinates and consult the log for unused stations. |
-| `data/record_index.csv` | Inspect `start_utc` and `end_utc` for recorder clock errors. The original `start` and `end` columns are Unix seconds. |
-| `data/availability.csv`, `log.txt` | Check hours of valid data and station matching. The log lists each unused station, the reason and relevant UTC dates from the record index or the days cleaned. Reasons include records too short to retain valid samples, all gaps, and conflicting overlaps. Each minute the log reports the completed station-days, elapsed time and estimated time remaining. If no station-day finishes, it lists the UTC dates and stations currently being processed. Investigate missing days, wrong clocks, unreadable files or multiple sensors. Adjust dates or exclude persistently bad stations as needed. |
+| `figures/stations.png` | Stations should be in their expected locations. Red triangles have cleaned data, open circles were unused. Correct misplaced coordinates and check the log for unused stations. If the map is missing, compare the station table with `data/stations_used.csv`. |
+| `data/record_index.csv` | Check `start_utc` and `end_utc` for recorder clock errors. |
+| `data/availability.csv`, `log.txt` | Check actual valid recording hours and station coverage against the init estimates. The log gives unused stations, reasons and dates. Investigate missing records, wrong clocks, unreadable files or conflicting sensors. Adjust dates or exclude persistently problematic stations as needed. |
 
-The cleaned daily HDF5 arrays in `data/days/` and `data/stations_used.csv` are the inputs of the correlation step.
+Continue when the stations, timing and coverage are consistent with your deployment. The cleaned daily HDF5 arrays and `stations_used.csv` are the inputs to correlation.
 
 ## 2. Cross-correlate and stack
 
@@ -71,97 +59,85 @@ The cleaned daily HDF5 arrays in `data/days/` and `data/stations_used.csv` are t
 lant cc -c my.yaml
 ```
 
-Each gap-free segment is detrended and screened by its peak relative to the station-day median segment RMS (default threshold 20). The retained segments are tapered, spectrally whitened and correlated. Sub-stacks preserve temporal information for uncertainty estimates.
+CC splits the cleaned recordings into overlapping segments, screens and whitens them, then correlates the two records of each pair. Stacking combines the correlations over time to enhance repeatable arrivals. Sub-stacks preserve temporal information for the dispersion uncertainty estimate.
 
-| Inspect in `output/2_cc/` | What to look for and how to respond |
+Watch the completed days (`day ... [n/N]`), followed by stacking and plotting. Check the station and pair counts and the `segments not used ... per station` and `robust stack` log lines.
+
+| Inspect in `output/2_cc/figures/` | What to look for and how to respond |
 |---|---|
-| `figures/ccf_sections.png` | In each frequency band, coherent arrivals should move away from zero lag with distance, broadly between the two velocity guides. Note how far they remain visible for the F-J distance limit. Repeated vertical stripes can indicate narrowband interference; check the spectrum and spectral-line warnings. Weak far-offset signal in the high bands is common. |
-| `figures/ccf_spectrum.png` | The solid median amplitude curve across pairs with data and the dashed local background show narrow spectral peaks. Red markers locate detected lines and red shading gives the suggested zero-gain stopbands. Check that the peaks are narrow relative to the broadband signal, then copy the suggested `cc.notch_hz` list from the log into the `cc` section as `notch_hz` (or select individual lines) and rerun correlation. With notches, blue hatching marks the applied stopbands and the blue curve shows the median after filtering. Check that the peaks are suppressed and that the spectrum outside the bands and their cosine transitions remains unchanged. Check the arrival moveout again in `ccf_sections.png`. |
-| `figures/ccf_time_*.png` | Check the stack, sub-stacks and cumulative SNR for the example pairs. On the stack trace, grey shading marks the signal windows between the arrivals at the fastest and slowest expected velocities on both branches. Blue shading marks the visible late-lag noise windows, starting two periods of the band's lowest frequency after the slowest arrival. The SNR uses the symmetric component and the noise standard deviation from that start (capped at 0.85 × `cc.maxlag_s`) to the full maximum lag. Stable timing and increasing SNR support repeatability. Investigate anomalous days, clock errors or broken sensors before excluding stations or trimming deployment dates. |
-| `figures/noise_direction.png` | The roses show median branch SNR by direction of energy travel (sources are on the opposite side). A marked lobe indicates possible directional bias. Missing panels can occur when there are no sufficiently long pairs. |
-| `log.txt` | Check counts of stations and pairs, rejected segments and spectral-line warnings. A high rejection rate is a reason to inspect waveforms and station correlations. |
+| `ccf_sections.png` | In each band, coherent arrivals should move away from zero lag as distance increases, broadly between the velocity guides. Note the distances at which surface waves remain visible. Repeated vertical stripes may indicate narrowband interference. Weak far-offset arrivals at high frequencies are common. |
+| `ccf_spectrum.png` | Inspect prominent narrow peaks relative to the local background and the spectral-line warnings in the log. If interference is identified, set `cc.notch_hz` to the appropriate suggested [centre frequency, half-width] pairs, rerun CC and compare the spectrum and arrival moveout. |
+| `ccf_time_*.png` | Selected pairs in the middle band show sub-stacks and cumulative linear stacks. Grey shading marks expected signal arrivals, blue the displayed late-lag noise window. Stable arrivals and increasing signal-to-noise ratio (SNR) indicate repeatability. The `robust stack` log reports downweighting in the final stack. |
+| `noise_direction.png` | Roses show median branch SNR by direction of energy propagation (sources are on the opposite side). Pronounced lobes indicate directional noise and possible velocity bias. Some bands may have too few suitable pairs to plot. |
 
-**When to drop days or stations, or change the branch:** lant does not remove whole stations or days because of their correlations; the table shows how to decide from the existing outputs. Drop days with `data.start_date` and `data.end_date` and stations with `data.exclude_stations`; both take effect by rerunning this step, without cleaning again.
+If several pairs show anomalies on the same dates, examine the recording coverage in `1_clean/data/availability.csv`. Trim anomalous end days with `data.start_date` and `data.end_date`; for interior anomalies inspect robust downweighting and compare continuous intervals if necessary. Use `data.exclude_stations` for persistent station problems (use full names as in the station results table).
 
-| Symptom | Check first | Response |
-|---|---|---|
-| Many rejected segments at a few stations: the log line `segments not used ... per station` gives the median, the largest station and those above 50 % | The station's hours per day in `1_clean/data/availability.csv` and the correlations involving it | Drop the days if only a few are affected; exclude the station for persistent problems such as clock errors, broken sensors or overlapping records |
-| The cumulative SNR of an example pair stops growing when some days are added, or a few sub-stacks have different arrivals (`ccf_time_*.png`) | The station counts and hours of those days in `availability.csv`; the down-weighted fraction on the `robust stack` log line | The robust stack already down-weights outlying sub-stacks. Drop the days if the same days are anomalous on several pairs |
-| A marked lobe in a band, with different directions in different bands (`noise_direction.png`, the `noise direction` log lines) | The shares of pairs passing `disp.snr_min` on both branches vs one branch on the `noise direction ... SNR >= ... (disp.snr_min)` log line (same threshold as dispersion QC) | Keep `disp.branch: symmetric`: the symmetric component uses the energy of both branches, and neither branch corrects the directional bias (Methods §8). Use `stronger` only when the weak branch of most pairs has no signal and the symmetric component cannot be measured |
-| Very different acceptance of phase and group velocities (`rejections.png` in the next step) | The rejection reasons of each | They are screened separately: group velocities need 3 wavelengths, phase velocities also face the cycle-count and slip checks. `inv.data` uses phase velocities by default |
-| No arrival moving out with distance in a band of the sections | The SNR of that band in `ccf_time_*.png` | No need to rerun correlation: the dispersion step rejects them (`snr` and others), and `inv.band_hz` selects the band to invert |
+Keep `disp.branch: symmetric` for the first measurements. It averages the positive-lag signal and the reversed negative-lag signal. The direction log reports how many eligible pairs exceed the SNR threshold on both branches or only one. Consider `stronger` only when one branch dominates and the symmetric component yields few measurements. Directional noise can bias either choice.
 
-The stack is `data/stack.h5`; `data/days/*.h5` holds the sub-stacks. Changes to the selected dates or excluded stations can be applied at this step using the already cleaned days, provided the requested days and stations are available.
-
-To use the correlations in another program, export SAC files. To redraw correlation figures, specify a separate output folder:
-
-```bash
-lant export-sac -c my.yaml -o sac
-python -m lant.plotting.cc_figures -c my.yaml -o cc_redrawn
-```
+If arrivals are clipped by the maximum lag, increase the lag and segment length and rerun CC. Otherwise continue to dispersion, using the first-pass reference and group arrivals to refine a broad initial velocity range (section 3). See [parameters](parameters.md#cc-step-2) for the window rules, spectral diagnostics and stacking settings.
 
 ## 3. Measure dispersion
+
+Dispersion describes how wave speed varies with frequency. Phase velocity c is the speed of phase propagation; group velocity U is the speed of the wave packet. The reference curve guides the selection of the fundamental Rayleigh mode and the phase-cycle branch. By default a frequency–Bessel (F-J) spectrum displays coherent energy as frequency versus phase velocity.
+
+| Band setting | What it controls |
+|---|---|
+| `cc.fmin_hz`, `cc.fmax_hz` | Correlation processing band. |
+| `disp.fmin_hz`, `disp.fmax_hz` | Measurement frequencies, derived inward from the CC band by default. |
+| `disp.fj_band_hz` | Frequency range of the F-J reference; its coverage also limits measurements when F-J is the reference. |
+| `inv.band_hz` | Accepted measurements selected for inversion. |
+
+For the first F-J spectrum, use all pairs by default. If distant pairs contribute mainly noise, set `disp.fj_max_distance_km` using the visible arrivals in `ccf_sections.png` (this only limits F-J; retain pairs at two or more distinct distances).
 
 ```bash
 lant disp -c my.yaml
 ```
 
-The default uses the modified F-J spectrum to construct a reference curve, then measures fundamental-mode phase and group velocities on each pair. Before running, check `2_cc/figures/ccf_sections.png`: `disp.fj_max_distance_km` limits only the pairs entering the F-J spectrum, while the subsequent two-station measurements still use all pairs (so the two pair counts in `log.txt` differ). Because the F-J integral weights each pair by distance r, offsets beyond where surface waves are visible mainly add noise; set `disp.fj_max_distance_km` to the distance where surface waves remain visible in the band where the reference is needed most (if the visible distance is much shorter at high frequencies and blurs the high-frequency ridge, limit `disp.fj_band_hz` or use `disp.reference: model` as described in item 1 below). Keep `disp.branch: symmetric` for the first run. Directional sources may bias either choice of branch.
+During measurement the log reports the F-J reference and `pairs measured: n / N`, followed by phase travel-time spatial quality control and plotting. If there are fewer than three sub-stacks, default jackknife QC stops dispersion. Check recording coverage and choose a shorter `cc.substack_hours`, then rerun CC. See [parameters](parameters.md#cc-step-2).
 
-Inspect in this order in `output/3_disp/`.
+Inspect the following in `output/3_disp/` in order.
 
-1. **`figures/fj_reference.png`** — the black reference must follow a physically plausible fundamental-mode ridge.
+1. **`figures/fj_reference.png`** — The black curve must follow a physically plausible fundamental-mode ridge.
 
    ![Reading the F-J reference spectrum](figures/fj_guide.png)
 
-   - **Recognizing the fundamental mode:** it is the slowest continuous ridge at each frequency; faster ridges above it are higher modes (as at 0.7–2.5 Hz in panel a and 0.7–1.5 Hz in panel b).
-   - **When to give `disp.fj_points`:** if the automatic ridge jumps onto a higher mode or drops onto a low-velocity noise lobe (below ~0.7 Hz in the line example part 1 without guides), set `disp.fj_points` to one or more `[frequency_Hz, phase_velocity_km/s]` points on the fundamental ridge. On `fj_reference.png`, each red `+` is linked by a short line to the solid circle marking the peak it snapped to, and `log.txt` prints one line per guide with the snapped frequency row, peak velocity, velocity shift and candidate peak count (e.g. `[0.45, 2.6]` snaps to 2.88 km/s, +0.28 km/s, in the 0.46 Hz row, nearest of 5 peaks). If a guide snaps onto an unintended peak or row, move it onto a clear peak on the fundamental ridge.
-   - **When to limit `disp.fj_band_hz`:** if the fundamental ridge fades, blurs at high frequencies or breaks up from spatial aliasing (as above 2 Hz in panel b, where unclipped picks turn upward), restrict `disp.fj_band_hz` to the clear band (e.g. `[0.32, 2.0]`).
-   - **When to switch to `disp.reference: model` (or `file`):** if the clear F-J band covers only part of the measurement band, invert that band first and use a saved copy of its 1-D `start_model.csv` as the default model reference (use a copy of the 3-D `vs_model.csv` at most once only when strong lateral variations make the 1-D reference miss some pairs; see below); if a line array is spatially aliased or no continuous fundamental ridge appears, supply a credible external 1-D Vs model (`disp.reference: model`, two columns depth and Vs in km and km/s) or hand-picked curve (`disp.reference: file`, frequency in Hz and phase velocity in km/s) in `disp.reference_file`.
-2. **`figures/phase_curves.png`, `figures/group_curves.png`** — expect coherent curves, a plausible median and enough pairs across the intended band. Large or abrupt deviations from the reference can indicate wrong cycle counts. Compare the 16–84% range and `data/median_vs_reference.csv`; deviation beyond the assumed `disp.reference_error` is a warning. Even agreement can conceal wrong cycle counts.
-3. **`figures/rejections.png`** — inspect rejection fractions. At each frequency and for each velocity type, the plot counts each pair with a correlation once, under accepted or the first applicable rejection reason in check order (the order of `REASONS` in `lant/dispersion.py`). The fractions therefore sum to 100%, while the log counts every applicable reason and can count a rejected value several times. Short paths commonly limit the low frequencies, poor SNR limits high frequencies, and cycle ambiguity and phase slips (including inconsistent group velocity inferred from phase) limit phase measurements. `tomographic_residual` indicates a phase time that is inconsistent with the smooth dispersion map (methods section 5). Retain the quality thresholds until the cause is understood. Missing or large jackknife errors call for checking the duration and quality of the sub-stacks.
-4. **`figures/pair_*.png`** — phase picks should follow a continuous phase crest and group picks a coherent energy ridge. Check the arrival windows against the waveform.
+   - The fundamental-mode ridge usually lies below the higher modes (labelled in the figure). Distinguish it from low-velocity noise lobes and spatial aliases using ridge continuity, CC arrivals and available prior information.
+   - If an automatic pick follows the wrong ridge, choose points on the fundamental mode. Edit the existing `disp` section of the YAML, for example:
 
-**Rejection reasons of one pair:** `measurements.h5` stores the measurement and a bit mask of rejection reasons for every pair and frequency; `lant.dispersion.reason_names` turns a mask into reason names (empty means accepted). The two station names are in the order of `dispersion.csv`. For example:
+     ```yaml
+     disp:
+       fj_points: [[0.45, 2.6], [2.0, 1.4]]
+     ```
 
-```python
-import h5py
-from lant.dispersion import reason_names
+     Replace these coordinates with [frequency_Hz, phase_velocity_km/s] points from your own figure. A red cross marks each guide, and a filled circle its snapped peak. If a guide snaps to an unintended peak, move it to a clearer part of the ridge.
+   - If the ridge breaks up or becomes spatially aliased (as above 2 Hz in panel b), restrict `disp.fj_band_hz` to the clear band. A line-array alias warning in the log helps choose this limit. If no reliable ridge exists, supply a trusted model or curve as described below.
+   - Rerun dispersion after changing the reference and inspect the figure again. See [methods, section 4](methods.md#4-reference-curve-lant-disp-part-1) for reference construction.
 
-with h5py.File("output/3_disp/data/measurements.h5", "r") as h:
-    pairs = list(zip(h["sta1"][:].astype(str), h["sta2"][:].astype(str)))
-    q = pairs.index(("SY.S001", "SY.S012"))
-    for f, c, r, u, ru in zip(h["freqs"][:], h["c"][q], h["reason"][q], h["u"][q], h["reason_u"][q]):
-        print("%5.2f Hz  c %.3f %-24s U %.3f %s" % (f, c, " ".join(reason_names(r)), u, " ".join(reason_names(ru))))
-```
+2. **`figures/phase_curves.png`, `figures/group_curves.png`** — Look for coherent curves, a plausible median and sufficient pair counts (lower panel) in the target band. Large deviations from the reference or abrupt jumps may indicate phase-cycle errors. Check the 16–84% range and `data/median_vs_reference.csv` against the reference. Smooth curves close to the reference can still contain cycle errors.
 
-Rejected values are stored as well (nan where nothing was measured). The reasons, in check order:
+3. **`figures/rejections.png`** — Inspect the dominant rejection causes. The plot assigns each pair with correlation data to one category per frequency and velocity type; log counts include all flagged causes.
 
-| Reason | Meaning |
-|---|---|
-| `no_data` | The pair has no correlation |
-| `no_reference` | No reference curve at this frequency (e.g. outside `disp.fj_band_hz`) |
-| `path_short` | The path is shorter than `disp.min_wavelengths` (c) or `disp.group_min_wavelengths` (U) wavelengths |
-| `no_arrival` | No arrival in the group-velocity window, or an instantaneous frequency too far from the filter centre |
-| `snr` | SNR below `disp.snr_min` |
-| `cycle_ambiguous` | At the frequency where the cycle count is set, the path exceeds 1/(2 `disp.reference_error`) wavelengths or the group velocity departs from the reference by more than `disp.group_window` |
-| `phase_slip` | The phase tracking departs from the prediction by more than `disp.slip_cycles` cycles, or the group velocity implied by the phase velocities disagrees with the measured one |
-| `jackknife` | Jackknife error above `disp.max_jackknife_rel` |
-| `short_run` | The contiguous run is shorter than `disp.min_points` frequencies |
-| `not_longest_run` | The pair has a longer accepted run (one run per pair) |
+   | Cause | What to check |
+   |---|---|
+   | `path_short` | Compare with the available path lengths; short paths commonly limit the low frequencies. |
+   | `snr`, `no_arrival` | Check CC arrivals, timing and the reference arrival window. |
+   | `no_reference` | Check the frequency range covered by the reference. |
+   | `cycle_ambiguous`, `phase_slip`, `tomographic_residual` | Check the fundamental ridge, continuity of phase picks and spatial consistency. |
+   | `jackknife` | Check the temporal coverage and the repeatability of the sub-stacks. |
 
-**How the four band settings relate:**
+   Phase and group velocities have separate quality checks. Retain the thresholds initially. The full reason definitions and pair-wise diagnostic example are in [parameters](parameters.md#dispersion-diagnostics).
 
-- `cc.fmin_hz`–`cc.fmax_hz` is the band of whitening and correlation; changing it means rerunning `lant cc`.
-- `disp.fmin_hz`–`disp.fmax_hz` sets the measurement frequencies; by default the correlation band narrowed inwards (Methods §5).
-- `disp.fj_band_hz` limits only the F-J reference curve, but frequencies without a reference are marked `no_reference` and neither velocity is measured there, so it also limits the measurable band. Each pair's run must lie inside the reference band, and runs shorter than `disp.min_points` are rejected (`short_run`). The cycle count is set by the reference at the lowest frequency of each run (Methods §5, step 6): raising the lower end of `fj_band_hz` raises that start frequency, the path spans more wavelengths, and pairs beyond 1/(2 `disp.reference_error`) wavelengths are rejected (`cycle_ambiguous`).
-- `inv.band_hz` only selects which measurements of `dispersion.csv` are inverted; it does not change the measurements and needs no new dispersion run.
+4. **`figures/pair_*.png`** — For the example pairs, group picks should follow coherent energy ridges and phase picks continuous phase crests. Check the waveform arrival windows. These figures sample pairs with accepted phase measurements; other pairs can be examined in the stored measurements and exported correlations.
 
-**Half-cycle changes between runs:** on a rerun, the log line `against the previous dispersion.csv` gives how many phase velocities accepted in both runs changed their phase travel time by more than half a period, i.e. changed cycle count. These values depend on the reference and at least one of the two runs is wrong; they occur mostly on long paths and where the reference changed most. If the change of reference is justified (a guide point corrected a pick on a higher mode, or a more credible model reference was used), keep the new result. If switching between two equally plausible references moves many values, the cycle counts of those pairs are not determined: increase `disp.reference_error` (a larger assumed reference error accepts only shorter paths) or avoid those frequencies with `inv.band_hz`. Update a 3-D model reference only once (below).
+After the first pass, use the CC arrivals, fundamental ridge and group wave packets to refine `data.velocity_range_kms` if appropriate. Ensure that the arrival windows retain the slow group arrivals. A change of velocity range alone allows direct rerunning of dispersion; redraw or rerun CC to update its diagnostic figures. To shorten the correlation lag or segment, follow the [window rules](parameters.md#cc-step-2) and retain the late-lag noise window, then rerun CC and dispersion. If only the measurement band needs narrowing, change `disp.fmin_hz` and `disp.fmax_hz`.
 
-Rerun dispersion after editing the reference settings. `data/dispersion.csv` contains the accepted measurements (one row per pair and frequency, a rejected velocity left empty); `measurements.h5` contains the measurements and rejection flags, and `reference.csv` records the reference.
+When comparing reruns, the line `against the previous dispersion.csv` reports new and lost values and the proportion of commonly accepted phase travel times that moved by more than half a period (possible cycle-count changes). Inspect the reference and the affected frequency range; if the reference is uncertain, restrict the inversion band or review `disp.reference_error`.
 
-If the F-J reference only covers a clear subset of the available band, invert those measurements first. To extend the measurement band, save a copy of the resulting model beside the configuration (so the next `lant inv` does not overwrite it) and set:
+Continue when the reference, dispersion curves and coverage are suitable for inversion. `data/dispersion.csv` contains pair-frequency rows with at least one accepted velocity; rejected velocity fields are blank. `measurements.h5` stores the measurements and rejection flags, and `reference.csv` records the reference.
+
+### Updating the reference (optional)
+
+If F-J is clear over only part of the measurement band, restrict the reference to that band and complete the first inversion. To extend measurements, copy the resulting `output/4_inv/data/start_model.csv` to a file beside the configuration (outside `output_dir`), then set:
 
 ```yaml
 disp:
@@ -169,55 +145,80 @@ disp:
   reference_file: reference_model.csv
 ```
 
-By default, copy the 1-D model `output/4_inv/data/start_model.csv` as `reference_model.csv` (common practice in the literature: updating the reference with the 1-D model from the previous pass, Bensen et al. 2007; Lin et al. 2008). Only when strong lateral variations make the 1-D reference clearly miss some pairs, use a copy of the 3-D model `output/4_inv/data/vs_model.csv` instead, and use it at most once: repeated 3-D model-based reference updates pull accepted measurements towards the model. Use the same material assumptions (including `inv.vp_vs_ratio`) for the reference calculation and inversion. Rerun dispersion with this reference and then invert again.
+You can also supply a trusted external 1-D Vs model, or a manually picked phase-velocity curve with `reference: file`. See [parameters](parameters.md#disp-step-3) for file formats. Use a saved copy of the 3-D `vs_model.csv` as a model reference at most once, when strong lateral variation makes a 1-D reference unsuitable for some pairs. Use consistent `inv.vp_vs_ratio` settings for the model reference and inversion ([methods, section 4](methods.md#4-reference-curve-lant-disp-part-1)). Remeasure, inspect the new dispersion, then rerun inversion and resolution tests.
 
 ## 4. Invert the travel times
+
+Choose `inv.band_hz` from the reliable portion of the phase curves and their pair counts. By default lant inverts phase travel times, fits a 1-D starting model to the median dispersion and derives the horizontal spacing and depth nodes. Choose a physically justified `inv.vp_vs_ratio` or starting model if independent site information is available ([methods, section 8](methods.md#8-limits)).
 
 ```bash
 lant inv -c my.yaml
 ```
 
-The default inverts phase travel times. A starting 1-D model is fitted to the median dispersion; the horizontal spacing and depth nodes are derived unless supplied. Choose `inv.band_hz` from the reliable part of the curves. If the shallow ground is known to be dry, consider a physically justified `inv.vp_vs_ratio` before fitting a model (see [Methods §8](methods.md#8-limits)).
+The log gives the minimum pairs per period (5–50, depending on the number of pairs) and the periods retained (at least two per selected velocity kind and three in total). If coverage is insufficient, return to dispersion. During iterations it reports the stages `depth kernels and ray tracing`, `solving the linear system (LSMR)` and residuals. Each stage can take time without new lines.
 
 | Inspect in `output/4_inv/` | What to look for and how to respond |
 |---|---|
-| `figures/start_model.png`, `data/start_fit.csv` | Check fit to the median curve and numbers of pairs per period. If the fit is poor, examine the measurement band, assumed material properties and the starting model. |
-| `figures/residuals.png`, `data/residuals.csv` | The final model should generally decrease the residual RMS on common data. Check individual periods for persistent misfit and weak coverage. |
-| `figures/paths.png` | Check where paths sample the area. For a line array the path and depth-sensitivity panels show where the observations constrain the section. |
-| `figures/slices.png`, `figures/sections.png` | Look for coherent structures within coverage (line arrays produce a section). Inspect `data/vs_model.csv`, including the derivative weight sum (DWS); zero DWS identifies nodes without sensitivity. The grid dimensions in the inversion log (latitude × longitude) include a fixed outer ring of nodes. `vs_model.csv` has only the interior horizontal nodes at each depth, so a logged 38 × 38 grid gives 36 × 36 rows per depth. The last depth is the fixed half-space. Confirm resolution in the next step before interpreting details. |
+| `figures/start_model.png`, `data/start_fit.csv` | Check the fit to the median and the number of pairs per period. If the fit is poor, revisit the measurement band, material properties and starting model. |
+| `figures/residuals.png`, `data/residuals.csv` | Compare starting and final RMS residuals on common retained data and the counts per period. Investigate persistent poor fits by checking dispersion at those periods. |
+| `figures/paths.png` | Check where paths constrain the model. A line array shows paths and depth sensitivity along the line. |
+| `figures/slices.png`, `figures/sections.png` | Inspect coherent structures in the sampled region (a line array shows a section). Compare with `data/vs_model.csv` and its DWS (derivative weight sum, relative data sensitivity); zero DWS at an inverted node indicates no direct data sensitivity. The last depth is a fixed half-space. |
 
-If the model is too rough or overly smooth, run a smoothing-weight sweep:
+Read the shortest wavelength and shallowest constrained depth (approximately one third to half of that wavelength) in the log. Shallower nodes mainly represent an average velocity. Interpret structures at depth with resolution tests.
+
+### Choosing a smoothing weight (optional)
+
+If the model needs a smoothing-weight assessment, run:
 
 ```bash
 lant lcurve -c my.yaml
 ```
 
-Inspect `output/5_lcurve/figures/lcurve.png`. `lant lcurve` defaults to sweeping 7 weights: `0.02, 0.05, 0.1, 0.2, 0.5, 1, 2` (customizable with `--weights`); total runtime is roughly the number of weights × one `lant inv`. The corner of the trade-off curve (red circle) is a candidate value for `inv.weight` (default 0.15); grey points, whose residual and roughness are both larger than another weight's, did not converge and are left out. Review the corresponding residuals, set the weight and rerun inversion.
+This runs inversions at seven weights by default. Inspect `output/5_lcurve/figures/lcurve.png` and `data/lcurve.csv`: increasing weight produces smoother models at the expense of fit. A red circle, if present, identifies a candidate trade-off weight. Grey points are worse in both residual and roughness than another weight. If no corner is found, review the trial range (see [parameters](parameters.md#inv-step-4)). Set `inv.weight`, rerun `lant inv -c my.yaml`, and proceed to resolution tests.
 
-## 5. Test spatial resolution
+## 5. Test spatial resolution and interpret the model
 
-Choose cell sizes at least twice the horizontal grid spacing printed in the inversion log. For example, for a spacing no larger than 0.75 km:
+Read the horizontal spacing in the `grid: ... every ... km` line in `4_inv/log.txt`. Choose cell sizes at least twice that spacing. For example, with spacing no greater than 0.75 km, test two sizes:
 
 ```bash
 lant checker -c my.yaml --size 1.5
-lant checker -c my.yaml --size 3 --flip-depth 0.5
+lant checker -c my.yaml --size 3
 ```
 
-The test uses the starting model with alternating perturbations (default ±10%), the same paths and periods, and noise estimated from the real inversion residuals. The optional depth reversal tests vertical resolution. Run several scales spanning shallow to deep wavelengths appropriate to your target structure.
+To test vertical resolution, keep one size and reverse the perturbation sign at a depth within the inverted interval, e.g. `lant checker -c my.yaml --size 3 --flip-depth 0.5`. The tests use the starting model with alternating perturbations (default ±10%), the inversion's paths and settings and noise estimated from its residuals. Check the log for the size, noise and progress; line arrays run four pattern phases.
 
-Inspect the `5_checker_*` folders in `output`. In `figures/checker.png`, compare input and recovered patterns at each depth. In `data/recovery.csv`, correlation describes the pattern match and slope describes the amplitude recovery among nodes with sensitivity (DWS > 0). For a line array, the statistics count only nodes within half a horizontal grid spacing of a station; when stations are denser than the grid, several stations fall beside the same node, so `nodes_with_data` can be much smaller than the station count. Because a single pattern on a line array depends on where anomalies fall relative to stations and noise, `recovery.csv` reports the mean over four along-line phases (0 and 1/2 cell shift, both signs), `log.txt` reports the min–max range per depth, and `model.csv` and `figures/checker.png` show the unshifted pattern. Poor recovery means the feature is weakly resolved at that scale and depth. A successful checkerboard assesses coverage and regularization; directional noise, mode contamination and wrong cycle counts can still bias the actual model.
+Inspect the `5_checker_*` folders in `output` (depth-reversed tests have a `_flip<depth>km` suffix). Compare input and recovered patterns in `figures/checker.png` and the statistics at each depth in `data/recovery.csv`. Higher correlation indicates better recovery of the pattern's position and sign; slope measures overall amplitude recovery (below one indicates attenuation, above one overshoot). For lines, the table averages four along-line phases at nodes near stations, while the figure shows the unshifted pattern. Inspect the ranges in the log.
 
-### Judging the resolved depths and sizes
+Interpret the actual model using these diagnostics together:
 
-Read these together; none is enough on its own:
+- **Coverage:** paths and DWS identify regions with direct sensitivity.
+- **Fit:** inspect residuals and `var_reduction_pct` and `robust_sd_final_s` per period; return to the dispersion checks for poorly fitted periods.
+- **Velocity bounds:** if nodes reach the model limits, investigate their associated data and the chosen bounds before interpreting their amplitudes.
+- **Resolution:** compare multiple checkerboard sizes at each depth. A well-recovered pattern supports resolution of features of that scale under the tested geometry and regularization. Check the observed dispersion for directional-noise, higher-mode and phase-cycle errors.
 
-1. **Coverage:** `paths.png` and the DWS in `vs_model.csv`. Nodes with zero DWS have no data. DWS is relative and lant sets no threshold; areas of small DWS usually also fade in the checkerboard recovery, which is the test to rely on.
-2. **Fit:** the variance reduction and `robust_sd_final_s` of each period in `residuals.csv`. A period with clearly lower variance reduction and larger remaining spread has travel times inconsistent with each other or with the model; check its dispersion first.
-3. **Velocity limits:** the log reports the number of nodes at `inv.vs_min_kms` or `inv.vs_max_kms` when there are any. Those values are clipped and cannot be read as velocities; check the data at those depths before widening the limits.
-4. **Checkerboard:** test at least two sizes. Read `recovery.csv` depth by depth: the correlation tells whether position and sign of the anomalies are recovered, the slope how much of their amplitude. A high correlation with a low slope means the position is reliable and the amplitude underestimated. A slope above 1 indicates amplitude overshoot (common at shallow depths, under dense stations or with weak smoothing): position and sign still follow the correlation, while local amplitude may be overestimated—evaluate together with other cell sizes and the L-curve.
+See [methods, sections 7–9](methods.md#7-resolution-test-lant-checker) for the recovery statistics, limits and comparisons against synthetic truth.
 
-In part 2 of the areal example ([Methods §9](methods.md#9-accuracy-on-synthetic-data)), the 2.5 km checkerboard correlation is 0.94–0.98 at 0–0.5 km, 0.84 at 1.5 km and 0.63 at 3 km; the slope falls from 0.82 at the surface to 0.33 at 1.5 km and 0.11 at 3 km. So the positions of 2.5 km anomalies down to 1.5 km can be interpreted, about a third of their amplitude is recovered at 1.5 km, and at 3 km only their rough position shows. The checkerboard tests only the paths and regularization: in the line example the checkerboard correlation is 0.73–0.97, but measurements mixed with a higher mode bring the correlation with the true structure at 0.6–1.5 km down to 0.34–0.39.
+## 6. Reruns, exports and troubleshooting
 
-## Rerunning and troubleshooting
+Use this table to find the first step to rerun after changing settings, then run the dependent steps through the required result.
 
-A completed step records its inputs and settings in `params.yaml`. If an earlier step changes, rerun the dependent steps in order. Clean and correlation steps reuse eligible previously completed days. If a run is stopped, inspect `log.txt` and run it again. If a worker process dies, the log reports its signal or exit code and the UTC day and station(s) being processed during cleaning. A SIGKILL is what the kernel sends when memory runs out: if `dmesg` confirms an out-of-memory kill, reduce `cores` and retry. For other exits, investigate the reported date, station and error before retrying. Use the [parameters](parameters.md) and [methods](methods.md) pages to understand the quality thresholds and the assumptions behind the results.
+| Changed settings | Rerun from |
+|---|---|
+| Raw records, station table, channel, response, sampling rate, newly included uncleaned dates or stations | `lant clean` |
+| Correlation band outside the response-removal prefilter | `lant clean` |
+| Selected dates/stations within already cleaned data, any `cc.*` processing setting (within the removed response band, if applicable) | `lant cc` |
+| Velocity range alone, `disp.*` or its reference file | `lant disp` (redraw CC figures to update velocity guides) |
+| `inv.vp_vs_ratio` when used by a model reference | `lant disp` |
+| Other `inv.*` settings or starting-model input | `lant inv` |
+| Checker pattern size, depth reversal, amplitude or noise | `lant checker` |
+
+Clean and CC reuse eligible completed days. Reruns replace step figures and results, append to the log and update `params.yaml`. Save earlier results before comparing settings. Success is marked by `status: finished` and `done in ...`. If a step stops, inspect its log and rerun. Worker exits report a signal or exit code and, during cleaning, the affected station-days. If `dmesg` confirms an out-of-memory kill, reduce `cores` before retrying.
+
+To export stacked correlations as SAC or redraw CC figures in a separate folder, run:
+
+```bash
+lant export-sac -c my.yaml -o sac
+python -m lant.plotting.cc_figures -c my.yaml -o cc_redrawn
+```
+
+See [parameters](parameters.md) for settings and diagnostics, and [methods](methods.md) for the assumptions and limits.
