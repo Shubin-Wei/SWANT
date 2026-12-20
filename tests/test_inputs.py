@@ -74,6 +74,33 @@ def _mseed(path, sta, data, fs, t0, net="XX", cha="DPZ"):
     tr.write(str(path), format="MSEED")
 
 
+def test_obspy_reads_in_one_process_do_not_overlap(monkeypatch):
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    import obspy
+
+    start = Barrier(3)
+    active = 0
+
+    def read(path, **kwargs):
+        nonlocal active
+        active += 1
+        time.sleep(0.02)
+        assert active == 1
+        active -= 1
+        return path
+
+    def read_together(path):
+        start.wait(timeout=5)
+        return records.read_quiet(path)
+
+    monkeypatch.setattr(obspy, "read", read)
+    with ThreadPoolExecutor(3) as ex:
+        assert list(ex.map(read_together, ["a", "b", "c"])) == ["a", "b", "c"]
+
+
 def test_index_and_station_day(tmp_path):
     raw = tmp_path / "raw"
     (raw / "sub").mkdir(parents=True)

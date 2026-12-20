@@ -27,11 +27,13 @@ import os
 from collections import defaultdict
 from concurrent.futures import FIRST_COMPLETED, wait
 from itertools import islice
+from threading import Lock
 from time import monotonic
 
 import numpy as np
 
 DAY = 86400.0
+READ_LOCK = Lock()  # ObsPy/libmseed installs process-global ctypes logging callbacks
 INDEX_PROGRESS_S = 60  # report progress even if no header has finished during this interval
 
 
@@ -62,7 +64,10 @@ def read_quiet(path, **kw):
 
     import obspy
 
-    with warnings.catch_warnings():
+    # Concurrent libmseed calls can replace each other's logging callbacks and
+    # call a freed callback. Keep format detection and reading in the same
+    # critical section; sample processing and separate processes stay parallel.
+    with READ_LOCK, warnings.catch_warnings():
         warnings.simplefilter("ignore")
         return obspy.read(path, **kw)
 
