@@ -303,6 +303,13 @@ def test_clean_reports_unused_stations_and_maps_all_table_locations(tmp_path, mo
     assert all(line in log for line in reason_lines)
     if maps.G.available():
         assert (step / "figures" / "stations.png").is_file()
+    # Legacy days that omit rejected stations do not carry the reason yet.
+    with h5py.File(step / "data" / "days" / "2024-01-01.h5", "a") as h:
+        del h.attrs["rejected"]
+    clean.run(cfg)
+    upgraded_log = (step / "log.txt").read_text().split("=" * 116)[-1]
+    assert "reused (same settings and raw files)" not in upgraded_log
+    assert all(line in upgraded_log for line in reason_lines)
     clean.run(cfg)  # also report the same reasons when a cleaned day is reused
     reused_log = (step / "log.txt").read_text().split("=" * 116)[-1]
     assert "reused (same settings and raw files)" in reused_log
