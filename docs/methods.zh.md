@@ -157,6 +157,7 @@ r = t_obs − t_pred 为走时残差，t_obs 为观测走时，G 为走时导数
 - 刀切误差不是完整的误差。
 - 群速度仍受滤波带宽影响。在频散变化陡峭的位置，宽频带会混合相邻频率的到时。收窄频带会降低时间分辨率，可能使多个波包更难分开。
 - 横向分辨率随深度变粗：对较深层敏感的周期波长更长（基阶 Rayleigh 波对约三分之一波长深度最敏感；Fang et al. 2015），路径更少，相邻深度的敏感核相互重叠。因此小于约一个这样波长的棋盘，在深部即使图案还能辨认，斜率也小；这是数据的限制，不是反演的问题：在深部合成示例上，原版 DSurfTomo 在走时拟合与 lant 相近时，深部恢复的振幅并不比 lant 多。解释模型时须结合路径覆盖，以及与各深度波长相当的多个尺寸的棋盘。测线统计的节点少、走时噪声大，应同时看 4 个相位的均值和日志里的范围。
+- 浅部垂向分辨率受反演最短波长 λ_min 限制：在大约 λ_min/3 至 λ_min/2 以上（`lant inv` 日志会报出这一范围；Foti et al. 2018；Cox & Teague 2016；Garofalo et al. 2016），频散曲线只约束该段的平均 Vs，不分辨其垂向梯度。一维起始模型对 ln Vs 采用一阶差分平滑，三维垂向二阶差分在顶界采用镜像边界，两者在最浅段都倾向于零梯度（“平顶”）。真实浅部速度梯度较大时，地表节点会偏向最浅约 λ_min/3 内的平均值；而二阶导数平滑虽把梯度向上外推、利于连续梯度模型，却会在浅部速度台阶上产生明显过冲（Constable et al. 1987）。因此应把浅于约 λ_min/3 的节点视为受平滑控制的浅层均值，而非地表点的精确 Vs；若有主动源 MASW 或钻孔等独立浅部约束，可通过 `inv.start_model_file` 传入。
 
 ## 9. 合成数据上的准确度
 
@@ -188,10 +189,12 @@ r = t_obs − t_pred 为走时残差，t_obs 为观测走时，G 为走时导数
 - Charbonnier, P., Blanc-Féraud, L., Aubert, G., & Barlaud, M. (1997). Deterministic edge-preserving regularization in computed imaging. *IEEE Transactions on Image Processing*, 6, 298–311. [doi:10.1109/83.551699](https://doi.org/10.1109/83.551699)
 - Cleveland, W. S. (1979). Robust locally weighted regression and smoothing scatterplots. *J. Am. Stat. Assoc.*, 74, 829–836. [doi:10.1080/01621459.1979.10481038](https://doi.org/10.1080/01621459.1979.10481038)
 - Constable, S. C., Parker, R. L., & Constable, C. G. (1987). Occam's inversion. *Geophysics*, 52, 289–300. [doi:10.1190/1.1442303](https://doi.org/10.1190/1.1442303)
+- Cox, B. R., & Teague, D. P. (2016). Layering ratios: a systematic approach to the inversion of surface wave data in the absence of a priori information. *GJI*, 207, 422–438. [doi:10.1093/gji/ggw282](https://doi.org/10.1093/gji/ggw282)
 - Efron, B., & Stein, C. (1981). The jackknife estimate of variance. *Ann. Stat.*, 9, 586–596. [doi:10.1214/aos/1176345462](https://doi.org/10.1214/aos/1176345462)
 - Fang, H., Yao, H., Zhang, H., Huang, Y.-C., & van der Hilst, R. D. (2015). Direct inversion of surface wave dispersion for three-dimensional shallow crustal structure based on ray tracing. *GJI*, 201, 1251–1263. [doi:10.1093/gji/ggv080](https://doi.org/10.1093/gji/ggv080)
 - Fong, D. C.-L., & Saunders, M. (2011). LSMR: an iterative algorithm for sparse least-squares problems. *SIAM J. Sci. Comput.*, 33, 2950–2971. [doi:10.1137/10079687X](https://doi.org/10.1137/10079687X)
 - Foti, S., et al. (2018). Guidelines for the good practice of surface wave analysis. *Bull. Earthq. Eng.*, 16, 2367–2420. [doi:10.1007/s10518-017-0206-7](https://doi.org/10.1007/s10518-017-0206-7)
+- Garofalo, F., et al. (2016). InterPACIFIC project: Comparison of invasive and non-invasive methods for seismic site characterization. Part I: Intra-comparison of surface wave methods. *Soil Dyn. Earthq. Eng.*, 82, 222–240. [doi:10.1016/j.soildyn.2015.12.010](https://doi.org/10.1016/j.soildyn.2015.12.010)
 - Hansen, P. C. (1992). Analysis of discrete ill-posed problems by means of the L-curve. *SIAM Review*, 34, 561–580. [doi:10.1137/1034115](https://doi.org/10.1137/1034115)
 - Hansen, P. C., & O'Leary, D. P. (1993). The use of the L-curve in the regularization of discrete ill-posed problems. *SIAM J. Sci. Comput.*, 14, 1487–1503. [doi:10.1137/0914086](https://doi.org/10.1137/0914086)
 - Herrin, E., & Goforth, T. (1977). Phase-matched filters: application to the study of Rayleigh waves. *BSSA*, 67, 1259–1275.
