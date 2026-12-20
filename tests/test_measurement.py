@@ -1173,3 +1173,54 @@ def test_reason_names_of_a_bit_mask():
     R = D.REASONS
     assert D.reason_names(0) == []
     assert D.reason_names(np.uint16(R["snr"] | R["short_run"])) == ["snr", "short_run"]
+
+
+def test_run_without_two_interpolated_group_times_is_rejected(monkeypatch):
+    """Fix A: when fewer than 2 group times interpolate onto the measurement grid (tgu), the run must be rejected
+    with no_arrival instead of falling back to un-interpolated tg2."""
+    dist = 4.0
+    freqs = grid_freqs(1.0, 4.0)
+    pos, neg = branches(j0_correlations(np.array([dist])), FS, MAXLAG)
+    sym = 0.5 * (pos + neg)[0]
+    c_ref = C_TRUE(freqs)
+    u_ref = reference.group_velocity(freqs, c_ref)
+    monkeypatch.setattr(D, "group_times", lambda fr, fi, tg: np.full(len(fr), np.nan))
+    res = D.measure_pair(sym, np.zeros((0, sym.size)), dist, FS, freqs, c_ref, u_ref, settings(snr_min=0.0))
+    assert not D.accepted(res["reason"], res["c"]).any()
+    assert ((res["reason"] & D.REASONS["no_arrival"]) > 0).any()
+
+
+def test_jackknife_truncates_cycle_carry_and_implied_u_runs_first(monkeypatch):
+    """Fix B: a tracked run must not carry its cycle count past a jackknife-unstable frequency, and implied_u_check
+    runs before jackknife rejection so a slip at a jackknife-failed frequency truncates the tail."""
+    dist = 4.0
+    freqs = grid_freqs(1.0, 8.0)
+    ccf = j0_correlations(np.array([dist]))
+    pos, neg = branches(ccf, FS, MAXLAG)
+    sym = 0.5 * (pos + neg)[0]
+    c_ref = C_TRUE(freqs)
+    u_ref = reference.group_velocity(freqs, c_ref)
+    subsets = np.repeat(sym[None, :], 4, axis=0)
+    base = D.measure_pair(sym, subsets, dist, FS, freqs, c_ref, u_ref, settings(max_jackknife_rel=0.02))
+    ok_idx = np.flatnonzero(D.accepted(base["reason"], base["c"]))
+    assert ok_idx.size >= 14
+    mid_k = int(ok_idx[6])
+    orig_jk = D.jackknife_sigma
+
+    def spike_jk(values, estimate, shares=None):
+        sig = orig_jk(values, estimate, shares)
+        if sig.size > mid_k:
+            sig = sig.copy()
+            # jackknife_sigma is called on the run slice; pick the element matching freqs[mid_k]
+            idx = int(np.argmin(np.abs(estimate - base["c"][mid_k])))
+            if abs(estimate[idx] - base["c"][mid_k]) < 1e-6:
+                sig[idx] = 0.1 * estimate[idx]
+        return sig
+
+    monkeypatch.setattr(D, "jackknife_sigma", spike_jk)
+    res = D.measure_pair(sym, subsets, dist, FS, freqs, c_ref, u_ref, settings(max_jackknife_rel=0.02))
+    # Nothing at or after mid_k in the tracked run should remain accepted
+    assert not D.accepted(res["reason"][mid_k:], res["c"][mid_k:]).any()
+    assert (res["reason"][mid_k] & D.REASONS["jackknife"]) > 0
+    assert D.accepted(res["reason"][:mid_k], res["c"][:mid_k]).sum() >= 6
+

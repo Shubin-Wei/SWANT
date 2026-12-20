@@ -36,8 +36,8 @@ For each pair of the stack, at the measurement frequencies f (the 1-2-5 grid of 
      Busing et al. (1999) otherwise (jackknife_sigma), for c and for U; it measures the repeatability over time only;
   7. quality control (every threshold in disp), for c and U separately: SNR >= snr_min; path >= min_wavelengths
      wavelengths for c (Luo et al. 2015; of the reference before the measurement, then of the measured c),
-     group_min_wavelengths of the reference for U (Bensen et al. 2007); sigma <= max_jackknife_rel x the velocity; then of the
-     accepted frequencies the longest consecutive run, at least min_points long, is the pair's curve (one segment
+     group_min_wavelengths of the reference for U (Bensen et al. 2007); sigma <= max_jackknife_rel x the velocity; then of
+     the accepted frequencies the longest consecutive run, at least min_points long, is the pair's curve (one segment
      per pair, as the manual of EGFAnalysisTimeFreq advises).  The cycle count and the phase tracking concern c
      only; U needs no cycle count.
 Every rejected value keeps its reasons (REASONS, a bit mask): reason for c, reason_u for U.
@@ -573,19 +573,20 @@ def measure_pair(sym, subsets, dist, fs, freqs, c_ref, u_ref, p, shares=None):
         if k1 - k0 < p["min_points"]:
             out["reason"][k0:k1] |= R["short_run"]
             continue
-        ek0, ek1 = k0, k1
         cov = np.isfinite(tgu[k0:k1])
-        if cov.sum() >= 2:
-            idx_c = np.where(cov)[0]
-            ek0 = k0 + max(0, int(idx_c[0]) - 1)
-            ek1 = k0 + min(k1 - k0, int(idx_c[-1]) + 2)
-            if ek0 > k0:
-                out["reason"][k0:ek0] |= R["no_arrival"]
-            if ek1 < k1:
-                out["reason"][ek1:k1] |= R["no_arrival"]
-            if ek1 - ek0 < p["min_points"]:
-                out["reason"][ek0:ek1] |= R["short_run"]
-                continue
+        if cov.sum() < 2:
+            out["reason"][k0:k1] |= R["no_arrival"]
+            continue
+        idx_c = np.where(cov)[0]
+        ek0 = k0 + max(0, int(idx_c[0]) - 1)
+        ek1 = k0 + min(k1 - k0, int(idx_c[-1]) + 2)
+        if ek0 > k0:
+            out["reason"][k0:ek0] |= R["no_arrival"]
+        if ek1 < k1:
+            out["reason"][ek1:k1] |= R["no_arrival"]
+        if ek1 - ek0 < p["min_points"]:
+            out["reason"][ek0:ek1] |= R["short_run"]
+            continue
         tg_anchor = tgu[ek0] if np.isfinite(tgu[ek0]) else tg2[ek0]
         u_dev = abs((dist / tg_anchor) / u_ref[ek0] - 1.0) if (np.isfinite(tg_anchor) and tg_anchor > 0) else np.inf
         if u_dev > p["group_window"] or dist * freqs[ek0] / c_ref[ek0] > 1.0 / (2.0 * p["reference_error"]):
@@ -593,8 +594,7 @@ def measure_pair(sym, subsets, dist, fs, freqs, c_ref, u_ref, p, shares=None):
             continue
         n = ek1 - ek0  # FINE - 1 frequencies, evenly in ln f, between neighbouring measurement frequencies
         ffine = np.exp(np.interp(np.arange((n - 1) * FINE + 1) / FINE, np.arange(n), np.log(freqs[ek0:ek1])))
-        g = np.isfinite(tgu[ek0:ek1])  # the group times of step 3; at the run's ends nearest-value extension
-        tg_run = tgu[ek0:ek1] if g.sum() >= 2 else tg2[ek0:ek1]
+        tg_run = tgu[ek0:ek1]  # the group times of step 3; at the run's ends nearest-value extension
         g = np.isfinite(tg_run)
         tgf = np.interp(np.log(ffine), np.log(freqs[ek0:ek1][g]), tg_run[g])
         afine = np.interp(np.log(ffine), np.log(freqs[ek0:ek1]), final_alphas[ek0:ek1])
@@ -615,10 +615,17 @@ def measure_pair(sym, subsets, dist, fs, freqs, c_ref, u_ref, p, shares=None):
     with np.errstate(invalid="ignore"):
         lam_short = ok & (dist < p["min_wavelengths"] * out["c"] / freqs)
         out["reason"][lam_short] |= R["path_short"]
-        if p["max_jackknife_rel"] is not None:
+    implied_u_check(out, freqs)
+    if p["max_jackknife_rel"] is not None:
+        ok = np.isfinite(out["c"]) & (out["reason"] == 0)
+        with np.errstate(invalid="ignore"):
             bad = ok & ~(out["sigma"] <= p["max_jackknife_rel"] * out["c"])
             out["reason"][bad] |= R["jackknife"]
-    implied_u_check(out, freqs)
+        # Do not carry the tracked cycle count across a jackknife-unstable frequency.
+        for k0, k1 in runs_of(np.isfinite(out["c"])):
+            jk = (out["reason"][k0:k1] & R["jackknife"]) > 0
+            if jk.any():
+                out["reason"][k0 + int(np.argmax(jk)) : k1] |= R["jackknife"]
     ok = np.isfinite(out["c"]) & (out["reason"] == 0)
     _one_run(ok, out["snr"], p["min_points"], out["reason"])
     return out
