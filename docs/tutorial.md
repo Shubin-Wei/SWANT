@@ -17,6 +17,7 @@ Every step has a folder with `figures/` (quality checks), `data/` (results and i
   ```
 
   Use the network and station codes in the record headers. The network column is optional. For instruments moved during the survey, add columns `start` and `end` (UTC date or ISO date-time, empty for an open end) and one row per location. A repeated code becomes `XX.S001@1`, `@2`, etc., in time order.
+
 ```bash
 lant init -o my.yaml --raw raw --stations stations.txt --out output --cores 2
 ```

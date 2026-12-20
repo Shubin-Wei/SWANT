@@ -17,6 +17,7 @@
   ```
 
   台网和台站代码须与记录头一致，台网列可省略。若仪器在测量期间搬迁，添加 `start`、`end` 两列（UTC 日期或 ISO 日期时间，留空表示开放端），每个位置一行。重复代码按时间顺序命名为 `XX.S001@1`、`@2` 等。
+
 ```bash
 lant init -o my.yaml --raw raw --stations stations.txt --out output --cores 2
 ```
