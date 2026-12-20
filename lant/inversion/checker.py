@@ -77,7 +77,7 @@ def run(cfg, size, flip=None):
         from ..plotting.maps import section_lines
 
         is_line = cfg["data"]["array"] == "line"
-        stations = inv_figures.surfdata_stations(pdir)
+        stations = inv_figures.surfdata_stations(src)
         lines = section_lines(stations, line=is_line)
         pattern, sign = true_pattern(g, z, float(size), amp, lines[0] if is_line else None, flip)
         P.write_model(os.path.join(pdir, "MOD.true"), z, vs1d, g, header=False, pattern=pattern, depth_sign=sign)
