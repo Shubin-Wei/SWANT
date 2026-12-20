@@ -144,7 +144,7 @@ r = t_obs − t_pred 为走时残差，t_obs 为观测走时，G 为走时导数
 
 ## 7. 分辨率检验（`lant checker`）
 
-棋盘检验（Lévêque et al. 1993）：反演更新的节点上起始模型乘以 1 + a sin(πx/s) sin(πy/s)（外边界和半空间保持不变），a 为 `checker.amplitude`（默认 0.1），s 至少为网格间距的 2 倍；给 `--flip-depth` 时该深度以下符号反转。用同样的台对和周期正演走时，加高斯噪声（`checker.noise` 为 auto 时按周期和速度类型取实际反演剩余走时残差的 1.4826 MAD，使检验与数据的噪声水平相当；Rawlinson & Spakman 2016），用与实际数据相同的设置反演。`recovery.csv` 按深度给出有数据（DWS > 0）的节点上恢复扰动对真实扰动的相关系数和过原点的回归斜率（Σ 真实 × 恢复 / Σ 真实²）；测线只计离任一台站不超过半个水平网格间距的节点，因为测线旁的值由平滑带出。斜率即该尺寸的异常能恢复的比例。一个尺寸的结果不能说明其他尺寸，请做多个尺寸。棋盘检验用和反演相同的正演、相同的路径算走时，所以它说明的是路径和正则化能把这么大的图样恢复到什么程度，而不是走时测得对不对：整周数错一周、测到的速度里混有高阶模式、射线近似的误差，都不会反映在棋盘里；棋盘恢复得好，真实构造可能恢复得差。线状台阵（`data.array: line`）：图案为 1 + a sin(πu/s)，u 是沿线距离，测线无论落在网格何处都看到完整幅度；图为沿线剖面。
+棋盘检验（Lévêque et al. 1993）：反演更新的节点上起始模型乘以 1 + a sin(πx/s) sin(πy/s)（外边界和半空间保持不变），a 为 `checker.amplitude`（默认 0.1），s 至少为网格间距的 2 倍；给 `--flip-depth` 时该深度以下符号反转。用同样的台对和周期正演走时，加高斯噪声（`checker.noise` 为 auto 时按周期和速度类型取实际反演剩余走时残差的 1.4826 MAD，使检验与数据的噪声水平相当；Rawlinson & Spakman 2016），用与实际数据相同的设置反演。`recovery.csv` 按深度给出有数据（DWS > 0）的节点上恢复扰动对真实扰动的相关系数和过原点的回归斜率（Σ 真实 × 恢复 / Σ 真实²）；测线只计离任一台站不超过半个水平网格间距的节点，因为测线旁的值由平滑带出。斜率即该尺寸的异常能恢复的比例。随着深度增加，敏感面波波长变长、长周期路径数减少，横向分辨率相应变宽，因此一个尺寸既不能说明其他尺寸，也不能代表所有深度：应按浅部到深部的波长做多个尺寸（Lévêque et al. 1993；Rawlinson & Spakman 2016）。棋盘检验用和反演相同的正演、相同的路径算走时，所以它说明的是路径和正则化能把这么大的图样恢复到什么程度，而不是走时测得对不对：整周数错一周、测到的速度里混有高阶模式、射线近似的误差，都不会反映在棋盘里；棋盘恢复得好，真实构造可能恢复得差。线状台阵（`data.array: line`）：图案为 1 + a sin(π(u/s − shift))，u 是沿线距离、shift 以格宽计，测线无论落在网格何处都看到完整幅度；由于只统计台站附近的节点，单个图案的结果取决于异常波峰与过零点相对台站及合成噪声的位置，因此 `lant checker` 计算沿线 4 个相位（平移 0 和 1/2 格，各取正负号；Zelt 1998；Rawlinson & Spakman 2016）。`recovery.csv` 写 4 相位均值，日志按深度报均值与最小–最大范围，`model.csv` 和沿线剖面图 `checker.png` 对应未平移的图案。
 
 ## 8. 局限
 
@@ -156,7 +156,7 @@ r = t_obs − t_pred 为走时残差，t_obs 为观测走时，G 为走时导数
 - 整周数依赖起点频率处假设的参考准确性，相速度曲线诊断只能发现部分失效情况（第 5 节）；合成结果见第 9 节。
 - 刀切误差不是完整的误差。
 - 群速度仍受滤波带宽影响。在频散变化陡峭的位置，宽频带会混合相邻频率的到时。收窄频带会降低时间分辨率，可能使多个波包更难分开。
-- 解释模型时须结合路径覆盖及棋盘恢复尺度和深度。
+- 横向分辨率随深度因面波波长变长、长周期路径覆盖变稀而下降，因此小尺寸棋盘在深部振幅偏低反映的是该深度上的尺度极限，而非一定没有更深敏感度。解释模型时须结合路径覆盖及与各深度波长相匹配的多种棋盘尺度的恢复结果。在统计节点少、走时噪声较大的测线上，单个棋盘图案的结果对图案相位和噪声敏感，应把 4 相位均值与最小–最大范围结合 `checker.png` 一起判断。
 
 ## 9. 合成数据上的准确度
 
@@ -230,3 +230,4 @@ r = t_obs − t_pred 为走时残差，t_obs 为观测走时，G 为走时导数
 - Yang, X., Bryan, J., Okubo, K., Jiang, C., Clements, T., & Denolle, M. A. (2023). Optimal stacking of noise cross-correlation functions. *GJI*, 232, 1600–1618. [doi:10.1093/gji/ggac410](https://doi.org/10.1093/gji/ggac410)
 - Yang, Y., & Ritzwoller, M. H. (2008). Characteristics of ambient seismic noise as a source for surface wave tomography. *Geochem. Geophys. Geosyst.*, 9, Q02008. [doi:10.1029/2007GC001814](https://doi.org/10.1029/2007GC001814)
 - Yao, H., van der Hilst, R. D., & de Hoop, M. V. (2006). Surface-wave array tomography in SE Tibet from ambient seismic noise and two-station analysis — I. Phase velocity maps. *GJI*, 166, 732–744. [doi:10.1111/j.1365-246X.2006.03028.x](https://doi.org/10.1111/j.1365-246X.2006.03028.x)
+- Zelt, C. A. (1998). Lateral velocity resolution from three-dimensional seismic refraction data. *GJI*, 135, 1101–1112. [doi:10.1046/j.1365-246X.1998.00695.x](https://doi.org/10.1046/j.1365-246X.1998.00695.x)
