@@ -298,6 +298,8 @@ def check_disp(cfg):
         raise ConfigError("disp.alpha_mode must be wavelength or distance")
     if not isinstance(d["phase_match_isolate"], bool):
         raise ConfigError("disp.phase_match_isolate must be true or false")
+    if not isinstance(d["tomographic_qc"], bool):
+        raise ConfigError("disp.tomographic_qc must be true or false")
     if d["branch"] not in ("symmetric", "stronger"):
         raise ConfigError("disp.branch must be symmetric or stronger")
     if d["reference"] != "fj" and not d["reference_file"]:

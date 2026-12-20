@@ -24,8 +24,8 @@ import h5py
 import numpy as np
 
 from . import config as C
+from . import disp_qc, fj, reference, resources
 from . import dispersion as D
-from . import fj, reference, resources
 from .signal import grid_freqs
 from .step import Step, data_dir, need
 
@@ -94,6 +94,7 @@ def settings(cfg):
         max_jackknife_rel=None if d["max_jackknife_rel"] is None else float(d["max_jackknife_rel"]),
         slip_cycles=float(d["slip_cycles"]),
         min_points=int(d["min_points"]),
+        tomographic_qc=bool(d["tomographic_qc"]),
         branch=d["branch"],
         alpha_mode=d["alpha_mode"],
         phase_match_isolate=bool(d["phase_match_isolate"]),
@@ -188,6 +189,9 @@ def run(cfg):
         m = D.measure_all(
             stack, day_files, freqs, ref.get("pair_c", ref["c"]), ref.get("pair_u", ref["u"]), p, vel, n_cores, step.say
         )
+        if p["tomographic_qc"]:
+            step.say("phase travel-time quality control against smooth dispersion maps")
+            disp_qc.reject_phase_outliers(m, coords, dist_all, freqs, p["min_points"])
         with h5py.File(step.path("measurements.h5.tmp"), "w") as h:
             for k, v in m.items():
                 h[k] = v if k.startswith("reason") or k == "side" else v.astype(np.float32)

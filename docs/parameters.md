@@ -78,6 +78,7 @@ Whitening uses F / max(|F|, A), where A is a running mean of |F| over 11 FFT bin
 | `max_jackknife_rel` | 0.02 | largest jackknife standard deviation / c, and / U for the group velocity (convention; `null`: not used) |
 | `reference_error` | 0.1 | assumed largest error of the reference; the cycle count is set only where the path is at most 1/(2 × this) wavelengths (theory: half a branch spacing) |
 | `slip_cycles` | 0.3 | a phase jump larger than this fraction of a cycle ends the curve (AFTAN) |
+| `tomographic_qc` | `true` | phase spatial consistency: fit a smooth slowness map for each frequency, reject absolute travel-time residuals greater than 3 times RMS, then retain the longest run (Bensen et al. 2008; methods section 5); `false` disables |
 | `min_points` | 6 | shortest accepted curve (consecutive frequencies; convention) |
 
 ## inv (step 4)

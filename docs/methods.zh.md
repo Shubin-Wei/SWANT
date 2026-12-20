@@ -109,6 +109,8 @@ F-J 参考至少需三个拾取点。文件参考在端点之间按 ln f 对 ln 
 | σ ≤ `max_jackknife_rel` × c（或 × U） | 2 % | 约定取值；设为 `null` 即不用 |
 | 只留一段连续、至少 `min_points` 个频点 | 6 | 每个台对和速度类型保留最长合格段，等长时选平均 SNR 较高者；长度为约定取值 |
 
+**空间一致性检查（仅相速度）**：默认 `disp.tomographic_qc: true`。按 Bensen 等（2008）和 Moschetti 等（2007）的做法，用初次通过质控的相走时在每个频率拟合过度平滑的速度图，剔除绝对走时残差大于该频率残差均方根 3 倍的测量（`tomographic_residual`）。lant 在局部平面坐标的粗网格上拟合慢度，网格间距取两个中位最近邻台距与该频率中位相速度对应波长中的较大值，沿直线路径对双线性插值慢度积分；台对不足 10 个或参与拟合的网格节点不少于台对时跳过检查。剔除后重新保留每个台对最长的合格连续段。真实的局部异常也可能产生较大的残差，系统性的整周数错误仍可能漏过。
+
 每个被拒的值都记下原因（`measurements.h5` 中的位掩码 `reason` 和 `reason_u`，名称见 `lant.dispersion.REASONS`）。`median_vs_reference.csv` 逐频率比较接受值中位数与参考。偏离很大或突然跳变时应检查参考和整周递推；偏差小也不能单独证明测量准确。
 
 **在精确互相关上的精度**（频散介质的 J₀ 谱，`tests/test_measurement.py`，SNR 门限 5，关闭刀切质控，采用默认自适应滤波）：c 在 5 个波长以上 95 % 误差在 0.4 % 以内，3–5 个波长在 1.5 % 以内；U 的 95 % 误差在 1 % 以内，测试中中位偏差绝对值小于 0.7 %（滤波器带宽会影响包络峰的位置）。
@@ -180,6 +182,7 @@ r = t_obs − t_pred 为走时残差，t_obs 为观测走时，G 为走时导数
 - Aki, K. (1957). Space and time spectra of stationary stochastic waves, with special reference to microtremors. *Bull. Earthq. Res. Inst.*, 35, 415–456.
 - Aster, R. C., Borchers, B., & Thurber, C. H. (2013). *Parameter Estimation and Inverse Problems* (2nd ed.). Academic Press.
 - Bensen, G. D., et al. (2007). Processing seismic ambient noise data to obtain reliable broad-band surface wave dispersion measurements. *GJI*, 169, 1239–1260. [doi:10.1111/j.1365-246X.2007.03374.x](https://doi.org/10.1111/j.1365-246X.2007.03374.x)
+- Bensen, G. D., Ritzwoller, M. H., & Shapiro, N. M. (2008). Broadband ambient noise surface wave tomography across the United States. *JGR*, 113, B05306. [doi:10.1029/2007JB005248](https://doi.org/10.1029/2007JB005248)
 - Brocher, T. M. (2005). Empirical relations between elastic wavespeeds and density in the Earth's crust. *BSSA*, 95, 2081–2092. [doi:10.1785/0120050077](https://doi.org/10.1785/0120050077)
 - Busing, F. M. T. A., Meijer, E., & van der Leeden, R. (1999). Delete-m jackknife for unequal m. *Stat. Comput.*, 9, 3–8. [doi:10.1023/A:1008800423698](https://doi.org/10.1023/A:1008800423698)
 - Charbonnier, P., Blanc-Féraud, L., Aubert, G., & Barlaud, M. (1997). Deterministic edge-preserving regularization in computed imaging. *IEEE Transactions on Image Processing*, 6, 298–311. [doi:10.1109/83.551699](https://doi.org/10.1109/83.551699)
@@ -201,6 +204,7 @@ r = t_obs − t_pred 为走时残差，t_obs 为观测走时，G 为走时导数
 - Li, Z., Zhou, J., Wu, G., Wang, J., et al. (2021). CC-FJpy: a Python package for extracting overtone surface-wave dispersion from seismic ambient-noise cross correlation. *SRL*, 92, 3179–3186. [doi:10.1785/0220210042](https://doi.org/10.1785/0220210042)
 - Lin, F.-C., Moschetti, M. P., & Ritzwoller, M. H. (2008). Surface wave tomography of the western United States from ambient seismic noise: Rayleigh and Love wave phase velocity maps. *GJI*, 173, 281–298. [doi:10.1111/j.1365-246X.2008.03720.x](https://doi.org/10.1111/j.1365-246X.2008.03720.x)
 - Luo, Y., Yang, Y., Xu, Y., Xu, H., Zhao, K., & Wang, K. (2015). On the limitations of interstation distances in ambient noise tomography. *GJI*, 201, 652–661. [doi:10.1093/gji/ggv043](https://doi.org/10.1093/gji/ggv043)
+- Moschetti, M. P., Ritzwoller, M. H., & Shapiro, N. M. (2007). Surface wave tomography of the western United States from ambient seismic noise: Rayleigh wave group velocity maps. *G3*, 8, Q08010. [doi:10.1029/2007GC001655](https://doi.org/10.1029/2007GC001655)
 - Lévêque, J.-J., Rivera, L., & Wittlinger, G. (1993). On the use of the checker-board test to assess the resolution of tomographic inversions. *GJI*, 115, 313–318.
 - Paige, C. C., & Saunders, M. A. (1982). LSQR: an algorithm for sparse linear equations and sparse least squares. *ACM TOMS*, 8, 43–71. [doi:10.1145/355984.355989](https://doi.org/10.1145/355984.355989)
 - Pavlis, G. L., & Vernon, F. L. (2010). Array processing of teleseismic body waves with the USArray. *Computers & Geosciences*, 36, 910–920. [doi:10.1016/j.cageo.2009.10.008](https://doi.org/10.1016/j.cageo.2009.10.008)

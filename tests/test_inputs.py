@@ -402,6 +402,7 @@ def test_configuration_rules(tmp_path):
         ("fj_band_hz", [[1.0], [2.0]], "disp.fj_band_hz"),
         ("alpha_mode", "invalid", "disp.alpha_mode"),
         ("phase_match_isolate", "yes", "disp.phase_match_isolate"),
+        ("tomographic_qc", "yes", "disp.tomographic_qc"),
     ):
         prev = cfg["disp"][key]
         cfg["disp"][key] = bad

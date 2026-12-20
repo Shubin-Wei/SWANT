@@ -40,6 +40,8 @@ For each pair of the stack, at the measurement frequencies f (the 1-2-5 grid of 
      the accepted frequencies the longest consecutive run, at least min_points long, is the pair's curve (one segment
      per pair, as the manual of EGFAnalysisTimeFreq advises).  The cycle count and the phase tracking concern c
      only; U needs no cycle count.
+  8. spatial consistency of c: a smooth phase-slowness map per frequency, then rejection of travel-time residuals
+     larger than three times their RMS (Bensen et al. 2008; lant.disp_qc).
 Every rejected value keeps its reasons (REASONS, a bit mask): reason for c, reason_u for U.
 """
 
@@ -125,6 +127,7 @@ REASONS = {
     "jackknife": 128,
     "short_run": 256,
     "not_longest_run": 512,
+    "tomographic_residual": 1024,
 }
 
 
