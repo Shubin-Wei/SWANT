@@ -45,11 +45,10 @@ lant check
 需要：
 
 - 连续记录，ObsPy 能读的任何格式（miniSEED、SAC 等），任何目录结构；
-- 带表头的台站表 `network station longitude latitude elevation`（可以没有 network 列；仪器搬过时可加 `start end` 两列），或 StationXML；台站名须与记录头里的一致；
-- 知道的话，本区 Rayleigh 波相速度大致的最慢和最快值（km/s）；不给 `--velocity` 时 `lant init` 取 0.15–3.2 km/s（从硬土到结晶地壳），跑完 `lant cc` 后再收窄（[教程](docs/tutorial.zh.md)第 0 节）。
+- 带表头的台站表 `network station longitude latitude elevation`（可以没有 network 列；仪器搬过时可加 `start end` 两列），或 StationXML；台站名须与记录头里的一致。
 
 ```bash
-lant init -o my.yaml --raw /data/raw --stations stations.txt --out /data/out --velocity 0.3 3.0   # 测线加 --array line
+lant init -o my.yaml --raw /data/raw --stations stations.txt --out /data/out   # 测线加 --array line；已知速度可加 --velocity 最慢 最快（km/s）
 # 先读一遍 my.yaml（lant init 写入了建议值及其规则；examples/example.yaml 是一个示例），然后：
 lant clean -c my.yaml     # 检查 1_clean/figures
 lant cc    -c my.yaml     # 检查 2_cc/figures，包括 noise_direction.png

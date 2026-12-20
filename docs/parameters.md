@@ -10,8 +10,8 @@ The template follows the processing steps, with data-dependent settings first in
 
 | Template label | When to act | Main settings |
 |---|---|---|
-| REQUIRED | Supply at initialization | Output directory, raw directory, station table, phase velocity range |
-| REVIEW | Before first run and when checking each step | Geometry, channel, response, dates, sampling rate, band, lag, segment and sub-stack lengths; F-J reference and distance; inversion band, Vp/Vs, grid and smoothing; computing resources |
+| REQUIRED | Supply at initialization | Output directory, raw directory, station table |
+| REVIEW | Before first run and when checking each step | Phase velocity range (default 0.15–3.2 km/s, to narrow after `lant cc`), geometry, channel, response, dates, sampling rate, band, lag, segment and sub-stack lengths; F-J reference and distance; inversion band, Vp/Vs, grid and smoothing; computing resources |
 | ADVANCED | When results or a physical model justify changes | Correlation stacking, dispersion processing and quality thresholds, inversion damping and bounds, figures |
 
 ## Required inputs

@@ -17,18 +17,16 @@ Every step has a folder with `figures/` (quality checks), `data/` (results and i
   ```
 
   Use the network and station codes in the record headers. The network column is optional. For instruments moved during the survey, add columns `start` and `end` (UTC date or ISO date-time, empty for an open end) and one row per location. A repeated code becomes `XX.S001@1`, `@2`, etc., in time order.
-- If known, the expected slowest and fastest Rayleigh **phase** velocities in km/s, estimated from your site's geology or prior measurements (below: without prior velocity measurements).
-
 ```bash
-lant init -o my.yaml --raw raw --stations stations.txt --out output --velocity 0.8 2.5 --cores 2
+lant init -o my.yaml --raw raw --stations stations.txt --out output --cores 2
 ```
 
-Replace the velocity bounds for your site. Without `--velocity`, init takes 0.15–3.2 km/s, the rule below for a site no softer than stiff soil (NEHRP class D) and no faster than crystalline crust, and says so in the log and in `my.yaml`; the slow bound then makes the first `cc.maxlag_s` and `cc.segment_s` several times longer (e.g. 300 s and 750 s instead of 75 s and 200 s for 0.8 km/s on a 19 km array), so narrow the range after `lant cc` as described below. For a line array set `data.array: line` (or use the init option `--array line`). The default `areal` is for 2-D arrays.
+The expected Rayleigh **phase** velocities are not needed: init takes 0.15–3.2 km/s, the rule below for a site no softer than stiff soil (NEHRP class D) and no faster than crystalline crust, and says so in the log and in `my.yaml`. The slow bound makes the first `cc.maxlag_s` and `cc.segment_s` several times longer (e.g. 300 s and 750 s instead of 75 s and 200 s for 0.8 km/s on a 19 km array), so narrow the range after `lant cc` as described below. If your site's geology or prior measurements give the slowest and fastest phase velocities, pass them with `--velocity SLOW FAST` (km/s) and the first lags and segments are shorter. For a line array set `data.array: line` (or use the init option `--array line`). The default `areal` is for 2-D arrays.
 
 Open `my.yaml` before proceeding.
 
-- **REQUIRED:** confirm input/output paths and velocity range. The example command supplies these.
-- **REVIEW:** verify channel and array geometry, dates and instrument response. Supply response metadata for mixed instruments. Check the estimated cleaned data size and target frequency band. If you reduce `clean.fs_hz`, keep every raw rate an integer multiple of it and `cc.fmax_hz` at most 0.4 times it. The suggested upper frequency is a sampling limit. Check `cc.maxlag_s`, `cc.segment_s` and `cc.substack_hours`: jackknife errors require at least three usable sub-stacks per pair.
+- **REQUIRED:** confirm input/output paths. The example command supplies these.
+- **REVIEW:** verify the velocity range, channel and array geometry, dates and instrument response. Supply response metadata for mixed instruments. Check the estimated cleaned data size and target frequency band. If you reduce `clean.fs_hz`, keep every raw rate an integer multiple of it and `cc.fmax_hz` at most 0.4 times it. The suggested upper frequency is a sampling limit. Check `cc.maxlag_s`, `cc.segment_s` and `cc.substack_hours`: jackknife errors require at least three usable sub-stacks per pair.
 - **ADVANCED:** keep the processing defaults for a first run. Revisit the reference, inversion band, Vp/Vs and model grid when inspecting subsequent results. `--cores 2` also writes `cores: 2` into the configuration for later steps. Without `--cores`, the file keeps `cores: auto`. Set `cores` to a suitable value for your machine; set `plots.relief: null` for maps without online relief.
 
 ### Without prior velocity measurements

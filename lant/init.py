@@ -340,7 +340,8 @@ def run(path, raw_dir, station_file, out_dir, vrange=None, channel="*Z", n_cores
     )
     print("written: %s" % path)
     print(
-        "Review the REQUIRED inputs and REVIEW settings, especially dates, response, sampling rate and band.\n"
+        "Review the REQUIRED inputs and REVIEW settings, especially the velocity range, dates, response, sampling rate\n"
+        "and band.\n"
         "Keep the ADVANCED defaults for the first run. See docs/parameters.md.\n"
         "When ready: lant clean -c %s" % path
     )

@@ -2,7 +2,7 @@
 # Paths are illustrative. Run lant init for your own array to obtain the appropriate suggestions.
 
 # lant configuration — review in this order:
-#   REQUIRED: paths and expected Rayleigh phase velocities (provided to lant init).
+#   REQUIRED: paths (provided to lant init).
 #   REVIEW: settings that depend on your records, array or scientific objective.
 #   ADVANCED: defaults for the first run; adjust only when the results justify it.
 # lant init fills in REQUIRED values and suggests processing settings marked REVIEW.
@@ -14,16 +14,16 @@
 output_dir: /example/survey/output
 
 data:
-  # REQUIRED — input data and expected velocities
+  # REQUIRED — input data
   # continuous seismic records (any ObsPy format or layout)
   raw_dir: /example/survey/raw
   # Station table: network station longitude latitude [elevation] [start end].
   # CSV or whitespace; network optional; StationXML also accepted.
   station_file: /example/survey/stations.txt
+
+  # REVIEW — expected velocities, geometry, vertical component and deployment
   # [slowest, fastest] expected Rayleigh phase velocity (km/s)
   velocity_range_kms: [0.8, 2.5]
-
-  # REVIEW — geometry, vertical component and deployment
   array: areal                  # areal: 2-D array; line: section and checkerboard along the line
   channel: '*Z'                 # vertical channel pattern, e.g. "*Z", "DPZ", "*3"
   response: null                # response file/folder; supply for mixed instruments (StationXML, RESP, dataless SEED)

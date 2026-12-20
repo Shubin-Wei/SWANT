@@ -17,18 +17,16 @@
   ```
 
   台网和台站代码须与记录头一致，台网列可省略。若仪器在测量期间搬迁，添加 `start`、`end` 两列（UTC 日期或 ISO 日期时间，留空表示开放端），每个位置一行。重复代码按时间顺序命名为 `XX.S001@1`、`@2` 等。
-- 若已知，根据工区地质或已有测量估计的 Rayleigh 波最慢和最快**相速度**（km/s）（见下文“没有先验速度测量时”）。
-
 ```bash
-lant init -o my.yaml --raw raw --stations stations.txt --out output --velocity 0.8 2.5 --cores 2
+lant init -o my.yaml --raw raw --stations stations.txt --out output --cores 2
 ```
 
-将速度范围换成适合工区的值。不给 `--velocity` 时，init 取 0.15–3.2 km/s，即下文对不软于硬土（NEHRP D 类）、不快于结晶地壳的场地的取法，并在日志和 `my.yaml` 中注明；这时慢端使首轮的 `cc.maxlag_s` 和 `cc.segment_s` 长几倍（如 19 km 的台阵为 300 s 和 750 s，取 0.8 km/s 时为 75 s 和 200 s），跑完 `lant cc` 后按下文收窄速度范围。线状测线设置 `data.array: line`（也可用 init 选项 `--array line`），面状台阵使用默认的 `areal`。
+不需要给 Rayleigh 波**相速度**：init 取 0.15–3.2 km/s，即下文对不软于硬土（NEHRP D 类）、不快于结晶地壳的场地的取法，并在日志和 `my.yaml` 中注明。慢端使首轮的 `cc.maxlag_s` 和 `cc.segment_s` 长几倍（如 19 km 的台阵为 300 s 和 750 s，取 0.8 km/s 时为 75 s 和 200 s），跑完 `lant cc` 后按下文收窄速度范围。若由工区地质或已有测量知道最慢和最快相速度，用 `--velocity SLOW FAST`（km/s）给出，首轮的时延和段长会短一些。线状测线设置 `data.array: line`（也可用 init 选项 `--array line`），面状台阵使用默认的 `areal`。
 
 继续前打开 `my.yaml`。
 
-- **REQUIRED（必填）：** 核对输入输出路径及速度范围，示例命令已提供这些值。
-- **REVIEW（需核对）：** 核对通道、台阵形式、日期和仪器响应。不同仪器混用时提供响应文件。检查清洗数据量估计和目标频带。降低 `clean.fs_hz` 时，须保证所有原始采样率是其整数倍，且 `cc.fmax_hz` 不超过其 0.4 倍。建议的频率上限是采样限制。检查 `cc.maxlag_s`、`cc.segment_s` 和 `cc.substack_hours`：每个台对需至少三个有效子叠加才能估计刀切误差。
+- **REQUIRED（必填）：** 核对输入输出路径，示例命令已提供这些值。
+- **REVIEW（需核对）：** 核对速度范围、通道、台阵形式、日期和仪器响应。不同仪器混用时提供响应文件。检查清洗数据量估计和目标频带。降低 `clean.fs_hz` 时，须保证所有原始采样率是其整数倍，且 `cc.fmax_hz` 不超过其 0.4 倍。建议的频率上限是采样限制。检查 `cc.maxlag_s`、`cc.segment_s` 和 `cc.substack_hours`：每个台对需至少三个有效子叠加才能估计刀切误差。
 - **ADVANCED（高级）：** 首次运行保留处理默认值。检查后续结果时再考虑调整参考曲线、反演频带、Vp/Vs 和模型网格。`--cores 2` 同时将后续步骤使用的 `cores: 2` 写入配置。省略 `--cores` 时配置保持 `cores: auto`。将 `cores` 设为适合本机的值；不需要在线地形时可设 `plots.relief: null`。
 
 ### 没有先验速度测量时

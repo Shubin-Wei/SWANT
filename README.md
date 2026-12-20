@@ -45,11 +45,10 @@ GMT through PyGMT (both installed by the environment; with pip, the extra `.[map
 You need:
 
 - continuous records in any format ObsPy reads (miniSEED, SAC, ...), in any folder layout;
-- a station table with a header line, `network station longitude latitude elevation` (the network column may be left out; optional `start end` columns for instruments moved during the survey), or StationXML; the names must be those in the record headers;
-- if you know them, the slowest and fastest Rayleigh phase velocity you expect in the area (km/s); without `--velocity`, `lant init` takes 0.15–3.2 km/s, from stiff soil to crystalline crust, which you narrow after `lant cc` ([tutorial](docs/tutorial.md), section 0).
+- a station table with a header line, `network station longitude latitude elevation` (the network column may be left out; optional `start end` columns for instruments moved during the survey), or StationXML; the names must be those in the record headers.
 
 ```bash
-lant init -o my.yaml --raw /data/raw --stations stations.txt --out /data/out --velocity 0.3 3.0   # a line: --array line
+lant init -o my.yaml --raw /data/raw --stations stations.txt --out /data/out   # a line: --array line; known velocities: --velocity SLOW FAST (km/s)
 # read my.yaml (lant init wrote suggested values and their rules into it; examples/example.yaml is one), then:
 lant clean -c my.yaml     # check 1_clean/figures
 lant cc    -c my.yaml     # check 2_cc/figures, noise_direction.png among them
