@@ -119,7 +119,8 @@ def build(config_1d, out_dir, maps, noise, seed):
     cfg = yaml.safe_load(open(config_1d))
     src = os.path.join(os.path.dirname(os.path.abspath(config_1d)), cfg["output_dir"])
     with h5py.File(os.path.join(src, "2_cc", "data", "stack.h5"), "r") as h:
-        meta = {k: h[k][:] for k in h if k not in ("ccf", "count")}
+        skip = ("ccf", "count")  # and groups such as the stack spectrum of lant cc
+        meta = {k: h[k][:] for k in h if k not in skip and isinstance(h[k], h5py.Dataset)}
         attrs, nlag = dict(h.attrs), h["ccf"].shape[1]
     xy1, xy2 = arrays.to_xy(meta["lon1"], meta["lat1"]), arrays.to_xy(meta["lon2"], meta["lat2"])
     lo, hi, fs = float(attrs["fmin"]), float(attrs["fmax"]), float(attrs["fs"])
