@@ -1223,4 +1223,3 @@ def test_jackknife_truncates_cycle_carry_and_implied_u_runs_first(monkeypatch):
     assert not D.accepted(res["reason"][mid_k:], res["c"][mid_k:]).any()
     assert (res["reason"][mid_k] & D.REASONS["jackknife"]) > 0
     assert D.accepted(res["reason"][:mid_k], res["c"][:mid_k]).sum() >= 6
-
