@@ -391,14 +391,9 @@ def detect_spectral_lines(ccf, fs, fmin, fmax, ratio_min=4.0, bg_hz=0.5):
 
 
 def _suggest_notch(fc, hw, dec):
-    scale = 10**dec
+    """(centre, half-width) rounded to dec decimals so that the rounded band still covers fc +- hw."""
     fc_r = round(float(fc), dec)
-    step_w = int(np.ceil((hw + abs(fc - fc_r)) * scale - 1e-12))
-    hw_r = round(step_w / scale, dec)
-    while hw_r - abs(fc - fc_r) < hw:
-        step_w += 1
-        hw_r = round(step_w / scale, dec)
-    return fc_r, hw_r
+    return fc_r, np.ceil((hw + abs(fc - fc_r)) * 10**dec) / 10**dec
 
 
 def report_spectral_lines(step, lines, df, notches):
