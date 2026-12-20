@@ -1162,10 +1162,11 @@ def test_worker_processes_lost_or_stopped():
 
     from lant import resources
 
-    with pytest.raises(RuntimeError, match="worker process died") as err:
+    with pytest.raises(RuntimeError, match=r"worker process died: PID \d+: signal SIGKILL \(9\)") as err:
         with resources.processes(2) as ex:
             ex.submit(_kill_self).result(timeout=60)
     assert isinstance(err.value.__cause__, BrokenProcessPool)
+    assert "memory" not in str(err.value)
     t = time.time()
     with pytest.raises(RuntimeError, match="stop"):
         with resources.processes(2) as ex:

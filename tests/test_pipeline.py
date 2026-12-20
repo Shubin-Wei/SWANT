@@ -196,6 +196,29 @@ def test_clean_stalled_progress_names_all_active_station_days(tmp_path, monkeypa
     assert "day 2024-01-01: 3 stations" in log and "day 2024-01-02: 3 stations" in log
 
 
+def test_clean_worker_death_reports_signal_and_station_day(tmp_path, monkeypatch):
+    import os
+    import signal
+
+    from lant import records
+    from tests.test_inputs import _row
+
+    (tmp_path / "stations.csv").write_text("network,station,longitude,latitude\nXX,A,100,30\nXX,B,100.1,30\n")
+    rows = [_row("XX", s, fs=1.0, start=T0, end=T0 + records.DAY) for s in ("A", "B")]
+    monkeypatch.setattr(records, "build_index", lambda *args, **kwargs: (rows, []))
+
+    def read_day(rows, *args):
+        os.kill(os.getpid(), signal.SIGTERM)
+
+    monkeypatch.setattr(records, "read_day", read_day)
+    cfg = _config(
+        tmp_path, cores=1, data=dict(raw_dir="raw", station_file="stations.csv", velocity_range_kms=[1, 3]),
+        clean=dict(fs_hz=1), cc=dict(fmin_hz=0.1, fmax_hz=0.4),
+    )
+    with pytest.raises(RuntimeError, match=r"signal SIGTERM \(15\), processing 2024-01-01 XX.A"):
+        clean.run(cfg)
+
+
 def test_clean_reports_unused_stations_and_maps_all_table_locations(tmp_path, monkeypatch):
     import obspy
 

@@ -21,7 +21,7 @@ import os
 import time
 from collections import defaultdict
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
-from multiprocessing import Array, Value
+from multiprocessing import RawArray
 from uuid import uuid4
 
 import h5py
@@ -99,16 +99,17 @@ PROGRESS_S = 60  # a progress line at least this often (s)
 G = {}  # per worker process (set by _init)
 
 
-def _init(shared, threads, done, active):
+def _init(shared, threads, active, day_workers):
     G.update(shared)
     G["threads"] = threads
-    G["done"] = done  # station-days read so far, by all workers (the progress lines)
-    G["active"] = active  # flags of station-days currently being read, shared by all workers
+    G["active"] = active  # 0 pending, PID reading, -1 finished; one writer per entry
+    G["day_workers"] = day_workers
     resources.limit_threads(1)
 
 
 def _one_day(t0):
     opt, recs = G["opt"], G["records"]
+    G["day_workers"][G["day_index"][t0]] = os.getpid()
     name = R.day_name(t0)
     path = os.path.join(G["out_dir"], name + ".h5")
     want = sorted(s for s, rows in recs.items() if any(r["end"] > t0 and r["start"] < t0 + R.DAY for r in rows))
@@ -118,8 +119,8 @@ def _one_day(t0):
         with h5py.File(path, "r") as h:
             names = [s.decode() for s in h["stations"][:]]
             hours = dict(zip(names, h["hours"][:].tolist()))
-        with G["done"].get_lock():
-            G["done"].value += len(want)
+        for s in want:
+            G["active"][G["station_day_index"][t0, s]] = -1
         return name, "reused (same settings and raw files)", hours
     start = time.time()
     nout = int(round(R.DAY * opt["fs"]))
@@ -129,15 +130,13 @@ def _one_day(t0):
 
     def read(s):
         i = G["station_day_index"][t0, s]
-        G["active"][i] = 1
+        G["active"][i] = os.getpid()
         try:
             return s, R.read_day(recs[s], t0, opt["fs"], G.get("inv"), band)
         except Exception as exc:
             return s, exc
         finally:
-            with G["done"].get_lock():
-                G["active"][i] = 0
-                G["done"].value += 1
+            G["active"][i] = -1
 
     with ThreadPoolExecutor(G["threads"]) as ex:
         for s, got in ex.map(read, want):
@@ -260,23 +259,34 @@ def run(cfg):
             out_dir=out_dir,
             inv=inv,
             station_day_index={sd: i for i, sd in enumerate(station_days)},
+            day_index={t: i for i, t in enumerate(days)},
         )
         hours = {}
         total_sd = len(station_days)
-        done = Value("i", 0)
-        active = Array("b", total_sd, lock=done.get_lock())
+        # A dead worker must never leave a shared lock held.
+        active = RawArray("i", total_sd)
+        day_workers = RawArray("i", len(days))
+
+        def describe(pid):
+            reading = ["%s %s" % (R.day_name(t), s) for (t, s), worker in zip(station_days, active) if worker == pid]
+            if reading:
+                return "processing " + ", ".join(reading)
+            dates = [R.day_name(t) for t, worker in zip(days, day_workers) if worker == pid]
+            return "UTC day " + dates[-1] if dates else "before reading a day"
+
+
         last_done = 0
-        with resources.processes(nproc, initializer=_init, initargs=(shared, threads, done, active)) as ex:
+        with resources.processes(nproc, initializer=_init, initargs=(shared, threads, active, day_workers), describe=describe) as ex:
             pending = {ex.submit(_one_day, t) for t in days}
             while pending:
                 finished, pending = wait(pending, timeout=PROGRESS_S, return_when=FIRST_COMPLETED)
                 if not finished:  # a day takes long (many stations, high rate): the station-days read so far
-                    with done.get_lock():
-                        count = done.value
-                        stalled = active[:] if count == last_done else None
+                    snapshot = active[:]
+                    count = snapshot.count(-1)
+                    stalled = snapshot if count == last_done else None
                     step.say("  station-days read: %d / %d" % (count, total_sd))
                     if stalled is not None:
-                        reading = ["%s %s" % (R.day_name(t), s) for (t, s), busy in zip(station_days, stalled) if busy]
+                        reading = ["%s %s" % (R.day_name(t), s) for (t, s), busy in zip(station_days, stalled) if busy > 0]
                         step.say(
                             "  currently reading station-days: "
                             + (", ".join(reading) or "none (preparing or writing days)")
@@ -287,7 +297,7 @@ def run(cfg):
                     hours[day] = h
                     step.say("  day %s: %s   [%d/%d days]" % (day, msg, len(hours), len(days)))
                 if finished:
-                    last_done = done.value
+                    last_done = active[:].count(-1)
         keep = {R.day_name(t) + ".h5" for t in days if hours[R.day_name(t)]}
         for f in sorted(set(os.listdir(out_dir)) - keep):  # days outside the present selection
             os.remove(os.path.join(out_dir, f))

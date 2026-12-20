@@ -8,7 +8,11 @@ parallel is also limited so that its estimated memory stays within half of the a
 import contextlib
 import math
 import os
+import re
 import signal
+import subprocess
+from datetime import datetime
+from multiprocessing.context import ForkContext, ForkProcess
 
 CORE_FRACTION = 0.8
 MEMORY_FRACTION = 0.5
@@ -85,27 +89,60 @@ def _worker_start(initializer, initargs):
         initializer(*initargs)
 
 
+class WorkerProcess(ForkProcess):
+    """Remember whether the worker had already exited before pool cleanup killed its peers."""
+
+    failed_exitcode = None
+
+    def terminate(self):
+        self.failed_exitcode = self.exitcode
+        super().terminate()
+
+
+class WorkerContext(ForkContext):
+    Process = WorkerProcess
+
+
+def _oom_killed(pid, since):
+    """Only diagnose OOM when the kernel explicitly reports killing this PID."""
+    try:
+        result = subprocess.run(["dmesg", "--since", since], capture_output=True, text=True, check=False)
+    except OSError:
+        return False
+    return result.returncode == 0 and re.search(r"out of memory: Killed process %d\b" % pid, result.stdout, re.I) is not None
+
+
 @contextlib.contextmanager
-def processes(n, initializer=None, initargs=()):
+def processes(n, initializer=None, initargs=(), describe=None):
     """n worker processes (concurrent.futures).  A worker that dies (killed, out of memory) raises BrokenProcessPool
     in the main process, where multiprocessing.Pool waits for its task for ever; when the step stops (an error, an
     interrupt) the workers are stopped at once instead of finishing their tasks."""
-    import multiprocessing
     from concurrent.futures import ProcessPoolExecutor
     from concurrent.futures.process import BrokenProcessPool
 
     ex = ProcessPoolExecutor(
-        n, mp_context=multiprocessing.get_context("fork"), initializer=_worker_start, initargs=(initializer, initargs)
+        n, mp_context=WorkerContext(), initializer=_worker_start, initargs=(initializer, initargs)
     )
+    since = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     try:
         yield ex
     except BaseException as exc:
-        for proc in list(ex._processes.values()):  # Python < 3.14 has no terminate_workers()
+        workers = list(ex._processes.values())
+        if isinstance(exc, BrokenProcessPool):
+            ex.shutdown(wait=True, cancel_futures=True)
+            failures = []
+            for proc in workers:
+                code = proc.failed_exitcode
+                if code is None:
+                    continue
+                why = "signal %s (%d)" % (signal.Signals(-code).name, -code) if code < 0 else "exit code %d" % code
+                if code == -signal.SIGKILL and _oom_killed(proc.pid, since):
+                    why += "; killed by the kernel OOM killer: reduce cores"
+                task = describe(proc.pid) if describe else ""
+                failures.append("PID %d: %s%s" % (proc.pid, why, ", " + task if task else ""))
+            raise RuntimeError("a worker process died: " + ("; ".join(failures) or "exit status unavailable")) from exc
+        for proc in workers:  # Python < 3.14 has no terminate_workers()
             proc.terminate()
         ex.shutdown(wait=False, cancel_futures=True)
-        if isinstance(exc, BrokenProcessPool):
-            raise RuntimeError(
-                "a worker process died (killed by the system, often for lack of memory: run with fewer cores)"
-            ) from exc
         raise
     ex.shutdown()
