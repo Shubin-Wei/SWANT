@@ -1166,7 +1166,7 @@ def test_worker_processes_lost_or_stopped():
         with resources.processes(2) as ex:
             ex.submit(_kill_self).result(timeout=60)
     assert isinstance(err.value.__cause__, BrokenProcessPool)
-    assert "memory" not in str(err.value)
+    assert "check with dmesg" in str(err.value)
     assert str(err.value).count("PID ") == 1
     t = time.time()
     with pytest.raises(RuntimeError, match="stop"):
