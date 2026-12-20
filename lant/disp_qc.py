@@ -1,8 +1,10 @@
 """Spatial consistency of phase travel times (Bensen et al. 2008, section 3).
 
 An overly smooth straight-ray slowness map at each frequency predicts travel
-times for the accepted paths. Reject residuals outside three times their RMS,
-then retain one consecutive segment per pair. This can expose wrong phase
+times for the accepted paths. Reject residuals more than three standard deviations
+from their median, the standard deviation taken robustly as 1.4826 x the median absolute
+deviation (as surfpy's tomography QC): the RMS of Bensen et al. (2008) is inflated by the
+very outliers it is to find. Then retain one consecutive segment per pair. This can expose wrong phase
 cycles shared by every jackknife subset.
 """
 
@@ -66,8 +68,8 @@ def reject_phase_outliers(m, coords, distances, freqs, min_points):
         target = d / c - d / ref
         slowness = lsmr(A, target, atol=1e-8, btol=1e-8)[0]
         residual = target - A @ slowness
-        rms = np.sqrt(np.mean(residual**2))
-        bad[good, k] = np.abs(residual) > 3 * rms
+        dev = np.abs(residual - np.median(residual))
+        bad[good, k] = dev > 3 * 1.4826 * np.median(dev)  # three robust standard deviations
     m["reason"][bad] |= REASONS["tomographic_residual"]
     for q in np.flatnonzero(bad.any(axis=1)):
         _one_run(accepted(m["reason"][q], m["c"][q]), m["snr"][q], min_points, m["reason"][q])
