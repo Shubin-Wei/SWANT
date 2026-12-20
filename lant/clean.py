@@ -30,7 +30,7 @@ import numpy as np
 
 from . import config as C
 from . import records as R
-from . import resources, stations
+from . import init, resources, stations
 from .step import Step, files_sha1
 
 READ_THREADS = 4
@@ -233,6 +233,23 @@ def run(cfg):
             raise R.DataError("no UTC day with records within data.start_date / end_date")
         step.say("%d stations, %d days (%s to %s)" % (len(names), len(days), R.day_name(days[0]), R.day_name(days[-1])))
         opt = settings(cfg)
+        fs = opt["fs"]
+        step.say(
+            "selected dates (record headers): cleaned days about %.3g GB (%d station-days at %g Hz)"
+            % (len(station_days) * R.DAY * fs * 4 / 1e9, len(station_days), fs)
+        )
+        selected = init.within(recs, int(days[0] // R.DAY), int(days[-1] // R.DAY))
+        common, per_day = init.common_hours(selected, sorted(selected))
+        overlap = init.overlap_hours(common)
+        sub = cfg["cc"]["substack_hours"]
+        step.say(
+            "  %g h sub-stacks: estimated %d / %d overlapping pairs with fewer than 3 groups"
+            % (sub, (overlap < 3 * sub).sum(), len(overlap))
+        )
+        lag = cfg["cc"]["maxlag_s"]
+        if lag is not None and sub in init.SUBSTACKS:
+            _, gb = init.substack_estimate(overlap, per_day, sub, 2 * int(round(lag * fs)) + 1)
+            step.say("  estimated size of 2_cc/data/days: %.3g GB" % gb)
         off = ["%s (%g Hz)" % (s, recs[s][0]["fs"]) for s in names if R.decimation(recs[s][0]["fs"], opt["fs"]) is None]
         if off:
             raise R.DataError(

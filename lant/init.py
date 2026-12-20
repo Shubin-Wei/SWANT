@@ -128,17 +128,26 @@ def common_hours(recs, names):
     return F @ F.T, dict(per_day)
 
 
-def substack(common, per_day, nlag):
-    """-> (suggested sub-stack hours, rule, table): see the module text; per_day {UTC day number: stations}."""
+def overlap_hours(common):
+    """Estimated hours of simultaneous recordings, for pairs with any overlap."""
     iu, ju = np.triu_indices(common.shape[0], 1)
     t = common[iu, ju]
-    t = t[t > 0]
+    return t[t > 0]
+
+
+def substack_estimate(t, per_day, h, nlag):
+    pairs = sum(n * (n - 1) // 2 for n in per_day.values())
+    return int((t / h < 3).sum()), pairs * (24 // h) * nlag * 4 / 1e9
+
+
+def substack(common, per_day, nlag):
+    """-> (suggested sub-stack hours, rule, table): see the module text; per_day {UTC day number: stations}."""
+    t = overlap_hours(common)
     if not (t >= 3.0).any():
         raise R.DataError("no two stations recorded together for 3 hours")
     med = float(np.median(t))
     sub = next((h for h in SUBSTACKS if med / h >= 3), SUBSTACKS[-1])
-    pairs = sum(n * (n - 1) // 2 for n in per_day.values())
-    table = [(h, int((t / h < 3).sum()), pairs * (24 // h) * nlag * 4 / 1e9) for h in SUBSTACKS]
+    table = [(h, *substack_estimate(t, per_day, h, nlag)) for h in SUBSTACKS]
     how = (
         "daily sub-stacks (Bensen et al. 2007)"
         if sub == 24

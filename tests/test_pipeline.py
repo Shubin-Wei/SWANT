@@ -194,6 +194,8 @@ def test_clean_stalled_progress_names_all_active_station_days(tmp_path, monkeypa
     assert [
         line.split("]", 1)[1].strip() for line in log.splitlines() if "currently reading station-days:" in line
     ] == ["currently reading station-days: 2024-01-01 XX.A, 2024-01-01 XX.B, 2024-01-02 XX.A, 2024-01-02 XX.B"]
+    assert "cleaned days about 0.00207 GB (6 station-days at 1 Hz)" in log
+    assert "24 h sub-stacks: estimated 3 / 3 overlapping pairs with fewer than 3 groups" in log
     assert "day 2024-01-01: 3 stations" in log and "day 2024-01-02: 3 stations" in log
 
 
