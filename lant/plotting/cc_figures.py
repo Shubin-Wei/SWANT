@@ -187,7 +187,7 @@ def make(cfg, step):
         dlim = {
             b: (float(cfg["disp"]["min_wavelengths"]) * v_fast / math.sqrt(b[0] * b[1]), v_slow * maxlag) for b in bs
         }
-        snr_az = {b: ([], []) for b in bs}
+        snr_az = {b: ([], [], []) for b in bs}
         acc = {
             b: [np.zeros((len(e) - 1, k.sum())), np.zeros(len(e) - 1), np.zeros(len(e) - 1)]
             for b, (k, _, e) in view.items()
@@ -214,8 +214,9 @@ def make(cfg, step):
                     continue
                 y = sosfiltfilt(_sos(fs, b), x[n] - x[n].mean(axis=1, keepdims=True), axis=1)
                 sp, sn = branch_snr(*branches(y, fs, maxlag), d[n], fs, (v_fast, v_slow), b[0])
-                snr_az[b][0].append(np.r_[az[sel][n], (az[sel][n] + 180.0) % 360.0])
-                snr_az[b][1].append(np.r_[sp, sn])
+                snr_az[b][0].append(az[sel][n])
+                snr_az[b][1].append(sp)
+                snr_az[b][2].append(sn)
     empty = [b for b in view if not acc[b][1].any()]
     if empty:
         step.say(
@@ -228,7 +229,13 @@ def make(cfg, step):
         step.fig("ccf_sections"),
         dpi,
     )
-    noise_direction(step, {b: [np.concatenate(v) if v else np.zeros(0) for v in snr_az[b]] for b in bs}, dlim, dpi)
+    noise_direction(
+        step,
+        {b: [np.concatenate(v) if v else np.zeros(0) for v in snr_az[b]] for b in bs},
+        dlim,
+        dpi,
+        snr_min=float(cfg["disp"]["snr_min"]),
+    )
     mid = bs[len(bs) // 2]
     q = idx[np.argsort(dist[idx])]
     best = cnt[q] >= 0.8 * cnt[q].max()  # among the pairs recorded about as long as the best ones
@@ -314,16 +321,17 @@ def sections(panels, vel, out, dpi):
     style.save(fig, out, dpi)
 
 
-def noise_direction(step, data, dlim, dpi):
-    """Rose diagrams (north up, clockwise) of {band: (azimuths, SNR)}; the log names the sectors of the largest and the
-    smallest median SNR, and the bands left out (no pair within their distances dlim {band: (km, km)})."""
-    for b, (a, _) in data.items():
-        if not a.size:
+def noise_direction(step, data, dlim, dpi, snr_min=10.0):
+    """Rose diagrams (north up, clockwise) of {band: (azimuths, snr_pos, snr_neg)}; the log names the sectors of
+    the largest and smallest median SNR, the fraction of pairs passing snr_min on both branches vs one branch, and
+    the bands left out (no pair within their distances dlim {band: (km, km)})."""
+    for b, (az_p, _, _) in data.items():
+        if not az_p.size:
             step.say(
                 "  noise direction %g-%g Hz: not drawn, no pair %.3g-%.3g km long (signal window clear of zero lag: "
                 "disp.min_wavelengths wavelengths at the fastest velocity; inside cc.maxlag_s)" % (*b, *dlim[b])
             )
-    have = [b for b, (a, _) in data.items() if a.size]
+    have = [b for b, (az_p, _, _) in data.items() if az_p.size]
     if not have:
         return
     nc = min(3, len(have))
@@ -332,7 +340,9 @@ def noise_direction(step, data, dlim, dpi):
     edges = np.arange(0.0, 360.0 + SECTOR, SECTOR)
     mid = np.radians(edges[:-1] + SECTOR / 2)
     for k, b in enumerate(have):
-        a, r = data[b]
+        az_p, sp, sn = data[b]
+        a = np.r_[az_p, (az_p + 180.0) % 360.0]
+        r = np.r_[sp, sn]
         i = np.minimum((a // SECTOR).astype(int), len(mid) - 1)
         med = np.array([np.median(r[i == j]) if (i == j).any() else np.nan for j in range(len(mid))])
         ax = fig.add_subplot(nr, nc, k + 1, projection="polar")
@@ -358,14 +368,21 @@ def noise_direction(step, data, dlim, dpi):
         ax.grid(color="0.45", lw=0.5, alpha=0.6)
         ax.set_title(
             "(%s) %g–%g Hz (%s–%s s), %d pairs"
-            % (chr(ord("a") + k), *b, _fmt_period(1 / b[1]), _fmt_period(1 / b[0]), r.size // 2),
+            % (chr(ord("a") + k), *b, _fmt_period(1 / b[1]), _fmt_period(1 / b[0]), az_p.size),
             fontsize=13,
             pad=14,
         )
         j0, j1 = int(np.nanargmax(med)), int(np.nanargmin(med))
+        npair = az_p.size
+        both = int(((sp >= snr_min) & (sn >= snr_min)).sum())
+        one = int(((sp >= snr_min) ^ (sn >= snr_min)).sum())
         step.say(
             "  noise direction %g-%g Hz: %d pairs; median SNR %.3g towards %g-%g deg (largest), %.3g towards %g-%g deg"
-            % (*b, r.size // 2, med[j0], edges[j0], edges[j0 + 1], med[j1], edges[j1], edges[j1 + 1])
+            % (*b, npair, med[j0], edges[j0], edges[j0 + 1], med[j1], edges[j1], edges[j1 + 1])
+        )
+        step.say(
+            "  noise direction %g-%g Hz: SNR >= %g (disp.snr_min): both branches %d/%d (%.1f %%), one branch %d/%d (%.1f %%)"
+            % (*b, snr_min, both, npair, 100.0 * both / npair, one, npair, 100.0 * one / npair)
         )
     fig.text(
         0.5,

@@ -206,14 +206,40 @@ def test_noise_direction_names_the_bands_it_leaves_out():
     from lant.plotting.cc_figures import noise_direction
 
     class Log:
-        said = []
+        def __init__(self):
+            self.said = []
 
         def say(self, text):
             self.said.append(text)
 
     log = Log()
-    noise_direction(log, {(0.3, 0.5): [np.zeros(0), np.zeros(0)]}, {(0.3, 0.5): (20.7, 18.0)}, 100)
+    noise_direction(log, {(0.3, 0.5): [np.zeros(0), np.zeros(0), np.zeros(0)]}, {(0.3, 0.5): (20.7, 18.0)}, 100)
     assert len(log.said) == 1 and "0.3-0.5 Hz: not drawn, no pair 20.7-18 km long" in log.said[0]
+
+
+def test_noise_direction_logs_branch_snr_pass_fractions(tmp_path):
+    from lant.plotting.cc_figures import noise_direction
+
+    class Log:
+        def __init__(self):
+            self.said = []
+
+        def say(self, text):
+            self.said.append(text)
+
+        def fig(self, name):
+            return str(tmp_path / name)
+
+    log = Log()
+    az = np.array([0.0, 90.0, 180.0, 270.0])
+    sp = np.array([12.0, 15.0, 5.0, 8.0])  # pairs passing both: 0; one: 1, 2; neither: 3
+    sn = np.array([11.0, 4.0, 10.0, 9.9])
+    noise_direction(log, {(1.0, 2.0): [az, sp, sn]}, {(1.0, 2.0): (1.0, 10.0)}, 50, snr_min=10.0)
+    assert (tmp_path / "noise_direction.png").is_file()
+    assert any(
+        "noise direction 1-2 Hz: SNR >= 10 (disp.snr_min): both branches 1/4 (25.0 %), one branch 2/4 (50.0 %)" in line
+        for line in log.said
+    )
 
 
 def _cc_workers_for(names, pairs, out_dir, opt):
