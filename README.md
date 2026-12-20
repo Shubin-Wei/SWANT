@@ -14,7 +14,7 @@ lant (`local_ANT`) is a command-line tool for high-frequency ambient-noise imagi
 
 ![local_ANT workflow](docs/figures/workflow.png)
 
-*Workflow for the synthetic areal array. Top: one pair from recordings to dispersion curves (red lines are true curves). Bottom: array dispersion, 3-D model and a 2.5 km checkerboard (1 km depth, part 2). c and U denote phase and group velocity.*
+*Workflow for the synthetic areal array. Top: one pair from recordings to dispersion curves (red lines are true curves). Bottom: array dispersion, 3-D model and a 2.5 km checkerboard (1 km depth, part 2). c and U denote phase and group velocity, FTAN is frequency–time analysis, and dVs is the relative Vs perturbation.*
 
 | Command | Purpose | Result directory |
 |---|---|---|

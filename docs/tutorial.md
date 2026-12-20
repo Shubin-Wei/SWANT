@@ -65,7 +65,7 @@ Watch the completed days (`day ... [n/N]`), followed by stacking and plotting. C
 
 | Inspect in `output/2_cc/figures/` | What to look for and how to respond |
 |---|---|
-| `ccf_sections.png` | In each band, coherent arrivals should move away from zero lag as distance increases, broadly between the velocity guides. Note the distances at which surface waves remain visible. Repeated vertical stripes may indicate narrowband interference. Weak far-offset arrivals at high frequencies are common. |
+| `ccf_sections.png` | In each band, coherent arrivals should move away from zero lag as distance increases, broadly between the velocity guides. Note the distances at which surface waves remain visible, checking the distance and lag limits of each panel. Repeated vertical stripes may indicate narrowband interference. Weak far-offset arrivals at high frequencies are common. |
 | `ccf_spectrum.png` | Inspect prominent narrow peaks relative to the local background and the spectral-line warnings in the log. If interference is identified, set `cc.notch_hz` to the appropriate suggested [centre frequency, half-width] pairs, rerun CC and compare the spectrum and arrival moveout. |
 | `ccf_time_*.png` | Selected pairs in the middle band show sub-stacks and cumulative linear stacks. Grey shading marks expected signal arrivals, blue the displayed late-lag noise window. Stable arrivals and increasing signal-to-noise ratio (SNR) indicate repeatability. The `robust stack` log reports downweighting in the final stack. |
 | `noise_direction.png` | Roses show median branch SNR by direction of energy propagation (sources are on the opposite side). Pronounced lobes indicate directional noise and possible velocity bias. Some bands may have too few suitable pairs to plot. |
@@ -115,7 +115,7 @@ Inspect the following in `output/3_disp/` in order.
 
 2. **`figures/phase_curves.png`, `figures/group_curves.png`** — Look for coherent curves, a plausible median and sufficient pair counts (lower panel) in the target band. Large deviations from the reference or abrupt jumps may indicate phase-cycle errors. Check the 16–84% range and `data/median_vs_reference.csv` against the reference. Smooth curves close to the reference can still contain cycle errors.
 
-3. **`figures/rejections.png`** — Inspect the dominant rejection causes. The plot assigns each pair with correlation data to one category per frequency and velocity type; log counts include all flagged causes.
+3. **`figures/rejections.png`** — Inspect the dominant rejection causes (dark grey is the accepted share). The plot assigns each pair with correlation data to one category per frequency and velocity type; log counts include all flagged causes.
 
    | Cause | What to check |
    |---|---|
@@ -187,7 +187,7 @@ lant checker -c my.yaml --size 3
 
 To test vertical resolution, keep one size and reverse the perturbation sign at a depth within the inverted interval, e.g. `lant checker -c my.yaml --size 3 --flip-depth 0.5`. The tests use the starting model with alternating perturbations (default ±10%), the inversion's paths and settings and noise estimated from its residuals. Check the log for the size, noise and progress; line arrays report each `phase n/4` with iteration detail for the first phase.
 
-Inspect the `5_checker_*` folders in `output` (depth-reversed tests have a `_flip<depth>km` suffix). Compare input and recovered patterns in `figures/checker.png` and the statistics at each depth in `data/recovery.csv`. Higher correlation indicates better recovery of the pattern's position and sign; slope measures overall amplitude recovery (below one indicates attenuation, above one overshoot). For lines, the table averages four along-line phases at nodes near stations, while the figure shows the unshifted pattern. Inspect the ranges in the log.
+Inspect the `5_checker_*` folders in `output` (depth-reversed tests have a `_flip<depth>km` suffix). Compare input and recovered patterns at the plotted depths in `figures/checker.png` and the statistics for all inverted depths in `data/recovery.csv`. Higher correlation indicates better recovery of the pattern's position and sign; slope measures overall amplitude recovery (below one indicates attenuation, above one overshoot). For lines, the table averages four along-line phases at nodes near stations, while the figure shows the unshifted pattern. Inspect the ranges in the log.
 
 Interpret the actual model using these diagnostics together:
 
