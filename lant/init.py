@@ -244,7 +244,7 @@ def _yaml(v):
     return yaml.safe_dump(v, default_flow_style=True).strip().replace("\n...", "")
 
 
-# Without prior velocities (docs/tutorial.md, section 0): 0.9 x the lowest Vs30 of NEHRP site class D (0.18 km/s; FEMA
+# Without prior velocities (docs/parameters.md): 0.9 x the lowest Vs30 of NEHRP site class D (0.18 km/s; FEMA
 # 450, 2003) to 0.9 x the Vs of crystalline upper crust (about 3.5 km/s; Brocher 2005), the Rayleigh / shear ratio of a
 # half-space being about 0.9.
 DEFAULT_VELOCITY = (0.15, 3.2)
@@ -296,8 +296,9 @@ def run(path, raw_dir, station_file, out_dir, vrange=None, channel="*Z", n_cores
         sug["data.velocity_range_kms"] = (
             list(DEFAULT_VELOCITY),
             "not given: stiff soil (0.9 x the lowest Vs30 of NEHRP class D) to crystalline upper crust (0.9 x Vs "
-            "3.5 km/s); after lant cc read the arrivals in 2_cc/figures/ccf_sections.png, narrow it and shorten "
-            "cc.maxlag_s and cc.segment_s with the new slow bound (docs/tutorial.md, section 0)",
+            "3.5 km/s); refine the range after inspecting 2_cc/figures/ccf_sections.png and dispersion results; "
+            "review cc.maxlag_s and cc.segment_s before shortening the window (docs/tutorial.md, sections 2-3; "
+            "basis in docs/parameters.md)",
         )
     sug["data.start_date"] = (
         R.day_name(first * R.DAY),
@@ -342,6 +343,6 @@ def run(path, raw_dir, station_file, out_dir, vrange=None, channel="*Z", n_cores
     print(
         "Review the REQUIRED inputs and REVIEW settings, especially the velocity range, dates, response, sampling rate\n"
         "and band.\n"
-        "Keep the ADVANCED defaults for the first run. See docs/parameters.md.\n"
+        "Keep the ADVANCED defaults for the first run. See docs/parameters.md or docs/parameters.zh.md.\n"
         "When ready: lant clean -c %s" % path
     )

@@ -3,8 +3,9 @@
 #   REVIEW: settings that depend on your records, array or scientific objective.
 #   ADVANCED: defaults for the first run; adjust only when the results justify it.
 # lant init fills in REQUIRED values and suggests processing settings marked REVIEW.
-# null means automatic or unused, as explained beside each key. Paths are relative
-# to this file or absolute. See docs/parameters.md for units, defaults and their basis.
+# init fills unset required inputs and suggests REVIEW values. Other null values are
+# automatic or unused as specified per key. Paths are relative to this file or absolute.
+# See docs/parameters.md (English) / docs/parameters.zh.md (中文) for defaults and their basis.
 
 # Input and output
 output_dir: null                # REQUIRED: results folder (one subfolder per step)
@@ -12,18 +13,18 @@ output_dir: null                # REQUIRED: results folder (one subfolder per st
 data:
   # REQUIRED — input data
   raw_dir: null                 # continuous seismic records (any ObsPy format or layout)
-  # Station table: network station longitude latitude [elevation] [start end].
+  # Station table: [network] station longitude latitude [elevation] [start end].
   # CSV or whitespace; network optional; StationXML also accepted.
   station_file: null
 
   # REVIEW — expected velocities, geometry, vertical component and deployment
-  velocity_range_kms: null      # [slowest, fastest] expected Rayleigh phase velocity (km/s)
+  velocity_range_kms: null      # expected phase velocities (km/s); init defaults to [0.15, 3.2] unless supplied
   array: areal                  # areal: 2-D array; line: section and checkerboard along the line
   channel: "*Z"                 # vertical channel pattern, e.g. "*Z", "DPZ", "*3"
   response: null                # response file/folder; supply for mixed instruments (StationXML, RESP, dataless SEED)
   start_date: null              # first UTC day (YYYY-MM-DD); null: from first record
   end_date: null                # last UTC day; null: to last record
-  exclude_stations: []          # station names to omit (quote numeric names)
+  exclude_stations: []          # full station names to omit (quote numeric names)
 
 # Step 1 — clean
 clean:
@@ -39,7 +40,7 @@ cc:
   segment_s: null               # segment length (s), > 2 x maxlag_s even after rounding to samples
 
   # REVIEW — time coverage, pair selection and spectral lines
-  substack_hours: 24            # hours per sub-stack (divisor of 24); jackknife needs >= 3 usable groups per pair
+  substack_hours: 24            # hours per sub-stack (divisor of 24); default QC needs >= 3 usable groups per pair
   max_distance_km: null         # maximum pair distance (km); null: all
   notch_hz: null                # zero-phase notches on the stack: [[frequency_Hz, half_width_Hz], ...]
 
@@ -55,8 +56,8 @@ disp:
   fmin_hz: null                 # low measurement frequency (Hz); null: derive from correlation band
   fmax_hz: null                 # high measurement frequency (Hz); null: derive from correlation band
   reference: fj                 # fj: array spectrum; model: Vs model; file: phase velocity curve
-  reference_file: null          # model: depth_km Vs_km/s or a saved copy of vs_model.csv (path-wise reference);
-                                # file: frequency_Hz phase_velocity_km/s
+  reference_file: null          # model: depth_km Vs_km/s or a copy of vs_model.csv; keep outside output_dir
+                                # file: two whitespace-separated columns frequency_Hz phase_velocity_km/s
   fj_band_hz: null              # [lo, hi] Hz for F-J picks; null: measurement band
   fj_max_distance_km: null      # use F-J pairs up to this distance (km); inspect ccf_sections.png
   fj_points: null               # guides on fundamental ridge: [[frequency_Hz, phase_velocity_km/s], ...]
@@ -87,7 +88,7 @@ inv:
   vp_vs_ratio: null             # null: Brocher Vp(Vs); e.g. 1.8 for dry shallow ground (all depths; density stays Brocher's)
   grid_km: null                 # horizontal node spacing (km); null: median wavelength / 3, rounded down
   depths_km: null               # depth nodes (km), starting at 0; null: derive from median dispersion
-  start_model_file: null        # depth_km Vs_km/s; null: invert median dispersion curves
+  start_model_file: null        # depth_km Vs_km/s from 0 to deepest node; null: invert median dispersion curves
   weight: 0.15                  # dimensionless smoothing weight (independent of the grid spacing); inspect misfit and use a smoothing-weight sweep
 
   # ADVANCED — solver and model bounds
@@ -99,7 +100,7 @@ inv:
 
 # Step 5 — checkerboard resolution test
 checker:
-  # ADVANCED — noise and amplitude; review cell size on the command line
+  # ADVANCED — noise and amplitude; choose cell size >= twice the inversion grid spacing
   amplitude: 0.1                # fractional perturbation of starting model (+/-10%)
   noise: auto                   # auto: robust residual spread per period (s); or standard deviation in seconds
 

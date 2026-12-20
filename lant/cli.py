@@ -9,14 +9,16 @@ import sys
 
 from . import __version__
 
-STEPS = """steps (run them in this order, checking each one's figures before the next):
+STEPS = """steps (inspect each step's log and figures; see docs/tutorial.md):
   lant init -o CONFIG --raw DIR --stations FILE --out DIR [--velocity SLOW FAST]
   lant clean -c CONFIG               station-days cleaned and decimated    -> OUT/1_clean
   lant cc -c CONFIG                  cross-correlation and stack           -> OUT/2_cc
   lant disp -c CONFIG                phase and group velocities            -> OUT/3_disp
   lant inv -c CONFIG                 starting model and 3-D inversion      -> OUT/4_inv
-  lant lcurve -c CONFIG              L-curve of the smoothing weight       -> OUT/5_lcurve
+  lant lcurve -c CONFIG              optional smoothing-weight sweep       -> OUT/5_lcurve
   lant checker -c CONFIG --size KM   checkerboard resolution test          -> OUT/5_checker_*
+Set inv.weight after lcurve and rerun inv before checker.
+Choose a checkerboard cell size at least twice the inversion grid spacing.
 """
 
 
@@ -39,7 +41,7 @@ def main(argv=None):
     p.add_argument("--version", action="version", version="lant %s" % __version__)
     sub = p.add_subparsers(dest="cmd", metavar="COMMAND")
     i = sub.add_parser("init", help="write a configuration with the values suggested for an array")
-    i.add_argument("-o", "--config", required=True, help="configuration file to write")
+    i.add_argument("-o", "--config", required=True, help="new configuration file to write")
     i.add_argument("--raw", required=True, help="folder of the continuous records")
     i.add_argument("--stations", required=True, help="station table")
     i.add_argument("--out", required=True, help="output folder")
@@ -49,7 +51,7 @@ def main(argv=None):
         type=float,
         metavar=("SLOW", "FAST"),
         help="slowest and fastest Rayleigh phase velocity expected (km/s); default 0.15 3.2, from stiff soil to "
-        "crystalline upper crust (docs/tutorial.md, section 0): narrow it after lant cc",
+        "crystalline upper crust (docs/parameters.md); refine after examining CC and dispersion results",
     )
     i.add_argument("--channel", default="*Z", help="channel codes of the vertical component (default *Z)")
     i.add_argument(
@@ -72,8 +74,12 @@ def main(argv=None):
         s.add_argument("--cores", type=int, default=None, help="override cores from the configuration")
     k = sub.add_parser("checker", help="checkerboard resolution test of the inversion")
     k.add_argument("-c", "--config", required=True, help="configuration file (lant init writes one)")
-    k.add_argument("--size", type=float, required=True, help="cell size (km)")
-    k.add_argument("--flip-depth", type=float, default=None, help="the pattern changes sign below this depth (km)")
+    k.add_argument(
+        "--size", type=float, required=True, help="cell size (km), at least twice the inversion grid spacing"
+    )
+    k.add_argument(
+        "--flip-depth", type=float, default=None, help="reverse the pattern sign at and below this depth (km)"
+    )
     k.add_argument("--cores", type=int, default=None, help="override cores from the configuration")
     w = sub.add_parser("lcurve", help="L-curve of the smoothing weight inv.weight")
     w.add_argument("-c", "--config", required=True, help="configuration file (lant init writes one)")
@@ -82,7 +88,7 @@ def main(argv=None):
         type=float,
         nargs="+",
         default=None,
-        help="weights to try (default 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2)",
+        help="at least three distinct positive weights (default 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2)",
     )
     w.add_argument("--cores", type=int, default=None, help="override cores from the configuration")
     e = sub.add_parser("export-sac", help="write the stacked correlations as SAC files")
