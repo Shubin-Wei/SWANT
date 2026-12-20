@@ -113,6 +113,18 @@ def test_index_and_station_day(tmp_path):
     idx = str(tmp_path / "out" / "record_index.csv")
     rows, bad = records.build_index(str(raw), idx, 1, log=lambda s: None)
     assert len(rows) == 2 and len(bad) == 1 and bad[0][0].endswith("notes.txt")
+    import csv
+
+    with open(idx, newline="") as fh:
+        indexed = list(csv.DictReader(fh))
+    assert indexed[0]["start_utc"] == "2023-11-14T00:00:00+00:00"
+    assert indexed[0]["end_utc"] == "2023-11-14T00:30:00+00:00"
+    assert next(r for r in indexed if r["file"].endswith("notes.txt"))["start_utc"] == ""
+    # An index made by an older version needs no header reads to gain UTC columns.
+    with open(idx, "w", newline="") as fh:
+        writer = csv.DictWriter(fh, [k for k in indexed[0] if not k.endswith("_utc")], extrasaction="ignore")
+        writer.writeheader()
+        writer.writerows(indexed)
     msgs = []
     rows2, bad2 = records.build_index(str(raw), idx, 1, log=msgs.append)  # read again from the index
     assert [r["start"] for r in rows2] == [r["start"] for r in rows]

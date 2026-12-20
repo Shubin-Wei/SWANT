@@ -26,6 +26,7 @@ import hashlib
 import os
 from collections import defaultdict
 from concurrent.futures import FIRST_COMPLETED, wait
+from datetime import UTC, datetime
 from itertools import islice
 from threading import Lock
 from time import monotonic
@@ -43,7 +44,8 @@ class DataError(ValueError):
 
 # ----------------------------------------------------------------------------------------------------- the index
 INDEX_COLUMNS = [
-    "file", "size", "mtime", "network", "station", "location", "channel", "fs", "start", "end", "cmpinc", "context"
+    "file", "size", "mtime", "network", "station", "location", "channel", "fs", "start", "end", "cmpinc", "context",
+    "start_utc", "end_utc"
 ]  # fmt: skip
 
 
@@ -209,13 +211,17 @@ def build_index(raw_dir, index_csv, n_cores=1, log=print, table=None, channel=No
         w = csv.DictWriter(fh, INDEX_COLUMNS)
         w.writeheader()
         for r in all_rows:
-            w.writerow({k: r[k] for k in INDEX_COLUMNS})
+            row = {k: r.get(k, "") for k in INDEX_COLUMNS}
+            for k in ("start", "end"):
+                if r[k] != "":
+                    row[k + "_utc"] = datetime.fromtimestamp(float(r[k]), UTC).isoformat()
+            w.writerow(row)
     os.replace(index_csv + ".tmp", index_csv)
     return rows, unreadable
 
 
 def _typed(r):
-    out = dict(r)
+    out = {k: v for k, v in r.items() if k not in ("start_utc", "end_utc")}
     for k in ("fs", "start", "end"):
         out[k] = float(r[k])
     out["size"], out["mtime"] = int(r["size"]), int(r["mtime"])
