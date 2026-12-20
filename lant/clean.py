@@ -29,8 +29,8 @@ import h5py
 import numpy as np
 
 from . import config as C
-from . import records as R
 from . import init, resources, stations
+from . import records as R
 from .step import Step, files_sha1
 
 READ_THREADS = 4
@@ -299,10 +299,11 @@ def run(cfg):
             dates = [R.day_name(t) for t, worker in zip(days, day_workers) if worker == pid]
             return "UTC day " + dates[-1] if dates else "before reading a day"
 
-
         last_done = 0
         start = last = time.monotonic()
-        with resources.processes(nproc, initializer=_init, initargs=(shared, threads, active, day_workers), describe=describe) as ex:
+        with resources.processes(
+            nproc, initializer=_init, initargs=(shared, threads, active, day_workers), describe=describe
+        ) as ex:
             pending = {ex.submit(_one_day, t) for t in days}
             while pending:
                 finished, pending = wait(
@@ -321,7 +322,9 @@ def run(cfg):
                     )
                     last = now
                     if stalled is not None:
-                        reading = ["%s %s" % (R.day_name(t), s) for (t, s), busy in zip(station_days, stalled) if busy > 0]
+                        reading = [
+                            "%s %s" % (R.day_name(t), s) for (t, s), busy in zip(station_days, stalled) if busy > 0
+                        ]
                         step.say(
                             "  currently reading station-days: "
                             + (", ".join(reading) or "none (preparing or writing days)")

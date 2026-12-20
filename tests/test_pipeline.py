@@ -215,8 +215,11 @@ def test_clean_worker_death_reports_signal_and_station_day(tmp_path, monkeypatch
 
     monkeypatch.setattr(records, "read_day", read_day)
     cfg = _config(
-        tmp_path, cores=1, data=dict(raw_dir="raw", station_file="stations.csv", velocity_range_kms=[1, 3]),
-        clean=dict(fs_hz=1), cc=dict(fmin_hz=0.1, fmax_hz=0.4),
+        tmp_path,
+        cores=1,
+        data=dict(raw_dir="raw", station_file="stations.csv", velocity_range_kms=[1, 3]),
+        clean=dict(fs_hz=1),
+        cc=dict(fmin_hz=0.1, fmax_hz=0.4),
     )
     with pytest.raises(RuntimeError, match=r"signal SIGTERM \(15\), processing 2024-01-01 XX.A"):
         clean.run(cfg)

@@ -109,7 +109,10 @@ def _oom_killed(pid, since):
         result = subprocess.run(["dmesg", "--since", since], capture_output=True, text=True, check=False)
     except OSError:
         return False
-    return result.returncode == 0 and re.search(r"out of memory: Killed process %d\b" % pid, result.stdout, re.I) is not None
+    return (
+        result.returncode == 0
+        and re.search(r"out of memory: Killed process %d\b" % pid, result.stdout, re.I) is not None
+    )
 
 
 @contextlib.contextmanager
@@ -120,9 +123,7 @@ def processes(n, initializer=None, initargs=(), describe=None):
     from concurrent.futures import ProcessPoolExecutor
     from concurrent.futures.process import BrokenProcessPool
 
-    ex = ProcessPoolExecutor(
-        n, mp_context=WorkerContext(), initializer=_worker_start, initargs=(initializer, initargs)
-    )
+    ex = ProcessPoolExecutor(n, mp_context=WorkerContext(), initializer=_worker_start, initargs=(initializer, initargs))
     since = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     try:
         yield ex
