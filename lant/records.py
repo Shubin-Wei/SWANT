@@ -160,15 +160,17 @@ def build_index(raw_dir, index_csv, n_cores=1, log=print, table=None, channel=No
             todo.append(f)
     log("  %d files: %d indexed before, %d to read" % (len(files), len(files) - len(todo), len(todo)))
     if todo:
-        from .resources import processes
+        from . import resources
 
         tasks = iter(todo)
         every = max(1, len(todo) // 10)  # a line per tenth of the files, or every INDEX_PROGRESS_S seconds
         workers = max(1, min(n_cores, len(todo)))
-        completed = reported = 0
+        completed = reported = done_bytes = 0
+        sizes = {f: os.path.getsize(f) for f in todo}
+        total_bytes = sum(sizes.values())
         start = last = monotonic()
         failed = {}
-        with processes(workers) as ex:
+        with resources.processes(workers) as ex:
             # Keep a bounded queue and collect completed files in any order. A
             # slow earlier file must not hide progress on the other files.
             pending = {ex.submit(_scan, f, want, channel) for f in islice(tasks, 8 * workers)}
@@ -178,6 +180,7 @@ def build_index(raw_dir, index_csv, n_cores=1, log=print, table=None, channel=No
                 )
                 for future in finished:
                     path, got, err = future.result()
+                    done_bytes += sizes[path]
                     if got is None:
                         failed[path] = err
                         st = os.stat(path)
@@ -192,7 +195,7 @@ def build_index(raw_dir, index_csv, n_cores=1, log=print, table=None, channel=No
                 now = monotonic()
                 if completed - reported >= every or now - last >= INDEX_PROGRESS_S or not pending:
                     elapsed = now - start
-                    remaining = "%.1f s" % (elapsed * (len(todo) - completed) / completed) if completed else "unknown"
+                    remaining = resources.remaining_time(elapsed, done_bytes, total_bytes)
                     log(
                         "  headers read: %d / %d files, elapsed %.1f s, estimated remaining %s"
                         % (completed, len(todo), elapsed, remaining)

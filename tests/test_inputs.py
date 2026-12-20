@@ -142,7 +142,7 @@ def test_index_progress_reports_elapsed_and_remaining_even_during_a_slow_read(tm
             clock = 60.0
             assert timeout == records.INDEX_PROGRESS_S
             return set(), pending
-        future = next(iter(pending))
+        future = min(pending, key=lambda f: f.result()[0])
         future.result()
         clock += 10.0
         return {future}, pending - {future}
@@ -152,10 +152,12 @@ def test_index_progress_reports_elapsed_and_remaining_even_during_a_slow_read(tm
     msgs = []
     rows, bad = records.build_index(str(raw), idx, 2, log=msgs.append)
     assert len(rows) == 1 and [path.rsplit("/", 1)[-1] for path, _ in bad] == ["b.txt", "c.txt"]
+    size = (raw / "a.mseed").stat().st_size
+    total = sum(p.stat().st_size for p in raw.iterdir())
     assert msgs[1:] == [
         "  headers read: 0 / 3 files, elapsed 60.0 s, estimated remaining unknown",
-        "  headers read: 1 / 3 files, elapsed 70.0 s, estimated remaining 140.0 s",
-        "  headers read: 2 / 3 files, elapsed 80.0 s, estimated remaining 40.0 s",
+        f"  headers read: 1 / 3 files, elapsed 70.0 s, estimated remaining {70 * (total - size) / size:.1f} s",
+        f"  headers read: 2 / 3 files, elapsed 80.0 s, estimated remaining {80 * (raw / 'c.txt').stat().st_size / (total - (raw / 'c.txt').stat().st_size):.1f} s",
         "  headers read: 3 / 3 files, elapsed 90.0 s, estimated remaining 0.0 s",
     ]
     original_index = (tmp_path / "out" / "record_index.csv").read_bytes()

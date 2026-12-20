@@ -39,6 +39,13 @@ def cores(value="auto"):
     return n, "auto: 80 %% of the idle CPUs (%d CPUs, load %.1f)" % (cpus, load)
 
 
+def remaining_time(elapsed, done, total):
+    """Estimate seconds remaining from the completed share of the work."""
+    if done == total:
+        return "0.0 s"
+    return "%.1f s" % (elapsed * (total - done) / done) if done else "unknown"
+
+
 def available_memory():
     """MemAvailable of /proc/meminfo in bytes (None when unknown)."""
     try:
