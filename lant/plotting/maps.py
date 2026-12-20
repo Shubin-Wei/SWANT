@@ -59,7 +59,7 @@ def station_map(cfg, stations, out, log=print, *, unused=None):
             fig.basemap(region=R, projection=J, frame=["WSne", "xa%gf%g" % (dx, dx / 4), "ya%gf%g" % (dy, dy / 4)])
         fig.scalebar(
             length="%gk" % km,
-            position=Position("BC", cstype="outside", offset=("0c", "0.7c")),
+            position=Position("BC", cstype="outside", offset=("0c", "1.15c")),
             scale_loc=0.5 * (S + N),
             label="%g km" % km,
             fancy=True,
