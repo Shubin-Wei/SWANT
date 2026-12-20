@@ -77,7 +77,13 @@ def main(argv=None):
     k.add_argument("--cores", type=int, default=None, help="override cores from the configuration")
     w = sub.add_parser("lcurve", help="L-curve of the smoothing weight inv.weight")
     w.add_argument("-c", "--config", required=True, help="configuration file (lant init writes one)")
-    w.add_argument("--weights", type=float, nargs="+", default=None, help="weights to try (default 0.05 ... 5)")
+    w.add_argument(
+        "--weights",
+        type=float,
+        nargs="+",
+        default=None,
+        help="weights to try (default 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2)",
+    )
     w.add_argument("--cores", type=int, default=None, help="override cores from the configuration")
     e = sub.add_parser("export-sac", help="write the stacked correlations as SAC files")
     e.add_argument("-c", "--config", required=True, help="configuration file (lant init writes one)")

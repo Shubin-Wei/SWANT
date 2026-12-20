@@ -166,8 +166,9 @@ def run(cfg):
                 "WARNING: the reference phase velocity rises with frequency at %.4g-%.4g Hz (its group velocity is "
                 "above the phase velocity there, and the group arrival is searched around it). Real curves rarely "
                 "do; where the F-J ridge is not clear it is the smoothing following scattered picks: limit "
-                "disp.fj_band_hz to the clear ridge, or run lant inv on that band and give its 4_inv/data/start_model.csv "
-                "as the reference (disp.reference: model)." % band
+                "disp.fj_band_hz to the clear ridge, or run lant inv on that band and give a copy of its 1-D "
+                "4_inv/data/start_model.csv as the reference (disp.reference: model; use 3-D vs_model.csv at most "
+                "once if strong lateral variations make the 1-D reference miss some pairs)." % band
             )
         if cfg["disp"]["reference"] == "fj":
             step.say(
