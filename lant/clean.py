@@ -276,15 +276,25 @@ def run(cfg):
 
 
         last_done = 0
+        start = last = time.monotonic()
         with resources.processes(nproc, initializer=_init, initargs=(shared, threads, active, day_workers), describe=describe) as ex:
             pending = {ex.submit(_one_day, t) for t in days}
             while pending:
-                finished, pending = wait(pending, timeout=PROGRESS_S, return_when=FIRST_COMPLETED)
-                if not finished:  # a day takes long (many stations, high rate): the station-days read so far
+                finished, pending = wait(
+                    pending, timeout=max(0, PROGRESS_S - (time.monotonic() - last)), return_when=FIRST_COMPLETED
+                )
+                now = time.monotonic()
+                if not finished or now - last >= PROGRESS_S or not pending:
                     snapshot = active[:]
                     count = snapshot.count(-1)
                     stalled = snapshot if count == last_done else None
-                    step.say("  station-days read: %d / %d" % (count, total_sd))
+                    elapsed = now - start
+                    remaining = resources.remaining_time(elapsed, count, total_sd)
+                    step.say(
+                        "  station-days read: %d / %d, elapsed %.1f s, estimated remaining %s"
+                        % (count, total_sd, elapsed, remaining)
+                    )
+                    last = now
                     if stalled is not None:
                         reading = ["%s %s" % (R.day_name(t), s) for (t, s), busy in zip(station_days, stalled) if busy > 0]
                         step.say(
@@ -296,8 +306,6 @@ def run(cfg):
                     day, msg, h = f.result()
                     hours[day] = h
                     step.say("  day %s: %s   [%d/%d days]" % (day, msg, len(hours), len(days)))
-                if finished:
-                    last_done = active[:].count(-1)
         keep = {R.day_name(t) + ".h5" for t in days if hours[R.day_name(t)]}
         for f in sorted(set(os.listdir(out_dir)) - keep):  # days outside the present selection
             os.remove(os.path.join(out_dir, f))

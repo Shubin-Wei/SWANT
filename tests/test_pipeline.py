@@ -189,7 +189,8 @@ def test_clean_stalled_progress_names_all_active_station_days(tmp_path, monkeypa
     assert (
         "instrument responses: not removed (data.response is empty: the same instrument is assumed everywhere)" in log
     )
-    assert "station-days read: 0 / 6" in log
+    assert "station-days read: 0 / 6, elapsed " in log and "estimated remaining unknown" in log
+    assert "estimated remaining 0.0 s" in log
     assert [
         line.split("]", 1)[1].strip() for line in log.splitlines() if "currently reading station-days:" in line
     ] == ["currently reading station-days: 2024-01-01 XX.A, 2024-01-01 XX.B, 2024-01-02 XX.A, 2024-01-02 XX.B"]
