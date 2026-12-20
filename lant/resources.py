@@ -8,10 +8,7 @@ parallel is also limited so that its estimated memory stays within half of the a
 import contextlib
 import math
 import os
-import re
 import signal
-import subprocess
-from datetime import datetime
 from multiprocessing.context import ForkContext, ForkProcess
 
 CORE_FRACTION = 0.8
@@ -103,18 +100,6 @@ class WorkerContext(ForkContext):
     Process = WorkerProcess
 
 
-def _oom_killed(pid, since):
-    """Only diagnose OOM when the kernel explicitly reports killing this PID."""
-    try:
-        result = subprocess.run(["dmesg", "--since", since], capture_output=True, text=True, check=False)
-    except OSError:
-        return False
-    return (
-        result.returncode == 0
-        and re.search(r"out of memory: Killed process %d\b" % pid, result.stdout, re.I) is not None
-    )
-
-
 @contextlib.contextmanager
 def processes(n, initializer=None, initargs=(), describe=None):
     """n worker processes (concurrent.futures).  A worker that dies (killed, out of memory) raises BrokenProcessPool
@@ -124,7 +109,6 @@ def processes(n, initializer=None, initargs=(), describe=None):
     from concurrent.futures.process import BrokenProcessPool
 
     ex = ProcessPoolExecutor(n, mp_context=WorkerContext(), initializer=_worker_start, initargs=(initializer, initargs))
-    since = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     try:
         yield ex
     except BaseException as exc:
@@ -137,8 +121,8 @@ def processes(n, initializer=None, initargs=(), describe=None):
                 if code is None:
                     continue
                 why = "signal %s (%d)" % (signal.Signals(-code).name, -code) if code < 0 else "exit code %d" % code
-                if code == -signal.SIGKILL and _oom_killed(proc.pid, since):
-                    why += "; killed by the kernel OOM killer: reduce cores"
+                if code == -signal.SIGKILL:
+                    why += " (the kernel kills this way when memory runs out: check with dmesg, reduce cores if so)"
                 task = describe(proc.pid) if describe else ""
                 failures.append("PID %d: %s%s" % (proc.pid, why, ", " + task if task else ""))
             raise RuntimeError("a worker process died: " + ("; ".join(failures) or "exit status unavailable")) from exc
