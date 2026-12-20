@@ -8,21 +8,22 @@
 
 中文 | [English](README.md)
 
-lant（`local_ANT`）是用于密集（节点）台阵（面状或测线）高频背景噪声成像的命令行工具。输入垂直分量连续记录和台站表，输出台对间的 Rayleigh 波相速度、群速度和三维 Vs 模型。各步分开运行；每一步写出所用的设置、推出的值及其规则、日志和图，检查后再做下一步。
+lant（`local_ANT`）是用于密集（节点）台阵（面状或测线）高频背景噪声成像的命令行工具。输入垂直分量连续记录和台站表，输出台对间的 Rayleigh 波相速度、群速度和三维横波速度（Vs）模型。各处理步骤分别写出设置、日志、数据及诊断图，检查后再继续。
 
 ## 步骤
 
 ![local_ANT 处理流程](docs/figures/workflow.png)
 
-*每一步对数据做了什么，以合成面阵示例（[examples](examples/README.zh.md)）为例。上排：一个台对从记录到频散曲线（红线为真值）。下排：所有台对到三维模型和 2.5 km 棋盘（1 km 深；模型取示例带构造的部分）。*
+*合成面阵示例的处理流程。上排为一个台对从记录到频散曲线（红线为真值）；下排为全阵列频散、三维模型和 2.5 km 棋盘（第二部分，1 km 深）。c、U 分别为相速度和群速度。*
 
-| 命令 | 做什么 | 主要依据 | 结果 |
-|---|---|---|---|
-| `lant clean` | 按台站把记录切成 UTC 日；去中位数，给了响应文件时去仪器响应；低通后降采样 | Bensen et al. (2007) | `1_clean` |
-| `lant cc` | 分段（去掉含缺数的段，以及去趋势后峰值超过台站日各段 RMS 中位数 `cc.max_over_std` 倍的段）、谱白化（互相干，弱频点除以 11 个频点的滑动平均）、每个台对的互相关、稳健叠加；噪声方向图 | Bensen et al. (2007)；Seats et al. (2012)；Xu et al. (2021)；Stehly et al. (2006) | `2_cc` |
-| `lant disp` | 参考曲线（台阵 F-J 谱、一维模型或曲线文件）；对称分量（`disp.branch: stronger` 时为每个台对较强的一支）的两台法相速度和群速度、刀切误差和质量控制 | Wang et al. (2019)；Levshin & Ritzwoller (2001)；Lin et al. (2008) | `3_disp` |
-| `lant inv` | 一维起始模型；基于射线追踪的相速度和/或群速度走时三维直接反演 | Fang et al. (2015)（DSurfTomo 的方法） | `4_inv` |
-| `lant checker` | 棋盘分辨率检验 | Rawlinson & Spakman (2016) | `5_checker_<size>km` |
+| 命令 | 用途 | 结果目录 |
+|---|---|---|
+| `lant clean` | 匹配台站、按日清洗及降采样 | `1_clean` |
+| `lant cc` | 计算台对互相关并叠加 | `2_cc` |
+| `lant disp` | 测量频散（波速随频率变化）并质控 | `3_disp` |
+| `lant inv` | 用走时反演三维 Vs 模型 | `4_inv` |
+| `lant lcurve`（选做） | 检查拟合和平滑程度的折中 | `5_lcurve` |
+| `lant checker` | 检验不同尺度结构的恢复能力 | `5_checker_<size>km` |
 
 ## 安装
 
@@ -38,67 +39,66 @@ lant check
 
 `environment.yml` 已包含 `pip -e .`，创建环境时会从刚克隆的仓库以可编辑模式安装 lant。激活环境后，运行 `command -v lant` 和 `lant --version` 核对终端所用命令的路径及版本号。运行 `python -c 'import lant; print(lant.__file__)'` 核对 Python 实际导入的包所在位置，该路径应位于刚克隆的仓库内。
 
-地图由 GMT 通过 PyGMT 绘制（环境里已包含两者；用 pip 时装 `.[maps]` 并另装 GMT 库）；没有它们时其余功能照常。
+地图由 GMT 通过 PyGMT 绘制（环境里已包含两者；用 pip 时装 `.[maps]` 并另装 GMT 库）；没有它们时仍可计算并输出数据，地图和剖面可能无法绘制。
 
 ## 快速开始
 
-需要：
+激活环境后，在自己的项目目录运行。准备：
 
-- 连续记录，ObsPy 能读的任何格式（miniSEED、SAC 等），任何目录结构；
-- 带表头的台站表 `network station longitude latitude elevation`（可以没有 network 列；仪器搬过时可加 `start end` 两列），或 StationXML；台站名须与记录头里的一致。
+- ObsPy 能读取的垂直分量连续记录（如 miniSEED、SAC），目录结构不限。
+- 带表头的台站表（必填 `station longitude latitude`，可选 `network elevation`），或 StationXML。代码须与记录头一致。
+
+先阅读[教程第 0 节](docs/tutorial.zh.md#0-准备输入和配置)，按自己的路径初始化：
 
 ```bash
-lant init -o my.yaml --raw /data/raw --stations stations.txt --out /data/out   # 测线加 --array line；已知速度可加 --velocity 最慢 最快（km/s）
-# 先读一遍 my.yaml（lant init 写入了建议值及其规则；examples/example.yaml 是一个示例），然后：
-lant clean -c my.yaml     # 检查 1_clean/figures
-lant cc    -c my.yaml     # 检查 2_cc/figures，包括 noise_direction.png
-lant disp  -c my.yaml     # 尤其检查 3_disp/figures/fj_reference.png
+lant init -o my.yaml --raw raw --stations stations.txt --out output --cores 2
+```
+
+测线加 `--array line`；相速度范围默认 0.15–3.2 km/s，已有工区速度资料时可加 `--velocity SLOW FAST`（km/s）。核对生成的 my.yaml 后，按[教程](docs/tutorial.zh.md)逐步运行并检查结果。
+
+```bash
+lant clean -c my.yaml
+lant cc    -c my.yaml
+lant disp  -c my.yaml
 lant inv   -c my.yaml
-lant lcurve -c my.yaml    # 为这个台阵选 inv.weight，再跑一次 lant inv
+```
+
+检查平滑权重时可运行 `lant lcurve -c my.yaml`，选择 `inv.weight` 后重新反演。由反演日志的水平间距选择棋盘格宽（至少两倍间距）。例如间距不大于 1 km 时：
+
+```bash
 lant checker -c my.yaml --size 2
 ```
 
-每一步之后看什么，真实数据的图出现异常一般是什么原因：[教程](docs/tutorial.zh.md)。
-
 ## 结果
 
-```
-OUT/<步骤>/figures/     要检查的图
-OUT/<步骤>/params.yaml  所用设置、推出的值及其规则
-OUT/<步骤>/log.txt      打印的全部内容，最后是关键数字
-OUT/<步骤>/data/        结果数据：
-  1_clean   days/*.h5（清洗后的台站日）, stations_used.csv, availability.csv, record_index.csv
-  2_cc      stack.h5, days/*.h5（子叠加）
-  3_disp    dispersion.csv, measurements.h5, reference.csv, median_vs_reference.csv, fj.h5, reference_input_*
+```text
+output/<步骤>/figures/     诊断图
+output/<步骤>/params.yaml  设置、推导值及依据
+output/<步骤>/log.txt      进度、警告、汇总
+output/<步骤>/data/        结果：
+  1_clean   days/*.h5, stations_used.csv, availability.csv, record_index.csv
+  2_cc      stack.h5, days/*.h5
+  3_disp    dispersion.csv, measurements.h5, reference.csv, median_vs_reference.csv, fj.h5
   4_inv     vs_model.csv, start_model.csv, start_fit.csv, residuals.csv, dsurftomo/
+  5_lcurve  lcurve.csv
   5_checker_<size>km  model.csv, recovery.csv
 ```
 
-使用 `--flip-depth` 时，棋盘目录名另加 `_flip<depth>km` 后缀。大数组用 HDF5，其余是 CSV；`lant export-sac` 把叠加后的互相关写成 SAC 文件。`4_inv/data/dsurftomo/` 是 DSurfTomo 格式的工程。
+采用 model/file 参考时，`3_disp/data/reference_input_*` 保存输入副本。棋盘使用 `--flip-depth` 时目录另加 `_flip<depth>km` 后缀。主要数组为 HDF5，表格为 CSV；`lant export-sac` 可导出叠加后的互相关。`4_inv/data/dsurftomo/` 为 DSurfTomo 格式工程。
 
-## 示例
+## 示例与文档
 
-两个合成数据示例：面阵和测线，各一条命令，从已知答案的数据跑起（[示例说明](examples/README.zh.md)）：第一部分在层状模型上模拟 48 小时噪声记录，跑 `clean → cc → disp`；第二部分按理论算出穿过盆地、倾斜断裂带和隐伏岩体的互相关，跑 `disp → inv → checker`。在这些及另一套合成数据上逐值对比真值的准确度见[方法第 9 节](docs/methods.zh.md#9-合成数据上的准确度)。
-
-![面阵示例的互相关](examples/areal/figures/3_correlations.png)
-
-*面阵示例第一部分（`lant cc`）：两个频段的互相关随台距排列（叠加真实群速度到时），以及五个代表台距的实测与理论波形逐道对比（Pearson 相关系数 `r`）。*
-
-![实测与真实频散](examples/areal/figures/4_dispersion.png)
-
-*面阵示例：实测相速度、群速度与真值对比（第一部分含台对中位数、F-J 参考及 L1 频段；第二部分含 `±10 %` 参考线）。*
+[两个合成数据示例](examples/README.zh.md)（面阵与测线）分别展示层状模型上的原始记录处理及带构造模型上的反演和棋盘检验。与真值的对比见[方法第 9 节](docs/methods.zh.md#9-合成数据上的准确度)。
 
 ![真实与恢复的模型](examples/areal/figures/5_inversion.png)
 
-*面阵示例第二部分：三个深度上真实与恢复的 Vs 扰动（虚线为真实异常边界，`lant` 图上方为相关系数 `r` 与斜率），以及同样深度上恢复的 2.5 km 棋盘（细线为输入的棋盘格）。*
+*面阵示例第二部分，Vs 扰动真值、恢复结果及 2.5 km 棋盘。更多过程图见[示例](examples/README.zh.md)。*
 
-## 文档
-
-- [教程](docs/tutorial.zh.md)：每一步怎样运行、检查什么
+- [教程](docs/tutorial.zh.md)：每步怎样运行及检查结果
+- [参数](docs/parameters.zh.md)：配置项、默认值及依据
 - [方法](docs/methods.zh.md)：原理、公式、出处和局限
-- [参数](docs/parameters.zh.md)：每个设置、默认值及依据
-- [示例](examples/README.zh.md)：两个合成数据示例及其五张图
-- [Releases](https://github.com/Shubin-Wei/local_ANT/releases)：各版本的改动
+- [示例](examples/README.zh.md)：合成数据处理、图与精度评估
+- [Releases](https://github.com/Shubin-Wei/local_ANT/releases)：版本改动
 
 ## 引用
 

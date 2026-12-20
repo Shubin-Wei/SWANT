@@ -3,24 +3,27 @@
 [中文](README.zh.md) | English
 
 Two synthetic examples, an areal array (`areal/`, 100 stations: a 10 × 10 grid 1.5 km apart, each node moved at
-random) and a line (`line/`, 81 stations 0.20 km apart), each run by one command from data with a known answer to the
-five figures in its `figures/`:
+random) and a line (`line/`, 81 stations 0.20 km apart). Run from the repository root. Results are written to the work folder’s
+`figures/`, `part1/output/` and `part2/output/`:
 
 ```bash
-bash areal/run.sh /path/to/work_areal 8     # a new folder (about 2 GB) and the number of cores
-bash line/run.sh  /path/to/work_line  8
+bash examples/areal/run.sh /path/to/work_areal 8
+bash examples/line/run.sh  /path/to/work_line  8
 ```
+
+Allow several GB of free space for the raw recordings, results and temporary files, using the init estimates to check space.
+The core argument controls waveform generation and subsequent processing; the scripts use auto for init.
 
 Each run also writes `score.txt` in the work folder: the accuracy of the measurements (and, for part 2, of the
 inversion and the checkerboard) against the known answer, computed by `scripts/score.py`; the table of
-[methods, section 9](../docs/methods.md) is made of these numbers.
+[methods, section 9](../docs/methods.md#9-accuracy-on-synthetic-data) is made of these numbers.
 
-`example.yaml` is an annotated configuration, the one the README and the tutorial refer to.
+`example.yaml` is the annotated configuration referred to in the tutorial.
 
 ## Two parts
 
-Each example has two parts, because records of noise can be computed exactly only for a model whose velocity
-changes with depth alone:
+Each example has two parts: noise records are computed for a layered model, and correlations for paths through
+3-D structures are synthesized directly to reduce simulation cost.
 
 - **Part 1, the layered model** (velocity changing with depth only, `scripts/models.txt`, down to 3.2 km): 48 h of
   vertical noise records from point sources spread uniformly over a disk three times the array radius
@@ -32,9 +35,10 @@ changes with depth alone:
   wavefield simulation, so the correlations of the same pairs are computed from theory (`scripts/make_ccfs.py`, noise
   from all directions), then `lant disp`, `inv`, `checker --size 2.5`. It shows the inversion against the true model.
 
-The settings that differ from the suggestions of `lant init` are in `settings.yaml` (areal: `inv.weight: 1.0` at the
+The scripts initialize with prior phase velocities of 0.8–3.4 km/s. Other settings overriding init suggestions
+are in each array’s `settings.yaml` (both set `plots.relief: null`). Areal: `inv.weight: 1.0` at the
 corner of `lant lcurve`, `disp.fj_points` left at `null`; line: `disp.fj_points: [[0.45, 2.6], [2.0, 1.4]]` on the
-fundamental ridge of `3_disp/figures/fj_reference.png` and `inv.weight: 0.1` at the corner of `lant lcurve`).
+fundamental ridge of `3_disp/figures/fj_reference.png` and `inv.weight: 0.1` at the corner of `lant lcurve`.
 
 ## The five figures (`figures/`, written by `scripts/chain_figures.py`)
 
@@ -47,6 +51,25 @@ fundamental ridge of `3_disp/figures/fj_reference.png` and `inv.weight: 0.1` at 
 | `5_inversion.png` | part 2: true and recovered Vs perturbation (with true anomaly outlines and `r`, slope) and the recovered 2.5 km checkerboard with its input cells outlined |
 | `workflow.png` | areal only: what each step does, one station pair (top) and all pairs (bottom) (the figure of the main README) |
 
-The step folders in the work folder keep lant's own figures and logs (tutorial).
+The step folders in the work folder keep lant's own figures and logs (see the [tutorial](../docs/tutorial.md)).
 
-Run times with 8 cores: about 40 min for the areal array, 20 min for the line.
+Run times in earlier 8-core trials were about 40 min for the areal array and 20 min for the line; actual times depend on hardware and settings.
+
+## Accuracy figures for the areal example
+
+![Correlations of the areal example](areal/figures/3_correlations.png)
+
+*Part 1 (`lant cc`): correlations against distance in two bands with the true group arrival, and empirical versus
+theoretical waveforms at five representative distances (Pearson r).*
+
+![Measured against true dispersion](areal/figures/4_dispersion.png)
+
+*Measured phase and group velocities against truth. Part 1 includes the pair median, F-J reference and L1
+band (the first higher mode is at least as strong as the fundamental in the correlation); part 2 compares
+each pair and frequency with truth (±10% lines).*
+
+![True and recovered model](areal/figures/5_inversion.png)
+
+*Part 2: true and recovered Vs perturbation at three depths (true anomaly outlines dashed; r and slope above each
+lant panel) and the recovered 2.5 km checkerboard at the same depths (input cells outlined).
+See [Methods §9](../docs/methods.md#9-accuracy-on-synthetic-data) for accuracy statistics.*
