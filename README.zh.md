@@ -36,7 +36,7 @@ conda activate lant
 lant check
 ```
 
-激活环境后，运行 `command -v lant` 和 `lant --version` 核对终端所用命令的路径及版本号。运行 `python -c 'import lant; print(lant.__file__)'` 核对 Python 实际导入的包所在位置；按上述方式可编辑安装后，该路径应位于刚克隆的仓库内。
+`environment.yml` 已包含 `pip -e .`，创建环境时会从刚克隆的仓库以可编辑模式安装 lant。激活环境后，运行 `command -v lant` 和 `lant --version` 核对终端所用命令的路径及版本号。运行 `python -c 'import lant; print(lant.__file__)'` 核对 Python 实际导入的包所在位置，该路径应位于刚克隆的仓库内。
 
 地图由 GMT 通过 PyGMT 绘制（环境里已包含两者；用 pip 时装 `.[maps]` 并另装 GMT 库）；没有它们时其余功能照常。
 

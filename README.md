@@ -36,7 +36,7 @@ conda activate lant
 lant check
 ```
 
-After activating the environment, run `command -v lant` and `lant --version` to check the launcher path and version. Run `python -c 'import lant; print(lant.__file__)'` to check the package location; with the editable installation above, it should point into the cloned checkout.
+`environment.yml` includes `pip -e .`, so creating the environment also installs lant in editable mode from the cloned repository. After activating the environment, run `command -v lant` and `lant --version` to check the launcher path and version. Run `python -c 'import lant; print(lant.__file__)'` to check the package location; it should point into the cloned checkout.
 
 GMT through PyGMT (both installed by the environment; with pip, the extra `.[maps]` and a GMT library) draws the maps; without them everything else works.
 
