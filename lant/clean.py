@@ -17,6 +17,7 @@ Results in OUTPUT/1_clean/data (the figures in OUTPUT/1_clean/figures):
 """
 
 import hashlib
+import json
 import os
 import time
 from collections import defaultdict
@@ -119,41 +120,47 @@ def _one_day(t0):
         with h5py.File(path, "r") as h:
             names = [s.decode() for s in h["stations"][:]]
             hours = dict(zip(names, h["hours"][:].tolist()))
-        for s in want:
-            G["active"][G["station_day_index"][t0, s]] = -1
-        return name, "reused (same settings and raw files)", hours
+            rejected = json.loads(h.attrs.get("rejected", "{}"))
+        # Older days with missing stations need to be read again to establish the reasons.
+        if set(want) == set(hours) | set(rejected):
+            for s in want:
+                G["active"][G["station_day_index"][t0, s]] = -1
+            return name, "reused (same settings and raw files)", hours, rejected
     start = time.time()
     nout = int(round(R.DAY * opt["fs"]))
     X = np.zeros((len(want), nout), np.float32)
     OK = np.zeros((len(want), nout), bool)
-    have, failed = [], []
+    have, failed, rejected = [], [], {}
 
     def read(s):
         i = G["station_day_index"][t0, s]
         G["active"][i] = os.getpid()
         try:
-            return s, R.read_day(recs[s], t0, opt["fs"], G.get("inv"), band)
+            reasons = set()
+            return s, R.read_day(recs[s], t0, opt["fs"], G.get("inv"), band, reasons), reasons
         except Exception as exc:
-            return s, exc
+            return s, exc, set()
         finally:
             G["active"][i] = -1
 
     with ThreadPoolExecutor(G["threads"]) as ex:
-        for s, got in ex.map(read, want):
+        for s, got, reasons in ex.map(read, want):
             if isinstance(got, Exception):
                 failed.append("%s: %s" % (s, got))
             elif got[0] is not None and got[1].any():
                 X[len(have)], OK[len(have)] = got
                 have.append(s)
+            else:
+                rejected[s] = sorted(reasons)
     if failed:  # a station that cannot be read stops the step: the user decides (exclude it or fix the file)
         raise R.DataError("%s: could not read %s" % (name, "; ".join(failed)))
     if not have:
         if os.path.exists(path):
             os.remove(path)
-        return name, "no valid data: no file", {}
-    save_day(path, have, X[: len(have)], OK[: len(have)], dict(opt, t0=t0, sources=src))
+        return name, "no valid data: no file", {}, rejected
+    save_day(path, have, X[: len(have)], OK[: len(have)], dict(opt, t0=t0, sources=src, rejected=json.dumps(rejected)))
     hours = dict(zip(have, (OK[: len(have)].sum(axis=1) / opt["fs"] / 3600).tolist()))
-    return name, "%d stations, %.0f s" % (len(have), time.time() - start), hours
+    return name, "%d stations, %.0f s" % (len(have), time.time() - start), hours, rejected
 
 
 def _utc(t):
@@ -262,6 +269,7 @@ def run(cfg):
             day_index={t: i for i, t in enumerate(days)},
         )
         hours = {}
+        rejected = defaultdict(set)
         total_sd = len(station_days)
         # A dead worker must never leave a shared lock held.
         active = RawArray("i", total_sd)
@@ -303,8 +311,10 @@ def run(cfg):
                         )
                     last_done = count
                 for f in finished:
-                    day, msg, h = f.result()
+                    day, msg, h, why = f.result()
                     hours[day] = h
+                    for s, reasons in why.items():
+                        rejected[s].update(reasons)
                     step.say("  day %s: %s   [%d/%d days]" % (day, msg, len(hours), len(days)))
         keep = {R.day_name(t) + ".h5" for t in days if hours[R.day_name(t)]}
         for f in sorted(set(os.listdir(out_dir)) - keep):  # days outside the present selection
@@ -315,7 +325,7 @@ def run(cfg):
         used = [s for s in names if total[s] > 0]
         for s in names:
             if total[s] == 0 and s in attempted:
-                _report_unused(step, s, "no valid cleaned data (records too short or all gaps)", attempted[s])
+                _report_unused(step, s, ", ".join(sorted(rejected[s])), attempted[s])
         extra = {
             s: dict(
                 hours=round(total[s], 1),

@@ -236,9 +236,11 @@ def test_clean_reports_unused_stations_and_maps_all_table_locations(tmp_path, mo
         ("F", 0, "DPZ", 4),
         ("G", 0, "DPZ", 5000),
         ("H", 0, "DPZ", 5000),
+        ("I", 0, "DPZ", 5000),
+        ("J", 0, "DPZ", 5000),
     ):
         tr = obspy.Trace(
-            np.arange(n, dtype=np.float32),
+            np.full(n, np.nan, dtype=np.float32) if name == "I" else np.arange(n, dtype=np.float32),
             dict(
                 network="XX",
                 station=name,
@@ -248,6 +250,9 @@ def test_clean_reports_unused_stations_and_maps_all_table_locations(tmp_path, mo
             ),
         )
         tr.write(str(raw / (name + ".mseed")), format="MSEED")
+        if name == "J":
+            tr.data += 1
+            tr.write(str(raw / "J_conflict.mseed"), format="MSEED")
     (tmp_path / "stations.csv").write_text(
         "network,station,longitude,latitude,start,end\n"
         "XX,A,10.00,0.00,,\n"
@@ -258,6 +263,8 @@ def test_clean_reports_unused_stations_and_maps_all_table_locations(tmp_path, mo
         "XX,F,10.03,0.02,,\n"
         "XX,G,10.06,0.02,,\n"
         "XX,H,10.07,0.04,2024-01-03,2024-01-04\n"
+        "XX,I,10.08,0.04,,\n"
+        "XX,J,10.09,0.04,,\n"
     )
     data = dict(
         raw_dir="raw",
@@ -279,15 +286,17 @@ def test_clean_reports_unused_stations_and_maps_all_table_locations(tmp_path, mo
     clean.run(cfg)
     step = tmp_path / "out" / "1_clean"
     assert set(stations.read_csv(step / "data" / "stations_used.csv")) == {"XX.A", "XX.B"}
-    assert plotted == [({"XX.A", "XX.B"}, {"XX.C", "XX.D", "XX.E", "XX.F", "XX.G", "XX.H"})]
+    assert plotted == [({"XX.A", "XX.B"}, {"XX.C", "XX.D", "XX.E", "XX.F", "XX.G", "XX.H", "XX.I", "XX.J"})]
     log = (step / "log.txt").read_text()
     reason_lines = (
         "XX.C: not used - no matching *Z records (UTC dates: none)",
         "XX.D: not used - no matching *Z records (UTC dates: 2024-01-01)",
         "XX.E: not used - all matching records outside selected dates (UTC dates: 2024-01-02)",
-        "XX.F: not used - no valid cleaned data (records too short or all gaps) (UTC dates: 2024-01-01)",
+        "XX.F: not used - records too short (UTC dates: 2024-01-01)",
         "XX.G: not used - excluded by data.exclude_stations (UTC dates: 2024-01-01)",
         "XX.H: not used - all matching records outside station table times (UTC dates: 2024-01-01)",
+        "XX.I: not used - all gaps (UTC dates: 2024-01-01)",
+        "XX.J: not used - conflicting overlaps (UTC dates: 2024-01-01)",
     )
     assert all(line in log for line in reason_lines)
     if maps.G.available():

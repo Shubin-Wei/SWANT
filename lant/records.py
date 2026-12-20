@@ -484,7 +484,7 @@ def on_grid(tr, t0, min_npts):
     return tr
 
 
-def merge_on_grid(traces, t0, raw_fs):
+def merge_on_grid(traces, t0, raw_fs, rejected=None):
     """Traces on the sample grid of the day starting at t0 -> the contiguous pieces of their samples, as Stream.merge
     method -1 then 0: an overlap of identical samples is joined, one where any sample differs becomes a gap.  Each
     trace is written once into one array of the day, so the time grows with the samples; Stream.merge copies the
@@ -505,6 +505,8 @@ def merge_on_grid(traces, t0, raw_fs):
             bad[s] |= old
         val[s] = np.where(old, val[s], d)
         have[s] = True
+    if rejected is not None and bad.any():
+        rejected.add("conflicting overlaps")
     good = np.r_[False, have & ~bad, False]
     edges = np.flatnonzero(np.diff(good.astype(np.int8)))
     head = {key: traces[0].stats[key] for key in ("network", "station", "location", "channel")}
@@ -522,17 +524,19 @@ def decimation(raw_fs, fs):
     return q if q >= 1 and abs(raw_fs / fs - q) <= 1e-6 else None
 
 
-def read_day(rows, t0, fs, inv=None, band=None):
+def read_day(rows, t0, fs, inv=None, band=None, rejected=None):
     """Records of one station for the UTC day starting at t0 -> (data at fs [86400 fs], valid mask) or (None, None).
 
     rows: the index rows of the station (one location / channel / rate).  A decimated sample is valid only when the
     raw data within the guard of read_margin were all present (the low-pass needs them).  Only the records within the
     station's time at its place are read (lant.stations: moved), before anything else is done with them.  A record of
     a sensor pointing down is multiplied by -1, file by file (points_down); with inv, each epoch of the response file
-    uses its own orientation and response (response_epochs). Non-finite values are gaps before overlaps are merged."""
+    uses its own orientation and response (response_epochs). Non-finite values are gaps before overlaps are merged.
+    rejected, when provided, collects the reasons pieces were discarded."""
     import obspy
     from scipy.signal import butter
 
+    rejected = set() if rejected is None else rejected
     raw_fs = rows[0]["fs"]
     q = decimation(raw_fs, fs)
     if q is None:
@@ -543,6 +547,7 @@ def read_day(rows, t0, fs, inv=None, band=None):
     on, off = rows[0].get("on", -np.inf), rows[0].get("off", np.inf)  # the station's time at this place
     r0, r1 = max(t0 - extra, on), min(t0 + DAY + extra, off)
     if r1 <= r0:
+        rejected.add("all gaps")
         return None, None
     st = obspy.Stream()
     cmpinc = {r["file"]: r["cmpinc"] for r in rows}
@@ -559,11 +564,17 @@ def read_day(rows, t0, fs, inv=None, band=None):
                         # Let finite samples from another file fill holes before testing for conflicting overlaps.
                         p.data = np.ma.masked_invalid(p.data)
                         parts = p.split()
-                    st.extend([x for x in (on_grid(x, t0, 2 * guard + 1) for x in parts) if x is not None])
+                    for piece in parts:
+                        aligned = on_grid(piece, t0, 2 * guard + 1)
+                        if aligned is None:
+                            rejected.add("records too short")
+                        else:
+                            st.append(aligned)
     pieces = []
-    for tr in merge_on_grid(st, t0, raw_fs) if len(st) else []:
+    for tr in merge_on_grid(st, t0, raw_fs, rejected) if len(st) else []:
         for p in [tr] if inv is None else response_epochs(tr, inv):
             if p.stats.npts <= 2 * guard + 1:
+                rejected.add("records too short")
                 continue
             if inv is not None:
                 remove_response(p, inv, band)
@@ -572,9 +583,13 @@ def read_day(rows, t0, fs, inv=None, band=None):
     lo = np.ceil((on - t0) * raw_fs)  # the raw samples within the station's time at this place, [lo, hi)
     hi = np.ceil((off - t0) * raw_fs)
     cut = [(int(max(a, lo)), int(min(a + d.size, hi))) for a, d in pieces]
+    if any(b1 - b0 <= 2 * guard + 1 for b0, b1 in cut):
+        rejected.add("records too short")
     pieces = [(b0, d[b0 - a : b1 - a]) for (a, d), (b0, b1) in zip(pieces, cut) if b1 - b0 > 2 * guard + 1]
     pieces = [(a, d) for a, d in pieces if a + d.size > 0 and a < nout * q]
     if not pieces:
+        if not rejected:
+            rejected.add("all gaps")
         return None, None
     sos = butter(8, 0.8 * fs / 2, btype="low", fs=raw_fs, output="sos")
     y = np.zeros(nout, np.float32)
@@ -594,4 +609,6 @@ def read_day(rows, t0, fs, inv=None, band=None):
         g1 = min(j1, (a + d.size - 1 - guard) // q + 1)
         if g1 > g0:
             ok[g0:g1] = True
+    if not ok.any() and not rejected:
+        rejected.add("all gaps")
     return y, ok
