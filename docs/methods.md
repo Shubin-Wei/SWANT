@@ -179,20 +179,20 @@ against their known answers by `examples/scripts/score.py`:
 
 | Set | c within the premises: values, median / 95 % error, off by half a cycle | U within the premises: values, median / 95 % error | L1: c values, median error, off by half a cycle | L4: c values, median error, off by half a cycle |
 |---|---|---|---|---|
-| areal, layered (example part 1) | 42 897, 0.21 % / 1.18 %, 0.00 % | 41 293, 1.03 % / 2.98 % | 970, 2.07 %, 0.00 % | 0 |
-| line, layered (example part 1) | 36 750, 0.34 % / 0.95 %, 0.00 % | 31 637, 1.36 % / 3.78 % | 373, 1.92 %, 0.00 % | 0 |
-| areal, structures (example part 2) | 97 098, 0.20 % / 1.71 %, 0.92 % | 104 748, 0.57 % / 2.56 % | 15 986, 1.50 %, 1.06 % | 3 589, 0.25 %, 14.99 % |
-| line, structures (example part 2) | 5 638, 1.15 % / 4.40 %, 0.30 % | 370, 1.49 % / 9.23 % | 3 888, 2.66 %, 0.05 % | 1 003, 0.29 %, 1.50 % |
+| areal, layered (example part 1) | 42 453, 0.21 % / 1.18 %, 0.00 % | 41 293, 1.03 % / 2.98 % | 916, 2.11 %, 0.00 % | 0 |
+| line, layered (example part 1) | 35 881, 0.34 % / 0.96 %, 0.00 % | 31 637, 1.36 % / 3.78 % | 364, 1.93 %, 0.00 % | 0 |
+| areal, structures (example part 2) | 88 930, 0.20 % / 1.57 %, 0.25 % | 104 748, 0.57 % / 2.56 % | 14 037, 1.37 %, 0.06 % | 2 671, 0.22 %, 11.64 % |
+| line, structures (example part 2) | 5 306, 1.11 % / 3.77 %, 0.08 % | 370, 1.49 % / 9.23 % | 3 565, 2.52 %, 0.00 % | 917, 0.26 %, 1.31 % |
 
 - **Inversion (`lant inv`) and checkerboard (`lant checker`) of part 2** (`inv.weight: 1.0` on the areal array and `0.1`
   on the line, each at the corner of `lant lcurve`, at the nodes with data): the correlation of the recovered with the
-  true Vs perturbation is 0.87–0.92 at 0–0.2 km, 0.70–0.83 at 0.3–0.5 km, 0.72–0.74 at 0.75–1.0 km and 0.63 at 1.5 km
+  true Vs perturbation is 0.86–0.92 at 0–0.2 km, 0.64–0.80 at 0.3–0.5 km, 0.71–0.74 at 0.75–1.0 km and 0.61 at 1.5 km
   on the areal array. On the line, counting only the nodes under its stations (the nodes beside it take their values
-  from the smoothing), it is 0.82–0.85 at 0–0.4 km and 0.34–0.39 at 0.6–1.5 km: the phase velocities accepted at
+  from the smoothing), it is 0.78–0.81 at 0–0.4 km and 0.25–0.45 at 0.6–1.5 km: the phase velocities accepted at
   0.70–0.95 Hz are all mixed phases of a first higher mode at least as strong as the fundamental (class L1 above), 2–3 %
   slower than the truth, and pull the basin down to 0.6–1.0 km; with the true dispersion in place of the measurements
   it is 0.45–0.84 at 0.6–1.5 km. The 2.5 km checkerboard is
-  recovered with a correlation of 0.63–0.98 (areal) and 0.73–0.97 (line), its amplitude by 11–82 % and 26–111 %.
+  recovered with a correlation of 0.64–0.98 (areal) and 0.68–0.97 (line, the mean of its four phases), its amplitude by 11–83 % and 29–102 %.
 
 ## References
 
