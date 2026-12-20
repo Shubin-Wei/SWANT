@@ -192,10 +192,11 @@ def write_model(path, z, vs, g, header=True, pattern=None, depth_sign=None):
                 f.write(" ".join("%.5f" % v for v in row) + "\n")
 
 
-def checker_pattern(g, cell_km, amplitude, line=None):
+def checker_pattern(g, cell_km, amplitude, line=None, shift=0.0):
     """[ny, nx] checkerboard: amplitude x sin(pi x / cell) sin(pi y / cell), x, y in km from the grid corner; for a
-    line array (line: (name, (lon, lat) start, (lon, lat) end) of maps.section_lines) amplitude x sin(pi u / cell), u
-    in km along the line from its start, so that the line sees the full pattern wherever it lies in the grid."""
+    line array (line: (name, (lon, lat) start, (lon, lat) end) of maps.section_lines) amplitude x sin(pi (u / cell -
+    shift)), u in km along the line from its start and shift in cell widths, so that the line sees the full pattern
+    wherever it lies in the grid."""
     lat, lon = node_coords(g)
     if line is not None:
         (lon_a, lat_a), (lon_b, lat_b) = line[1], line[2]
@@ -204,7 +205,7 @@ def checker_pattern(g, cell_km, amplitude, line=None):
         ux, uy = (lon_b - lon_a) * kx, (lat_b - lat_a) * ky
         LON, LAT = np.meshgrid(lon, lat, indexing="ij")
         u = ((LON - lon_a) * kx * ux + (LAT - lat_a) * ky * uy) / math.hypot(ux, uy)
-        return amplitude * np.sin(np.pi * u / cell_km)
+        return amplitude * np.sin(np.pi * (u / cell_km - shift))
     x = (g["goxd"] - lat) * KM_PER_DEG
     y = (lon - g["gozd"]) * KM_PER_DEG * math.cos(math.radians(np.mean(lat)))
     return amplitude * np.outer(np.sin(np.pi * y / cell_km), np.sin(np.pi * x / cell_km))

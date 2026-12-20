@@ -2,20 +2,25 @@
 inversion.
 
 The true model is the starting model of lant inv times 1 + a sin(pi x / s) sin(pi y / s) (a = checker.amplitude,
-s = the cell size given with --size, at least twice the grid spacing; a line array: 1 + a sin(pi u / s), u along
-the line) at the nodes the inversion updates (the outer boundary and the half-space stay); with --flip-depth the
-sign of the pattern changes below that depth, to see how anomalies of different depths are separated.  Travel times of the true model are computed for every pair and
-period of the inversion (DSurfTomo's synthetic mode), Gaussian noise is added, and the data are inverted with the
-same settings as the real data.  Noise: checker.noise auto takes, per period, the robust standard deviation
-(1.4826 MAD) of the residuals the 3-D model leaves (so the synthetic data are about as noisy as the real data,
-Rawlinson & Spakman 2016); a number is used as the standard deviation in seconds for every period.
+s = the cell size given with --size, at least twice the grid spacing; a line array: 1 + a sin(pi (u / s - shift)),
+u along the line, shift in cell widths) at the nodes the inversion updates (the outer boundary and the half-space
+stay); with --flip-depth the sign of the pattern changes below that depth, to see how anomalies of different depths
+are separated.  Travel times of the true model are computed for every pair and period of the inversion (DSurfTomo's
+synthetic mode), Gaussian noise is added, and the data are inverted with the same settings as the real data.  Noise:
+checker.noise auto takes, per period, the robust standard deviation (1.4826 MAD) of the residuals the 3-D model
+leaves (so the synthetic data are about as noisy as the real data, Rawlinson & Spakman 2016); a number is used as
+the standard deviation in seconds for every period.  For a line array, four phases along the line (0 and 1/2 cell
+shift, both signs; Zelt 1998; Rawlinson & Spakman 2016) are inverted so the summary does not depend on where a
+single pattern falls against the stations and noise realization; recovery.csv holds the four-phase mean, the log
+reports the mean and range per depth, and model.csv and figures/checker.png show the unshifted pattern.
 
 Results in OUTPUT/5_checker_<size>km[_flip<depth>km]/data (the figures in its figures/):
   model.csv      lon, lat, depth, true and recovered dVs (% of the starting model), DWS (0: no data), at the nodes
-                 of the inversion
+                 of the inversion (for a line array, the unshifted pattern)
   recovery.csv   per depth: nodes with data (DWS > 0), correlation and regression slope of recovered on true
-                 perturbation; for a line array only nodes within half a grid spacing of a station are counted.
-                 The slope is the fraction of the anomaly the inversion recovers at that size.
+                 perturbation; for a line array only nodes within half a grid spacing of a station are counted, and
+                 the correlation and slope are the mean over the four shifted/reversed phases.  The slope is the
+                 fraction of the anomaly the inversion recovers at that size.
 """
 
 import os
@@ -29,6 +34,8 @@ from . import dsurf_input
 from . import project as P
 from .run import DIR as INV_DIR
 from .run import PROJECT, residual_table
+
+LINE_SHIFTS = (0.0, 0.5, 1.0, 1.5)  # 0 and 1/2 cell shift, both signs (Zelt 1998; Rawlinson & Spakman 2016)
 
 
 def folder(size, flip):
@@ -79,8 +86,6 @@ def run(cfg, size, flip=None):
         is_line = cfg["data"]["array"] == "line"
         stations = inv_figures.surfdata_stations(src)
         lines = section_lines(stations, line=is_line)
-        pattern, sign = true_pattern(g, z, float(size), amp, lines[0] if is_line else None, flip)
-        P.write_model(os.path.join(pdir, "MOD.true"), z, vs1d, g, header=False, pattern=pattern, depth_sign=sign)
         inv = dict(
             cfg["inv"],
             vs_min=float(c.minvel),
@@ -114,27 +119,42 @@ def run(cfg, size, flip=None):
         from . import dsurf_main
         from .run import Progress
 
-        dsurf_main.run(
-            pdir,
-            "DSurfTomo.in",
-            n_cores,
-            dws_file="dws.txt",
-            screen=Progress(step.say),
-            write_iterations=False,
-            vp_vs=P.vp_vs(cfg),
-        )
-        m = model_rows(pdir, z, vs1d)
-        np.savetxt(
-            step.path("model.csv"),
-            m,
-            fmt=("%.6f", "%.6f", "%.4f", "%.3f", "%.3f", "%.6g"),
-            delimiter=",",
-            header="lon,lat,depth_km,true_dvs_percent,dvs_percent,dws",
-            comments="",
-        )
+        shifts = LINE_SHIFTS if is_line else (0.0,)
+        recs = []
+        for idx, shift in enumerate(shifts):
+            pattern, sign = true_pattern(g, z, float(size), amp, lines[0] if is_line else None, flip, shift=shift)
+            P.write_model(os.path.join(pdir, "MOD.true"), z, vs1d, g, header=False, pattern=pattern, depth_sign=sign)
+            if is_line:
+                step.say("phase %d/%d (shift %g cell)" % (idx + 1, len(shifts), shift))
+            dsurf_main.run(
+                pdir,
+                "DSurfTomo.in",
+                n_cores,
+                dws_file="dws.txt",
+                screen=Progress(step.say) if idx == 0 else None,
+                write_iterations=False,
+                vp_vs=P.vp_vs(cfg),
+            )
+            m = model_rows(pdir, z, vs1d)
+            recs.append(recovery(m, stations=stations if is_line else None, grid=g))
+            if idx == 0:
+                np.savetxt(
+                    step.path("model.csv"),
+                    m,
+                    fmt=("%.6f", "%.6f", "%.4f", "%.3f", "%.3f", "%.6g"),
+                    delimiter=",",
+                    header="lon,lat,depth_km,true_dvs_percent,dvs_percent,dws",
+                    comments="",
+                )
+                inv_figures.checker(cfg, step, pdir, z, vs1d)
         if is_line:
-            step.say("recovery: counting nodes with data within half a horizontal grid spacing of a station")
-        rec = recovery(m, stations=stations if is_line else None, grid=g)
+            rec, r_rng, sl_rng = average_recovery(recs)
+            step.say(
+                "recovery: counting nodes with data within half a horizontal grid spacing of a station "
+                "(mean and range over 4 pattern phases: 0, 1/2 cell, both signs)"
+            )
+        else:
+            rec = recs[0]
         np.savetxt(
             step.path("recovery.csv"),
             rec,
@@ -143,17 +163,21 @@ def run(cfg, size, flip=None):
             header="depth_km,nodes_with_data,correlation,slope",
             comments="",
         )
-        for row in rec:
-            step.say("  depth %.3f km: %d nodes with data, correlation %.2f, slope %.2f" % tuple(row))
+        if is_line:
+            for i, row in enumerate(rec):
+                step.say(
+                    "  depth %.3f km: %d nodes with data, correlation %.2f (%.2f to %.2f), slope %.2f (%.2f to %.2f)"
+                    % (row[0], row[1], row[2], r_rng[i, 0], r_rng[i, 1], row[3], sl_rng[i, 0], sl_rng[i, 1])
+                )
+        else:
+            for row in rec:
+                step.say("  depth %.3f km: %d nodes with data, correlation %.2f, slope %.2f" % tuple(row))
         step.number("median slope over the depths", round(float(np.nanmedian(rec[:, 3])), 3))
         step.say(
             "NOTE: the checkerboard shows how the paths and the regularization resolve a pattern of this size; it is "
             "computed with the inversion's own forward calculation, so wrong cycle counts, higher modes and the ray "
             "approximation do not show in it (methods, section 7)"
         )
-        from ..plotting import inv_figures
-
-        inv_figures.checker(cfg, step, pdir, z, vs1d)
         shutil.rmtree(pdir)
 
 
@@ -167,15 +191,38 @@ def check_size(size, dvxd):
         )
 
 
-def true_pattern(g, z, size, amp, line=None, flip=None):
+def true_pattern(g, z, size, amp, line=None, flip=None, shift=0.0):
     """The checkerboard [ny, nx] (project.checker_pattern) and its sign at each depth z: zero at the nodes the
     inversion keeps fixed, the outer boundary and the half-space (their perturbation cannot be recovered)."""
     check_size(size, g["dvxd"])
-    pattern = P.checker_pattern(g, size, amp, line)
+    pattern = P.checker_pattern(g, size, amp, line, shift=shift)
     pattern[[0, -1], :] = pattern[:, [0, -1]] = 0.0
     sign = np.ones(len(z)) if flip is None else np.where(z < float(flip), 1.0, -1.0)
     sign[-1] = 0.0
     return pattern, sign
+
+
+def average_recovery(recs):
+    """Average recovery tables over pattern phases: (mean_rec, corr_range, slope_range).
+
+    mean_rec has the same 4 columns as recovery() (depth_km, nodes_with_data from recs[0], mean correlation,
+    mean slope over finite phases); corr_range and slope_range are [min, max] per depth.
+    """
+    stack = np.asarray(recs, float)
+    n_depths = stack.shape[1]
+    mean_rec = stack[0].copy()
+    corr_range = np.full((n_depths, 2), np.nan)
+    slope_range = np.full((n_depths, 2), np.nan)
+    for i in range(n_depths):
+        for col, rng in ((2, corr_range), (3, slope_range)):
+            vals = stack[:, i, col]
+            ok = np.isfinite(vals)
+            if ok.any():
+                mean_rec[i, col] = float(np.mean(vals[ok]))
+                rng[i] = [float(np.min(vals[ok])), float(np.max(vals[ok]))]
+            else:
+                mean_rec[i, col] = np.nan
+    return mean_rec, corr_range, slope_range
 
 
 def model_rows(pdir, z, vs1d):

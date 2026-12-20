@@ -842,6 +842,145 @@ def test_the_checkerboard_leaves_the_fixed_nodes_and_has_at_least_two_nodes_per_
     assert np.abs(pattern[1:-1, 1:-1]).max() > 0.09 and list(sign) == [1, 1, -1, 0]  # and the half-space
 
 
+def test_checker_pattern_line_shifts():
+    from lant.inversion import checker
+    from lant.inversion import project as P
+
+    g = P.grid([(35.0, 105.0), (35.0, 105.04)], 0.25)
+    ln = ("A-A'", (105.0, 35.0), (105.04, 35.0))
+    p0 = P.checker_pattern(g, 1.0, 0.1, ln, shift=0.0)
+    p05 = P.checker_pattern(g, 1.0, 0.1, ln, shift=0.5)
+    p10 = P.checker_pattern(g, 1.0, 0.1, ln, shift=1.0)
+    p15 = P.checker_pattern(g, 1.0, 0.1, ln, shift=1.5)
+    assert np.allclose(p10, -p0)
+    assert np.allclose(p15, -p05)
+    assert not np.allclose(p05, p0)
+    lat, lon = P.node_coords(g)
+    kx = P.KM_PER_DEG * np.cos(np.radians(35.0))
+    LON, _ = np.meshgrid(lon, lat, indexing="ij")
+    u = (LON - 105.0) * kx
+    assert np.allclose(p05, -0.1 * np.cos(np.pi * u / 1.0))
+    pat, sign = checker.true_pattern(g, np.array([0.0, 0.5, 1.0]), 1.0, 0.1, line=ln, shift=0.5)
+    assert not pat[[0, -1]].any() and not pat[:, [0, -1]].any()
+    assert sign[-1] == 0.0
+
+
+def test_checker_average_recovery_and_line_phases(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from lant.inversion import checker, dsurf_input, dsurf_main
+    from lant.plotting import inv_figures
+
+    r1 = np.array([[0.0, 10, 0.2, 0.4], [0.5, 10, np.nan, np.nan]])
+    r2 = np.array([[0.0, 10, 0.6, 0.8], [0.5, 10, np.nan, np.nan]])
+    mean_rec, r_rng, sl_rng = checker.average_recovery([r1, r2])
+    assert np.allclose(mean_rec[0], [0.0, 10, 0.4, 0.6])
+    assert np.isnan(mean_rec[1, 2:]).all()
+    assert np.allclose(r_rng[0], [0.2, 0.6]) and np.allclose(sl_rng[0], [0.4, 0.8])
+    assert np.isnan(r_rng[1]).all() and np.isnan(sl_rng[1]).all()
+
+    ctrl = SimpleNamespace(
+        nx=8,
+        ny=10,
+        nz=3,
+        goxd=35.02,
+        gozd=104.98,
+        dvxd=0.002,
+        dvzd=0.0025,
+        nsrc=4,
+        minvel=0.5,
+        maxvel=4.0,
+        weight=0.5,
+        damp=0.03,
+        maxiter=1,
+        threshold=3.0,
+        periods_rc=[0.5],
+        periods_rg=[],
+    )
+    proj = SimpleNamespace(control=ctrl, depths=np.array([0.0, 0.5, 1.0]), vs=np.ones((3, 10, 8)))
+    stations = {
+        "S1": {"lon": 104.985, "lat": 35.01},
+        "S2": {"lon": 105.000, "lat": 35.01},
+    }
+    monkeypatch.setattr(checker, "need", lambda *a, **k: None)
+    monkeypatch.setattr(dsurf_input, "read_control", lambda p: ctrl)
+    monkeypatch.setattr(dsurf_input, "read_project", lambda p: proj)
+    monkeypatch.setattr(inv_figures, "surfdata_stations", lambda p: stations)
+    monkeypatch.setattr(checker, "noise_file", lambda cfg, src, dst: np.array([0.001]))
+
+    for array_kind, expected_calls in (("line", 4), ("areal", 1)):
+        out = tmp_path / array_kind
+        ds_src = out / "4_inv" / "data" / "dsurftomo"
+        ds_src.mkdir(parents=True)
+        (ds_src / "surfdata.dat").write_text("")
+        (ds_src / "MOD").write_text("")
+        (ds_src / "DSurfTomo.in").write_text("")
+        cfg = {
+            "_file": str(out / "config.yaml"),
+            "output_dir": str(out),
+            "data": {"array": array_kind},
+            "inv": {
+                "data": "phase",
+                "band_hz": None,
+                "vp_vs_ratio": None,
+                "grid_km": None,
+                "depths_km": None,
+                "start_model_file": None,
+                "weight": 0.5,
+                "iterations": 1,
+                "damping": 0.03,
+                "outlier_mad": 3.0,
+                "vs_min_kms": None,
+                "vs_max_kms": None,
+            },
+            "checker": {"amplitude": 0.1, "noise": "auto"},
+            "plots": {"sections": True},
+            "cores": 1,
+        }
+        calls = []
+        figs = []
+
+        def fake_run(pdir, inp, cores, _calls=calls, **kw):
+            with open(f"{pdir}/MOD.true") as fh:
+                _calls.append(fh.read())
+            idx = len(_calls) - 1
+            rows = np.array(
+                [
+                    [104.985, 35.01, 0.0, 1.0, 0.1 * (idx + 1), 1.0],
+                    [104.990, 35.01, 0.0, -1.0, -0.2 * (idx + 1), 1.0],
+                    [104.995, 35.01, 0.0, 1.0, 0.3 * (idx + 1), 1.0],
+                    [104.985, 35.01, 0.5, 1.0, 0.4 * (idx + 1), 1.0],
+                    [104.990, 35.01, 0.5, -1.0, -0.4 * (idx + 1), 1.0],
+                    [104.995, 35.01, 0.5, 1.0, 0.4 * (idx + 1), 1.0],
+                ]
+            )
+            np.savetxt(f"{pdir}/Vs_model.real", rows[:, [0, 1, 2, 3]])
+            np.savetxt(f"{pdir}/DSurfTomo.inSyn.dat", rows[:, [0, 1, 2, 4]])
+            np.savetxt(f"{pdir}/dws.txt", rows[:, [0, 1, 2, 5]])
+
+        monkeypatch.setattr(dsurf_main, "run", fake_run)
+        monkeypatch.setattr(
+            checker,
+            "model_rows",
+            lambda pdir, z, vs1d: np.c_[
+                np.loadtxt(f"{pdir}/Vs_model.real")[:, :3],
+                np.loadtxt(f"{pdir}/Vs_model.real")[:, 3],
+                np.loadtxt(f"{pdir}/DSurfTomo.inSyn.dat")[:, 3],
+                np.loadtxt(f"{pdir}/dws.txt")[:, 3],
+            ],
+        )
+        monkeypatch.setattr(inv_figures, "checker", lambda *a, _figs=figs, _calls=calls, **k: _figs.append(len(_calls)))
+        checker.run(cfg, 1.0)
+        assert len(calls) == expected_calls
+        assert figs == [1]
+        if array_kind == "line":
+            assert len(set(calls)) == 4
+            rec = np.loadtxt(out / "5_checker_1km" / "data" / "recovery.csv", delimiter=",", skiprows=1)
+            assert rec.shape == (2, 4)
+            log_text = (out / "5_checker_1km" / "log.txt").read_text()
+            assert " to " in log_text and "4 pattern phases" in log_text
+
+
 def test_tables_with_an_empty_column_or_one_row(tmp_path):
     from lant.inversion.run import read_table
 
