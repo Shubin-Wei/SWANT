@@ -203,26 +203,13 @@ def true_pattern(g, z, size, amp, line=None, flip=None, shift=0.0):
 
 
 def average_recovery(recs):
-    """Average recovery tables over pattern phases: (mean_rec, corr_range, slope_range).
-
-    mean_rec has the same 4 columns as recovery() (depth_km, nodes_with_data from recs[0], mean correlation,
-    mean slope over finite phases); corr_range and slope_range are [min, max] per depth.
-    """
+    """The recovery() tables of the pattern phases -> their mean, and per depth the [min, max] over the phases of
+    the correlation and of the slope.  A depth without data is NaN in every phase (the paths are the same)."""
     stack = np.asarray(recs, float)
-    n_depths = stack.shape[1]
-    mean_rec = stack[0].copy()
-    corr_range = np.full((n_depths, 2), np.nan)
-    slope_range = np.full((n_depths, 2), np.nan)
-    for i in range(n_depths):
-        for col, rng in ((2, corr_range), (3, slope_range)):
-            vals = stack[:, i, col]
-            ok = np.isfinite(vals)
-            if ok.any():
-                mean_rec[i, col] = float(np.mean(vals[ok]))
-                rng[i] = [float(np.min(vals[ok])), float(np.max(vals[ok]))]
-            else:
-                mean_rec[i, col] = np.nan
-    return mean_rec, corr_range, slope_range
+    mean = stack[0].copy()
+    mean[:, 2:] = stack[:, :, 2:].mean(axis=0)
+    lo, hi = stack[:, :, 2:].min(axis=0), stack[:, :, 2:].max(axis=0)
+    return mean, np.c_[lo[:, 0], hi[:, 0]], np.c_[lo[:, 1], hi[:, 1]]
 
 
 def model_rows(pdir, z, vs1d):
