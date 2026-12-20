@@ -64,7 +64,8 @@ def make(cfg, step, pdir):
         else:
             paths(cfg, pdir, sta, step.fig("paths"), step.say)
     except Exception as exc:
-        step.say("  paths not drawn: %s" % exc)
+        kind = "line paths and DWS" if is_line else "ray paths"
+        step.say("  figures/paths.png (%s) not drawn: %s: %s" % (kind, type(exc).__name__, exc))
     draw_sections = is_line or cfg["plots"]["sections"]
     lines = maps.section_lines(sta, line=is_line) if draw_sections else None
     inside = _inside(sta, lon, lat, len(dep), is_line) & np.isfinite(V)
@@ -75,7 +76,7 @@ def make(cfg, step, pdir):
         try:
             slices(cfg, step, lon, lat, dep, V, inside[:, :, 0], sta, lines)
         except Exception as exc:
-            step.say("  slices not drawn: %s" % exc)
+            step.say("  figures/slices.png not drawn: %s: %s" % (type(exc).__name__, exc))
     if not draw_sections:
         sec_png = step.fig("sections") + ".png"
         if os.path.exists(sec_png):
@@ -94,7 +95,7 @@ def make(cfg, step, pdir):
             log=step.say,
         )
     except Exception as exc:
-        step.say("  sections not drawn: %s" % exc)
+        step.say("  figures/sections.png not drawn: %s: %s" % (type(exc).__name__, exc))
 
 
 def _nice_range(lo, hi):
@@ -356,7 +357,8 @@ def line_paths(pdir, model, sta, out, dpi):
     f = RegularGridInterpolator((lon, lat, dep), W, bounds_error=False, fill_value=np.nan)
     _, Z = np.meshgrid(s, z)
     d = f(np.c_[np.tile(p0[0] + s * ux / kx, z.size), np.tile(p0[1] + s * uy / ky, z.size), Z.ravel()])
-    d = np.ma.masked_less_equal(d.reshape(Z.shape), 0)
+    d = d.reshape(Z.shape)
+    d = np.ma.masked_where(~np.isfinite(d) | (d <= 0), d)
     if d.count() == 0:
         raise ValueError("no node along the line has data (DWS 0 everywhere)")
     lo, hi = np.percentile(d.compressed(), [2, 100])
@@ -458,7 +460,7 @@ def checker(cfg, step, pdir, z, vs1d):
                 log=step.say,
             )
         except Exception as exc:
-            step.say("  checkerboard sections not drawn: %s" % exc)
+            step.say("  figures/checker.png (line sections) not drawn: %s: %s" % (type(exc).__name__, exc))
         return
     try:
         maps.panels(
@@ -477,4 +479,4 @@ def checker(cfg, step, pdir, z, vs1d):
             log=step.say,
         )
     except Exception as exc:
-        step.say("  checkerboard maps not drawn: %s" % exc)
+        step.say("  figures/checker.png (depth maps) not drawn: %s: %s" % (type(exc).__name__, exc))
