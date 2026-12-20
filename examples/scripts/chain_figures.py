@@ -287,7 +287,7 @@ def fig_inversion(kind, out_2, out):
     _, _, dep_c, (Cr,) = model_grid(os.path.join(ck, "model.csv"), [4])  # without the fixed half-space of V
     _, _, _, (Ct,) = model_grid(os.path.join(ck, "model.csv"), [3], masked=False)  # input, outlined everywhere
     rec = np.loadtxt(os.path.join(ck, "recovery.csv"), delimiter=",", skiprows=1)
-    inv_scores = {round(z, 4): (cc, sl) for z, _, cc, sl in S.inversion(out_2)}
+    inv_scores = {round(z, 4): (cc, sl) for z, _, cc, sl in S.inversion(out_2, kind == "line")}
     clim = 5 * np.ceil(np.nanmax(np.abs(Ct)) / 5)
 
     def scores(k):  # one depth, or the range over the depths
