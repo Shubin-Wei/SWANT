@@ -20,7 +20,6 @@ import os
 import numpy as np
 
 from .. import geo
-from .. import stations as ST
 from . import maps, style
 from .style import plt
 
@@ -48,6 +47,15 @@ def slice_depths(cfg, dep):
     return [float(dep[i]) for i in idx]
 
 
+def surfdata_stations(pdir):
+    """Unique stations present in surfdata.dat -> {index: dict(lon, lat)}."""
+    _, rows = read_paths(pdir)
+    pts = set(zip(np.round(rows[:, 1], 6), np.round(rows[:, 2], 6))) | set(
+        zip(np.round(rows[:, 3], 6), np.round(rows[:, 4], 6))
+    )
+    return {k: dict(lon=float(lo), lat=float(la)) for k, (lo, la) in enumerate(sorted(pts))}
+
+
 def make(cfg, step, pdir):
     style.apply()
     dpi = int(cfg["plots"]["dpi"])
@@ -55,7 +63,7 @@ def make(cfg, step, pdir):
     residuals(pdir, step.fig("residuals"), dpi)
     a = np.loadtxt(step.path("vs_model.csv"), delimiter=",", skiprows=1)
     a = a[a[:, 2] < a[:, 2].max()]  # the fixed half-space (the last depth) is not drawn
-    sta = ST.used(cfg)
+    sta = surfdata_stations(pdir)
     lon, lat, dep, V = grid_model(a[:, :4])
     is_line = cfg["data"]["array"] == "line"
     try:
@@ -67,7 +75,11 @@ def make(cfg, step, pdir):
         kind = "line paths and DWS" if is_line else "ray paths"
         step.say("  figures/paths.png (%s) not drawn: %s: %s" % (kind, type(exc).__name__, exc))
     draw_sections = is_line or cfg["plots"]["sections"]
-    lines = maps.section_lines(sta, line=is_line) if draw_sections else None
+    lines = (
+        [maps.clip_section_line(ln, lon, lat) for ln in maps.section_lines(sta, line=is_line)]
+        if draw_sections
+        else None
+    )
     inside = _inside(sta, lon, lat, len(dep), is_line) & np.isfinite(V)
     vr = cfg["plots"]["vs_range_kms"] or list(_nice_range(*(float(np.nanpercentile(V[inside], q)) for q in (2, 98))))
     if is_line:
@@ -281,7 +293,8 @@ def line_paths(pdir, model, sta, out, dpi):
 
     c, a = read_paths(pdir)
     nrc = len(c.periods_rc)
-    ((_, p0, p1),) = maps.section_lines(sta, line=True)
+    lon, lat, dep, W = grid_model(model[:, [0, 1, 2, 5]])
+    ((_, p0, p1),) = [maps.clip_section_line(maps.section_lines(sta, line=True)[0], lon, lat)]
     kx, ky = geo.km_per_degree(0.5 * (p0[1] + p1[1]))
     L = float(np.hypot((p1[0] - p0[0]) * kx, (p1[1] - p0[1]) * ky))
     ux, uy = (p1[0] - p0[0]) * kx / L, (p1[1] - p0[1]) * ky / L
@@ -289,7 +302,6 @@ def line_paths(pdir, model, sta, out, dpi):
     def along(lon, lat):
         return (lon - p0[0]) * kx * ux + (lat - p0[1]) * ky * uy
 
-    lon, lat, dep, W = grid_model(model[:, [0, 1, 2, 5]])
     zmax = float(dep[-1])
     ve = max(1.0, float(np.ceil(L / (6 * zmax))))
     w = 9.0
@@ -435,7 +447,7 @@ def checker(cfg, step, pdir, z, vs1d):
         labels.append("%g km" % zk)
     amp = 100 * float(cfg["checker"]["amplitude"])
     r = 5 * np.ceil(amp / 5)
-    sta = ST.used(cfg)
+    sta = surfdata_stations(pdir)
     is_line = cfg["data"]["array"] == "line"
     lines = maps.section_lines(sta, line=is_line)
     if is_line:  # a line array: the input and the recovered checkerboard along the line
@@ -443,10 +455,12 @@ def checker(cfg, step, pdir, z, vs1d):
         def pct(a):
             return grid_model(np.c_[a[:, :3], 100 * (a[:, 3] / np.interp(a[:, 2], z, vs1d) - 1)])
 
+        pct_true, pct_syn = pct(true), pct(syn)
+        lines = [maps.clip_section_line(ln, pct_true[0], pct_true[1]) for ln in lines]
         try:
             maps.sections(
                 cfg,
-                [pct(true), pct(syn)],
+                [pct_true, pct_syn],
                 sta,
                 lines * 2,
                 (-r, r),

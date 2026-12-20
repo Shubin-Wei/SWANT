@@ -238,6 +238,27 @@ def line_overlay(lines):
     return draw
 
 
+def clip_section_line(line, lon, lat):
+    """Clip a section line (name, (lon0, lat0), (lon1, lat1)) to the model grid bounds [lon[0], lon[-1]] x
+    [lat[0], lat[-1]]."""
+    name, (lon0, lat0), (lon1, lat1) = line
+    dlon, dlat = lon1 - lon0, lat1 - lat0
+    t0, t1 = 0.0, 1.0
+    for delta, start, lo, hi in (
+        (dlon, lon0, float(lon[0]), float(lon[-1])),
+        (dlat, lat0, float(lat[0]), float(lat[-1])),
+    ):
+        if delta == 0:
+            if start < lo or start > hi:
+                raise ValueError("section line %s does not intersect the model grid" % name)
+            continue
+        ta, tb = sorted(((lo - start) / delta, (hi - start) / delta))
+        t0, t1 = max(t0, ta), min(t1, tb)
+    if t1 <= t0:
+        raise ValueError("section line %s does not intersect the model grid" % name)
+    return (name, (lon0 + t0 * dlon, lat0 + t0 * dlat), (lon0 + t1 * dlon, lat0 + t1 * dlat))
+
+
 def section_lines(stations, line=False):
     """Two sections through the centre of the stations along the principal directions of their distribution, from
     the first to the last station projected on each (line=False); or one section along the principal direction

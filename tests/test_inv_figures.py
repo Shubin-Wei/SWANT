@@ -1,10 +1,11 @@
 """Unit tests for inversion and checkerboard plotting helpers."""
 
 import numpy as np
+import pytest
 
 from lant import config
 from lant.inversion import project as P
-from lant.plotting import inv_figures, style
+from lant.plotting import inv_figures, maps, style
 
 
 def _write_line_project(tmp_path):
@@ -40,9 +41,31 @@ def _write_line_project(tmp_path):
 def test_line_paths_masks_nan_outside_model_grid(tmp_path):
     style.apply()
     pdir, model, sta = _write_line_project(tmp_path)
+    sub = model[model[:, 2] < 1.0].copy()
+    sub[0, 5] = np.nan  # NaN DWS inside the grid must be masked before percentile
     out = tmp_path / "paths"
-    inv_figures.line_paths(str(pdir), model[model[:, 2] < 1.0], sta, str(out), 50)
+    inv_figures.line_paths(str(pdir), sub, sta, str(out), 50)
     assert (tmp_path / "paths.png").is_file()
+
+
+def test_clip_section_line_trims_endpoints_to_grid_bounds():
+    lon = np.array([10.0, 10.2])
+    lat = np.array([20.0, 20.4])
+    clipped = maps.clip_section_line(("A", (10.1, 20.6), (10.1, 19.8)), lon, lat)
+    assert clipped[0] == "A"
+    np.testing.assert_allclose(clipped[1], (10.1, 20.4))
+    np.testing.assert_allclose(clipped[2], (10.1, 20.0))
+    inside = ("A", (10.05, 20.1), (10.15, 20.3))
+    assert maps.clip_section_line(inside, lon, lat) == inside
+    with pytest.raises(ValueError, match="does not intersect"):
+        maps.clip_section_line(("A", (9.0, 20.1), (9.5, 20.3)), lon, lat)
+
+
+def test_surfdata_stations_returns_only_stations_with_inversion_data(tmp_path):
+    pdir, _, _ = _write_line_project(tmp_path)
+    sta = inv_figures.surfdata_stations(str(pdir))
+    assert len(sta) == 2
+    assert {(s["lon"], s["lat"]) for s in sta.values()} == {(10.01, 20.0), (10.01, 20.04)}
 
 
 def test_inv_figures_make_logs_figure_name_and_exception_type(tmp_path, monkeypatch):
@@ -82,7 +105,7 @@ def test_inv_figures_make_logs_figure_name_and_exception_type(tmp_path, monkeypa
 
     monkeypatch.setattr(inv_figures, "start_model", lambda *args: None)
     monkeypatch.setattr(inv_figures, "residuals", lambda *args: None)
-    monkeypatch.setattr(inv_figures.ST, "used", lambda *args: sta)
+    monkeypatch.setattr(inv_figures, "surfdata_stations", lambda *args: sta)
     monkeypatch.setattr(inv_figures.maps, "sections", lambda *args, **kwargs: None)
 
     def fail_paths(*args):
