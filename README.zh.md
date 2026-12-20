@@ -46,7 +46,7 @@ lant check
 
 - 连续记录，ObsPy 能读的任何格式（miniSEED、SAC 等），任何目录结构；
 - 带表头的台站表 `network station longitude latitude elevation`（可以没有 network 列；仪器搬过时可加 `start end` 两列），或 StationXML；台站名须与记录头里的一致；
-- 本区 Rayleigh 波相速度大致的最慢和最快值（km/s）。
+- 知道的话，本区 Rayleigh 波相速度大致的最慢和最快值（km/s）；不给 `--velocity` 时 `lant init` 取 0.15–3.2 km/s（从硬土到结晶地壳），跑完 `lant cc` 后再收窄（[教程](docs/tutorial.zh.md)第 0 节）。
 
 ```bash
 lant init -o my.yaml --raw /data/raw --stations stations.txt --out /data/out --velocity 0.3 3.0   # 测线加 --array line

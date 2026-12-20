@@ -46,7 +46,7 @@ You need:
 
 - continuous records in any format ObsPy reads (miniSEED, SAC, ...), in any folder layout;
 - a station table with a header line, `network station longitude latitude elevation` (the network column may be left out; optional `start end` columns for instruments moved during the survey), or StationXML; the names must be those in the record headers;
-- the slowest and fastest Rayleigh phase velocity you expect in the area (km/s).
+- if you know them, the slowest and fastest Rayleigh phase velocity you expect in the area (km/s); without `--velocity`, `lant init` takes 0.15–3.2 km/s, from stiff soil to crystalline crust, which you narrow after `lant cc` ([tutorial](docs/tutorial.md), section 0).
 
 ```bash
 lant init -o my.yaml --raw /data/raw --stations stations.txt --out /data/out --velocity 0.3 3.0   # a line: --array line

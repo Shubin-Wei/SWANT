@@ -17,13 +17,13 @@
   ```
 
   台网和台站代码须与记录头一致，台网列可省略。若仪器在测量期间搬迁，添加 `start`、`end` 两列（UTC 日期或 ISO 日期时间，留空表示开放端），每个位置一行。重复代码按时间顺序命名为 `XX.S001@1`、`@2` 等。
-- 根据工区地质或已有测量估计的 Rayleigh 波最慢和最快**相速度**（km/s）。
+- 若已知，根据工区地质或已有测量估计的 Rayleigh 波最慢和最快**相速度**（km/s）（见下文“没有先验速度测量时”）。
 
 ```bash
 lant init -o my.yaml --raw raw --stations stations.txt --out output --velocity 0.8 2.5 --cores 2
 ```
 
-将速度范围换成适合工区的值。线状测线设置 `data.array: line`（也可用 init 选项 `--array line`），面状台阵使用默认的 `areal`。
+将速度范围换成适合工区的值。不给 `--velocity` 时，init 取 0.15–3.2 km/s，即下文对不软于硬土（NEHRP D 类）、不快于结晶地壳的场地的取法，并在日志和 `my.yaml` 中注明；这时慢端使首轮的 `cc.maxlag_s` 和 `cc.segment_s` 长几倍（如 19 km 的台阵为 300 s 和 750 s，取 0.8 km/s 时为 75 s 和 200 s），跑完 `lant cc` 后按下文收窄速度范围。线状测线设置 `data.array: line`（也可用 init 选项 `--array line`），面状台阵使用默认的 `areal`。
 
 继续前打开 `my.yaml`。
 

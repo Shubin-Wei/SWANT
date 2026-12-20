@@ -10,7 +10,7 @@ import sys
 from . import __version__
 
 STEPS = """steps (run them in this order, checking each one's figures before the next):
-  lant init -o CONFIG --raw DIR --stations FILE --out DIR --velocity SLOW FAST
+  lant init -o CONFIG --raw DIR --stations FILE --out DIR [--velocity SLOW FAST]
   lant clean -c CONFIG               station-days cleaned and decimated    -> OUT/1_clean
   lant cc -c CONFIG                  cross-correlation and stack           -> OUT/2_cc
   lant disp -c CONFIG                phase and group velocities            -> OUT/3_disp
@@ -47,9 +47,9 @@ def main(argv=None):
         "--velocity",
         nargs=2,
         type=float,
-        required=True,
         metavar=("SLOW", "FAST"),
-        help="slowest and fastest Rayleigh phase velocity expected (km/s)",
+        help="slowest and fastest Rayleigh phase velocity expected (km/s); default 0.15 3.2, from stiff soil to "
+        "crystalline upper crust (docs/tutorial.md, section 0): narrow it after lant cc",
     )
     i.add_argument("--channel", default="*Z", help="channel codes of the vertical component (default *Z)")
     i.add_argument(

@@ -17,13 +17,13 @@ Every step has a folder with `figures/` (quality checks), `data/` (results and i
   ```
 
   Use the network and station codes in the record headers. The network column is optional. For instruments moved during the survey, add columns `start` and `end` (UTC date or ISO date-time, empty for an open end) and one row per location. A repeated code becomes `XX.S001@1`, `@2`, etc., in time order.
-- The expected slowest and fastest Rayleigh **phase** velocities in km/s, estimated from your site's geology or prior measurements.
+- If known, the expected slowest and fastest Rayleigh **phase** velocities in km/s, estimated from your site's geology or prior measurements (below: without prior velocity measurements).
 
 ```bash
 lant init -o my.yaml --raw raw --stations stations.txt --out output --velocity 0.8 2.5 --cores 2
 ```
 
-Replace the velocity bounds for your site. For a line array set `data.array: line` (or use the init option `--array line`). The default `areal` is for 2-D arrays.
+Replace the velocity bounds for your site. Without `--velocity`, init takes 0.15–3.2 km/s, the rule below for a site no softer than stiff soil (NEHRP class D) and no faster than crystalline crust, and says so in the log and in `my.yaml`; the slow bound then makes the first `cc.maxlag_s` and `cc.segment_s` several times longer (e.g. 300 s and 750 s instead of 75 s and 200 s for 0.8 km/s on a 19 km array), so narrow the range after `lant cc` as described below. For a line array set `data.array: line` (or use the init option `--array line`). The default `areal` is for 2-D arrays.
 
 Open `my.yaml` before proceeding.
 

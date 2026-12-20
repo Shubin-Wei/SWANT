@@ -1,7 +1,8 @@
 """lant init: a configuration file with the numbers suggested for this array.
 
 The suggestions follow from the station geometry, the sampling rates of the records and the velocity range the user
-gives; each one is written into the file with the rule that gave it, and every one may be changed:
+gives (DEFAULT_VELOCITY if none); each one is written into the file with the rule that gave it, and every one may be
+changed:
 
   fmin  two-station measurements need the path to be at least disp.min_wavelengths (2) wavelengths long (Bensen
         et al. 2007; Luo et al. 2015): the longest pair r_max measures down to f = 2 v_fast / r_max; the correlation
@@ -243,7 +244,15 @@ def _yaml(v):
     return yaml.safe_dump(v, default_flow_style=True).strip().replace("\n...", "")
 
 
-def run(path, raw_dir, station_file, out_dir, vrange, channel="*Z", n_cores=None, array="areal"):
+# Without prior velocities (docs/tutorial.md, section 0): 0.9 x the lowest Vs30 of NEHRP site class D (0.18 km/s; FEMA
+# 450, 2003) to 0.9 x the Vs of crystalline upper crust (about 3.5 km/s; Brocher 2005), the Rayleigh / shear ratio of a
+# half-space being about 0.9.
+DEFAULT_VELOCITY = (0.15, 3.2)
+
+
+def run(path, raw_dir, station_file, out_dir, vrange=None, channel="*Z", n_cores=None, array="areal"):
+    given = vrange is not None
+    vrange = vrange if given else DEFAULT_VELOCITY
     if array not in ("areal", "line"):
         raise ValueError("array must be areal or line")
     if not 0 < vrange[0] < vrange[1]:
@@ -283,6 +292,13 @@ def run(path, raw_dir, station_file, out_dir, vrange, channel="*Z", n_cores=None
         print("  %s: %d / %d stations" % (R.day_name(d * R.DAY), per_day[d], len(names)))
     rates = sorted({r[0]["fs"] for r in recs.values()})
     sug, geom = suggest({n: table[n] for n in recs}, rates, vrange)
+    if not given:
+        sug["data.velocity_range_kms"] = (
+            list(DEFAULT_VELOCITY),
+            "not given: stiff soil (0.9 x the lowest Vs30 of NEHRP class D) to crystalline upper crust (0.9 x Vs "
+            "3.5 km/s); after lant cc read the arrivals in 2_cc/figures/ccf_sections.png, narrow it and shorten "
+            "cc.maxlag_s and cc.segment_s with the new slow bound (docs/tutorial.md, section 0)",
+        )
     sug["data.start_date"] = (
         R.day_name(first * R.DAY),
         "first day of the run of consecutive days with the most station-days",

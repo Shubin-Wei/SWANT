@@ -21,7 +21,7 @@ The template follows the processing steps, with data-dependent settings first in
 | `output_dir` | folder for all results, one sub-folder per step |
 | `data.raw_dir` | folder of continuous records (any format ObsPy reads, any layout) |
 | `data.station_file` | station table with a header line (`network station longitude latitude [elevation] [start end]`), or StationXML. `start`, `end`: the time a row was at its place (instruments moved); a code on several rows becomes `NET.STA@1`, `@2` ... (tutorial, section 0) |
-| `data.velocity_range_kms` | slowest and fastest Rayleigh phase velocity expected (km/s) |
+| `data.velocity_range_kms` | slowest and fastest Rayleigh phase velocity expected (km/s); `lant init` without `--velocity`: 0.15–3.2, from stiff soil (0.9 × the lowest Vs30 of NEHRP class D) to crystalline upper crust (0.9 × Vs 3.5 km/s), to narrow after `lant cc` (tutorial, section 0) |
 
 ## data
 
