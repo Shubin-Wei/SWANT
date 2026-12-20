@@ -102,7 +102,7 @@ Inspect the following in `output/3_disp/` in order.
    ![Reading the F-J reference spectrum](figures/fj_guide.png)
 
    - The fundamental-mode ridge usually lies below the higher modes (labelled in the figure). Distinguish it from low-velocity noise lobes and spatial aliases using ridge continuity, CC arrivals and available prior information.
-   - If an automatic pick follows the wrong ridge, choose points on the fundamental mode. Edit the existing `disp` section of the YAML, for example:
+   - If an automatic pick follows the wrong ridge, choose points on the fundamental mode. Edit this key in the existing `disp` section, keeping the other settings, for example:
 
      ```yaml
      disp:
@@ -131,7 +131,7 @@ Inspect the following in `output/3_disp/` in order.
 
 After the first pass, use the CC arrivals, fundamental ridge and group wave packets to refine `data.velocity_range_kms` if appropriate. Ensure that the arrival windows retain the slow group arrivals. A change of velocity range alone allows direct rerunning of dispersion; redraw or rerun CC to update its diagnostic figures. To shorten the correlation lag or segment, follow the [window rules](parameters.md#cc-step-2) and retain the late-lag noise window, then rerun CC and dispersion. If only the measurement band needs narrowing, change `disp.fmin_hz` and `disp.fmax_hz`.
 
-When comparing reruns, the line `against the previous dispersion.csv` reports new and lost values and the proportion of commonly accepted phase travel times that moved by more than half a period (possible cycle-count changes). Inspect the reference and the affected frequency range; if the reference is uncertain, restrict the inversion band or review `disp.reference_error`.
+When comparing reruns, the line `against the previous dispersion.csv` reports new and lost values and the proportion of commonly accepted phase travel times that moved by more than half a period (possible cycle-count changes). Inspect the reference and the affected frequency range; if uncertainty remains, exclude the affected band from inversion or increase `disp.reference_error` to restrict anchoring to shorter paths.
 
 Continue when the reference, dispersion curves and coverage are suitable for inversion. `data/dispersion.csv` contains pair-frequency rows with at least one accepted velocity; rejected velocity fields are blank. `measurements.h5` stores the measurements and rejection flags, and `reference.csv` records the reference.
 
@@ -162,7 +162,7 @@ The log gives the minimum pairs per period (5–50, depending on the number of p
 | `figures/start_model.png`, `data/start_fit.csv` | Check the fit to the median and the number of pairs per period. If the fit is poor, revisit the measurement band, material properties and starting model. |
 | `figures/residuals.png`, `data/residuals.csv` | Compare starting and final RMS residuals on common retained data and the counts per period. Investigate persistent poor fits by checking dispersion at those periods. |
 | `figures/paths.png` | Check where paths constrain the model. A line array shows paths and depth sensitivity along the line. |
-| `figures/slices.png`, `figures/sections.png` | Inspect coherent structures in the sampled region (a line array shows a section). Compare with `data/vs_model.csv` and its DWS (derivative weight sum, relative data sensitivity); zero DWS at an inverted node indicates no direct data sensitivity. The last depth is a fixed half-space. |
+| `figures/slices.png`, `figures/sections.png` | Inspect coherent structures in the sampled region (a line array shows a section). Compare with `data/vs_model.csv` and its DWS (derivative weight sum, sum of absolute travel-time derivatives for a model node); zero DWS at an inverted node indicates no direct data sensitivity. The last depth is a fixed half-space. |
 
 Read the shortest wavelength and shallowest constrained depth (approximately one third to half of that wavelength) in the log. Shallower nodes mainly represent an average velocity. Interpret structures at depth with resolution tests.
 
@@ -174,7 +174,7 @@ If the model needs a smoothing-weight assessment, run:
 lant lcurve -c my.yaml
 ```
 
-This runs inversions at seven weights by default. Inspect `output/5_lcurve/figures/lcurve.png` and `data/lcurve.csv`: increasing weight produces smoother models at the expense of fit. A red circle, if present, identifies a candidate trade-off weight. Grey points are worse in both residual and roughness than another weight. If no corner is found, review the trial range (see [parameters](parameters.md#inv-step-4)). Set `inv.weight`, rerun `lant inv -c my.yaml`, and proceed to resolution tests.
+This runs inversions at seven weights by default, reporting each `weight` in the log. Inspect `output/5_lcurve/figures/lcurve.png` and `data/lcurve.csv`: increasing weight produces smoother models at the expense of fit. A red circle, if present, identifies a candidate trade-off weight. Grey points are worse in both residual and roughness than another weight. If no corner is found, review the trial range (see [parameters](parameters.md#inv-step-4)). Set `inv.weight`, rerun `lant inv -c my.yaml`, and proceed to resolution tests.
 
 ## 5. Test spatial resolution and interpret the model
 
@@ -185,7 +185,7 @@ lant checker -c my.yaml --size 1.5
 lant checker -c my.yaml --size 3
 ```
 
-To test vertical resolution, keep one size and reverse the perturbation sign at a depth within the inverted interval, e.g. `lant checker -c my.yaml --size 3 --flip-depth 0.5`. The tests use the starting model with alternating perturbations (default ±10%), the inversion's paths and settings and noise estimated from its residuals. Check the log for the size, noise and progress; line arrays run four pattern phases.
+To test vertical resolution, keep one size and reverse the perturbation sign at a depth within the inverted interval, e.g. `lant checker -c my.yaml --size 3 --flip-depth 0.5`. The tests use the starting model with alternating perturbations (default ±10%), the inversion's paths and settings and noise estimated from its residuals. Check the log for the size, noise and progress; line arrays report each `phase n/4` with iteration detail for the first phase.
 
 Inspect the `5_checker_*` folders in `output` (depth-reversed tests have a `_flip<depth>km` suffix). Compare input and recovered patterns in `figures/checker.png` and the statistics at each depth in `data/recovery.csv`. Higher correlation indicates better recovery of the pattern's position and sign; slope measures overall amplitude recovery (below one indicates attenuation, above one overshoot). For lines, the table averages four along-line phases at nodes near stations, while the figure shows the unshifted pattern. Inspect the ranges in the log.
 
@@ -211,6 +211,8 @@ Use this table to find the first step to rerun after changing settings, then run
 | `inv.vp_vs_ratio` when used by a model reference | `lant disp` |
 | Other `inv.*` settings or starting-model input | `lant inv` |
 | Checker pattern size, depth reversal, amplitude or noise | `lant checker` |
+| `plots.*` | Redraw CC or rerun the corresponding step if figures need updating |
+| `cores` | New value applies on subsequent runs |
 
 Clean and CC reuse eligible completed days. Reruns replace step figures and results, append to the log and update `params.yaml`. Save earlier results before comparing settings. Success is marked by `status: finished` and `done in ...`. If a step stops, inspect its log and rerun. Worker exits report a signal or exit code and, during cleaning, the affected station-days. If `dmesg` confirms an out-of-memory kill, reduce `cores` before retrying.
 

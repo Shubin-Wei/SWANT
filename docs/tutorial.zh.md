@@ -102,7 +102,7 @@ lant disp -c my.yaml
    ![F-J 参考谱判读示例](figures/fj_guide.png)
 
    - 基阶脊通常位于高阶模式下方（见图中标注）。结合跨频率的连续性、互相关到时及已有资料，辨别低速噪声瓣和空间假频。
-   - 自动拾取沿着错误的脊时，在基阶脊上选择引导点。在原有的 `disp` 节中编辑，例如：
+   - 自动拾取沿着错误的脊时，在基阶脊上选择引导点。在原有的 `disp` 节中修改该键并保留其他设置，例如：
 
      ```yaml
      disp:
@@ -125,13 +125,13 @@ lant disp -c my.yaml
    | `cycle_ambiguous`、`phase_slip`、`tomographic_residual` | 基阶脊、相速度拾取的连续性及空间一致性。 |
    | `jackknife` | 时间覆盖和子叠加的重复性。 |
 
-   相速度与群速度分别质控。首轮保留门限；完整原因表及逐台对查询示例见[参数](parameters.zh.md#频散诊断)。
+   相速度与群速度分别质控。首轮保留质控门限；完整原因表及逐台对查询示例见[参数](parameters.zh.md#频散诊断)。
 
 4. **`figures/pair_*.png`** —— 示例台对的群速度拾取应沿连贯能量脊，相速度沿连续相位峰。结合波形检查到时窗。这些图从有合格相速度的台对中抽取，其他台对可查保存的测量及导出的互相关。
 
 首轮结束后，结合互相关到时、基阶脊和群波包，按需调整 `data.velocity_range_kms`，确保到时窗覆盖较慢的群波包。仅改速度范围时可直接重跑频散；重画或重跑互相关可更新其诊断图。若需缩短时延窗或段长，按[参数中的规则](parameters.zh.md#cc第-2-步)核对晚时延噪声窗，再重跑互相关和频散。仅收窄测量频带时修改 `disp.fmin_hz`、`disp.fmax_hz`。
 
-比较重跑结果时，日志 `against the previous dispersion.csv` 给出新增、失去的测量，以及两次均接受的相走时中改变超过半周期的比例（提示整周选择可能变化）。核对参考及相应频段；参考不确定时，可限制反演频带或检查 `disp.reference_error` 的取值。
+比较重跑结果时，日志 `against the previous dispersion.csv` 给出新增、失去的测量，以及两次均接受的相走时中改变超过半周期的比例（提示整周选择可能变化）。核对参考及相应频段；参考不确定时，可避开相应反演频带，或提高 `disp.reference_error`，使定整周数的路径更短。
 
 参考曲线、频散结果及覆盖满足反演要求后继续。`data/dispersion.csv` 包含至少一种速度通过质控的台对—频率行，未通过的速度留空；`measurements.h5` 保存测量及剔除标记，`reference.csv` 记录参考曲线。
 
@@ -174,7 +174,7 @@ lant inv -c my.yaml
 lant lcurve -c my.yaml
 ```
 
-默认扫描七个权重，分别反演。检查 `output/5_lcurve/figures/lcurve.png`、`data/lcurve.csv`；增加权重使模型更平滑，但拟合会变差。红圈（若有）为折中的候选权重；灰点的残差和粗糙度均大于另一权重。无拐角时检查扫描范围（见[参数](parameters.zh.md#inv第-4-步)）。设置 `inv.weight` 后重跑 `lant inv -c my.yaml`，再检验分辨率。
+默认扫描七个权重，分别反演，日志逐个报告 `weight`。检查 `output/5_lcurve/figures/lcurve.png`、`data/lcurve.csv`；增加权重使模型更平滑，但拟合会变差。红圈（若有）为折中的候选权重；灰点的残差和粗糙度均大于另一权重。无拐角时检查扫描范围（见[参数](parameters.zh.md#inv第-4-步)）。设置 `inv.weight` 后重跑 `lant inv -c my.yaml`，再检验分辨率。
 
 ## 5. 检验空间分辨率及解释模型
 
@@ -185,7 +185,7 @@ lant checker -c my.yaml --size 1.5
 lant checker -c my.yaml --size 3
 ```
 
-检验垂向分辨率时，保持其中一个尺寸，在反演深度区间内设置反号深度，例如 `lant checker -c my.yaml --size 3 --flip-depth 0.5`。测试在起始模型上叠加正负扰动（默认 ±10%），用反演的路径和设置及实际残差估计的噪声。日志显示尺寸、噪声及进度；测线计算四个图案相位。
+检验垂向分辨率时，保持其中一个尺寸，在反演深度区间内设置反号深度，例如 `lant checker -c my.yaml --size 3 --flip-depth 0.5`。测试在起始模型上叠加正负扰动（默认 ±10%），用反演的路径和设置及实际残差估计的噪声。日志显示尺寸、噪声及进度；测线日志逐一报告 `phase n/4`，首相位显示迭代细节。
 
 检查 `output` 下的 `5_checker_*` 文件夹（深度反号测试另加 `_flip<depth>km`）。逐深度对比 `figures/checker.png` 的输入和恢复图及 `data/recovery.csv` 的统计量。相关系数越高，图案的位置、符号总体恢复越好；斜率表示整体振幅恢复（小于 1 为衰减，大于 1 为过冲）。测线统计为台站附近节点的四相位均值，图显示未平移图案，结合日志的统计范围判断。
 
@@ -211,6 +211,8 @@ lant checker -c my.yaml --size 3
 | 模型参考使用的 `inv.vp_vs_ratio` | `lant disp` |
 | 其他 `inv.*` 设置或起始模型输入 | `lant inv` |
 | 棋盘格宽、反号深度、振幅或噪声 | `lant checker` |
+| `plots.*` | 需更新图件时重绘 CC 或重跑相应步骤 |
+| `cores` | 后续运行采用新值 |
 
 清洗和互相关复用符合条件的已完成日期。重跑会更新该步的图件和结果，日志按运行追加、`params.yaml` 更新状态。比较设置前保存旧结果。正常完成时 `status: finished`，日志打印 `done in ...`。中断时先检查日志再重跑；工作进程异常退出会报告信号或退出码，清洗时还报告涉及的台站日。若 `dmesg` 确认内存不足导致进程被杀，减少 `cores` 后再运行。
 
