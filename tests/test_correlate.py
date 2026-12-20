@@ -104,15 +104,23 @@ def test_spectral_line_log_lists_suggestions_and_incomplete_notches():
     from lant.correlate import report_spectral_lines
 
     messages = []
-    lines = [(1.0, 0.02, 5.0), (2.0, 0.04, 6.0), (3.0, 0.03, 7.0)]
-    report_spectral_lines(SimpleNamespace(say=messages.append), lines, 0.01, [(2, 0.02), (3, 0.03)])
+    lines = [(1.0, 0.02, 5.0), (2.0, 0.04, 6.0), (3.0, 0.03, 7.0), (4.0, 0.02, 8.0)]
+    report_spectral_lines(SimpleNamespace(say=messages.append), lines, 0.01, [(2, 0.02), (3, 0.03), (4.01, 0.02)])
     log = "\n".join(messages)
     assert "frequency spacing: 0.01 Hz" in log
-    assert "1 Hz is not covered" in log
-    assert "2 Hz: configured half-width 0.02 Hz is narrower than suggested" in log
-    assert "3 Hz: configured" not in log
+    assert "4 narrowband spectral line(s) detected before notches (3 not fully covered by cc.notch_hz)" in log
+    assert "1 Hz is not covered by a configured notch stopband (suggested [0.98, 1.02] Hz)" in log
+    assert (
+        "2 Hz: configured half-width 0.02 Hz is narrower than suggested "
+        "(suggested [1.96, 2.04] Hz, configured [1.98, 2.02] Hz)" in log
+    )
+    assert "3 Hz: 7.00x background, suggested half-width 0.03 Hz; covered by [2.97, 3.03] Hz" in log
+    assert (
+        "4 Hz: configured stopbands do not cover the suggested band "
+        "(suggested [3.98, 4.02] Hz, configured [3.99, 4.03] Hz)" in log
+    )
     suggestion = next(x for x in messages if x.startswith("cc.notch_hz: "))
-    assert json.loads(suggestion.split(": ", 1)[1]) == [[1.0, 0.02], [2.0, 0.04], [3.0, 0.03]]
+    assert json.loads(suggestion.split(": ", 1)[1]) == [[1.0, 0.02], [2.0, 0.04], [3.0, 0.03], [4.0, 0.02]]
 
 
 def test_suggested_notch_list_covers_lines_verbatim_after_rounding():
@@ -129,10 +137,8 @@ def test_suggested_notch_list_covers_lines_verbatim_after_rounding():
     suggestion = json.loads(next(x for x in first if x.startswith("cc.notch_hz: ")).split(": ", 1)[1])
     second = []
     report_spectral_lines(SimpleNamespace(say=second.append), lines, df, suggestion)
-    coverage_warnings = [
-        m for m in second if "WARNING:" in m and "not covered" in m or "narrower" in m or "do not cover" in m
-    ]
-    assert coverage_warnings == []
+    assert not any("WARNING:" in m for m in second)
+    assert "detected before notches (all covered by cc.notch_hz)" in second[1]
 
 
 def test_detrended_window_qc_leaves_out_interference_despite_drift():

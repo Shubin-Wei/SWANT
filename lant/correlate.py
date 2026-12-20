@@ -402,26 +402,69 @@ def _suggest_notch(fc, hw, dec):
 
 
 def report_spectral_lines(step, lines, df, notches):
+    dec = max(0, int(np.ceil(-np.log10(df))) + 1)  # a tenth of the frequency spacing
+
+    def fmt_f(x):
+        return ("%.*f" % (dec + 2, x)).rstrip("0").rstrip(".")
+
     step.say("stack spectrum frequency spacing: %.6g Hz (approximately 1 / (2 x maxlag))" % df)
-    if lines:
-        step.say("WARNING: %d narrowband spectral line(s) in the stack; inspect ccf_spectrum.png" % len(lines))
+    coverage = []
     for fc, hw, ratio in lines:
-        step.say("  %.6g Hz: %.2fx background, suggested half-width %.6g Hz" % (fc, ratio, hw))
         if notches:
             covering = [(f, w) for f, w in notches if abs(fc - f) <= w]
+            best = max(covering, key=lambda nw: nw[1] - abs(fc - nw[0])) if covering else None
+            covered = best is not None and (best[1] - abs(fc - best[0])) >= hw
+        else:
+            covering, best, covered = [], None, False
+        coverage.append((covering, best, covered))
+    uncovered = sum(1 for _, _, ok in coverage if not ok)
+    if lines:
+        if not notches:
+            step.say(
+                "WARNING: %d narrowband spectral line(s) detected in the unnotched stack; inspect ccf_spectrum.png"
+                % len(lines)
+            )
+        elif uncovered == 0:
+            step.say(
+                "%d narrowband spectral line(s) detected before notches (all covered by cc.notch_hz); "
+                "inspect ccf_spectrum.png" % len(lines)
+            )
+        else:
+            step.say(
+                "WARNING: %d narrowband spectral line(s) detected before notches "
+                "(%d not fully covered by cc.notch_hz); inspect ccf_spectrum.png" % (len(lines), uncovered)
+            )
+    for (fc, hw, ratio), (covering, best, covered) in zip(lines, coverage):
+        if notches and covered:
+            f, w = best
+            step.say(
+                "  %.6g Hz: %.2fx background, suggested half-width %.6g Hz; covered by [%s, %s] Hz"
+                % (fc, ratio, hw, fmt_f(f - w), fmt_f(f + w))
+            )
+            continue
+        step.say("  %.6g Hz: %.2fx background, suggested half-width %.6g Hz" % (fc, ratio, hw))
+        if notches:
+            sug_str = "[%s, %s]" % (fmt_f(fc - hw), fmt_f(fc + hw))
             if not covering:
-                step.say("    WARNING: %.6g Hz is not covered by a configured notch stopband" % fc)
-            elif max(w for _, w in covering) < hw:
                 step.say(
-                    "    WARNING: %.6g Hz: configured half-width %.6g Hz is narrower than suggested"
-                    % (fc, max(w for _, w in covering))
+                    "    WARNING: %.6g Hz is not covered by a configured notch stopband (suggested %s Hz)"
+                    % (fc, sug_str)
                 )
-            elif max(w - abs(fc - f) for f, w in covering) < hw:
-                step.say("    WARNING: %.6g Hz: configured stopbands do not cover the suggested band" % fc)
-    dec = max(0, int(np.ceil(-np.log10(df))) + 1)  # a tenth of the frequency spacing
+            else:
+                cfg_str = ", ".join("[%s, %s]" % (fmt_f(f - w), fmt_f(f + w)) for f, w in covering)
+                if max(w for _, w in covering) < hw:
+                    step.say(
+                        "    WARNING: %.6g Hz: configured half-width %.6g Hz is narrower than suggested "
+                        "(suggested %s Hz, configured %s Hz)" % (fc, max(w for _, w in covering), sug_str, cfg_str)
+                    )
+                else:
+                    step.say(
+                        "    WARNING: %.6g Hz: configured stopbands do not cover the suggested band "
+                        "(suggested %s Hz, configured %s Hz)" % (fc, sug_str, cfg_str)
+                    )
     suggested = [_suggest_notch(fc, hw, dec) for fc, hw, _ in lines]
     step.say("cc.notch_hz: [%s]" % ", ".join("[%.*f, %.*f]" % (dec, fc_r, dec, hw_r) for fc_r, hw_r in suggested))
-    if lines:
+    if lines and (not notches or uncovered > 0):
         step.say("Review the suggested bands in ccf_spectrum.png, edit cc.notch_hz if desired and run lant cc again.")
 
 
