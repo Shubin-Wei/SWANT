@@ -1167,6 +1167,7 @@ def test_worker_processes_lost_or_stopped():
             ex.submit(_kill_self).result(timeout=60)
     assert isinstance(err.value.__cause__, BrokenProcessPool)
     assert "memory" not in str(err.value)
+    assert str(err.value).count("PID ") == 1
     t = time.time()
     with pytest.raises(RuntimeError, match="stop"):
         with resources.processes(2) as ex:
@@ -1176,6 +1177,30 @@ def test_worker_processes_lost_or_stopped():
     assert time.time() - t < 10 and len(futures) == 4  # not the 30 s of the tasks
     time.sleep(0.5)
     assert not multiprocessing.active_children()
+
+
+def test_worker_exit_code_and_confirmed_oom_diagnosis(monkeypatch):
+    import os
+    from subprocess import CompletedProcess
+
+    from lant import resources
+
+    with pytest.raises(RuntimeError, match=r"worker process died: PID \d+: exit code 17"):
+        with resources.processes(1) as ex:
+            ex.submit(os._exit, 17).result(timeout=10)
+
+    def dmesg(args, **kwargs):
+        return CompletedProcess(args, 0, "Out of memory: Killed process 123 (python)", "")
+
+    monkeypatch.setattr(resources.subprocess, "run", dmesg)
+    assert resources._oom_killed(123, "2024-01-01 00:00:00")
+    assert not resources._oom_killed(12, "2024-01-01 00:00:00")
+
+    def denied(args, **kwargs):
+        return CompletedProcess(args, 1, "", "Permission denied")
+
+    monkeypatch.setattr(resources.subprocess, "run", denied)
+    assert not resources._oom_killed(123, "2024-01-01 00:00:00")
 
 
 def test_sigterm_stops_like_an_interrupt(monkeypatch, tmp_path):
