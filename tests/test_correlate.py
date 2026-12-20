@@ -115,6 +115,26 @@ def test_spectral_line_log_lists_suggestions_and_incomplete_notches():
     assert json.loads(suggestion.split(": ", 1)[1]) == [[1.0, 0.02], [2.0, 0.04], [3.0, 0.03]]
 
 
+def test_suggested_notch_list_covers_lines_verbatim_after_rounding():
+    import json
+    from types import SimpleNamespace
+
+    from lant.correlate import report_spectral_lines
+
+    df = 50.0 / 7501  # non-terminating spacing: rounding fc shifts the stopband edge
+    lines = [(k * df, w * df, 6.0) for k, w in ((150, 1), (300, 1), (817, 2), (2001, 3))]
+    lines.append((2.345649, 0.019995, 5.0))  # center rounding alone pushes the edge past ceil(hw)
+    first = []
+    report_spectral_lines(SimpleNamespace(say=first.append), lines, df, [])
+    suggestion = json.loads(next(x for x in first if x.startswith("cc.notch_hz: ")).split(": ", 1)[1])
+    second = []
+    report_spectral_lines(SimpleNamespace(say=second.append), lines, df, suggestion)
+    coverage_warnings = [
+        m for m in second if "WARNING:" in m and "not covered" in m or "narrower" in m or "do not cover" in m
+    ]
+    assert coverage_warnings == []
+
+
 def test_detrended_window_qc_leaves_out_interference_despite_drift():
     from lant.correlate import day_ccf, segment_starts
 

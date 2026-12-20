@@ -390,6 +390,17 @@ def detect_spectral_lines(ccf, fs, fmin, fmax, ratio_min=4.0, bg_hz=0.5):
     return spectral_diagnostics(ccf, fs, fmin, fmax, ratio_min, bg_hz)[-1]
 
 
+def _suggest_notch(fc, hw, dec):
+    scale = 10**dec
+    fc_r = round(float(fc), dec)
+    step_w = int(np.ceil((hw + abs(fc - fc_r)) * scale - 1e-12))
+    hw_r = round(step_w / scale, dec)
+    while hw_r - abs(fc - fc_r) < hw:
+        step_w += 1
+        hw_r = round(step_w / scale, dec)
+    return fc_r, hw_r
+
+
 def report_spectral_lines(step, lines, df, notches):
     step.say("stack spectrum frequency spacing: %.6g Hz (approximately 1 / (2 x maxlag))" % df)
     if lines:
@@ -407,11 +418,9 @@ def report_spectral_lines(step, lines, df, notches):
                 )
             elif max(w - abs(fc - f) for f, w in covering) < hw:
                 step.say("    WARNING: %.6g Hz: configured stopbands do not cover the suggested band" % fc)
-    dec = int(np.ceil(-np.log10(df))) + 1  # a tenth of the frequency spacing
-    step.say(
-        "cc.notch_hz: [%s]"
-        % ", ".join("[%.*f, %.*f]" % (dec, fc, dec, np.ceil(hw * 10**dec) / 10**dec) for fc, hw, _ in lines)
-    )
+    dec = max(0, int(np.ceil(-np.log10(df))) + 1)  # a tenth of the frequency spacing
+    suggested = [_suggest_notch(fc, hw, dec) for fc, hw, _ in lines]
+    step.say("cc.notch_hz: [%s]" % ", ".join("[%.*f, %.*f]" % (dec, fc_r, dec, hw_r) for fc_r, hw_r in suggested))
     if lines:
         step.say("Review the suggested bands in ccf_spectrum.png, edit cc.notch_hz if desired and run lant cc again.")
 
