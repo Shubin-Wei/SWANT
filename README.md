@@ -51,7 +51,7 @@ After activating the environment, work in your own project directory. Prepare:
 Read [tutorial section 0](docs/tutorial.md#0-prepare-inputs-and-configuration), and initialize with your own paths:
 
 ```bash
-lant init -o my.yaml --raw raw --stations stations.txt --out output --cores 2
+lant init -o my.yaml --raw raw --stations stations.txt --out output
 ```
 
 For a line add `--array line`. The default phase velocity range is 0.15–3.2 km/s; if local velocities are known, add `--velocity SLOW FAST` (km/s). Review the generated my.yaml, then run one step at a time, following the [tutorial](docs/tutorial.md) for result checks.

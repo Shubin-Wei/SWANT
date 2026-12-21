@@ -3,8 +3,8 @@
 #   REVIEW: settings that depend on your records, array or scientific objective.
 #   ADVANCED: defaults for the first run; adjust only when the results justify it.
 # lant init fills in REQUIRED values and suggests processing settings marked REVIEW.
-# init fills unset required inputs and suggests REVIEW values. Other null values are
-# automatic or unused as specified per key. Paths are relative to this file or absolute.
+# Other null values are automatic or unused as specified per key. Paths are relative
+# to this file or absolute.
 # See docs/parameters.md (English) / docs/parameters.zh.md (中文) for defaults and their basis.
 
 # Input and output

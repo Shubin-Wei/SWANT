@@ -51,7 +51,7 @@ lant check
 先阅读[教程第 0 节](docs/tutorial.zh.md#0-准备输入和配置)，按自己的路径初始化：
 
 ```bash
-lant init -o my.yaml --raw raw --stations stations.txt --out output --cores 2
+lant init -o my.yaml --raw raw --stations stations.txt --out output
 ```
 
 测线加 `--array line`；相速度范围默认 0.15–3.2 km/s，已有工区速度资料时可加 `--velocity SLOW FAST`（km/s）。核对生成的 my.yaml 后，按[教程](docs/tutorial.zh.md)逐步运行并检查结果。
