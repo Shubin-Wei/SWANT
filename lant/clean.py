@@ -12,6 +12,8 @@ Results in OUTPUT/1_clean/data (the figures in OUTPUT/1_clean/figures):
   availability.csv     hours of cleaned data per station (rows) and day (columns)
   days/YYYY-MM-DD.h5   data [station, sample] float32 at fs, NaN where there is no valid sample; stations (names);
                        attributes t0 (UTC timestamp of 00:00), fs, response, prefilter_hz, made (when written).
+                       With data.wave: love, data [station, 2, sample], ground motion to the north and to the east
+                       (lant.horizontals), both NaN where either channel has no valid sample.
                        A day written with the same settings and response files from the same raw files, read for
                        the same stations and channels, is reused.
 """
@@ -29,7 +31,7 @@ import h5py
 import numpy as np
 
 from . import config as C
-from . import init, resources, stations, waveforms
+from . import horizontals, init, resources, stations, waveforms
 from . import records as R
 from .step import Step, files_sha1
 
@@ -39,8 +41,9 @@ SETTINGS = ("fs", "response", "prefilter_hz", "response_sha1", "format")
 
 
 def save_day(path, names, data, ok, attrs):
-    """One cleaned day: data [station, sample] with NaN where ok is False; hours [station] of valid data."""
-    x = np.where(ok, data, np.nan).astype(np.float32)
+    """One cleaned day: data [station, sample] or [station, 2, sample] with NaN where ok [station, sample] is False;
+    hours [station] of valid data."""
+    x = np.where(ok if data.ndim == 2 else ok[:, None], data, np.nan).astype(np.float32)
     with h5py.File(path + ".tmp", "w") as h:
         h["data"] = x
         h["stations"] = np.array(names, "S")
@@ -52,7 +55,8 @@ def save_day(path, names, data, ok, attrs):
 
 
 def load_day(path, names=None):
-    """-> (names, data [station, sample] float32 with 0 in gaps, valid mask, attrs); names: only these stations.
+    """-> (names, data [station, sample] (or [station, 2, sample]) float32 with 0 in gaps, valid mask [station,
+    sample], attrs); names: only these stations.
 
     The stations come in alphabetical order whatever their order in the file (lant cc numbers the pairs of the
     sorted names; a file assembled by hand need not be sorted)."""
@@ -60,13 +64,13 @@ def load_day(path, names=None):
         have = [s.decode() for s in h["stations"][:]]
         wanted = None if names is None else set(names)
         rows = [k for k, s in enumerate(have) if wanted is None or s in wanted]
-        x = h["data"][rows] if rows else np.zeros((0, h["data"].shape[1]), np.float32)
+        x = h["data"][rows] if rows else np.zeros((0, *h["data"].shape[1:]), np.float32)
         attrs = dict(h.attrs)
     order = np.argsort([have[k] for k in rows], kind="stable")
     x = x[order]
     ok = np.isfinite(x)
     x[~ok] = 0.0
-    return [have[rows[i]] for i in order], x, ok, attrs
+    return [have[rows[i]] for i in order], x, ok if ok.ndim == 2 else ok.all(axis=1), attrs
 
 
 def _sources(recs, names, t0, fs, band=None):
@@ -79,7 +83,8 @@ def _sources(recs, names, t0, fs, band=None):
         rows += sorted(
             (s, r["network"], r["station"], r["location"], r["channel"], r["fs"], r["file"], r["size"], r["mtime"])
             + (r["cmpinc"], r.get("on"), r.get("off"))
-            for r in recs[s]
+            + ((r["cmpaz"],) if "second" in G else ())
+            for r in recs[s] + G.get("second", {}).get(s, [])
             if r["end"] > t0 - extra and r["start"] < t0 + R.DAY + extra
         )
     return hashlib.sha1(repr(rows).encode()).hexdigest()
@@ -94,6 +99,26 @@ def _reusable(path, opt, src):
             return same and h.attrs.get("sources") == src
     except OSError:
         return False
+
+
+def _read(s, t0, fs, band, reasons):
+    """One cleaned station-day -> (data [sample], or north and east [2, sample], valid mask), or (None, None)."""
+    inv = G.get("inv")
+    a, ok = waveforms.read_day(G["records"][s], t0, fs, inv, band, reasons)
+    if "second" not in G or a is None:
+        return a, ok
+    rows = G["records"][s], G["second"][s]
+    b, ok_b = waveforms.read_day(rows[1], t0, fs, inv, band, reasons)
+    if b is None:
+        return None, None
+    az_a, az_b = (horizontals.azimuths(r, inv, t0, a.size, fs) for r in rows)
+    ok &= ok_b & np.isfinite(az_a + az_b)
+    if not ok.any():
+        reasons.add("no time with both horizontal channels")
+        return None, None
+    x = np.zeros((2, a.size), np.float32)
+    x[:, ok] = horizontals.north_east(a[ok], b[ok], az_a[ok], az_b[ok])
+    return x, ok
 
 
 PROGRESS_S = 60  # a progress line at least this often (s)
@@ -128,7 +153,7 @@ def _one_day(t0):
             return name, "reused (same settings and raw files)", hours, rejected
     start = time.time()
     nout = int(round(R.DAY * opt["fs"]))
-    X = np.zeros((len(want), nout), np.float32)
+    X = np.zeros((len(want), 2, nout) if "second" in G else (len(want), nout), np.float32)
     OK = np.zeros((len(want), nout), bool)
     have, failed, rejected = [], [], {}
 
@@ -137,7 +162,7 @@ def _one_day(t0):
         G["active"][i] = os.getpid()
         try:
             reasons = set()
-            return s, waveforms.read_day(recs[s], t0, opt["fs"], G.get("inv"), band, reasons), reasons
+            return s, _read(s, t0, opt["fs"], band, reasons), reasons
         except Exception as exc:
             return s, exc, set()
         finally:
@@ -195,6 +220,8 @@ def _report_unused(step, name, reason, days):
 
 def run(cfg):
     C.check_clean(cfg)
+    love = cfg["data"]["wave"] == "love"
+    channel = tuple(cfg["data"]["horizontal_channels"]) if love else cfg["data"]["channel"]
     with Step(cfg, "1_clean", ["data", "clean", "cores"]) as step:
         n_cores, how = resources.cores(cfg["cores"])
         step.say("cores: %d (%s)" % (n_cores, how))
@@ -206,20 +233,25 @@ def run(cfg):
             n_cores,
             step.say,
             table=table,
-            channel=cfg["data"]["channel"],
+            channel=channel,
         )
         if len(bad) <= 5:
             for f, why in bad:
                 step.say("  not a seismic record (skipped): %s (%s)" % (f, why))
         else:
             step.say("  %d files skipped (not seismic records): %s ..." % (len(bad), ", ".join(f for f, _ in bad[:5])))
-        recs, notes, unmatched = R.match(rows, table, cfg["data"]["channel"], set(cfg["data"]["exclude_stations"]))
+        exclude = set(cfg["data"]["exclude_stations"])
+        if love:
+            recs, second, notes, unmatched = horizontals.match(rows, table, channel, exclude)
+        else:
+            recs, notes, unmatched = R.match(rows, table, channel, exclude)
         for n in notes:
             step.say("  " + n)
         for name, (reason, indexed) in sorted(unmatched.items()):
             _report_unused(step, name, reason, R.days({name: indexed}))
         if len(recs) < 2:
-            raise R.DataError("fewer than two stations of the table have %s records" % cfg["data"]["channel"])
+            what = " and ".join(channel) if love else channel
+            raise R.DataError("fewer than two stations of the table have %s records" % what)
         days = R.days(recs, cfg["data"]["start_date"], cfg["data"]["end_date"])
         names = sorted(recs)
         station_days = [
@@ -235,10 +267,11 @@ def run(cfg):
             raise R.DataError("no UTC day with records within data.start_date / end_date")
         step.say("%d stations, %d days (%s to %s)" % (len(names), len(days), R.day_name(days[0]), R.day_name(days[-1])))
         opt = settings(cfg)
+        inv = waveforms.load_responses(cfg["data"]["response"]) if cfg["data"]["response"] else None
         fs = opt["fs"]
         step.say(
             "selected dates (record headers): cleaned days about %.3g GB (%d station-days at %g Hz)"
-            % (len(station_days) * R.DAY * fs * 4 / 1e9, len(station_days), fs)
+            % (len(station_days) * R.DAY * fs * 4 * (1 + love) / 1e9, len(station_days), fs)
         )
         selected = init.within(recs, int(days[0] // R.DAY), int(days[-1] // R.DAY))
         common, per_day = init.common_hours(selected, sorted(selected))
@@ -250,8 +283,16 @@ def run(cfg):
         )
         lag = cfg["cc"]["maxlag_s"]
         if lag is not None and sub in init.SUBSTACKS:
-            _, gb = init.substack_estimate(overlap, per_day, sub, 2 * int(round(lag * fs)) + 1)
+            _, gb = init.substack_estimate(overlap, per_day, sub, (1 + love) * (2 * int(round(lag * fs)) + 1))
             step.say("  estimated size of 2_cc/data/days: %.3g GB" % gb)
+        if love:
+            unknown = horizontals.without_azimuth(recs, second, inv)
+            if unknown:
+                raise R.DataError(
+                    "the direction of these horizontal channels is not known: %s. Give it as the channel azimuth of a "
+                    "StationXML file (data.response) or as cmpaz in the SAC headers; only codes ending in N and E "
+                    "tell it by themselves" % ", ".join(unknown)
+                )
         off = [
             "%s (%g Hz)" % (s, recs[s][0]["fs"])
             for s in names
@@ -263,7 +304,6 @@ def run(cfg):
                 "clean.fs_hz that divides every rate, or leave these stations out (data.exclude_stations)"
                 % (opt["fs"], ", ".join(off))
             )
-        inv = waveforms.load_responses(cfg["data"]["response"]) if cfg["data"]["response"] else None
         step.say(
             "instrument responses: %s"
             % (
@@ -274,7 +314,8 @@ def run(cfg):
             )
         )
         raw_fs = max(r[0]["fs"] for r in recs.values())  # the cleaned day (4 + 1 bytes) and, per reading thread,
-        day_bytes = len(names) * R.DAY * opt["fs"] * 5 + READ_THREADS * R.DAY * raw_fs * 24  # raw float64 copies
+        day_bytes = len(names) * R.DAY * opt["fs"] * (9 if love else 5)
+        day_bytes += READ_THREADS * R.DAY * raw_fs * 24  # raw float64 copies
         nproc = resources.parallel(len(days), n_cores, day_bytes * 1.5)
         threads = min(READ_THREADS, max(1, n_cores // nproc))  # stations read at once in a day
         step.say(
@@ -291,6 +332,9 @@ def run(cfg):
             station_day_index={sd: i for i, sd in enumerate(station_days)},
             day_index={t: i for i, t in enumerate(days)},
         )
+        if love:
+            shared["second"] = second
+            step.say("horizontal channels turned to north and east by their azimuths")
         hours = {}
         rejected = defaultdict(set)
         total_sd = len(station_days)
@@ -355,7 +399,12 @@ def run(cfg):
         extra = {
             s: dict(
                 hours=round(total[s], 1),
-                channel="%s.%s %g Hz" % (recs[s][0]["location"], recs[s][0]["channel"], recs[s][0]["fs"]),
+                channel="%s.%s %g Hz"
+                % (
+                    recs[s][0]["location"],
+                    "+".join(r[s][0]["channel"] for r in ((recs, second) if love else (recs,))),
+                    recs[s][0]["fs"],
+                ),
             )
             for s in used
         }

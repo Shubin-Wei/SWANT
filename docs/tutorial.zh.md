@@ -8,7 +8,7 @@
 
 ## 0. 准备输入和配置
 
-准备垂直分量连续地震记录（如 miniSEED 或 SAC），以及带表头的台站表（CSV 或空白分隔），或 StationXML。台站表示例：
+准备连续地震记录（如 miniSEED 或 SAC），用垂直分量，测 [Love 波](#love-波选做)时用两个水平分量，以及带表头的台站表（CSV 或空白分隔），或 StationXML。台站表示例：
 
 ```text
 network station longitude latitude elevation
@@ -52,6 +52,22 @@ lant init -o my.yaml --raw ci/waveforms --stations ci/stations.csv --response ci
 - 重复同一命令只请求缺少的部分；也可把另一时段下载到同一目录。`stations.csv` 给出每个台从首个到最后一个下载日的时间。换通道时使用新目录。
 - 数据中心列出的台站，波形可能存在另一个中心。本例中三个台的记录在 EarthScope，另外三个在 SCEDC。各中心按给出的顺序尝试，见[参数](parameters.zh.md#下载记录lant-download)。
 - 核对 `clean.fs_hz`：init 建议的是最高采样率，长周期所需的低得多。
+
+### Love 波（选做）
+
+台站有两个水平通道时，还可以测 Love 波。Rayleigh 波和 Love 波分两次运行，各用一个配置和一个输出目录，原始记录和台站表相同。
+
+```bash
+lant init -o my_love.yaml --raw raw --stations stations.txt --out output_love --wave love
+```
+
+然后用 `-c my_love.yaml` 运行第 1 至 3 节。不同之处：
+
+- **通道**：`data.horizontal_channels` 给出两个通道的代码（默认 `*[N1]` 和 `*[E2]`；其他代码用 `--horizontal FIRST SECOND`，如 `--horizontal "DPN" "DPE"`）。以 N、E 结尾的通道视为北、东向。以 1、2 结尾的通道需要方位角，来自 `--response` 给出的 StationXML 或 SAC 头段 `cmpaz`；没有时 `lant clean` 停止并列出台站。方位角填错时程序查不出来，请核对仪器的布设方向。
+- **`2_cc`**：图中为横向分量的互相关。`stack.h5` 中 `ccf` 为横向，`ccf_rr` 为径向。短台距处仍留有一些 Rayleigh 波能量。没有 `noise_direction.png`。
+- **`3_disp`**：F-J 谱同时使用两个分量，去除了 Rayleigh 波，谱上的脊是 Love 波各阶模式。不能用 `disp.direction_correction`。引导点、频带和质控设置按下文的办法，根据 Love 波的图选择：Love 波的速度和适用频带与 Rayleigh 波不同。
+
+从数据中心下载时，`lant download ... --wave love` 取得两个水平通道和含方位角的响应。依据见[方法第 5 节](methods.zh.md#love-波datawave-love)。
 
 ## 1. 清洗记录
 

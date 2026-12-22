@@ -178,6 +178,26 @@ $$C(f)=\frac{1}{2\pi}\int_0^{2\pi}E(\theta)\,e^{\,i k r\cos(\theta-\varphi)}\,d\
 
 **在精确互相关上的精度**（频散介质的 J₀ 谱，`tests/test_measurement.py`，SNR 门限 5，关闭刀切质控，采用默认自适应滤波）：c 在 5 个波长以上 95 % 误差在 0.4 % 以内，3–5 个波长在 1.5 % 以内；U 的 95 % 误差在 1 % 以内，测试中中位偏差绝对值小于 0.7 %（滤波器带宽会影响包络峰的位置）。
 
+### Love 波（`data.wave: love`）
+
+Love 波的质点沿水平方向、垂直于传播方向振动，因此用两个水平通道合成的横向分量测量。这里没有提到的步骤与第 2–5 节相同。一次运行只测一种波，两种波各用一个配置和一个 `output_dir`。
+
+1. **北、东分量**（`lant clean`；`lant/horizontals.py`）。同一台站的两个通道（`data.horizontal_channels`）的位置码、采样率须相同，通道代码只差最后一个字母。每个通道的方位角取自第一个给出它的来源：响应文件（`data.response`，StationXML，逐时段）、SAC 头段 `cmpaz`、以 `N`（0°）或 `E`（90°）结尾的代码。以 1、2 结尾的代码不说明方向，三处都没有时 clean 停止并列出台站。由两道记录解出北、东分量（方位角为 a 的通道 r = N cos a + E sin a），两个通道不必垂直（夹角至少 30°）。只有两个通道都有数据的采样才有效。某一台的方位角差 δ 时，TT 中的 Love 波约乘以 cos δ，并混入 Rayleigh 波能量。
+2. **白化与互相关**（`lant cc`）。两个分量除以同一个谱：第 3 节的谱，其中 |F| 换成 √(|N|² + |E|²)。N 与 E 的比值记录了振动方向，分别白化会破坏它。Lin et al. (2008) 用东分量的平滑谱去除两个分量；√(|N|² + |E|²) 不随坐标轴转动而变，结果也就与坐标轴方向无关。两个分量的时段剔除相同。每个子叠加的 NN、NE、EN、EE 再按大圆路径在两台各自的方位角旋转为横向–横向（TT）和径向–径向（RR）（Lin et al. 2008，式 1）。稳健叠加的权重由 TT 和 RR 一起求出，两者共用。`stack.h5` 中 `ccf` 是 TT，`ccf_rr` 是 RR；`2_cc` 的图画 TT。
+3. **互相关中有什么。** 各向同性噪声中 Love 波和 Rayleigh 波的功率为 P_L、P_R 时（Aki 1957；Haney et al. 2012；Takagi & Nishida 2022）
+
+   TT ∝ P_L [J₀ − J₂](k_L r) + P_R [J₀ + J₂](k_R r)，  RR ∝ P_R [J₀ − J₂](k_R r) + P_L [J₀ + J₂](k_L r)。
+
+   J₀ + J₂ = 2 J₁(x)/x 比 J₀ − J₂ = 2 J₁′(x) 多衰减 1/x 倍，因此两种波功率相同时，TT 中的 Rayleigh 波在 2 个波长处约为 Love 波的 8 %，4 个波长处约 4 %，并不为零。
+4. **F-J 谱。** 由各阶贝塞尔函数的正交性，组合
+
+   I(ω, c) = ∫ [TT J₁′(kr) + RR J₁(kr)/(kr)] r dr ∝ P_L δ(k − k_L)/k，  k = ω/c，
+
+   只含 Love 波，TT 和 RR 中的 Rayleigh 波相互抵消（多分量 F-J：Hu et al. 2020）。只用 TT 时，在高于 Rayleigh 波频散曲线的速度上留有一片宽的 Rayleigh 波能量。在 50 台的合成互相关上，用 TT 和 RR 时没有一个频率的最高峰偏离 Love 波真值 5 % 以上；只用 TT 时，Rayleigh 波功率为 Love 波的 1、4、16 倍，偏离的频率分别占 0、12、60 %。用 `mfj` 时，因果谱的虚部乘以 Y₀、Y₂ 的同样组合后加入（Luo et al. 2022）。测线的局部参考用同一个积分。`disp.reference: model` 由模型预测 Love 波。
+5. **两台法测量**用 TT。J₀ − J₂ 的远场相位与 J₀ 相同，上面第 5 步的 π/4 不变，但下一项是 +7/(8kr)，不是 −1/(8kr)，因此有限距离改正用 H₀⁽²⁾ − H₂⁽²⁾ = 2 H₁⁽²⁾′ 代替 H₀⁽²⁾。不改正时，c 在 2 个波长处偏低 0.55 %，3 个波长处偏低 0.25 %；Xie et al. (2023) 讨论了水平分量的这种偏差。这一步没有去除 TT 中的 Rayleigh 波：两种波功率相同时，2 个波长处最多使 c 改变约 0.6 %，Rayleigh 波更强时更大（功率为 Love 波 4 倍的合成互相关：c 的误差中位数在 2–2.5 个波长处为 0.8 %，3–4 个波长 0.6 %，4–6 个波长 0.24 %）。需要时把 `disp.min_wavelengths` 提高到 4。
+
+**Love 波不能用的功能。** `disp.direction_correction` 会报错：噪声不均匀时，与路径斜交的 Rayleigh 波也进入 TT，只用 TT 分不开两者。不画 `noise_direction.png`：各台对的横向不同，整个台阵的 TT 互相关合不成一个波束。
+
 ## 6. 三维反演（`lant inv`）
 
 ### 数据与周期选择
@@ -289,6 +309,8 @@ r = t_obs − t_pred 为走时残差，t_obs 为观测走时，G 为走时导数
 | 面阵，带构造（示例第二部分） | 88 870，0.20 % / 1.39 %，0.37 % | 104 818，0.59 % / 2.60 % | 13 955，1.37 %，0.07 % | 2 705，0.22 %，12.42 % |
 | 测线，带构造（示例第二部分） | 49 628，0.28 % / 1.68 %，0.00 % | 52 759，0.77 % / 3.99 % | 3 233，1.96 %，0.00 % | 1 075，0.24 %，0.00 % |
 
+- **Love 波（`data.wave: love`）**：按第 5 节的理论计算层状模型的互相关（Love 波和 Rayleigh 波功率相同，噪声为振幅的 10 %，速度真值来自独立程序 disba），再运行 `lant disp`。c 的误差（中位 / P95）：面阵 50 台 0.11 / 0.80 %（同样设置和噪声下由 ZZ 测 Rayleigh 波为 0.13 / 0.62 %），测线 0.14 / 0.55 %（0.18 / 0.73 %）；U：0.80 / 1.76 % 和 0.89 / 1.86 %（0.91 / 2.51 % 和 1.10 / 2.87 %）。没有错半周以上的值。24 台的模拟记录（三分之一的台站水平通道转过方向）走完全部步骤：c 为 0.28 / 0.72 %，TT 叠加与理论波形的相关系数中位数为 0.995。
+
 - **第二部分的反演（`lant inv`）与棋盘（`lant checker`）**（面阵 `inv.weight: 1.0`、测线 `inv.weight: 0.5`，均取各自 `lant lcurve` 的拐角；在有数据的节点上）：面阵恢复的 Vs 扰动与真值的相关在 0–0.2 km 为 0.87–0.92，0.3–0.5 km 为 0.64–0.81，0.75–1.0 km 为 0.70–0.74，1.5 km 为 0.62。测线只计距台站半个水平网格间距以内的节点（测线旁的节点只有平滑带出的值），0–0.4 km 为 0.85–0.97，0.5–1.5 km 为 0.57–0.68：盆地和断裂带得到恢复，隐伏岩体没有恢复（第 8 节）。在相同台对和频率上把测量值换成真实相速度，0.5–1.5 km 为 0.67–0.82（1.0–1.5 km 为 0.77–0.81，用测量值为 0.57），因此深部的损失约一半来自测量（第一高阶混入），一半来自单条测线的覆盖和平滑。2.5 km 棋盘的恢复相关为 0.61–0.98（面阵）和 0.88–0.99（测线，4 个相位的均值），振幅恢复 11–82 % 和 35–107 %。
 
 ## 参考文献
@@ -316,11 +338,13 @@ r = t_obs − t_pred 为走时残差，t_obs 为观测走时，G 为走时导数
 - Froment, B., Campillo, M., Roux, P., Gouédard, P., Verdel, A., & Weaver, R. L. (2010). Estimation of the effect of nonisotropically distributed energy on the apparent arrival time in correlations. *Geophysics*, 75, SA85–SA93. [doi:10.1190/1.3483102](https://doi.org/10.1190/1.3483102)
 - Garofalo, F., et al. (2016). InterPACIFIC project: Comparison of invasive and non-invasive methods for seismic site characterization. Part I: Intra-comparison of surface wave methods. *Soil Dyn. Earthq. Eng.*, 82, 222–240. [doi:10.1016/j.soildyn.2015.12.010](https://doi.org/10.1016/j.soildyn.2015.12.010)
 - Golub, G. H., Heath, M., & Wahba, G. (1979). Generalized cross-validation as a method for choosing a good ridge parameter. *Technometrics*, 21, 215–223. [doi:10.1080/00401706.1979.10489751](https://doi.org/10.1080/00401706.1979.10489751)
+- Haney, M. M., Mikesell, T. D., van Wijk, K., & Nakahara, H. (2012). Extension of the spatial autocorrelation (SPAC) method to mixed-component correlations of surface waves. *GJI*, 191, 189–206. [doi:10.1111/j.1365-246X.2012.05597.x](https://doi.org/10.1111/j.1365-246X.2012.05597.x)
 - Hansen, P. C. (1992). Analysis of discrete ill-posed problems by means of the L-curve. *SIAM Review*, 34, 561–580. [doi:10.1137/1034115](https://doi.org/10.1137/1034115)
 - Hansen, P. C., & O'Leary, D. P. (1993). The use of the L-curve in the regularization of discrete ill-posed problems. *SIAM J. Sci. Comput.*, 14, 1487–1503. [doi:10.1137/0914086](https://doi.org/10.1137/0914086)
 - Hayashi, K., & Suzuki, H. (2004). CMP cross-correlation analysis of multi-channel surface-wave data. *Exploration Geophysics*, 35, 7–13. [doi:10.1071/EG04007](https://doi.org/10.1071/EG04007)
 - Herrin, E., & Goforth, T. (1977). Phase-matched filters: application to the study of Rayleigh waves. *BSSA*, 67, 1259–1275.
 - Herrmann, R. B. (2013). Computer programs in seismology: an evolving tool for instruction and research. *SRL*, 84, 1081–1088. [doi:10.1785/0220110096](https://doi.org/10.1785/0220110096)
+- Hu, S., Luo, S., & Yao, H. (2020). The frequency-Bessel spectrograms of multicomponent cross-correlation functions from seismic ambient noise. *JGR Solid Earth*, 125, e2020JB019630. [doi:10.1029/2020JB019630](https://doi.org/10.1029/2020JB019630)
 - Huber, P. J. (1981). *Robust Statistics*. Wiley, New York.
 - Inston, H. H., Marshall, P. D., & Blamey, C. (1971). Optimization of filter bandwidth in spectral analysis of wavetrains. *Geophys. J. R. Astron. Soc.*, 23, 243–250. [doi:10.1111/j.1365-246X.1971.tb01815.x](https://doi.org/10.1111/j.1365-246X.1971.tb01815.x)
 - Jiang, C., & Denolle, M. A. (2020). NoisePy: a new high-performance Python tool for ambient-noise seismology. *SRL*, 91, 1853–1866. [doi:10.1785/0220190364](https://doi.org/10.1785/0220190364)
@@ -330,6 +354,7 @@ r = t_obs − t_pred 为走时残差，t_obs 为观测走时，G 为走时导数
 - Leys, C., et al. (2013). Detecting outliers: do not use standard deviation around the mean, use absolute deviation around the median. *J. Exp. Soc. Psychol.*, 49, 764–766. [doi:10.1016/j.jesp.2013.03.013](https://doi.org/10.1016/j.jesp.2013.03.013)
 - Li, Z., Zhou, J., Wu, G., Wang, J., et al. (2021). CC-FJpy: a Python package for extracting overtone surface-wave dispersion from seismic ambient-noise cross correlation. *SRL*, 92, 3179–3186. [doi:10.1785/0220210042](https://doi.org/10.1785/0220210042)
 - Lin, F.-C., Moschetti, M. P., & Ritzwoller, M. H. (2008). Surface wave tomography of the western United States from ambient seismic noise: Rayleigh and Love wave phase velocity maps. *GJI*, 173, 281–298. [doi:10.1111/j.1365-246X.2008.03720.x](https://doi.org/10.1111/j.1365-246X.2008.03720.x)
+- Luo, S., Hu, S., Zhou, G., & Yao, H. (2022). Improvement of frequency–Bessel phase-velocity spectra of multicomponent cross-correlation functions from seismic ambient noise. *BSSA*, 112, 2257–2279. [doi:10.1785/0120220027](https://doi.org/10.1785/0120220027)
 - Luo, Y., Yang, Y., Xu, Y., Xu, H., Zhao, K., & Wang, K. (2015). On the limitations of interstation distances in ambient noise tomography. *GJI*, 201, 652–661. [doi:10.1093/gji/ggv043](https://doi.org/10.1093/gji/ggv043)
 - Moschetti, M. P., Ritzwoller, M. H., & Shapiro, N. M. (2007). Surface wave tomography of the western United States from ambient seismic noise: Rayleigh wave group velocity maps. *G3*, 8, Q08010. [doi:10.1029/2007GC001655](https://doi.org/10.1029/2007GC001655)
 - Lévêque, J.-J., Rivera, L., & Wittlinger, G. (1993). On the use of the checker-board test to assess the resolution of tomographic inversions. *GJI*, 115, 313–318.
@@ -348,6 +373,7 @@ r = t_obs − t_pred 为走时残差，t_obs 为观测走时，G 为走时导数
 - Seats, K. J., Lawrence, J. F., & Prieto, G. A. (2012). Improved ambient noise correlation functions using Welch's method. *GJI*, 188, 513–523. [doi:10.1111/j.1365-246X.2011.05263.x](https://doi.org/10.1111/j.1365-246X.2011.05263.x)
 - Shaw, P. R., & Orcutt, J. A. (1985). Waveform inversion of seismic refraction data and applications to young Pacific crust. *Geophys. J. R. astr. Soc.*, 82, 375–414.
 - Snieder, R. (2004). Extracting the Green's function from the correlation of coda waves: a derivation based on stationary phase. *Phys. Rev. E*, 69, 046610. [doi:10.1103/PhysRevE.69.046610](https://doi.org/10.1103/PhysRevE.69.046610)
+- Takagi, R., & Nishida, K. (2022). Multimode dispersion measurement of surface waves extracted by multicomponent ambient noise cross-correlation functions. *GJI*, 231, 1196–1220. [doi:10.1093/gji/ggac225](https://doi.org/10.1093/gji/ggac225)
 - Tarantola, A. (2005). *Inverse Problem Theory and Methods for Model Parameter Estimation*. SIAM. [doi:10.1137/1.9780898717921](https://doi.org/10.1137/1.9780898717921)
 - Tsai, V. C. (2009). On establishing the accuracy of noise tomography travel-time measurements in a realistic medium. *GJI*, 178, 1555–1564. [doi:10.1111/j.1365-246X.2009.04239.x](https://doi.org/10.1111/j.1365-246X.2009.04239.x)
 - Tsai, V. C., & Moschetti, M. P. (2010). An explicit relationship between time-domain noise correlation and spatial autocorrelation (SPAC) results. *GJI*, 182, 454–460. [doi:10.1111/j.1365-246X.2010.04633.x](https://doi.org/10.1111/j.1365-246X.2010.04633.x)
@@ -362,6 +388,7 @@ r = t_obs − t_pred 为走时残差，t_obs 为观测走时，G 为走时导数
 - Weaver, R., Froment, B., & Campillo, M. (2009). On the correlation of non-isotropically distributed ballistic scalar diffuse waves. *JASA*, 126, 1817–1826. [doi:10.1121/1.3203359](https://doi.org/10.1121/1.3203359)
 - Woodhouse, J. H., & Dziewonski, A. M. (1984). Mapping the upper mantle: three-dimensional modeling of earth structure by inversion of seismic waveforms. *JGR*, 89, 5953–5986. [doi:10.1029/JB089iB07p05953](https://doi.org/10.1029/JB089iB07p05953)
 - Xi, C., Xia, J., Mi, B., Dai, T., Liu, Y., & Ning, L. (2021). Modified frequency–Bessel transform method for dispersion imaging of Rayleigh waves from ambient seismic noise. *GJI*, 225, 1271–1280. [doi:10.1093/gji/ggab008](https://doi.org/10.1093/gji/ggab008)
+- Xie, J., Luo, Y., Yang, Y., Xie, Y., & Yang, X. (2023). On the accuracy of surface-wave dispersion measurements from horizontal-component ambient noise cross correlations. *SRL*, 94, 2787–2800. [doi:10.1785/0220230073](https://doi.org/10.1785/0220230073)
 - Xu, Y., Lebedev, S., Meier, T., Bonadio, R., & Bean, C. J. (2021). Optimized workflows for high-frequency seismic interferometry using dense arrays. *GJI*, 227, 875–897. [doi:10.1093/gji/ggab260](https://doi.org/10.1093/gji/ggab260)
 - Yang, X., Bryan, J., Okubo, K., Jiang, C., Clements, T., & Denolle, M. A. (2023). Optimal stacking of noise cross-correlation functions. *GJI*, 232, 1600–1618. [doi:10.1093/gji/ggac410](https://doi.org/10.1093/gji/ggac410)
 - Yang, Y., & Ritzwoller, M. H. (2008). Characteristics of ambient seismic noise as a source for surface wave tomography. *Geochem. Geophys. Geosyst.*, 9, Q02008. [doi:10.1029/2007GC001814](https://doi.org/10.1029/2007GC001814)

@@ -87,7 +87,8 @@ def _reusable_fj(path, stack_path, freqs, c_scan, max_dist, fj_method="fj"):
 
 def settings(cfg):
     d = cfg["disp"]
-    return dict(
+    love = {"love": True} if cfg["data"]["wave"] == "love" else {}
+    return love | dict(
         group_window=float(d["group_window"]),
         snr_min=float(d["snr_min"]),
         min_wavelengths=float(d["min_wavelengths"]),
@@ -137,7 +138,11 @@ def run(cfg):
         c_scan = reference.scan_velocities(cfg["data"]["velocity_range_kms"])
         cached_fj = _reusable_fj(fj_path, stack, freqs, c_scan, cfg["disp"]["fj_max_distance_km"], fj_method)
         need_spectra = cached_fj is None or reference.local_windows(cfg)
-        X = fj.stack_spectra(stack, use, freqs, analytic=(fj_method == "mfj")) if need_spectra else None
+        X = None
+        if need_spectra:
+            parts = ("ccf", "ccf_rr") if cfg["data"]["wave"] == "love" else ("ccf",)
+            X = [fj.stack_spectra(stack, use, freqs, analytic=(fj_method == "mfj"), key=key) for key in parts]
+            X = np.stack(X, axis=-1) if len(X) > 1 else X[0]
         ref = reference.build(cfg, X, dist, freqs, step.say, coords, n_cores, fj_image=cached_fj, use=use)
         reference.write_csv(step.path("reference.csv"), ref)
         st = os.stat(stack)

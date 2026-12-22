@@ -8,7 +8,7 @@
 
 [中文](README.zh.md) | English
 
-lant (`local_ANT`) is a command-line tool for high-frequency ambient-noise imaging with dense (nodal) arrays, areal or linear. It takes continuous vertical-component records and a station table, and gives Rayleigh-wave phase and group velocities between station pairs and a 3-D shear-wave velocity (Vs) model. Each processing step writes its settings, log, results and diagnostic figures to inspect before continuing.
+lant (`local_ANT`) is a command-line tool for high-frequency ambient-noise imaging with dense (nodal) arrays, areal or linear. It takes continuous vertical-component records and a station table, and gives Rayleigh-wave phase and group velocities between station pairs (Love-wave velocities from two horizontal components, [tutorial](docs/tutorial.md#love-waves-optional)) and a 3-D shear-wave velocity (Vs) model. Each processing step writes its settings, log, results and diagnostic figures to inspect before continuing.
 
 ## Steps
 

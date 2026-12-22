@@ -9,7 +9,8 @@ sources, the common ones in the literature:
          continuous ridge (independent maxima at zero smoothness) or, with guide points disp.fj_points from the
          figure, a continuous ridge constrained by all of them; smoothed with rlowess as
          GSpecDisp does (Sadeghisorkhani et al. 2018); defined over the band of the picks;
-  model  a 1-D Vs node model (disp.reference_file: depth_km Vs_km/s): its fundamental Rayleigh phase velocities
+  model  a 1-D Vs node model (disp.reference_file: depth_km Vs_km/s): its fundamental-mode phase velocities, of
+         Rayleigh or Love waves (data.wave)
          (Bensen et al. 2007 and Lin et al. 2008 use a model's prediction); defined at every frequency;
          or a 3-D model, lant inv's 4_inv/data/vs_model.csv: each pair gets its own reference, the phase slowness of the
          model averaged along the straight line between its stations (predictions of a 3-D model along the path,
@@ -65,15 +66,22 @@ def rising(freqs, c, u, resolved=0.0):
     return out
 
 
-def from_model(path, freqs, vp_vs=0.0):
-    from .inversion.start_model import phase_velocity, read_node_model
+def _model_phase(z, vs, freqs, vp_vs, love):
+    """Fundamental-mode phase velocities (NaN where none) of a column of nodes, of Rayleigh or Love waves."""
+    from .inversion.start_model import phase_velocity
 
-    z, vs = read_node_model(path)
+    wave = {"wave": "love"} if love else {}
     c = np.full(len(freqs), np.nan)
     for i0 in range(0, len(freqs), 60):  # surfdisp96 takes at most 80 periods at a time
-        c[i0 : i0 + 60] = phase_velocity(z, vs, 1.0 / freqs[i0 : i0 + 60], vp_vs=vp_vs)
+        c[i0 : i0 + 60] = phase_velocity(z, vs, 1.0 / freqs[i0 : i0 + 60], vp_vs=vp_vs, **wave)
     c[c <= 0] = np.nan
     return c
+
+
+def from_model(path, freqs, vp_vs=0.0, love=False):
+    from .inversion.start_model import read_node_model
+
+    return _model_phase(*read_node_model(path), freqs, vp_vs, love)
 
 
 def from_file(path, freqs):
@@ -103,15 +111,10 @@ def is_3d(path):
 
 
 def _column_phase(args):
-    from .inversion.start_model import phase_velocity
-
-    z, vs, freqs, vp_vs = args
-    c = np.concatenate([phase_velocity(z, vs, 1.0 / freqs[i : i + 60], vp_vs=vp_vs) for i in range(0, len(freqs), 60)])
-    c[c <= 0] = np.nan
-    return c
+    return _model_phase(*args)
 
 
-def pair_curves(path, coords, freqs, n_cores=1, log=print, vp_vs=0.0):
+def pair_curves(path, coords, freqs, n_cores=1, log=print, vp_vs=0.0, love=False):
     """Each pair's reference from a 3-D model (lant inv's vs_model.csv): phase velocity maps of the columns
     (surfdisp96), the slowness averaged along the straight line between the stations -> (c, u) [npair, nf]."""
     log(
@@ -123,7 +126,7 @@ def pair_curves(path, coords, freqs, n_cores=1, log=print, vp_vs=0.0):
     o = np.lexsort((a[:, 2], a[:, 1], a[:, 0]))
     V = a[o, 3].reshape(len(lon), len(lat), len(dep))
     cols, inv = np.unique(V.reshape(-1, len(dep)).astype(np.float32), axis=0, return_inverse=True)
-    jobs = [(dep, col, freqs, vp_vs) for col in cols]
+    jobs = [(dep, col, freqs, vp_vs, love) for col in cols]
     log("3-D reference: phase velocities of %d distinct model columns (%d nodes)" % (len(cols), len(lon) * len(lat)))
     if n_cores > 1:
         from .resources import limit_threads, processes
@@ -204,6 +207,7 @@ def build(cfg, X, dist, freqs, log=print, coords=None, n_cores=1, fj_image=None,
     pair_c, pair_u [pairs of the stack, nf] (c, u: their medians over the pairs).  X: the spectra of the pairs with
     data (fj.stack_spectra), at distances dist; not needed with fj_image (the image of fj.h5)."""
     d = cfg["disp"]
+    love = cfg["data"]["wave"] == "love"
     c_scan = scan_velocities(cfg["data"]["velocity_range_kms"])
     if fj_image is not None:
         img = fj_image
@@ -219,6 +223,7 @@ def build(cfg, X, dist, freqs, log=print, coords=None, n_cores=1, fj_image=None,
                    dist.min())
             )  # fmt: skip
         fj_label = "Modified F-J spectrum" if np.iscomplexobj(X) else "F-J spectrum"
+        fj_label += " of the Love waves (TT and RR)" if love else ""
         log(
             "%s: %d pairs (up to %g km: disp.fj_max_distance_km), %d frequencies, velocities %.3g-%.3g km/s"
             % (fj_label, near.sum(), dist[near].max(), len(freqs), c_scan[0], c_scan[-1])
@@ -243,12 +248,12 @@ def build(cfg, X, dist, freqs, log=print, coords=None, n_cores=1, fj_image=None,
             how = "F-J maxima"
         source = how + (" in %g-%g Hz" % tuple(band) if band else "")
     elif d["reference"] == "model" and is_3d(d["reference_file"]):
-        pair_c, pair_u = pair_curves(d["reference_file"], coords, freqs, n_cores, log, vp_vs)
+        pair_c, pair_u = pair_curves(d["reference_file"], coords, freqs, n_cores, log, vp_vs, love)
         with np.errstate(all="ignore"):
             c = np.nanmedian(pair_c, axis=0)
         source = "3-D model %s, along each pair's path%s" % (os.path.basename(d["reference_file"]), material)
     elif d["reference"] == "model":
-        c = from_model(d["reference_file"], freqs, vp_vs)
+        c = from_model(d["reference_file"], freqs, vp_vs, love)
         source = "1-D model %s%s" % (os.path.basename(d["reference_file"]), material)
     else:
         c = from_file(d["reference_file"], freqs)

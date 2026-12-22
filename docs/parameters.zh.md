@@ -25,6 +25,7 @@
 | `--network`、`--station` | 全部 | 代码，逗号分隔，可用通配符 `*`、`?` |
 | `--region` | 无 | 西 东 南 北（度）。`--network` 和 `--region` 至少给一个 |
 | `--channel` | HHZ, BHZ, MHZ, EHZ, LHZ, HLZ, BLZ, MLZ, ELZ, LLZ, SHZ, DPZ, GPZ, CPZ, EPZ, SPZ | 垂直通道，按优先顺序；每个台取它具有的第一个。地震计代码沿用 ObsPy 批量下载的顺序，另加节点台阵常用的检波器代码（`DPZ` 等） |
+| `--wave` | rayleigh | `love`：下载同一仪器的两个水平通道，不下载垂直通道；这时 `--channel` 用 `HH[NE12]` 这样的通配符（默认为上述仪器，顺序相同） |
 | `--provider` | EarthScope | 数据中心的 [ObsPy 名称](https://docs.obspy.org/packages/obspy.clients.fdsn.html)或网址，优先的在前 |
 | `--list` | 关 | 只列出台站和估计的数据量（按每个采样 2 字节、台站一直有记录计） |
 
@@ -44,9 +45,11 @@
 
 | 键 | 默认 | 含义与依据 |
 |---|---|---|
-| `velocity_range_kms` | init | Rayleigh 波预期相速度范围 [慢端, 快端]（km/s）；init 的 `--velocity` 可省略，默认写入 [0.15, 3.2]。手写配置须为 cc 和 disp 提供正的递增范围。依据见下方 |
+| `velocity_range_kms` | init | 所测面波的预期相速度范围 [慢端, 快端]（km/s）；init 的 `--velocity` 可省略，默认写入 [0.15, 3.2]（Love 波为 [0.15, 3.5]）。手写配置须为 cc 和 disp 提供正的递增范围。依据见下方 |
 | `array` | `"areal"` | 台阵布设形式：`areal`（面状台阵：深度切片、两条剖面、二维棋盘）或 `line`（线状测线：沿测线一条剖面、不画深度切片、沿测线的一维棋盘） |
-| `channel` | `"*Z"` | 垂直分量通道代码（通配符）；同一台站有多组位置码、通道或采样率时，选总记录时长最多的一组，日志列出其余组 |
+| `wave` | `rayleigh` | `rayleigh`：用垂直通道测 Rayleigh 波；`love`：用两个水平通道合成的横向分量测 Love 波（方法第 5 节）。一次运行测一种波，各用一个 `output_dir`；init 的 `--wave` |
+| `channel` | `"*Z"` | （`wave: rayleigh`）垂直分量通道代码（通配符）；同一台站有多组位置码、通道或采样率时，选总记录时长最多的一组，日志列出其余组 |
+| `horizontal_channels` | `["*[N1]", "*[E2]"]` | （`wave: love`）第一、第二个水平通道的通配符；两者的位置码、采样率和通道代码（最后一个字母除外）须相同。方位角依次取自 `response`（StationXML）、SAC 头段 `cmpaz`、以 N 或 E 结尾的代码；以 1、2 结尾的代码必须有前两者之一（SEED 没有规定它们的方向）。init 的 `--horizontal FIRST SECOND` |
 | `response` | `null` | 响应文件（StationXML、RESP、dataless SEED；文件或文件夹）：去响应到速度，预滤波在 `cc.fmin_hz`–`cc.fmax_hz` 内平坦（因此这时 `lant clean` 也要用到频带）。仪器不全相同时需要；即使台站表已经是 StationXML，也须显式指定含响应的文件；相同仪器相位响应在互谱中相消，谱白化减弱振幅差异（方法第 2 节） |
 | `start_date`、`end_date` | `null` | 第一及最后一个 UTC 日，均包含在内；用来选择连续时间区间。清洗后缩小选择范围可直接重跑 CC |
 | `exclude_stations` | `[]` | 不用的台站，清洗和 CC 均使用。填台站结果表的完整名称，如 `["SY.S001", "SY.S012@2"]`，无台网的数字名加引号（`["001"]`） |
@@ -66,6 +69,8 @@ init 选择台站日数最多的一段连续 UTC 日期，逐日计数的分母�
 最远台对超过 100 km 时，init 改取 2.5–4.5 km/s：这样的台阵测的是 50 km 以上的长波，反映整个地壳和上地幔；慢端若仍取 0.15 km/s，互相关时延会长达数小时。100 km 为约定值。
 
 其他情况 init 默认取 0.15–3.2 km/s（参考 D 类 Vs30 下限与结晶上地壳约 3.5 km/s 的 Vs，各乘 0.9 后取近似界限）。默认范围的慢端可能使首轮相关时延窗、段长和磁盘量增大。首轮频散后结合 `ccf_sections.png`、`fj_reference.png` 和代表台对的群波包，有依据时再调整；同时保留慢群到时和晚时延噪声窗。
+
+测 Love 波（`--wave love`）时，init 用同样的剪切波速，但不乘 0.9：0.15–3.5 km/s；最远台对超过 100 km 时为 2.5–4.8 km/s。Love 波的速度介于各层中最低的剪切波速与下伏介质的剪切波速之间。
 
 ## clean（第 1 步）
 

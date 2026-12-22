@@ -2,7 +2,8 @@
 
 One file per pair, STA1_STA2.sac, two-sided (b = -L / fs, L = round(maxlag fs) the samples of lags kept), with the
 SAC headers of a correlation: the first station as the "event" (evlo, evla, kevnm) and the second as the station
-(stlo, stla, kstnm), dist (km), az, and user0 = number of segments stacked.  Positive lags: energy travelling from station 1 to station 2.
+(stlo, stla, kstnm), dist (km), az, and user0 = number of segments stacked.
+For Love waves the transverse-transverse correlation (kcmpnm TT).  Positive lags: energy travelling from station 1 to station 2.
 """
 
 import os
@@ -38,6 +39,8 @@ def run(cfg, out_dir, min_count=1):
             sac.dist, sac.az = float(h["dist_km"][q]), float(h["az_deg"][q])
             sac.user0 = float(cnt[q])
             sac.lcalda = False
+            if h.attrs.get("wave") == "love":
+                sac.kcmpnm = "TT"
             sac.write(os.path.join(out_dir, "%s_%s.sac" % (s1[q], s2[q])))
             n += 1
     print("%d SAC files written to %s" % (n, out_dir))

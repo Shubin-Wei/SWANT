@@ -13,7 +13,6 @@ Only the correlations are used, no model.
 """
 
 import numpy as np
-from scipy.special import j0, y0
 
 from . import fj
 from .geo import local_xy_km
@@ -63,9 +62,11 @@ def node_spectra(X, dist, first, second, nodes, freqs, wavelengths, c_scan, n_wa
         reach = max(width, dist[min(MIN_PAIRS, len(dist)) - 1]) * (1 + 1e-6)
         n = int(np.searchsorted(dist, reach, side="right"))
         kr = np.outer(dist[:n], 2 * np.pi * f / c_scan)
-        kernel = (X[:n, k].real * dist[:n])[:, None] * j0(kr)
-        if np.iscomplexobj(X):
-            kernel += (X[:n, k].imag * dist[:n])[:, None] * y0(kr)
+        kernel = 0.0
+        for x, bessel, neumann in fj.components(X[:n, k]):  # one, or TT and RR of Love waves
+            kernel = kernel + (x.real * dist[:n])[:, None] * bessel(kr)
+            if np.iscomplexobj(X):
+                kernel += (x.imag * dist[:n])[:, None] * neumann(kr)
         for i, x in enumerate(nodes):
             start = min(max(x - width / 2, ends[0]), max(ends[0], ends[1] - width))
             rows = np.flatnonzero((lo[:n] >= start - 1e-6) & (hi[:n] <= start + width + 1e-6))

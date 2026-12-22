@@ -31,7 +31,7 @@ from collections import defaultdict
 import numpy as np
 
 from . import config as C
-from . import geo, resources, stations, waveforms
+from . import geo, horizontals, resources, stations, waveforms
 from . import records as R
 
 SUBSTACKS = (24, 12, 8, 6, 4, 3, 2, 1)  # whole divisors of a day: the sub-stacks of every day line up
@@ -251,6 +251,10 @@ DEFAULT_VELOCITY = (0.15, 3.2)
 # A longest pair above 100 km measures waves of 50 km and more, which sense the whole crust: Rayleigh phase velocities at
 # 5-40 s, from deep basins to a fast upper mantle.  The local slow bound would give correlation lags of hours.
 REGIONAL_VELOCITY, REGIONAL_KM = (2.5, 4.5), 100.0
+# Love waves: a fundamental mode is never faster than the shear velocity below the layers that carry it, and at short
+# periods as slow as that of the top layer: the shear velocities above without the factor 0.9; to 40 s, up to that of
+# the uppermost mantle (4.4-4.6 km/s, PREM: Dziewonski & Anderson 1981).
+LOVE_DEFAULT, LOVE_REGIONAL = (0.15, 3.5), (2.5, 4.8)
 
 
 def longest_pair_km(table):
@@ -259,7 +263,22 @@ def longest_pair_km(table):
     return float(np.max(geo.geodesic_km(lon[iu], lat[iu], lon[ju], lat[ju])[0]))
 
 
-def run(path, raw_dir, station_file, out_dir, vrange=None, channel="*Z", n_cores=None, array="areal", response=None):
+def run(
+    path,
+    raw_dir,
+    station_file,
+    out_dir,
+    vrange=None,
+    channel="*Z",
+    n_cores=None,
+    array="areal",
+    response=None,
+    wave="rayleigh",
+    horizontal=None,
+):
+    love = wave == "love"
+    if love:
+        channel = tuple(horizontal or C.defaults()["data"]["horizontal_channels"])
     given = vrange is not None
     if array not in ("areal", "line"):
         raise ValueError("array must be areal or line")
@@ -286,11 +305,15 @@ def run(path, raw_dir, station_file, out_dir, vrange=None, channel="*Z", n_cores
             print("  not a seismic record (skipped): %s (%s)" % (f, why))
     elif len(bad) > 5:
         print("  %d files skipped (not seismic records): %s ..." % (len(bad), ", ".join(f for f, _ in bad[:5])))
-    recs, notes, _ = R.match(rows, table, channel)
+    if love:
+        recs, _, notes, _ = horizontals.match(rows, table, channel)
+    else:
+        recs, notes, _ = R.match(rows, table, channel)
     for n in notes:
         print("  " + n)
     if len(recs) < 2:
-        raise R.DataError("fewer than two stations of the table have %s records under %s" % (channel, raw_dir))
+        what = " and ".join(channel) if love else channel
+        raise R.DataError("fewer than two stations of the table have %s records under %s" % (what, raw_dir))
     _, per_day = common_hours(recs, sorted(recs))
     print("records on %s" % day_runs(per_day))
     first, last = deployment(per_day)
@@ -303,16 +326,20 @@ def run(path, raw_dir, station_file, out_dir, vrange=None, channel="*Z", n_cores
     rates = sorted({r[0]["fs"] for r in recs.values()})
     regional = not given and longest_pair_km({n: table[n] for n in recs}) > REGIONAL_KM
     if not given:
-        vrange = REGIONAL_VELOCITY if regional else DEFAULT_VELOCITY
+        if love:
+            vrange = LOVE_REGIONAL if regional else LOVE_DEFAULT
+        else:
+            vrange = REGIONAL_VELOCITY if regional else DEFAULT_VELOCITY
     sug, geom = suggest({n: table[n] for n in recs}, rates, vrange)
     if not given:
         sug["data.velocity_range_kms"] = (
             list(vrange),
             (
-                "not given: Rayleigh waves of 5-40 s in the crust and upper mantle, the longest pair being over 100 km; "
+                "not given: %s waves of 5-40 s in the crust and upper mantle, the longest pair being over 100 km; "
+                % wave.capitalize()
                 if regional
-                else "not given: stiff soil (0.9 x the lowest Vs30 of NEHRP class D) to crystalline upper crust (0.9 x Vs "
-                "3.5 km/s); "
+                else "not given: stiff soil (%sthe lowest Vs30 of NEHRP class D) to crystalline upper crust (%sVs "
+                "3.5 km/s); " % (("", "") if love else ("0.9 x ", "0.9 x "))
             )
             + "refine the range after inspecting 2_cc/figures/ccf_sections.png and dispersion results; "
             "review cc.maxlag_s and cc.segment_s before shortening the window (docs/tutorial.md, sections 2-3; "
@@ -323,7 +350,7 @@ def run(path, raw_dir, station_file, out_dir, vrange=None, channel="*Z", n_cores
         "first day of the run of consecutive days with the most station-days",
     )
     sug["data.end_date"] = (R.day_name(last * R.DAY), "its last day: records on other days are not used")
-    nlag = 2 * int(round(sug["cc.maxlag_s"][0] * sug["clean.fs_hz"][0])) + 1
+    nlag = (1 + love) * (2 * int(round(sug["cc.maxlag_s"][0] * sug["clean.fs_hz"][0])) + 1)  # TT and RR
     sub, rule, sub_table = substack(common, per_day, nlag)
     sug["cc.substack_hours"] = (sub, rule)
     values = {
@@ -332,7 +359,7 @@ def run(path, raw_dir, station_file, out_dir, vrange=None, channel="*Z", n_cores
         "data.raw_dir": os.path.abspath(raw_dir),
         "data.station_file": os.path.abspath(station_file),
         "data.array": array,
-        "data.channel": channel,
+        **({"data.wave": "love", "data.horizontal_channels": list(channel)} if love else {"data.channel": channel}),
         "data.velocity_range_kms": [float(vrange[0]), float(vrange[1])],
     }
     if response:
@@ -355,9 +382,9 @@ def run(path, raw_dir, station_file, out_dir, vrange=None, channel="*Z", n_cores
     )
     nsd, fs = sum(per_day.values()), sug["clean.fs_hz"][0]
     print(
-        "the cleaned days will take about %.3g GB (%d station-days x 86400 s x %g Hz x 4 bytes); a lower "
+        "the cleaned days will take about %.3g GB (%d station-days x 86400 s x %g Hz x %d bytes); a lower "
         "clean.fs_hz, with cc.fmax_hz at most 0.4 x it, takes proportionally less"
-        % (nsd * 86400 * fs * 4 / 1e9, nsd, fs)
+        % (nsd * 86400 * fs * 4 * (1 + love) / 1e9, nsd, fs, 4 * (1 + love))
     )
     print("written: %s" % path)
     print(

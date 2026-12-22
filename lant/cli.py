@@ -52,10 +52,16 @@ def main(argv=None):
     d.add_argument("--station", help='station codes, e.g. "PAS,USC" (wildcards * ?)')
     d.add_argument("--region", nargs=4, type=float, metavar=("WEST", "EAST", "SOUTH", "NORTH"), help="degrees")
     d.add_argument(
+        "--wave",
+        choices=("rayleigh", "love"),
+        default="rayleigh",
+        help="rayleigh: one vertical channel per station (default); love: its two horizontal channels",
+    )
+    d.add_argument(
         "--channel",
         nargs="+",
-        help="vertical channels in order of preference; each station gives the first one it has (default: HHZ, BHZ, "
-        "then others, docs/parameters.md)",
+        help="channels in order of preference; each station gives the first one it has (default: HHZ, BHZ, then others, "
+        "docs/parameters.md); with --wave love patterns of both horizontals, e.g. HH[NE12]",
     )
     d.add_argument(
         "--provider",
@@ -74,10 +80,23 @@ def main(argv=None):
         nargs=2,
         type=float,
         metavar=("SLOW", "FAST"),
-        help="slowest and fastest Rayleigh phase velocity expected (km/s); default 0.15 3.2, from stiff soil to "
-        "crystalline upper crust, or 2.5 4.5 when the longest pair exceeds 100 km (docs/parameters.md); refine after examining CC and dispersion results",
+        help="slowest and fastest phase velocity expected (km/s); default 0.15 3.2 (Love waves 0.15 3.5), from stiff "
+        "soil to crystalline upper crust, or 2.5 4.5 (Love waves 2.5 4.8) when the longest pair exceeds 100 km "
+        "(docs/parameters.md); refine after examining CC and dispersion results",
     )
     i.add_argument("--channel", default="*Z", help="channel codes of the vertical component (default *Z)")
+    i.add_argument(
+        "--wave",
+        choices=("rayleigh", "love"),
+        default="rayleigh",
+        help="rayleigh: vertical component (default); love: transverse motion from two horizontal channels",
+    )
+    i.add_argument(
+        "--horizontal",
+        nargs=2,
+        metavar=("FIRST", "SECOND"),
+        help="with --wave love: channel codes of the two horizontal components (default *[N1] *[E2])",
+    )
     i.add_argument(
         "--array",
         choices=("areal", "line"),
@@ -152,7 +171,8 @@ def _run(a):
     if a.cmd == "download":
         from . import download
 
-        download.run(a.out, a.start, a.end, a.network, a.station, a.region, a.channel, a.provider, list_only=a.list)
+        download.run(a.out, a.start, a.end, a.network, a.station, a.region, a.channel, a.provider, list_only=a.list,
+            wave=a.wave)  # fmt: skip
         return 0
     if a.cmd == "init":
         from . import init
@@ -167,6 +187,8 @@ def _run(a):
             a.cores,
             array=a.array,
             response=a.response,
+            wave=a.wave,
+            horizontal=a.horizontal,
         )
         return 0
     from . import config

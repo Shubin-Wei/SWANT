@@ -5,15 +5,16 @@
   stations.csv                  station table of the stations with both
   download.log                  settings and messages of every run
 
-The download is ObsPy's mass downloader (Krischer et al. 2015): one vertical channel and location per station by
-priority, bulk requests cut into days, files already on disk not requested again.  Gaps are kept (lant clean treats
-them), and so are stations close together (dense arrays; ObsPy's default drops those within 1 km).
+The download is ObsPy's mass downloader (Krischer et al. 2015): one vertical channel and location per station (for Love
+waves the two horizontal channels of one instrument, whose azimuths are in the StationXML) by priority, bulk requests
+cut into days, files already on disk not requested again.  Gaps are kept (lant clean treats them), and so are stations close together (dense arrays; ObsPy's default drops those within 1 km).
 """
 
 import csv
 import fnmatch
 import logging
 import os
+import re
 from collections import Counter
 
 DAY = 86400
@@ -37,13 +38,15 @@ CHANNELS = (
     "EPZ",
     "SPZ",
 )
+HORIZONTAL = tuple(c[:2] + "[NE12]" for c in CHANNELS)  # Love waves: both horizontals of the same instruments
 PROVIDERS = ("https://service.earthscope.org",)  # the address: ObsPy versions name it IRIS or EARTHSCOPE
 BYTES_PER_SAMPLE = 2.0  # compressed miniSEED, roughly; for the size printed before the download only
 
 
 def survey(clients, select, region, start, end, channels):
     """What the station services list -> {NET.STA: (channel, sampling rate, days in operation, data centre)}: for each
-    station the first of `channels` it has, from the first centre that lists it."""
+    station the first of `channels` it has (patterns such as HH[NE12] take several channels, joined by +), from the first
+    centre that lists it."""
     from obspy.clients.fdsn.header import FDSNNoDataException
 
     box = dict(zip(("minlongitude", "maxlongitude", "minlatitude", "maxlatitude"), region)) if region else {}
@@ -51,7 +54,7 @@ def survey(clients, select, region, start, end, channels):
     for name, client in clients.items():
         try:
             inv = client.get_stations(
-                starttime=start, endtime=end, level="channel", channel=",".join(channels), **select, **box
+                starttime=start, endtime=end, level="channel", channel=",".join(_request(channels)), **select, **box
             )
         except FDSNNoDataException:
             print("%s: no matching stations" % name, flush=True)
@@ -59,15 +62,25 @@ def survey(clients, select, region, start, end, channels):
         found = {}
         for net in inv:
             for sta in net:
-                found.setdefault("%s.%s" % (net.code, sta.code), []).extend(sta.channels)
+                wanted = [c for c in sta.channels if any(fnmatch.fnmatch(c.code, p) for p in channels)]
+                if wanted:
+                    found.setdefault("%s.%s" % (net.code, sta.code), []).extend(wanted)
         for code, chans in found.items():
             pattern = next(p for p in channels if any(fnmatch.fnmatch(c.code, p) for c in chans))
-            first = min((c.location_code, c.code) for c in chans if fnmatch.fnmatch(c.code, pattern))
-            used = [c for c in chans if (c.location_code, c.code) == first]
+            chans = [c for c in chans if fnmatch.fnmatch(c.code, pattern)]
+            location = min(c.location_code for c in chans)
+            chans = [c for c in chans if c.location_code == location]
+            codes = sorted({c.code for c in chans})[: None if "[" in pattern else 1]
+            used = [c for c in chans if c.code in codes]
             seconds = sum(max(0.0, min(end, c.end_date or end) - max(start, c.start_date or start)) for c in used)
-            out.setdefault(code, (first[1], used[0].sample_rate, seconds / DAY, name))
+            out.setdefault(code, ("+".join(codes), used[0].sample_rate, seconds / DAY / len(codes), name))
         print("%s: %d matching stations" % (name, len(found)))
     return out
+
+
+def _request(channels):
+    """The channel codes as the FDSN station service takes them: wildcards * and ? but no [ ]."""
+    return list(dict.fromkeys(re.sub(r"\[.*?\]", "?", c) for c in channels))
 
 
 def station_rows(inventory, first, last):
@@ -128,6 +141,7 @@ def run(
     channels=None,
     providers=None,
     list_only=False,
+    wave="rayleigh",
 ):
     """region: (west, east, south, north) in degrees; network, station: codes, comma-separated, with wildcards."""
     import obspy
@@ -141,7 +155,7 @@ def run(
     start, end = obspy.UTCDateTime(start_date), obspy.UTCDateTime(end_date) + DAY  # both days included
     if start.timestamp % DAY or end.timestamp % DAY or start >= end:
         raise ValueError("--start and --end: UTC days YYYY-MM-DD, the end not before the start")
-    channels = tuple(channels or CHANNELS)
+    channels = tuple(channels or (HORIZONTAL if wave == "love" else CHANNELS))
     select = {k: v for k, v in (("network", network), ("station", station)) if v}
 
     clients = {p: Client(p) for p in providers or PROVIDERS}
@@ -150,7 +164,7 @@ def run(
         raise ValueError("no station matches the selection; other data centres can be named with --provider")
     for (cha, fs, centre), n in sorted(Counter((c, f, p) for c, f, _, p in listed.values()).items()):
         print("  %-4s %6g Hz  %4d stations  %s" % (cha, fs, n, centre))
-    size = sum(fs * days * DAY * BYTES_PER_SAMPLE for _, fs, days, _ in listed.values())
+    size = sum(fs * days * DAY * BYTES_PER_SAMPLE * len(cha.split("+")) for cha, fs, days, _ in listed.values())
     print(
         "%d stations, %d days: about %.3g GB if every station recorded all the time"
         % (len(listed), round((end - start) / DAY), size / 1e9),
@@ -213,7 +227,7 @@ def run(
             "centre holds (--provider)."
         )
     print(
-        "Next: lant init -o my.yaml --raw %s/waveforms --stations %s/stations.csv --response %s/responses --out output"
-        % (out_dir, out_dir, out_dir)
+        "Next: lant init -o my.yaml --raw %s/waveforms --stations %s/stations.csv --response %s/responses --out output%s"
+        % (out_dir, out_dir, out_dir, " --wave love" if wave == "love" else "")
     )
     return good

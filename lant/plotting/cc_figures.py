@@ -25,7 +25,9 @@ noise_direction.png where the noise comes from: the beam power of the correlatio
                     azimuth (north up, clockwise) and horizontal slowness, in dB below its largest value, as in
                     Cheng et al. (2021, fig. 3).  Surface waves lie on a ring at their slowness; an evenly coloured
                     ring means noise from all directions.  A line array cannot tell the two sides of the line apart
-                    (the figure is symmetric about it).
+                    (the figure is symmetric about it).  Not drawn for Love waves: the transverse direction differs
+                    from pair to pair, so that the correlations are not those of one record per station.
+With data.wave: love every figure shows the transverse-transverse correlations (ccf of stack.h5).
 Up to 1 Hz (style.PERIOD_HZ) the bands are named, and the spectrum drawn, by period, otherwise by frequency.
 In ccf_time_*.png the lag axis ends a little after the slowest velocity reaches the pair's distance.
 
@@ -241,6 +243,7 @@ def make(cfg, step):
         style.by_period(fmax),
         step.fig("ccf_sections"),
         dpi,
+        "Transverse component. " if cfg["data"]["wave"] == "love" else "",
     )
     branch_log(
         step,
@@ -248,7 +251,9 @@ def make(cfg, step):
         dlim,
         float(cfg["disp"]["snr_min"]),
     )
-    if cfg["data"]["array"] == "areal":  # a line resolves only the slowness along it
+    if (
+        cfg["data"]["array"] == "areal" and cfg["data"]["wave"] == "rayleigh"
+    ):  # a line resolves only the slowness along it
         noise_direction(step, beam.bands_power(step.path("stack.h5"), idx, bs, v_slow), dpi)
     mid = bs[len(bs) // 2]
     q = idx[np.argsort(dist[idx])]
@@ -284,9 +289,9 @@ def tag(ax, text):
     )
 
 
-def sections(panels, vel, period, out, dpi):
+def sections(panels, vel, period, out, dpi, note=""):
     """Record sections side by side; panels: (a = [sum of traces, pairs, sum of distances] per bin, bin edges,
-    distance shown, lags, band)."""
+    distance shown, lags, band); note: text before that of the dashed lines."""
     n = len(panels)
     fig = plt.figure(figsize=(3.3 * n + 0.9, 5.6))
     gs = fig.add_gridspec(1, n + 1, width_ratios=[1] * n + [0.06], wspace=0.22)
@@ -329,7 +334,7 @@ def sections(panels, vel, period, out, dpi):
     fig.text(
         0.5,
         -0.02,
-        "Dashed lines: %g and %g km/s" % vel,
+        "%sDashed lines: %g and %g km/s" % (note, *vel),
         ha="center",
         va="top",
         fontsize=12,

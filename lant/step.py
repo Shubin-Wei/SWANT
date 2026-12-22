@@ -68,8 +68,10 @@ INPUTS = {  # the settings each step's results depend on: a change makes them ou
 
 def step_inputs(cfg, folder):
     """INPUTS[folder]; lant disp with a model reference also depends on inv.vp_vs_ratio (the reference's phase
-    velocities)."""
+    velocities), and the channels of lant clean on data.wave."""
     out = dict(INPUTS.get(folder, {}))
+    if folder == "1_clean" and cfg["data"]["wave"] == "love":
+        out["data"] = [k for k in out["data"] if k != "channel"] + ["horizontal_channels"]
     if folder == "3_disp" and cfg["disp"]["reference"] == "model":
         out["inv"] = ["vp_vs_ratio"]
     return out
@@ -305,6 +307,8 @@ def need(cfg, folder, *parts):
             for k in (keys or cfg[sec])
             if rec.get(sec, {}).get(k) != _plain(cfg[sec][k])
         ]
+        if f == "1_clean" and rec.get("data", {}).get("wave", "rayleigh") != cfg["data"]["wave"]:
+            changed.append("data.wave")
         if f == "1_clean":
             changed += _widened(rec.get("data", {}), _plain(cfg["data"]))
         was = rec.get("input_files_sha1", {})  # (not recorded before lant 3.4.2, for lant disp before 3.6.0)

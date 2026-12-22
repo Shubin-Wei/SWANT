@@ -52,11 +52,22 @@ def make(cfg, step, ref, m, ok, ok_u, freqs, dist, sta1, sta2):
     style.apply()
     dpi = int(cfg["plots"]["dpi"])
     vrange = [float(v) for v in cfg["data"]["velocity_range_kms"]]
+    love = cfg["data"]["wave"] == "love"
     with np.errstate(all="ignore"):
         med = np.array([np.median(m["c"][ok[:, k], k]) if ok[:, k].sum() else np.nan for k in range(len(freqs))])
-    fj_reference(ref, med, vrange, step.fig("fj_reference"), dpi)
-    curves(m["c"], ok, freqs, ref["c"], "Phase velocity (km/s)", step.fig("phase_curves"), dpi)
-    curves(m["u"], ok_u, freqs, ref["u"], "Group velocity (km/s)", step.fig("group_curves"), dpi)
+    fj_reference(ref, med, vrange, step.fig("fj_reference"), dpi, "Love phase" if love else "Phase")
+    curves(
+        m["c"], ok, freqs, ref["c"], ("Love p" if love else "P") + "hase velocity (km/s)", step.fig("phase_curves"), dpi
+    )
+    curves(
+        m["u"],
+        ok_u,
+        freqs,
+        ref["u"],
+        ("Love g" if love else "G") + "roup velocity (km/s)",
+        step.fig("group_curves"),
+        dpi,
+    )
     rejections(m, ok, ok_u, freqs, step.fig("rejections"), dpi)
     n_ok = ok.sum(axis=1)
     have = np.where(n_ok >= 3)[0]
@@ -71,7 +82,7 @@ def make(cfg, step, ref, m, ok, ok_u, freqs, dist, sta1, sta2):
                 step.say("  figure of %s_%s not drawn: %s" % (sta1[q], sta2[q], exc))
 
 
-def fj_reference(ref, med, vrange, out, dpi):
+def fj_reference(ref, med, vrange, out, dpi, label="Phase"):
     f, c, img = ref["freqs"], ref["fj_c"], ref["fj_image"]
     x = style.abscissa(f)
     Y = img / (img.max(axis=1, keepdims=True) + 1e-30)
@@ -130,7 +141,7 @@ def fj_reference(ref, med, vrange, out, dpi):
         ax.plot(x, med, "D", ms=4.5, mfc="#6a3d9a", mec="white", mew=0.5, label="Median of the accepted pairs")
     style.freq_axis(ax, f)
     ax.set_ylim(c[0], c[-1])
-    ax.set_ylabel("Phase velocity (km/s)")
+    ax.set_ylabel(label + " velocity (km/s)")
     ax.legend(loc="lower left", fontsize=11, frameon=True, framealpha=0.85, edgecolor="none")
     cb = fig.colorbar(pm, ax=ax, pad=0.02, ticks=[0, 0.5, 1])
     cb.set_label("Normalised F-J amplitude")
@@ -276,9 +287,10 @@ def pair(cfg, step, q, name, dist, freqs, ref, m, ok, ok_u, vrange, dpi):
     ax.set_ylabel("Amplitude")
     ax.legend(loc="upper right", ncol=2, fontsize=12)
     what = {0: "symmetric component", 1: "positive lags", -1: "negative lags"}[side]
-    title = "(a) %s, %.2f km: %s, %s" % (
+    title = "(a) %s, %.2f km: %s%s, %s" % (
         name.replace("_", "\u2013"),
         dist,
+        "transverse, " if cfg["data"]["wave"] == "love" else "",
         what,
         style.band_text(*band, style.by_period(freqs[-1])),
     )

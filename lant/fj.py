@@ -9,11 +9,25 @@ is largest where c is the phase velocity of a mode at w.  As in the open-source 
 data, C is the real part of the spectrum of the stacked correlation, and the integral over the pairs is the
 trapezoidal rule over the distances in increasing order, the pairs at one distance averaged; double precision.
 Every pair with data is used.
+
+Love waves are on the horizontal components, together with Rayleigh waves.  For isotropic noise (Aki 1957; Haney et
+al. 2012), with P the power of each wave,
+
+    TT = P_L [J0 - J2](k_L r) + P_R [J0 + J2](k_R r) ,   RR = P_R [J0 - J2](k_R r) + P_L [J0 + J2](k_L r) ,
+
+so that (TT + RR) / 2 = P_L J0(k_L r) + P_R J0(k_R r) and (TT - RR) / 2 = -P_L J2(k_L r) + P_R J2(k_R r).  By the
+orthogonality of the Bessel functions of each order, the sum
+
+    integral [(TT + RR) / 2 J0(k r) - (TT - RR) / 2 J2(k r)] r dr = 2 P_L delta(k - k_L) / k
+
+holds the Love waves alone (multicomponent F-J: Hu et al. 2020).  It is computed as the integral of TT J1'(k r) +
+RR J1(k r) / (k r), J1'(x) = [J0 - J2](x) / 2 and J1(x) / x = [J0 + J2](x) / 2, and in the Modified F-J with the same
+combinations of Y0 and Y2 (Luo et al. 2022).  The spectra then have a last axis of two, TT and RR.
 """
 
 import numpy as np
 from scipy.signal import find_peaks
-from scipy.special import j0, y0
+from scipy.special import j0, j1, y0, y1
 
 from .signal import branches, refine_peak, runs_of
 
@@ -39,10 +53,10 @@ def causal_spectra_at(x, fs, maxlag, f):
     return (c_cos + 1j * c_sin).astype(np.complex128)
 
 
-def fj_integral(X, r, k):
-    """I(k) = sum over the distances of X J0(k r) r dr with the trapezoidal weights of the sorted distances r; pairs
-    at the same distance (to 1 mm; a regular array has many) are averaged first: the trapezoidal rule needs distinct
-    abscissas, and between equal ones it gives the pairs in the middle no weight, whichever they are."""
+def fj_integral(X, r, k, bessel=j0):
+    """I(k) = sum over the distances of X J0(k r) r dr (bessel: the function in the place of J0) with the trapezoidal
+    weights of the sorted distances r; pairs at the same distance (to 1 mm; a regular array has many) are averaged
+    first: the trapezoidal rule needs distinct abscissas, and between equal ones it gives the pairs in the middle no weight, whichever they are."""
     r, inv = np.unique(np.round(np.asarray(r, np.float64), 6), return_inverse=True)
     if len(r) < 2:
         return np.zeros(len(k))
@@ -53,11 +67,32 @@ def fj_integral(X, r, k):
     a = X * r * w
     out = np.zeros(len(k))
     for i0 in range(0, len(r), 2000):  # blocks of pairs: bounded memory
-        out += a[i0 : i0 + 2000] @ j0(np.outer(r[i0 : i0 + 2000], k))
+        out += a[i0 : i0 + 2000] @ bessel(np.outer(r[i0 : i0 + 2000], k))
     return out
 
 
-def mfj_integral(X_cos, X_sin, r, k):
+def _over_x(bessel1):
+    """x -> J1(x) / x (or Y1(x) / x); half at x = 0 for J1."""
+    return lambda x: bessel1(np.maximum(x, 1e-9)) / np.maximum(x, 1e-9)
+
+
+def _derivative(bessel0, bessel1):
+    """x -> J1'(x) = J0(x) - J1(x) / x (or Y1')."""
+    return lambda x: bessel0(x) - _over_x(bessel1)(x)
+
+
+# the functions of the first and of the second kind that multiply the spectra of TT and of RR
+LOVE = (_derivative(j0, j1), _derivative(y0, y1)), (_over_x(j1), _over_x(y1))
+
+
+def components(X):
+    """Spectra [pair] of vertical correlations, or [pair, 2] of TT and RR -> [(spectra [pair], J, Y), ...]."""
+    if X.ndim == 1:
+        return [(X, j0, y0)]
+    return [(X[:, c], *LOVE[c]) for c in range(2)]
+
+
+def mfj_integral(X_cos, X_sin, r, k, bessel=j0, neumann=y0):
     """Modified F-J integral (Xi et al. 2021): Re[integral conj(X_+(r, w)) H0^(1)(k r) r dr] =
     integral (X_cos J0(k r) + X_sin Y0(k r)) r dr with trapezoidal weights after averaging equal distances.
     Pairs with r <= 0 are excluded because Y0(0) = -inf."""
@@ -85,41 +120,46 @@ def mfj_integral(X_cos, X_sin, r, k):
     out = np.zeros(len(k))
     for i0 in range(0, len(r), 2000):
         kr = np.outer(r[i0 : i0 + 2000], k)
-        out += ac[i0 : i0 + 2000] @ j0(kr) + as_[i0 : i0 + 2000] @ y0(kr)
+        out += ac[i0 : i0 + 2000] @ bessel(kr) + as_[i0 : i0 + 2000] @ neumann(kr)
     return out
 
 
-def stack_spectra(path, rows, freqs, block=2000, analytic=False):
+def stack_spectra(path, rows, freqs, block=2000, analytic=False, key="ccf"):
     """spectrum_at (or causal_spectra_at when analytic=True for Modified F-J) of the stacked correlations of the pairs
-    rows (increasing) of stack.h5 -> [len(rows), nfreq], read a block of pairs at a time."""
+    rows (increasing) of stack.h5 -> [len(rows), nfreq], read a block of pairs at a time.  key: the correlations."""
     import h5py
 
     with h5py.File(path, "r") as h:
-        L = (h["ccf"].shape[1] - 1) // 2
+        L = (h[key].shape[1] - 1) // 2
         fs = float(h.attrs["fs"])
         if analytic:
             maxlag = float(h.attrs.get("maxlag", L / fs))
             X = np.empty((len(rows), len(freqs)), np.complex128)
             for i0 in range(0, len(rows), block):
-                X[i0 : i0 + block] = causal_spectra_at(h["ccf"][rows[i0 : i0 + block]], fs, maxlag, freqs)
+                X[i0 : i0 + block] = causal_spectra_at(h[key][rows[i0 : i0 + block]], fs, maxlag, freqs)
         else:
             lag = np.arange(-L, L + 1) / fs
             X = np.empty((len(rows), len(freqs)), np.float64)
             for i0 in range(0, len(rows), block):
-                X[i0 : i0 + block] = spectrum_at(h["ccf"][rows[i0 : i0 + block]], lag, freqs)
+                X[i0 : i0 + block] = spectrum_at(h[key][rows[i0 : i0 + block]], lag, freqs)
     return X
 
 
 def image(X, dist, freqs, c, log=None):
-    """max(I(f, c), 0) [nfreq, nc] of the spectra X [npair, nfreq] (stack_spectra, spectrum_at, or causal_spectra_at
-    for Modified F-J when X is complex) of the pairs at distances dist (km): the positive main lobes, as Wang et al.
-    (2019), Xi et al. (2021) and CC-FJpy (Li et al. 2021); log: a line per tenth of the frequencies."""
+    """max(I(f, c), 0) [nfreq, nc] of the spectra X [npair, nfreq] (or [npair, nfreq, 2], TT and RR, for Love waves;
+    stack_spectra, spectrum_at, or causal_spectra_at for Modified F-J when X is complex) of the pairs at distances dist
+    (km): the positive main lobes, as Wang et al. (2019), Xi et al. (2021) and CC-FJpy (Li et al. 2021); log: a line per tenth of the frequencies."""
     out = np.zeros((len(freqs), len(c)))
     every = max(1, len(freqs) // 10)
     is_mfj = np.iscomplexobj(X)
     for i, f in enumerate(freqs):
         k = 2 * np.pi * f / c
-        val = mfj_integral(np.real(X[:, i]), np.imag(X[:, i]), dist, k) if is_mfj else fj_integral(X[:, i], dist, k)
+        val = sum(
+            mfj_integral(np.real(x), np.imag(x), dist, k, bessel, neumann)
+            if is_mfj
+            else fj_integral(x, dist, k, bessel)
+            for x, bessel, neumann in components(X[:, i])
+        )
         out[i] = np.maximum(val, 0.0)
         if log and ((i + 1) % every == 0 or i + 1 == len(freqs)):
             log("  F-J spectrum: %d / %d frequencies" % (i + 1, len(freqs)))

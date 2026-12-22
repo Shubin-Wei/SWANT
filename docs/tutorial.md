@@ -8,7 +8,7 @@ Processing steps write `figures/` (diagnostics), `data/` (results), `log.txt` (p
 
 ## 0. Prepare inputs and configuration
 
-Prepare continuous vertical-component seismic recordings (e.g. miniSEED or SAC) and a station table with a header (CSV or whitespace separated), or StationXML. Example station table:
+Prepare continuous seismic recordings (e.g. miniSEED or SAC) of the vertical component, or of two horizontal components for [Love waves](#love-waves-optional), and a station table with a header (CSV or whitespace separated), or StationXML. Example station table:
 
 ```text
 network station longitude latitude elevation
@@ -52,6 +52,22 @@ lant init -o my.yaml --raw ci/waveforms --stations ci/stations.csv --response ci
 - Repeating the command requests only what is missing, and another period can be added to the same folder. `stations.csv` gives the time from the first to the last downloaded day of each station. Use a new folder for another choice of channels.
 - A centre may list stations whose records another centre holds. In this example EarthScope has the records of three stations and SCEDC those of the other three. Centres are tried in the order given; see [Parameters](parameters.md#downloading-records-lant-download).
 - Check `clean.fs_hz`: init suggests the highest rate, while long periods need far less.
+
+### Love waves (optional)
+
+Stations with two horizontal channels also give Love waves. Rayleigh and Love waves are two separate runs: one configuration and one output folder each, from the same records and station table.
+
+```bash
+lant init -o my_love.yaml --raw raw --stations stations.txt --out output_love --wave love
+```
+
+Then run sections 1 to 3 with `-c my_love.yaml`. The differences are:
+
+- **Channels**: `data.horizontal_channels` gives the codes of the two channels (default `*[N1]` and `*[E2]`; `--horizontal FIRST SECOND` for others, e.g. `--horizontal "DPN" "DPE"`). Channels ending in N and E are taken as north and east. Those ending in 1 and 2 need their azimuths, from a StationXML file given with `--response` or the SAC header `cmpaz`; `lant clean` stops and names the stations without one. A wrong azimuth is not detected, so check how the instruments were oriented.
+- **`2_cc`**: the figures show the transverse correlations. `stack.h5` holds them as `ccf`, and the radial ones as `ccf_rr`. Some Rayleigh energy remains at short distances. There is no `noise_direction.png`.
+- **`3_disp`**: the F-J spectrum uses both components, which removes the Rayleigh waves, so its ridges are Love modes. `disp.direction_correction` is not available. Guide points, band and quality settings are chosen as below, from the Love figures: Love velocities and suitable bands differ from those of Rayleigh waves.
+
+From a data centre, `lant download ... --wave love` fetches both horizontal channels with the responses that hold their azimuths. The basis is in [methods section 5](methods.md#love-waves-datawave-love).
 
 ## 1. Clean the recordings
 

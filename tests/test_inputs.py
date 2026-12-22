@@ -689,7 +689,12 @@ def test_a_result_is_used_only_after_its_steps_finished_in_order_with_the_presen
     from lant.step import Step, StepError, need
 
     data = dict.fromkeys(["raw_dir", "station_file", "channel", "response", "start_date", "end_date"])
-    cfg = {"output_dir": str(tmp_path), "_file": "c.yaml", "data": dict(data, exclude_stations=[]), "clean": {}}
+    cfg = {
+        "output_dir": str(tmp_path),
+        "_file": "c.yaml",
+        "data": dict(data, wave="rayleigh", exclude_stations=[]),
+        "clean": {},
+    }
     cfg["cc"] = {"fmax_hz": 4.0}
 
     def run(folder, sec, fail=False):
@@ -959,7 +964,7 @@ def test_checker_average_recovery_and_line_phases(tmp_path, monkeypatch):
         cfg = {
             "_file": str(out / "config.yaml"),
             "output_dir": str(out),
-            "data": {"array": array_kind},
+            "data": {"array": array_kind, "wave": "rayleigh", "horizontal_channels": ["*N", "*E"]},
             "inv": {
                 "data": "phase",
                 "band_hz": None,

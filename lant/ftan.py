@@ -3,7 +3,7 @@ count along frequency; steps 2-5 of lant.dispersion, which holds the references 
 
 import numpy as np
 from scipy.signal import find_peaks
-from scipy.special import hankel2
+from scipy.special import h2vp, hankel2
 
 from .signal import analytic_bank, runs_of, taper_end, taper_samples
 
@@ -44,11 +44,14 @@ def alpha_for_freqs(dist, freqs, c_ref, mode="wavelength", *, isolated=False):
     return np.clip(np.maximum(base, scaled), 5.0, 50.0)
 
 
-def hankel_correct(c, freqs, dist, n_iter=4):
+def hankel_correct(c, freqs, dist, n_iter=4, love=False):
     """Exact finite-distance Hankel phase correction for the far-field pi/4 approximation.
 
     Solves kr = kr_est + arg(H0^(2)(kr) * conj(sqrt(2/(pi kr)) exp(-i (kr - pi/4)))) by fixed-point iteration
     (cf. Bensen et al. 2007; cwt_picking).  Lowers c by ~0.08% at 2 wavelengths and vanishes as (kr)^(-2).
+    love: transverse correlations, J0 - J2 instead of J0 (Aki 1957; Haney et al. 2012): (H0^(2) - H2^(2)) / 2, the
+    derivative of H1^(2), of the same far field, whose phase runs ahead by 7 / (8 kr) instead of behind by 1 / (8 kr).
+    Raises c by 0.56 % at 2 wavelengths and 0.25 % at 3.
     """
     c_arr = np.asarray(c, float)
     f_arr = np.asarray(freqs, float)
@@ -59,7 +62,7 @@ def hankel_correct(c, freqs, dist, n_iter=4):
     kr_est = 2.0 * np.pi * np.broadcast_to(f_arr, c_arr.shape)[ok] * dist / c_arr[ok]
     kr = kr_est.copy()
     for _ in range(n_iter):
-        exact = hankel2(0, kr)
+        exact = h2vp(1, kr) if love else hankel2(0, kr)
         far = np.sqrt(2.0 / (np.pi * kr)) * np.exp(-1j * (kr - np.pi / 4.0))
         kr = kr_est + np.angle(exact * np.conj(far))
     out[ok] = 2.0 * np.pi * np.broadcast_to(f_arr, c_arr.shape)[ok] * dist / kr

@@ -25,6 +25,7 @@ Optional; given on the command line, not in the configuration.
 | `--network`, `--station` | all | codes, comma-separated, wildcards `*` and `?` |
 | `--region` | none | WEST EAST SOUTH NORTH (degrees). `--network` or `--region` must be given |
 | `--channel` | HHZ, BHZ, MHZ, EHZ, LHZ, HLZ, BLZ, MLZ, ELZ, LLZ, SHZ, DPZ, GPZ, CPZ, EPZ, SPZ | vertical channels in order of preference; each station gives the first one it has. The seismometer codes follow the order of ObsPy's mass downloader; the geophone codes of nodal arrays (`DPZ` and others) are added |
+| `--wave` | rayleigh | `love`: both horizontal channels of one instrument instead of the vertical one; `--channel` then takes patterns such as `HH[NE12]` (default: the instruments above, in the same order) |
 | `--provider` | EarthScope | data centres by [ObsPy name](https://docs.obspy.org/packages/obspy.clients.fdsn.html) or address, the preferred one first |
 | `--list` | off | only list the stations and the estimated size (2 bytes per sample, stations recording all the time) |
 
@@ -44,9 +45,11 @@ Supply a new configuration filename and the following three paths to `lant init`
 
 | Key | Default | Meaning and basis |
 |---|---|---|
-| `velocity_range_kms` | init | expected Rayleigh phase velocity range [slow, fast] (km/s); `--velocity` is optional at init, which writes [0.15, 3.2] by default. A manual configuration must supply a positive increasing range for cc and disp. See the basis below |
+| `velocity_range_kms` | init | expected phase velocity range [slow, fast] (km/s) of the wave measured; `--velocity` is optional at init, which writes [0.15, 3.2] by default ([0.15, 3.5] for Love waves). A manual configuration must supply a positive increasing range for cc and disp. See the basis below |
 | `array` | `"areal"` | array layout: `areal` (2-D array: depth slices, two sections, 2-D checkerboard) or `line` (1-D line: one section along it, no depth slices, 1-D checkerboard along the line) |
-| `channel` | `"*Z"` | vertical-component channel codes (shell pattern); if several location/channel/rate combinations match one station, the combination with the longest recording duration is selected, with the others reported in the log |
+| `wave` | `rayleigh` | `rayleigh`: Rayleigh waves on the vertical channel; `love`: Love waves on the transverse component of two horizontal channels (methods section 5). One wave per run, each with its own `output_dir`; init `--wave` |
+| `channel` | `"*Z"` | (`wave: rayleigh`) vertical-component channel codes (shell pattern); if several location/channel/rate combinations match one station, the combination with the longest recording duration is selected, with the others reported in the log |
+| `horizontal_channels` | `["*[N1]", "*[E2]"]` | (`wave: love`) patterns of the first and the second horizontal channel; both must share location, sampling rate and code except the last letter. The azimuths come from `response` (StationXML), else the SAC header `cmpaz`, else a code ending in N or E; codes ending in 1 and 2 need one of the first two (SEED does not define their direction). Init `--horizontal FIRST SECOND` |
 | `response` | `null` | response files (StationXML, RESP, dataless SEED; file or folder): responses are removed to velocity, pre-filter flat over `cc.fmin_hz`–`cc.fmax_hz` (so `lant clean` needs the band then). Needed when the instruments differ; set it explicitly even if the station table is StationXML; identical instrument phase responses cancel and whitening reduces amplitude differences (methods §2) |
 | `start_date`, `end_date` | `null` | first and last UTC days used, both inclusive; select a continuous interval. A narrower selection of already cleaned days can be used by rerunning CC |
 | `exclude_stations` | `[]` | station names omitted by clean and CC. Use full names from the station results table (e.g. `["SY.S001", "SY.S012@2"]`); quote numeric names without a network (e.g. `["001"]`) |
@@ -66,6 +69,8 @@ For the fast bound, use the shear velocity in crystalline upper crust a few kilo
 For a longest pair above 100 km init takes 2.5–4.5 km/s instead: such arrays measure waves of 50 km and more, which sense the whole crust and the upper mantle, and a slow end of 0.15 km/s would give correlation lags of hours. The 100 km is a convention.
 
 Init otherwise defaults to 0.15–3.2 km/s (using approximate bounds from the class D Vs30 lower limit and crystalline upper-crust Vs of about 3.5 km/s, each multiplied by 0.9). The slow end can increase the first correlation lag, segment length and storage. Refine the range after the first dispersion pass using `ccf_sections.png`, `fj_reference.png` and representative group wave packets, retaining slow group arrivals and the late-lag noise window.
+
+For Love waves (`--wave love`) init takes the same shear velocities without the factor 0.9: 0.15–3.5 km/s, and 2.5–4.8 km/s for a longest pair above 100 km. A Love wave travels at a velocity between the lowest shear velocity of the layers and that of the ground below them.
 
 ## clean (step 1)
 
@@ -136,7 +141,7 @@ With default jackknife QC, dispersion stops if the total number of sub-stacks is
 | `reference_error` | 0.1 | assumed largest error of the reference; the cycle count is set only where the path is at most 1/(2 × this) wavelengths (theory: half a branch spacing) |
 | `slip_cycles` | 0.3 | a phase jump larger than this fraction of a cycle ends the curve (AFTAN) |
 | `tomographic_qc` | `true` | phase spatial consistency: fit a smooth slowness map for each frequency, reject travel-time residuals more than 3 robust standard deviations (1.4826 × MAD) from their median, then retain the longest run; skipped where fewer than ten paths or at least as many fitted vertices as paths (Bensen et al. 2008; methods section 5); `false` disables |
-| `direction_correction` | `false` | areal arrays: `true` estimates the azimuthal distribution of the noise energy from the correlations and takes its bias off c (Yao & van der Hilst 2009; methods section 5); needs at least 90 accepted pairs at a frequency; group velocities are not corrected |
+| `direction_correction` | `false` | areal arrays, `wave: rayleigh` only: `true` estimates the azimuthal distribution of the noise energy from the correlations and takes its bias off c (Yao & van der Hilst 2009; methods section 5); needs at least 90 accepted pairs at a frequency; group velocities are not corrected |
 | `min_points` | 6 | shortest accepted curve (consecutive frequencies; convention) |
 
 ### Reference files

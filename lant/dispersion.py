@@ -1,4 +1,4 @@
-"""Two-station Rayleigh phase and group velocities of every pair (lant disp, with lant.reference).
+"""Two-station phase and group velocities of every pair (lant disp, with lant.reference).
 
 For each pair of the stack, at the measurement frequencies f (the 1-2-5 grid of lant.signal.grid_freqs in the band):
   1. one-sided signal: with disp.branch = symmetric the average of the positive and the time-reversed negative lags
@@ -44,6 +44,8 @@ For each pair of the stack, at the measurement frequencies f (the 1-2-5 grid of 
      only; U needs no cycle count.
   8. spatial consistency of c: a smooth phase-slowness map per frequency, then rejection of travel-time residuals
      more than three robust standard deviations from their median (Bensen et al. 2008; lant.disp_qc).
+Love waves (data.wave: love) are measured in the same way on the transverse correlations, which have the far field of
+the vertical ones (Lin et al. 2008); only the finite-distance correction of the phase differs (ftan.hankel_correct).
 Every rejected value keeps its reasons (REASONS, a bit mask): reason for c, reason_u for U.
 """
 
@@ -239,14 +241,14 @@ def _phase(out, pair, sigs, k0, k1, tg, tgu, alphas):
     tp0 = matched_phase(sigs, fs, ffine, curve, afine)
     tp = track(tp0[0], ffine, tgf, dist, c_ref[e0], p["slip_cycles"])
     at = np.arange(n) * FINE  # the measurement frequencies on the fine grid
-    c = hankel_correct(dist / tp[at], freqs[e0:e1], dist)
+    c = hankel_correct(dist / tp[at], freqs[e0:e1], dist, love=p.get("love", False))
     reason[e0:e1][~np.isfinite(c)] |= R["phase_slip"]
     out["c"][e0:e1] = c
     if len(sigs) > 3:
         T = 1.0 / ffine[at]
         tj = tp0[1:, at]
         tj = tj + np.round((tp[at][None, :] - tj) / T) * T  # each delete-one-group value on the stack's cycle
-        cj = hankel_correct(dist / tj, freqs[e0:e1][None, :], dist)
+        cj = hankel_correct(dist / tj, freqs[e0:e1][None, :], dist, love=p.get("love", False))
         out["sigma"][e0:e1] = jackknife_sigma(cj, c, shares)
 
 

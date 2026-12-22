@@ -204,6 +204,9 @@ def _check_array(cfg):
         raise ConfigError("data.array must be areal or line")
     if cfg["data"]["wave"] not in ("rayleigh", "love"):
         raise ConfigError("data.wave must be rayleigh or love")
+    pair = cfg["data"]["horizontal_channels"]
+    if not (isinstance(pair, (list, tuple)) and len(pair) == 2 and all(isinstance(p, str) for p in pair)):
+        raise ConfigError('data.horizontal_channels must be two channel patterns, e.g. ["*[N1]", "*[E2]"]')
 
 
 def check_samples(cfg, fs):
@@ -245,6 +248,7 @@ def check_cc(cfg):
     """Consistency of the correlation settings, with the reason of each rule (the sampling rate is that of the
     cleaned days, checked by lant cc)."""
     require(cfg, "output_dir", "cc.fmin_hz", "cc.fmax_hz", "cc.maxlag_s", "cc.segment_s", "data.velocity_range_kms")
+    _check_array(cfg)
     check_velocity_range(cfg)  # the correlation figures draw the arrivals of these velocities
     c = cfg["cc"]
     f0, _ = _check_band(cfg)
@@ -291,6 +295,7 @@ def check_vp_vs(cfg):
 def check_disp(cfg):
     require(cfg, "output_dir", "data.velocity_range_kms")
     check_velocity_range(cfg)
+    _check_array(cfg)
     d = cfg["disp"]
     if d["reference"] not in ("fj", "model", "file"):
         raise ConfigError("disp.reference must be fj, model or file")
@@ -307,6 +312,11 @@ def check_disp(cfg):
     if d["direction_correction"] and cfg["data"]["array"] == "line":
         raise ConfigError(
             "disp.direction_correction needs an areal array: a line does not show where the noise comes from"
+        )
+    if d["direction_correction"] and cfg["data"]["wave"] == "love":
+        raise ConfigError(
+            "disp.direction_correction is for Rayleigh waves on the vertical component: the transverse correlations "
+            "also hold Rayleigh waves from the side, and do not give the directions of the Love waves by themselves"
         )
     if d["branch"] not in ("symmetric", "stronger"):
         raise ConfigError("disp.branch must be symmetric or stronger")

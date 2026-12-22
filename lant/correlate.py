@@ -19,6 +19,13 @@ The stack over the sub-stacks: cc.stack_method robust (default; a Huber weight p
 a disturbed day or hour without changing the waveform, stack_days) or linear (the average of all segments, Bensen et
 al. 2007).
 
+Love waves (data.wave: love): the days hold two components, north and east, and everything done to them is common to
+both, so that the ground motion keeps its polarization and may be turned to any direction afterwards (Lin et al. 2008):
+a segment is used when both components pass step 1, and |F| in step 2 is sqrt(|F_N|^2 + |F_E|^2), which does not depend
+on the directions of the components (Lin et al. divide both by the smoothed spectrum of the east one).  The four
+correlations NN, NE, EN, EE of a sub-stack are turned to transverse-transverse (TT) and radial-radial (RR) with the
+azimuths of the path at its two ends (lant.horizontals.rotation), and the robust stack weighs a sub-stack once for both.
+
 Results in OUTPUT/2_cc/data (the figures in OUTPUT/2_cc/figures):
   days/YYYY-MM-DD.h5   sub-stacks of one day: ccf [sub-stack, pair, lag], count [sub-stack, pair] (segments),
                        pair (index into stack.h5), stations, requested (the stations asked for); a day computed
@@ -26,6 +33,7 @@ Results in OUTPUT/2_cc/data (the figures in OUTPUT/2_cc/figures):
                        pair indices rewritten for this stack.h5)
   stack.h5             ccf [pair, lag], count [pair], weights [sub-stack, pair] (robust stack), sta1, sta2,
                        lon1 lat1 lon2 lat2, dist_km (WGS84), az_deg
+With data.wave: love, ccf is TT and ccf_rr the same for RR, in both; attribute wave.
 """
 
 import glob
@@ -40,7 +48,7 @@ import numpy as np
 from scipy.ndimage import uniform_filter1d
 
 from . import cc_kernel as K
-from . import clean, geo, resources, stations
+from . import clean, geo, horizontals, resources, stations
 from . import config as C
 from . import records as R
 from .spectral_lines import apply_notches, median_spectrum, report_spectral_lines, spectral_diagnostics
@@ -79,11 +87,13 @@ def station_windows(x, ok, starts, n, max_over_std):
     return gapfree, good
 
 
-def day_ccf(X, OK, iu, ju, opt, nsub, threads=1):
+def day_ccf(X, OK, iu, ju, opt, nsub, threads=1, turn=None):
     """Cross-coherence of the pairs (iu, ju) of one day.
 
     X [nsta, 86400 fs] float32 data, OK the valid mask.  -> (ccf [nsub, npair, 2L+1] float32, count [nsub, npair],
-    used [nsta] segments used per station, gapfree [nsta] segments without a gap)."""
+    used [nsta] segments used per station, gapfree [nsta] segments without a gap).
+    With X [nsta, 2, 86400 fs] (north, east) and turn [2, 4, npair] (horizontals.rotation): ccf [nsub, npair,
+    2 (2L+1)], the lags of TT followed by those of RR."""
     fs = opt["fs"]
     n = int(round(opt["segment"] * fs))
     L = int(round(opt["maxlag"] * fs))
@@ -96,25 +106,32 @@ def day_ccf(X, OK, iu, ju, opt, nsub, threads=1):
     tl = max(1, int(0.05 * n))
     w = 0.5 * (1 - np.cos(np.pi * np.arange(tl) / tl))
     win[:tl], win[-tl:] = w, w[::-1]
-    ns, npair = X.shape[0], iu.size
-    starts = segment_starts(X.shape[1], n, opt["overlap"])
-    sub_len = X.shape[1] / nsub
+    X = X[:, None] if turn is None else X  # [station, component, sample]
+    ns, nc, npair = X.shape[0], X.shape[1], iu.size
+    ci, cj = np.divmod(np.arange(nc * nc), nc)  # the component pairs, in the order of horizontals.COMPONENTS
+    iuc, juc = ((nc * p + c[:, None]).ravel() for p, c in ((iu, ci), (ju, cj)))
+    starts = segment_starts(X.shape[2], n, opt["overlap"])
+    sub_len = X.shape[2] / nsub
     sub_of = np.minimum(nsub - 1, ((starts + n // 2) // sub_len).astype(int))
-    ccf = np.zeros((nsub, npair, 2 * L + 1), np.float32)
+    ccf = np.zeros((nsub, npair, nc * (2 * L + 1)), np.float32)
     count = np.zeros((nsub, npair), np.int32)
 
     def quality(i):
-        return station_windows(X[i], OK[i], starts, n, opt["max_over_std"])
+        parts = [station_windows(x, OK[i], starts, n, opt["max_over_std"]) for x in X[i]]
+        return parts[0][0], np.all([good for _, good in parts], axis=0)
 
     def spectra(k):
         good = accepted[k]
         if good.sum() < 2:
             return None
         s0 = starts[k]
-        F = np.fft.rfft(K.detrend_linear(X[good, s0 : s0 + n]) * win, axis=1)[:, b0:b1]
+        x = X[good, :, s0 : s0 + n].reshape(-1, n)
+        F = np.fft.rfft(K.detrend_linear(x) * win, axis=1)[:, b0:b1]
         amp = np.abs(F)
+        if nc > 1:  # one amplitude for the components of a station
+            amp = np.repeat(np.sqrt(np.sum(amp.reshape(-1, nc, b1 - b0) ** 2, axis=1)), nc, axis=0)
         amp = np.maximum(amp, uniform_filter1d(amp, size=nw, axis=1, mode="nearest"))
-        return (F / (amp + 1e-30) * taper).astype(np.complex64)
+        return (F / (amp + 1e-30) * taper).astype(np.complex64).reshape(-1, nc, b1 - b0)
 
     with ThreadPoolExecutor(threads) as pool:
         qc = list(pool.map(quality, range(ns)))
@@ -126,11 +143,11 @@ def day_ccf(X, OK, iu, ju, opt, nsub, threads=1):
             if not ks.size:
                 continue
             acc = None
-            cnt = np.zeros(npair, np.int32)
+            cnt = np.zeros(iuc.size, np.int32)
             for k0 in range(0, ks.size, SEGMENT_BLOCK):
                 block = ks[k0 : k0 + SEGMENT_BLOCK]
                 good = accepted[block]
-                spec = np.empty((block.size, ns, b1 - b0), np.complex64)
+                spec = np.empty((block.size, ns, nc, b1 - b0), np.complex64)
                 for k, F in enumerate(pool.map(spectra, block)):
                     if F is None:
                         good[k] = False
@@ -138,21 +155,33 @@ def day_ccf(X, OK, iu, ju, opt, nsub, threads=1):
                         spec[k, good[k]] = F  # pair_sums reads only joint valid station windows
                 if good.any():
                     if acc is None:
-                        acc = np.zeros((npair, b1 - b0), np.complex128)
-                    K.pair_sums(spec, good, block.size, iu, ju, acc, threads, cnt)
+                        acc = np.zeros((iuc.size, b1 - b0), np.complex128)
+                    spec = spec.reshape(block.size, nc * ns, b1 - b0)
+                    K.pair_sums(spec, np.repeat(good, nc, axis=1), block.size, iuc, juc, acc, threads, cnt)
+            cnt = cnt[:npair]  # the same for every component pair
             if not cnt.any():
                 continue
             for c0 in range(0, npair, PAIR_CHUNK):
                 active = c0 + np.flatnonzero(cnt[c0 : c0 + PAIR_CHUNK])
                 if not active.size:
                     continue
-                full = np.zeros((active.size, n // 2 + 1), np.complex128)
-                full[:, b0:b1] = acc[active] / cnt[active, None]
-                x = np.fft.irfft(full, n=n, axis=1)
-                ccf[s, active, :L] = x[:, -L:]
-                ccf[s, active, L:] = x[:, : L + 1]
+                for c in range(nc):
+                    full = np.zeros((active.size, n // 2 + 1), np.complex128)
+                    full[:, b0:b1] = _component(acc, active, npair, turn, c) / cnt[active, None]
+                    x = np.fft.irfft(full, n=n, axis=1)
+                    lags = ccf[s, :, c * (2 * L + 1) : (c + 1) * (2 * L + 1)]
+                    lags[active, :L] = x[:, -L:]
+                    lags[active, L:] = x[:, : L + 1]
             count[s] = cnt
     return ccf, count, used, gapfree
+
+
+def _component(acc, rows, npair, turn, c):
+    """Pair sums of the pairs rows: acc itself, or its component pairs [4 npair, frequency] turned to TT (c = 0) or
+    RR (c = 1)."""
+    if turn is None:
+        return acc[rows]
+    return sum(turn[c, k, rows, None] * acc[k * npair + rows] for k in range(len(turn[c])))
 
 
 SETTINGS = ("fs", "fmin", "fmax", "maxlag", "segment", "overlap", "max_over_std", "substack_hours")
@@ -200,9 +229,10 @@ def _day_pairs(names):
     return local[iu[gp]], local[ju[gp]], gp
 
 
-def _pairs_key(iu, ju):
-    """Local indices are stable when global pair numbers change. The cache checks requested names separately."""
-    digest = hashlib.sha1()
+def _pairs_key(iu, ju, turn=None):
+    """Local indices are stable when global pair numbers change. The cache checks requested names separately.  turn:
+    the rotation of the pairs to TT and RR, which follows from the station coordinates."""
+    digest = hashlib.sha1(b"" if turn is None else np.ascontiguousarray(turn))
     for indices in (iu, ju):
         digest.update(np.ascontiguousarray(indices, dtype="<i8"))
     return digest.hexdigest()
@@ -235,7 +265,8 @@ def _one_day(src):
     iu, ju, gp = _day_pairs(want)
     if not gp.size:
         return _skipped(path, name, "no selected pair")
-    pairs = _pairs_key(iu, ju)
+    turn = None if G.get("turn") is None else G["turn"][:, :, gp]
+    pairs = _pairs_key(iu, ju, turn)
     if _reusable(path, opt, want, made, pairs):
         with h5py.File(path, "r+") as h:  # the same pairs; their indices into stack.h5 may have moved
             have = list(h["stations"][:].astype(str))
@@ -252,10 +283,15 @@ def _one_day(src):
         iu, ju, gp = _day_pairs(have)
         if not gp.size:
             return _skipped(path, name, "no selected pair with data")
+        turn = None if turn is None else G["turn"][:, :, gp]
     nsub = 24 // opt["substack_hours"]
-    ccf, count, used, gapfree = day_ccf(X, OK, iu, ju, opt, nsub, G["threads"])
+    ccf, count, used, gapfree = day_ccf(X, OK, iu, ju, opt, nsub, G["threads"], turn)
     with h5py.File(path + ".tmp", "w") as h:
-        h["ccf"] = ccf
+        if turn is None:
+            h["ccf"] = ccf
+        else:
+            h["ccf"], h["ccf_rr"] = np.split(ccf, 2, axis=2)
+            h.attrs["wave"] = "love"
         h["count"] = count
         h["pair"] = gp
         h["stations"] = np.array(have, "S")
@@ -291,20 +327,21 @@ def stack_days(day_files, npair, nlag, method="linear", threads=1):
     exceeds median + 2 x max(1.4826 MAD, 0.25 median) of the pair's misfits gets the weight (threshold / misfit)^2
     (robust stacking of sub-stacks: Pavlis & Vernon 2010; compared for noise correlations by Yang et al. 2023).
     One scalar per sub-stack: no change of the waveform; on stationary noise it is the linear stack.  The weights
-    (counts times the Huber weights) go into stack.h5, for the jackknife of lant disp."""
+    (counts times the Huber weights) go into stack.h5, for the jackknife of lant disp.
+    nlag: the samples of all components one after the other (_traces): TT and RR of a sub-stack share its weight."""
     if method == "linear":
         tot = np.zeros((npair, nlag))
         cnt = np.zeros(npair, np.int64)
         for f in day_files:
             with h5py.File(f, "r") as h:
                 gp = h["pair"][:]
-                counts, traces = h["count"], h["ccf"]
+                counts = h["count"]
                 for s in range(counts.shape[0]):
                     for start in range(0, gp.size, PAIR_CHUNK):
                         block = slice(start, start + PAIR_CHUNK)
                         idx = gp[block]
                         c = counts[s, block]
-                        tot[idx] += c.astype(np.float64)[:, None] * traces[s, block]
+                        tot[idx] += c.astype(np.float64)[:, None] * _traces(h, s, block)
                         cnt[idx] += c
         tot /= np.maximum(cnt, 1)[:, None]
         return tot.astype(np.float32), cnt, None, 0, 0
@@ -326,12 +363,19 @@ def stack_days(day_files, npair, nlag, method="linear", threads=1):
             cols = np.flatnonzero((gp >= c0) & (gp < c1))
             if cols.size:
                 with h5py.File(f, "r") as h:
-                    sub[s0 : s0 + ns, gp[cols] - c0] = h["ccf"][:, cols, :]
+                    sub[s0 : s0 + ns, gp[cols] - c0] = _traces(h, slice(None), cols)
                     sub_cnt[s0 : s0 + ns, gp[cols] - c0] = h["count"][:, cols]
         cnt[c0:c1] = sub_cnt.sum(axis=0)
         d, a = K.huber_stack_chunk(sub, sub_cnt, tot[c0:c1], weights[:, c0:c1], threads=threads)
         down, active = down + d, active + a
     return tot.astype(np.float32), cnt, weights, down, active
+
+
+def _traces(h, s, rows):
+    """Sub-stacks s of the pairs rows of a day file: the lags of ccf, followed for Love waves by those of ccf_rr."""
+    if "ccf_rr" not in h:
+        return h["ccf"][s, rows]
+    return np.concatenate([h["ccf"][s, rows], h["ccf_rr"][s, rows]], axis=-1)
 
 
 def pairs_of(names, coords, max_dist=None):
@@ -406,6 +450,11 @@ def run(cfg):
     iu, ju, dist, az = pairs_of(names, coords, cfg["cc"]["max_distance_km"])
     if not iu.size:
         raise C.ConfigError("cc.max_distance_km %g km leaves no pair" % float(cfg["cc"]["max_distance_km"]))
+    turn = None
+    if cfg["data"]["wave"] == "love":
+        lon, lat = (np.array([coords[n][k] for n in names]) for k in ("lon", "lat"))
+        turn = horizontals.rotation(lon[iu], lat[iu], lon[ju], lat[ju])
+    ncomp = 1 if turn is None else 2
     with Step(cfg, "2_cc", ["data", "cc", "cores"]) as step:
         n_cores, how = resources.cores(cfg["cores"])
         step.say("cores: %d (%s)" % (n_cores, how))
@@ -432,10 +481,10 @@ def run(cfg):
         nlag = 2 * int(round(opt["maxlag"] * opt["fs"])) + 1
         nband = int((opt["fmax"] - opt["fmin"]) * opt["segment"]) + 1  # frequencies of the band
         day_bytes = (
-            len(names) * R.DAY * opt["fs"] * 5  # the day's data and mask
-            + iu.size * nlag * 4 * (24 // opt["substack_hours"] + 2)  # correlations of the sub-stacks
-            + iu.size * nband * 16  # the pair sums of a time bin (complex128)
-            + SEGMENT_BLOCK * len(names) * nband * 8  # the spectra of a block of segments (complex64)
+            len(names) * R.DAY * opt["fs"] * (4 * ncomp + 1)  # the day's data and mask
+            + ncomp * iu.size * nlag * 4 * (24 // opt["substack_hours"] + 2)  # correlations of the sub-stacks
+            + ncomp**2 * iu.size * nband * 16  # the pair sums of a time bin (complex128)
+            + ncomp * SEGMENT_BLOCK * len(names) * nband * 8  # the spectra of a block of segments (complex64)
         )
         nproc = resources.parallel(len(sources), n_cores, day_bytes * 1.5)
         threads = max(1, n_cores // nproc)
@@ -449,6 +498,7 @@ def run(cfg):
             station_pos={n: k for k, n in enumerate(names)},
             pair_i=iu,
             pair_j=ju,
+            turn=turn,
         )
         with resources.processes(nproc, initializer=_init, initargs=(shared, threads)) as ex:
             for k, f in enumerate(as_completed([ex.submit(_one_day, s) for s in sources])):
@@ -474,7 +524,8 @@ def run(cfg):
             )
         method = cfg["cc"]["stack_method"]
         step.say("stacking %d days (%s)" % (len(files), method))
-        ccf, cnt, weights, down, active = stack_days(files, iu.size, nlag, method, n_cores)
+        ccf, cnt, weights, down, active = stack_days(files, iu.size, ncomp * nlag, method, n_cores)
+        ccf, rr = ccf[:, :nlag], ccf[:, nlag:]
         if method == "robust" and active:
             step.say(
                 "robust stack: %d of %d sub-stacks with data down-weighted (%.1f %%)"
@@ -491,6 +542,7 @@ def run(cfg):
         report_spectral_lines(step, lines, freqs[1] - freqs[0], notches)
         if notches:
             ccf = apply_notches(ccf, fs, notches)
+            rr = apply_notches(rr, fs, notches) if turn is not None else rr
             step.say(
                 "zero-phase notches applied (%d): %s"
                 % (len(notches), ", ".join("%.3g+-%.2g Hz" % (fc, hw) for fc, hw in notches))
@@ -505,6 +557,9 @@ def run(cfg):
             if notches:
                 spectrum["median_after"] = median_spectrum(ccf[valid])
             h["ccf"] = ccf
+            if turn is not None:
+                h["ccf_rr"] = rr
+                h.attrs["wave"] = "love"
             h["count"] = cnt
             if weights is not None:
                 h["weights"] = weights  # [sub-stack of the days in order, pair]: count x Huber weight

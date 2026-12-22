@@ -27,10 +27,11 @@ data:
   # [slowest, fastest] expected Rayleigh phase velocity (km/s), explicitly supplied in this example
   velocity_range_kms: [0.8, 2.5]
   array: areal                  # areal: 2-D array; line: section and checkerboard along the line
-  # Wave type: rayleigh (vertical component) or love (transverse, from two horizontal channels); one output_dir each
+  # rayleigh: from the vertical channel; love: transverse motion from two horizontal channels. One output_dir each
   wave: rayleigh
   channel: '*Z'                 # vertical channel pattern, e.g. "*Z", "DPZ", "*3"
-  horizontal_channels: ["*[N1]", "*[E2]"]  # wave: love; the two horizontal channel patterns
+  # wave: love — the two horizontal channels; codes ending in 1 and 2 need azimuths (StationXML or SAC cmpaz)
+  horizontal_channels: ["*[N1]", "*[E2]"]
   response: null                # response file/folder; supply for mixed instruments (StationXML, RESP, dataless SEED)
   # lant init: first day of the run of consecutive days with the most station-days
   start_date: '2024-01-01'      # first UTC day (YYYY-MM-DD); null: from first record

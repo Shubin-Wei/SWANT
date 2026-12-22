@@ -9,8 +9,8 @@ listed in the log and skipped.
 Stations: a record belongs to a station of the table when its header network and station codes are the table's
 (NET.STA), or, for a table without a network column, when its station code is.  Only channels matching
 data.channel (default "*Z", the vertical component) are used; a station with records on several location / channel
-/ rate combinations uses the one with most data (the log lists the others).  Names that do not match are reported,
-never guessed.  When the table gives a station's start and end (an instrument moved during the survey), only its
+/ rate combinations uses the one with most data (the log lists the others).  For Love waves (data.wave) the records of
+two horizontal channels are matched by lant.horizontals.  Names that do not match are reported, never guessed.  When the table gives a station's start and end (an instrument moved during the survey), only its
 records within them are used, cut at those times; the log gives the hours outside.
 
 The samples of a station-day are read by lant.waveforms.
@@ -82,6 +82,11 @@ def _scan_context(want_codes, channel):
     return hashlib.sha1(repr((codes, channel)).encode()).hexdigest()[:16]
 
 
+def _matches(code, channel):
+    """Whether a channel code fits the pattern, or one of the patterns (the two horizontal channels)."""
+    return any(fnmatch.fnmatch(code, p) for p in ([channel] if isinstance(channel, str) else channel))
+
+
 def _scan(path, want_codes=None, channel=None):
     st = os.stat(path)
     try:
@@ -91,26 +96,26 @@ def _scan(path, want_codes=None, channel=None):
     grouped = defaultdict(list)
     for tr in traces:
         s = tr.stats
-        ci = s.sac.get("cmpinc") if "sac" in s else None
+        ci, az = (s.sac.get(key) if "sac" in s else None for key in ("cmpinc", "cmpaz"))
         grouped[(s.network, s.station, s.location, s.channel, float(s.sampling_rate))].append(
             (
                 s.starttime.timestamp,
                 s.endtime.timestamp + 1.0 / s.sampling_rate,
-                "" if ci is None or ci == -12345.0 else float(ci),
+                *("" if v is None or v == -12345.0 else float(v) for v in (ci, az)),
             )
         )
     rows = []
     for (net, sta, loc, cha, fs), spans in grouped.items():
         wanted = want_codes is None or (net, sta) in want_codes or sta in want_codes
-        ch_ok = channel is None or fnmatch.fnmatch(cha, channel)
+        ch_ok = channel is None or _matches(cha, channel)
         if not wanted or not ch_ok:
-            spans = [(min(a for a, _, _ in spans), max(b for _, b, _ in spans), spans[0][2])]
+            spans = [(min(x[0] for x in spans), max(x[1] for x in spans), *spans[0][2:])]
         elif len(spans) > 50:
             by_hr = defaultdict(list)
-            for a, b, ci in spans:
-                by_hr[int(a // 3600)].append((a, b, ci))
-            spans = [(min(x[0] for x in v), max(x[1] for x in v), v[0][2]) for _, v in sorted(by_hr.items())]
-        for a, b, ci in spans:
+            for span in spans:
+                by_hr[int(span[0] // 3600)].append(span)
+            spans = [(min(x[0] for x in v), max(x[1] for x in v), *v[0][2:]) for _, v in sorted(by_hr.items())]
+        for a, b, ci, az in spans:
             rows.append(
                 dict(
                     file=path,
@@ -124,6 +129,7 @@ def _scan(path, want_codes=None, channel=None):
                     start=a,
                     end=b,
                     cmpinc=ci,
+                    cmpaz=az,
                     context=_scan_context(want_codes, channel),
                 )
             )
@@ -140,6 +146,7 @@ def build_index(raw_dir, index_csv, n_cores=1, log=print, table=None, channel=No
         with open(index_csv, newline="") as fh:
             for r in csv.DictReader(fh):
                 old[r["file"]].append(r)
+    columns = INDEX_COLUMNS if channel is None or isinstance(channel, str) else INDEX_COLUMNS + ["cmpaz"]
     want = _want_codes(table)
     context = _scan_context(want, channel)
     rows, bad_rows, todo, unreadable = [], [], [], []
@@ -204,10 +211,10 @@ def build_index(raw_dir, index_csv, n_cores=1, log=print, table=None, channel=No
     all_rows = sorted(rows + bad_rows, key=lambda r: (r["file"], str(r["start"])))
     os.makedirs(os.path.dirname(index_csv), exist_ok=True)
     with open(index_csv + ".tmp", "w", newline="") as fh:
-        w = csv.DictWriter(fh, INDEX_COLUMNS)
+        w = csv.DictWriter(fh, columns)
         w.writeheader()
         for r in all_rows:
-            row = {k: r.get(k, "") for k in INDEX_COLUMNS}
+            row = {k: r.get(k, "") for k in columns}
             for k in ("start", "end"):
                 if r[k] != "":
                     row[k + "_utc"] = datetime.fromtimestamp(float(r[k]), UTC).isoformat()
@@ -221,17 +228,28 @@ def _typed(r):
     for k in ("fs", "start", "end"):
         out[k] = float(r[k])
     out["size"], out["mtime"] = int(r["size"]), int(r["mtime"])
-    out["cmpinc"] = float(r["cmpinc"]) if r["cmpinc"] not in ("", None) else ""
+    for k in ("cmpinc", "cmpaz"):
+        out[k] = float(r[k]) if r.get(k) not in ("", None) else ""
     return out
 
 
 # ------------------------------------------------------------------------------------------------ the stations
-def match(rows, table, channel="*Z", exclude=()):
+def within_place(rows, station):
+    """The rows cut to the time station["on"]..station["off"] its instrument was at its place, when it has one."""
+    if "on" not in station:
+        return rows
+    on, off = station["on"], station["off"]
+    rows = [dict(r, start=max(r["start"], on), end=min(r["end"], off), on=on, off=off) for r in rows]
+    return [r for r in rows if r["end"] > r["start"]]
+
+
+def match(rows, table, channel="*Z", exclude=(), what=None):
     """Records of each table station -> (records {name: [rows]}, notes [str], unused {name: (reason, its rows)}).
 
     The name of a station is the table's: NET.STA, or STA for a table without networks (then the header network
-    must be unique for that code). unused: the table stations left out, why, and their indexed rows (the log of lant
-    clean)."""
+    must be unique for that code). what: the channels as the messages name them (channel). unused: the table stations left
+    out, why, and their indexed rows (the log of lant clean)."""
+    what = what or channel
     notes, unmatched = [], {}
     by_code, indexed = defaultdict(list), defaultdict(list)
     for r in rows:
@@ -258,15 +276,14 @@ def match(rows, table, channel="*Z", exclude=()):
                 continue
             got = by_code.get((nets[0], s["station"]), []) if nets else []
         if not got:
-            unmatched[name] = ("no matching %s records" % channel, indexed[code])
+            unmatched[name] = ("no matching %s records" % what, indexed[code])
             continue
         if "start" in s:  # the records within the station's time at this place (lant.stations: moved)
             code = "%s.%s" % (got[0]["network"], got[0]["station"])
             on, off = s["start"], s["end"]
             all_time[code] = sum(r["end"] - r["start"] for r in got)
             before = got
-            got = [dict(r, start=max(r["start"], on), end=min(r["end"], off), on=on, off=off) for r in got]
-            got = [r for r in got if r["end"] > r["start"]]
+            got = within_place(got, dict(on=on, off=off))
             used_time[code] += sum(r["end"] - r["start"] for r in got)
             if not got:
                 unmatched[name] = ("all matching records outside station table times", before)
@@ -299,7 +316,7 @@ def match(rows, table, channel="*Z", exclude=()):
     if missing:
         notes.append(
             "%d table stations without %s records: %s%s"
-            % (len(missing), channel, ", ".join(missing[:20]), " ..." if len(missing) > 20 else "")
+            % (len(missing), what, ", ".join(missing[:20]), " ..." if len(missing) > 20 else "")
         )
     return found, notes, unmatched
 

@@ -178,6 +178,26 @@ Every rejected value keeps its reasons (bit masks `reason` and `reason_u` in `me
 
 **Accuracy on exact correlations** (J₀ spectra of a dispersive medium, `tests/test_measurement.py`, SNR threshold 5, jackknife QC disabled, default adaptive filtering): c within 0.4 % (95 %) beyond 5 wavelengths and 1.5 % at 3–5 wavelengths; U within 1 % (95 %), with absolute median bias below 0.7 % in the test (filter bandwidth affects the envelope peak).
 
+### Love waves (`data.wave: love`)
+
+Love waves move the ground horizontally across their direction of travel, so they are measured on the transverse components of two horizontal channels. All steps not named here are those of sections 2–5. One run measures one wave type; each has its own configuration and `output_dir`.
+
+1. **North and east** (`lant clean`; `lant/horizontals.py`). The two channels of a station (`data.horizontal_channels`) must share location, sampling rate and channel code except its last letter. The azimuth of each channel comes from the first source that has it: the response files (`data.response`, StationXML, epoch by epoch), the SAC header `cmpaz`, or a code ending in `N` (0°) or `E` (90°). Codes ending in 1 and 2 give no direction, and clean stops, naming the stations, if no source does. North and east are solved from the two records, r = N cos a + E sin a for each azimuth a, so the channels need not be at right angles (they must be at least 30° apart). A sample counts only where both channels have data. An azimuth error of δ at one station multiplies the Love part of TT by about cos δ and adds Rayleigh energy.
+2. **Whitening and correlation** (`lant cc`). Both components are divided by one spectrum: that of section 3 with √(|N|² + |E|²) in place of |F|. The ratio of N and E carries the direction of motion, and whitening each alone would destroy it. Lin et al. (2008) divide both by the smoothed spectrum of the east component; √(|N|² + |E|²) does not change when the axes are turned, so neither does the result. Segment rejection is common to both components. NN, NE, EN and EE of every sub-stack are then rotated (Lin et al. 2008, eq. 1) to transverse–transverse (TT) and radial–radial (RR), with the azimuth of the geodesic at each station. One set of robust weights, from TT and RR together, applies to both. `stack.h5` holds TT as `ccf` and RR as `ccf_rr`; the figures of `2_cc` show TT.
+3. **What the correlations contain.** For isotropic noise with power P_L of Love and P_R of Rayleigh waves (Aki 1957; Haney et al. 2012; Takagi & Nishida 2022)
+
+   TT ∝ P_L [J₀ − J₂](k_L r) + P_R [J₀ + J₂](k_R r),  RR ∝ P_R [J₀ − J₂](k_R r) + P_L [J₀ + J₂](k_L r).
+
+   J₀ + J₂ = 2 J₁(x)/x decays faster than J₀ − J₂ = 2 J₁′(x) by a factor of 1/x. The Rayleigh part of TT is thus about 8 % of the Love part at 2 wavelengths and 4 % at 4 (equal powers), and not zero.
+4. **F-J spectrum.** By the orthogonality of the Bessel functions of each order, the combination
+
+   I(ω, c) = ∫ [TT J₁′(kr) + RR J₁(kr)/(kr)] r dr ∝ P_L δ(k − k_L)/k,  k = ω/c,
+
+   contains the Love waves only; the Rayleigh parts of TT and RR cancel (multicomponent F-J: Hu et al. 2020). TT alone keeps a broad Rayleigh contribution at velocities above the Rayleigh curve. On synthetic correlations of 50 stations the highest peak was off the true Love velocity by more than 5 % at none of the frequencies with TT and RR, and with TT alone at 0, 12 and 60 % of them for Rayleigh waves of 1, 4 and 16 times the power of the Love waves. With `mfj` the imaginary part of the causal spectra is added with the same combinations of Y₀ and Y₂ (Luo et al. 2022). The local references of a line use the same integral. `disp.reference: model` predicts Love waves of the model.
+5. **Two-station measurement**, on TT. The far-field phase of J₀ − J₂ is that of J₀, so π/4 in step 5 above stays, but the next term is +7/(8kr) instead of −1/(8kr). The finite-distance correction therefore uses H₀⁽²⁾ − H₂⁽²⁾ = 2 H₁⁽²⁾′ in place of H₀⁽²⁾. Without it c would be low by 0.55 % at 2 wavelengths and 0.25 % at 3; Xie et al. (2023) describe this bias of horizontal components. The Rayleigh part of TT is not removed here: at 2 wavelengths it can shift c by up to about 0.6 % for equal powers, more where Rayleigh waves are stronger (synthetic correlations with 4 times the power of the Love waves: median error of c 0.8 % at 2–2.5 wavelengths, 0.6 % at 3–4, 0.24 % at 4–6). Raise `disp.min_wavelengths` to 4 where that matters.
+
+**Not available for Love waves.** `disp.direction_correction` is refused: with uneven noise the energy of Rayleigh waves crossing the path at an angle also enters TT, and TT alone cannot separate the two. `noise_direction.png` is not drawn: the transverse direction differs from pair to pair, and the TT correlations of an array do not form one beam.
+
 ## 6. 3-D inversion (`lant inv`)
 
 ### Data and period selection
@@ -297,6 +317,14 @@ against their known answers by `examples/scripts/score.py`:
 | areal, structures (example part 2) | 88 870, 0.20 % / 1.39 %, 0.37 % | 104 818, 0.59 % / 2.60 % | 13 955, 1.37 %, 0.07 % | 2 705, 0.22 %, 12.42 % |
 | line, structures (example part 2) | 49 628, 0.28 % / 1.68 %, 0.00 % | 52 759, 0.77 % / 3.99 % | 3 233, 1.96 %, 0.00 % | 1 075, 0.24 %, 0.00 % |
 
+- **Love waves (`data.wave: love`)**: correlations computed from the theory of section 5 for the layered model (Love and
+  Rayleigh waves of equal power, noise of 10 % of the amplitude, true velocities from the independent program disba),
+  then `lant disp`. Median / P95 error of c: 0.11 / 0.80 % on 50 stations of the areal array (Rayleigh waves from ZZ with
+  the same settings and noise: 0.13 / 0.62 %) and 0.14 / 0.55 % on the line (0.18 / 0.73 %); of U: 0.80 / 1.76 % and
+  0.89 / 1.86 % (0.91 / 2.51 % and 1.10 / 2.87 %). No value was off by half a cycle. From simulated records of 24 stations,
+  a third with turned channels, through all steps: c 0.28 / 0.72 %, and the TT stacks correlate with the theory with a
+  median coefficient of 0.995.
+
 - **Inversion (`lant inv`) and checkerboard (`lant checker`) of part 2** (`inv.weight: 1.0` on the areal array and `0.5`
   on the line, each at the corner of `lant lcurve`, at the nodes with data): the correlation of the recovered with the true Vs perturbation is 0.87–0.92
   at 0–0.2 km, 0.64–0.81 at 0.3–0.5 km, 0.70–0.74 at 0.75–1.0 km and 0.62 at 1.5 km on the areal array. On the line,
@@ -332,11 +360,13 @@ against their known answers by `examples/scripts/score.py`:
 - Froment, B., Campillo, M., Roux, P., Gouédard, P., Verdel, A., & Weaver, R. L. (2010). Estimation of the effect of nonisotropically distributed energy on the apparent arrival time in correlations. *Geophysics*, 75, SA85–SA93. [doi:10.1190/1.3483102](https://doi.org/10.1190/1.3483102)
 - Garofalo, F., et al. (2016). InterPACIFIC project: Comparison of invasive and non-invasive methods for seismic site characterization. Part I: Intra-comparison of surface wave methods. *Soil Dyn. Earthq. Eng.*, 82, 222–240. [doi:10.1016/j.soildyn.2015.12.010](https://doi.org/10.1016/j.soildyn.2015.12.010)
 - Golub, G. H., Heath, M., & Wahba, G. (1979). Generalized cross-validation as a method for choosing a good ridge parameter. *Technometrics*, 21, 215–223. [doi:10.1080/00401706.1979.10489751](https://doi.org/10.1080/00401706.1979.10489751)
+- Haney, M. M., Mikesell, T. D., van Wijk, K., & Nakahara, H. (2012). Extension of the spatial autocorrelation (SPAC) method to mixed-component correlations of surface waves. *GJI*, 191, 189–206. [doi:10.1111/j.1365-246X.2012.05597.x](https://doi.org/10.1111/j.1365-246X.2012.05597.x)
 - Hansen, P. C. (1992). Analysis of discrete ill-posed problems by means of the L-curve. *SIAM Review*, 34, 561–580. [doi:10.1137/1034115](https://doi.org/10.1137/1034115)
 - Hansen, P. C., & O'Leary, D. P. (1993). The use of the L-curve in the regularization of discrete ill-posed problems. *SIAM J. Sci. Comput.*, 14, 1487–1503. [doi:10.1137/0914086](https://doi.org/10.1137/0914086)
 - Hayashi, K., & Suzuki, H. (2004). CMP cross-correlation analysis of multi-channel surface-wave data. *Exploration Geophysics*, 35, 7–13. [doi:10.1071/EG04007](https://doi.org/10.1071/EG04007)
 - Herrin, E., & Goforth, T. (1977). Phase-matched filters: application to the study of Rayleigh waves. *BSSA*, 67, 1259–1275.
 - Herrmann, R. B. (2013). Computer programs in seismology: an evolving tool for instruction and research. *SRL*, 84, 1081–1088. [doi:10.1785/0220110096](https://doi.org/10.1785/0220110096)
+- Hu, S., Luo, S., & Yao, H. (2020). The frequency-Bessel spectrograms of multicomponent cross-correlation functions from seismic ambient noise. *JGR Solid Earth*, 125, e2020JB019630. [doi:10.1029/2020JB019630](https://doi.org/10.1029/2020JB019630)
 - Huber, P. J. (1981). *Robust Statistics*. Wiley, New York.
 - Inston, H. H., Marshall, P. D., & Blamey, C. (1971). Optimization of filter bandwidth in spectral analysis of wavetrains. *Geophys. J. R. Astron. Soc.*, 23, 243–250. [doi:10.1111/j.1365-246X.1971.tb01815.x](https://doi.org/10.1111/j.1365-246X.1971.tb01815.x)
 - Jiang, C., & Denolle, M. A. (2020). NoisePy: a new high-performance Python tool for ambient-noise seismology. *SRL*, 91, 1853–1866. [doi:10.1785/0220190364](https://doi.org/10.1785/0220190364)
@@ -346,6 +376,7 @@ against their known answers by `examples/scripts/score.py`:
 - Leys, C., et al. (2013). Detecting outliers: do not use standard deviation around the mean, use absolute deviation around the median. *J. Exp. Soc. Psychol.*, 49, 764–766. [doi:10.1016/j.jesp.2013.03.013](https://doi.org/10.1016/j.jesp.2013.03.013)
 - Li, Z., Zhou, J., Wu, G., Wang, J., et al. (2021). CC-FJpy: a Python package for extracting overtone surface-wave dispersion from seismic ambient-noise cross correlation. *SRL*, 92, 3179–3186. [doi:10.1785/0220210042](https://doi.org/10.1785/0220210042)
 - Lin, F.-C., Moschetti, M. P., & Ritzwoller, M. H. (2008). Surface wave tomography of the western United States from ambient seismic noise: Rayleigh and Love wave phase velocity maps. *GJI*, 173, 281–298. [doi:10.1111/j.1365-246X.2008.03720.x](https://doi.org/10.1111/j.1365-246X.2008.03720.x)
+- Luo, S., Hu, S., Zhou, G., & Yao, H. (2022). Improvement of frequency–Bessel phase-velocity spectra of multicomponent cross-correlation functions from seismic ambient noise. *BSSA*, 112, 2257–2279. [doi:10.1785/0120220027](https://doi.org/10.1785/0120220027)
 - Luo, Y., Yang, Y., Xu, Y., Xu, H., Zhao, K., & Wang, K. (2015). On the limitations of interstation distances in ambient noise tomography. *GJI*, 201, 652–661. [doi:10.1093/gji/ggv043](https://doi.org/10.1093/gji/ggv043)
 - Moschetti, M. P., Ritzwoller, M. H., & Shapiro, N. M. (2007). Surface wave tomography of the western United States from ambient seismic noise: Rayleigh wave group velocity maps. *G3*, 8, Q08010. [doi:10.1029/2007GC001655](https://doi.org/10.1029/2007GC001655)
 - Lévêque, J.-J., Rivera, L., & Wittlinger, G. (1993). On the use of the checker-board test to assess the resolution of tomographic inversions. *GJI*, 115, 313–318.
@@ -364,6 +395,7 @@ against their known answers by `examples/scripts/score.py`:
 - Seats, K. J., Lawrence, J. F., & Prieto, G. A. (2012). Improved ambient noise correlation functions using Welch's method. *GJI*, 188, 513–523. [doi:10.1111/j.1365-246X.2011.05263.x](https://doi.org/10.1111/j.1365-246X.2011.05263.x)
 - Shaw, P. R., & Orcutt, J. A. (1985). Waveform inversion of seismic refraction data and applications to young Pacific crust. *Geophys. J. R. astr. Soc.*, 82, 375–414.
 - Snieder, R. (2004). Extracting the Green's function from the correlation of coda waves: a derivation based on stationary phase. *Phys. Rev. E*, 69, 046610. [doi:10.1103/PhysRevE.69.046610](https://doi.org/10.1103/PhysRevE.69.046610)
+- Takagi, R., & Nishida, K. (2022). Multimode dispersion measurement of surface waves extracted by multicomponent ambient noise cross-correlation functions. *GJI*, 231, 1196–1220. [doi:10.1093/gji/ggac225](https://doi.org/10.1093/gji/ggac225)
 - Tarantola, A. (2005). *Inverse Problem Theory and Methods for Model Parameter Estimation*. SIAM. [doi:10.1137/1.9780898717921](https://doi.org/10.1137/1.9780898717921)
 - Tsai, V. C. (2009). On establishing the accuracy of noise tomography travel-time measurements in a realistic medium. *GJI*, 178, 1555–1564. [doi:10.1111/j.1365-246X.2009.04239.x](https://doi.org/10.1111/j.1365-246X.2009.04239.x)
 - Tsai, V. C., & Moschetti, M. P. (2010). An explicit relationship between time-domain noise correlation and spatial autocorrelation (SPAC) results. *GJI*, 182, 454–460. [doi:10.1111/j.1365-246X.2010.04633.x](https://doi.org/10.1111/j.1365-246X.2010.04633.x)
@@ -378,6 +410,7 @@ against their known answers by `examples/scripts/score.py`:
 - Weaver, R., Froment, B., & Campillo, M. (2009). On the correlation of non-isotropically distributed ballistic scalar diffuse waves. *JASA*, 126, 1817–1826. [doi:10.1121/1.3203359](https://doi.org/10.1121/1.3203359)
 - Woodhouse, J. H., & Dziewonski, A. M. (1984). Mapping the upper mantle: three-dimensional modeling of earth structure by inversion of seismic waveforms. *JGR*, 89, 5953–5986. [doi:10.1029/JB089iB07p05953](https://doi.org/10.1029/JB089iB07p05953)
 - Xi, C., Xia, J., Mi, B., Dai, T., Liu, Y., & Ning, L. (2021). Modified frequency–Bessel transform method for dispersion imaging of Rayleigh waves from ambient seismic noise. *GJI*, 225, 1271–1280. [doi:10.1093/gji/ggab008](https://doi.org/10.1093/gji/ggab008)
+- Xie, J., Luo, Y., Yang, Y., Xie, Y., & Yang, X. (2023). On the accuracy of surface-wave dispersion measurements from horizontal-component ambient noise cross correlations. *SRL*, 94, 2787–2800. [doi:10.1785/0220230073](https://doi.org/10.1785/0220230073)
 - Xu, Y., Lebedev, S., Meier, T., Bonadio, R., & Bean, C. J. (2021). Optimized workflows for high-frequency seismic interferometry using dense arrays. *GJI*, 227, 875–897. [doi:10.1093/gji/ggab260](https://doi.org/10.1093/gji/ggab260)
 - Yang, X., Bryan, J., Okubo, K., Jiang, C., Clements, T., & Denolle, M. A. (2023). Optimal stacking of noise cross-correlation functions. *GJI*, 232, 1600–1618. [doi:10.1093/gji/ggac410](https://doi.org/10.1093/gji/ggac410)
 - Yang, Y., & Ritzwoller, M. H. (2008). Characteristics of ambient seismic noise as a source for surface wave tomography. *Geochem. Geophys. Geosyst.*, 9, Q02008. [doi:10.1029/2007GC001814](https://doi.org/10.1029/2007GC001814)
