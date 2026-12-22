@@ -202,6 +202,8 @@ def check_fs(fs, fmax, where="clean.fs_hz"):
 def _check_array(cfg):
     if cfg["data"]["array"] not in ("areal", "line"):
         raise ConfigError("data.array must be areal or line")
+    if cfg["data"]["wave"] not in ("rayleigh", "love"):
+        raise ConfigError("data.wave must be rayleigh or love")
 
 
 def check_samples(cfg, fs):
