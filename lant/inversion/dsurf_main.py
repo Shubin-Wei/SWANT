@@ -1,6 +1,6 @@
 """DSurfTomo's main program in Python: the iterative inversion around the compatible forward.
 
-Follows main.f90 of DSurfTomo a651faf (MIT; Fang et al. 2015) for Rayleigh phase
+Follows main.f90 of DSurfTomo a651faf (MIT; Fang et al. 2015) for Rayleigh or Love
 velocities, in the same precision (REAL where the Fortran declares REAL, real*8
 periods), except where lant 2.0.1 changes the method on purpose: steps 4, 6, 7a,
 7c, 7f and 7g below (marked "lant").  Steps, with their main.f90 lines:
@@ -10,7 +10,8 @@ periods), except where lant 2.0.1 changes the method on purpose: steps 4, 6, 7a,
 2. DSurfTomo.in (134-210): data file, grid, weight0/damp, minthk, velocity
    bounds, maxiter, spfra, the four period lists, ifsyn, noiselevel,
    threshold0 (``dsurf_input.read_control``); the log file ``<input>.log`` and
-   its header (155-207). Rayleigh phase and group velocities (kmaxLc = kmaxLg = 0).
+   its header (155-207). Phase and group velocities of Rayleigh (kmaxRc, kmaxRg) or Love
+   waves (kmaxLc, kmaxLg), not both in one project.
 3. Measurements (217-285): grouping by period block, colatitude/longitude in
    radians, delsph distance and obst = dist / velocity, file order
    (``dsurf_input.read_measurements``; lant: positions in double precision).
@@ -69,8 +70,8 @@ node in the last iteration (the column sums of step 7d), in the node order of
 the model file, so that lant can tell which nodes have nonzero post-rejection data sensitivity.
 
 Not reproduced: the boundary-ray warning that CalSurfG prints after each source
-once a ray has touched the model edge (screen only), Love data, and gfortran's
-random stream (step 6).  Corrected (lant): velmap2dRc.dat (ifsyn = 1) is
+once a ray has touched the model edge (screen only), Rayleigh and Love data
+together, and gfortran's random stream (step 6).  Corrected (lant): velmap2dRc.dat (ifsyn = 1) is
 written at the nodes of its coordinates (the Fortran's index is one node off
 in longitude); the rms of the iteration line is over the kept rows only (the
 Fortran divides by all rows, the rejected ones counted as zero residuals).
@@ -155,8 +156,8 @@ def _header(out, c):
         *grid,
     )
     for title, periods in (
-        (" Rayleigh wave phase velocity used,periods:(s)", c.periods_rc),
-        (" Rayleigh wave group velocity used,periods:(s)", c.periods_rg),
+        (" %s wave phase velocity used,periods:(s)" % c.wave.title(), c.periods_rc),
+        (" %s wave group velocity used,periods:(s)" % c.wave.title(), c.periods_rg),
     ):
         if len(periods):
             out.say(title, *_periods(periods))
@@ -252,7 +253,7 @@ def synthetic_data(project, true_vs, workers, directory, kernels=None, noise_fil
     c = project.control
     if kernels is None:
         phase = dsurf_kernels.phase_velocities(
-            project.depths, true_vs, c.periods_all, c.minthk, workers, len(c.periods_rc)
+            project.depths, true_vs, c.periods_all, c.minthk, workers, len(c.periods_rc), wave=c.wave
         )
     else:
         phase = kernels(project.depths, true_vs).phase
@@ -309,8 +310,6 @@ def run(
     out = Output(directory / (inputfile + ".log"), screen)
     try:
         _header(out, c)
-        if c.kmax_lc or c.kmax_lg:
-            raise NotImplementedError("only Rayleigh waves (kmaxLc = kmaxLg = 0) are supported")
         m = dsurf_input.read_measurements(directory / c.datafile, c)
         dall = len(m.observed)
         maxvp = (c.nx - 2) * (c.ny - 2) * (c.nz - 1)
@@ -326,6 +325,7 @@ def run(
                 workers=workers,
                 nrc=len(c.periods_rc),
                 vp_vs=vp_vs,
+                wave=c.wave,
             )
         obst = m.observed
         true_vs = None
@@ -420,8 +420,8 @@ def _final_residuals(out, directory, project, obst, maxvp, state, dws_file):
 
 
 def _stage(c):
-    kind = "phase and group" if c.kmax_rg and len(c.periods_rc) else "group" if c.kmax_rg else "phase"
-    return " computing sensitivity matrix...", " Rayleigh wave %s velocity depth kernel" % kind
+    kind = " and ".join(k for k, p in (("phase", c.periods_rc), ("group", c.periods_rg)) if len(p))
+    return " computing sensitivity matrix...", " %s wave %s velocity depth kernel" % (c.wave.title(), kind)
 
 
 def _objective(obst, dsyn, weight, reg, inner):
@@ -485,7 +485,12 @@ def _iteration(out, directory, inputfile, project, obst, maxvp, it, predict, sta
         project.vs[:-1, 1:-1, 1:-1] = inner
         out.say(*_stage(c))
         following = {}
-        state = predict(following)
+        try:
+            state = predict(following)
+        except dsurf_kernels.NoVelocity as exc:  # e.g. a Love wave faster than the half-space: an infinite objective
+            out.say(" update x %g does not lower the objective: %s" % (0.5**halving, exc))
+            accepted = False
+            continue
         accepted = _objective(obst, state[0], weight, reg, inner) <= before + SUFFICIENT_DECREASE * slope and slope < 0
         if accepted:
             break

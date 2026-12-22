@@ -89,7 +89,7 @@ disp:
 # Step 4 — inversion
 inv:
   # REVIEW — data and model
-  data: phase                   # invert phase | group | both types of Rayleigh-wave travel times
+  data: phase                   # invert phase | group | both types of travel times (waves of data.wave)
   band_hz: null                 # [lo, hi] Hz; null: all accepted measurements
   vp_vs_ratio: null             # null: Brocher Vp(Vs); e.g. 1.8 for dry shallow ground (all depths; density stays Brocher's)
   grid_km: null                 # horizontal node spacing (km); null: median wavelength / 3, rounded down

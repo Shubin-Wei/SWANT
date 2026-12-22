@@ -1,8 +1,8 @@
 """The input files of the 3-D inversion, in DSurfTomo's formats (Fang et al. 2015; DSurfTomo manual v1.4), so that
 the same project can also be run with the original DSurfTomo:
 
-  surfdata.dat   one block per (period, source station): "# lat lon period_index 2 k", then "lat lon v" of each
-                 receiver (2: Rayleigh; k = 0 phase velocity c, k = 1 group velocity U); period indices count the
+  surfdata.dat   one block per (period, source station): "# lat lon period_index w k", then "lat lon v" of each
+                 receiver (w = 2: Rayleigh, 1: Love; k = 0 phase velocity c, k = 1 group velocity U); period indices count the
                  sorted periods of each kind (from 1); the phase blocks come first, as CalSurfG visits them
   DSurfTomo.in   grid, regularization, velocity bounds, iterations, periods, synthetic flag, noise, rejection k
   MOD            the depth nodes, then for every depth ny lines of nx Vs (here a laterally uniform 1-D model)
@@ -22,6 +22,8 @@ from ..signal import on_grid
 KM_PER_DEG = 2 * np.pi * 6371.0 / 360.0  # on DSurfTomo's sphere
 MARGIN_CELLS = 3
 MAX_PERIODS = 60  # NP of DSurfTomo's CalSurfG
+WAVES = {"rayleigh": 2, "love": 1}  # wavetp of surfdata.dat (DSurfTomo main.f90)
+VS = {"rayleigh": "Vs", "love": "Vsh"}  # what each wave measures: Love waves only the SH velocity
 KINDS = {"phase": ("c_kms", 0), "group": ("u_kms", 1)}
 
 
@@ -105,7 +107,7 @@ def records(table, data="phase", only=None):
     return recs, periods, merged
 
 
-def write_surfdata(recs, path):
+def write_surfdata(recs, path, wave="rayleigh"):
     grouped = defaultdict(list)
     stations = set()
     for r in recs:
@@ -119,7 +121,7 @@ def write_surfdata(recs, path):
             rcv = sorted(grouped[key])
             max_rcv = max(max_rcv, len(rcv))
             per_period[(kind, k)].add((lat1, lon1))
-            fh.write("# %.6f %.6f %d 2 %d\n" % (lat1, lon1, k, kind))
+            fh.write("# %.6f %.6f %d %d %d\n" % (lat1, lon1, k, WAVES[wave], kind))
             for (lat2, lon2), v in rcv:
                 fh.write("%.6f %.6f %.6f\n" % (lat2, lon2, v))
     nsrc = max(max_rcv, max(len(v) for v in per_period.values()), len(stations))
@@ -150,7 +152,7 @@ def node_coords(g):
     return lat, lon
 
 
-def write_control(path, g, nz, nsrc, inv, periods, synthetic=0, noise=0.0):
+def write_control(path, g, nz, nsrc, inv, periods, synthetic=0, noise=0.0, wave="rayleigh"):
     def line(v, c):
         return "%-33s%s\n" % (v, "c: " + c)
 
@@ -168,13 +170,16 @@ def write_control(path, g, nz, nsrc, inv, periods, synthetic=0, noise=0.0):
         fh.write(line("%.4f %.4f" % (inv["vs_min"], inv["vs_max"]), "minimum velocity, maximum velocity"))
         fh.write(line("%d" % inv["iterations"], "maximum iteration"))
         fh.write(line("0.100", "sparsity fraction (not used by lant)"))
-        for kind, name in (("phase", "kmaxRc"), ("group", "kmaxRg")):
-            ps = periods.get(kind, [])
+        for of, kind, name in (
+            ("rayleigh", "phase", "kmaxRc"),
+            ("rayleigh", "group", "kmaxRg"),
+            ("love", "phase", "kmaxLc"),
+            ("love", "group", "kmaxLg"),
+        ):
+            ps = periods.get(kind, []) if of == wave else []
             fh.write(line("%d" % len(ps), name + " (followed by periods)" if ps else name))
             if ps:
                 fh.write(" ".join("%.6f" % t for t in ps) + "\n")
-        for k in ("kmaxLc", "kmaxLg"):
-            fh.write(line("0", k))
         fh.write(line("%d" % synthetic, "synthetic flag(0:real data,1:synthetic)"))
         fh.write(line("%.3f" % noise, "noiselevel"))
         fh.write(line("%.3f" % inv["outlier_mad"], "threshold (lant: k of the Huber weights beyond k x 1.4826 MAD)"))

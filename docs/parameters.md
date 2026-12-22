@@ -188,7 +188,7 @@ with h5py.File("output/3_disp/data/measurements.h5", "r") as h:
 
 | Key | Default | Meaning and basis |
 |---|---|---|
-| `data` | `phase` | travel times inverted: `phase`, `group` or `both` (Rayleigh phase and/or group velocities of `3_disp/data/dispersion.csv`) |
+| `data` | `phase` | travel times inverted: `phase`, `group` or `both` (phase and/or group velocities of `3_disp/data/dispersion.csv`, of the wave of `data.wave`; Love waves give Vsh, methods §6) |
 | `band_hz` | `null` | `[lo, hi]` Hz: only the measurements of `3_disp/data/dispersion.csv` in this band are inverted, e.g. to leave out frequencies with few pairs whose periods would set the depth nodes deeper than the data resolve (check the pairs per period in `4_inv/data/start_fit.csv` and the checkerboard); `null`: all |
 | `vp_vs_ratio` | `null` | Vp / Vs of the forward calculation (starting model, inversion, checkerboard, and a model reference of `lant disp`); `null`: Brocher (2005), which gives Vp/Vs about 4.2–5.7 at Vs 0.25–0.4 km/s as in water-saturated sediment; set it (e.g. 1.8) where the near surface is dry; the ratio must be at least √2 (nonnegative Poisson ratio) and applies throughout the model; density stays Brocher's (methods, Limits) |
 | `grid_km` | `null` | horizontal node spacing; `null`: median wavelength of all phase measurements in the inversion band (group wavelengths for group-only inversion) / 3 rounded down to 1, 1.5, 2, 3, 4, 5, 7.5 × 10^k (lateral resolution ≈ one wavelength, at least three nodes sample it) |

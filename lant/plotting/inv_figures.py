@@ -13,6 +13,7 @@ slices.png       Vs at the slice depths (plots.slice_depths_km), each with its o
                  section lines (GMT); not for a line array
 section_A.png    Vs along the two principal directions of the station distribution through its centre, one figure
 section_B.png    each (a line array: section_A.png along the line), with contours, the relief along the line and the stations near it (GMT)
+(data.wave: love: the velocity is labelled Vsh)
 checker.png      the input checkerboard and the recovered one at the slice depths; a line array: along the line
                  (GMT)
 """
@@ -23,6 +24,7 @@ import os
 import numpy as np
 
 from .. import geo
+from ..inversion.project import VS
 from . import maps, style
 from .style import plt
 
@@ -62,7 +64,8 @@ def surfdata_stations(pdir):
 def make(cfg, step, pdir):
     style.apply()
     dpi = int(cfg["plots"]["dpi"])
-    start_model(step, dpi)
+    vs_name = VS[cfg["data"]["wave"]]
+    start_model(step, dpi, vs_name)
     residuals(pdir, step.fig("residuals"), dpi)
     a = np.loadtxt(step.path("vs_model.csv"), delimiter=",", skiprows=1)
     a = a[a[:, 2] < a[:, 2].max()]  # the fixed half-space (the last depth) is not drawn
@@ -101,7 +104,18 @@ def make(cfg, step, pdir):
     for ln in lines:
         out = step.fig("section_" + ln[0])
         try:
-            maps.sections(cfg, (lon, lat, dep, V), sta, [ln], vr, out, zmax=dep[-1], ve=ve, log=step.say)
+            maps.sections(
+                cfg,
+                (lon, lat, dep, V),
+                sta,
+                [ln],
+                vr,
+                out,
+                zmax=dep[-1],
+                label="%s (km/s)" % vs_name,
+                ve=ve,
+                log=step.say,
+            )
         except Exception as exc:
             step.say("  figures/%s.png not drawn: %s: %s" % (os.path.basename(out), type(exc).__name__, exc))
 
@@ -135,7 +149,7 @@ def slices(cfg, step, lon, lat, dep, V, inside, sta, lines):
         "seis",
         ranges,
         annots,
-        "Vs (km/s)",
+        "%s (km/s)" % VS[cfg["data"]["wave"]],
         overlay=maps.line_overlay(lines) if lines else None,
         log=step.say,
     )
@@ -155,7 +169,7 @@ def _inside(sta, lon, lat, nz, line):
     return np.repeat(m[:, :, None], nz, axis=2)
 
 
-def start_model(step, dpi):
+def start_model(step, dpi, vs_name="Vs"):
     z, vs = np.loadtxt(step.path("start_model.csv"), delimiter=",", skiprows=1, unpack=True)
     fit = step.path("start_fit.csv")
     fig, (ax, bx) = plt.subplots(1, 2, figsize=(8.6, 5.0), gridspec_kw=dict(width_ratios=[1.45, 1], wspace=0.28))
@@ -185,9 +199,9 @@ def start_model(step, dpi):
         bx.plot(mid, depths, "k-", lw=1.8, label="Final, median")
     bx.plot(vs, z, "-", color=style.RED, lw=2.0, label="Starting")
     bx.set_ylim(depths[-1] if depths.size else z[-1], 0)
-    bx.set_xlabel("Vs (km/s)")
+    bx.set_xlabel("%s (km/s)" % vs_name)
     bx.set_ylabel("Depth (km)")
-    bx.set_title("(b) Vs", loc="left", fontsize=13)
+    bx.set_title("(b) %s" % vs_name, loc="left", fontsize=13)
     bx.legend(loc="lower left", fontsize=11)
     style.save(fig, step.fig("start_model"), dpi)
 
@@ -455,6 +469,7 @@ def checker(cfg, step, pdir, z, vs1d):
     r = 5 * np.ceil(amp / 5)
     sta = surfdata_stations(pdir)
     is_line = cfg["data"]["array"] == "line"
+    label = "@~D@~%s (%%)" % VS[cfg["data"]["wave"]]
     lines = maps.section_lines(sta, line=is_line)
     if is_line:  # a line array: the input and the recovered checkerboard along the line
 
@@ -474,7 +489,7 @@ def checker(cfg, step, pdir, z, vs1d):
                 zmax=dep[-1],
                 cpt=maps.G.CHECK_CPT,
                 reverse=True,
-                label="@~D@~Vs (%)",
+                label=label,
                 contours=False,
                 titles=["Input", "Recovered"],
                 log=step.say,
@@ -492,7 +507,7 @@ def checker(cfg, step, pdir, z, vs1d):
             maps.G.CHECK_CPT,
             (-r, r),
             "a%gf%g" % (r / 2, r / 10),
-            "@~D@~Vs (%)",
+            label,
             ncol=4,
             show_stations=True,
             reverse=True,

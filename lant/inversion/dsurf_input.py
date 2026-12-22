@@ -56,10 +56,7 @@ class Control:
     nsrc: int
     minthk: np.float32
     spfra: float
-    periods_rc: np.ndarray  # real*8 periods of Rayleigh phase velocity
-    kmax_rg: int
-    kmax_lc: int
-    kmax_lg: int
+    periods_rc: np.ndarray  # real*8 periods of phase velocity (kmaxRc, or kmaxLc of a Love project)
     # main.f90 inversion controls: REAL weight0, damp, Minvel, Maxvel, noiselevel, threshold0; integers.
     weight: np.float32 = F32(0)
     damp: np.float32 = F32(0)
@@ -69,15 +66,16 @@ class Control:
     ifsyn: int = 0
     noiselevel: np.float32 = F32(0)
     threshold: np.float32 = F32(0)
-    periods_rg: np.ndarray = field(default_factory=lambda: np.zeros(0))  # real*8 periods of Rayleigh group velocity
+    periods_rg: np.ndarray = field(default_factory=lambda: np.zeros(0))  # real*8 periods of group velocity
+    wave: str = "rayleigh"  # rayleigh | love: a project holds one of them
 
     @property
     def kmax(self):
-        return len(self.periods_rc) + self.kmax_rg + self.kmax_lc + self.kmax_lg
+        return len(self.periods_rc) + len(self.periods_rg)
 
     @property
     def periods_all(self):
-        """The periods of the period blocks knum = 1..kmax (Rayleigh phase, then Rayleigh group), as CalSurfG."""
+        """The periods of the period blocks knum = 1..kmax (phase, then group velocity), as CalSurfG."""
         return np.concatenate([self.periods_rc, self.periods_rg])
 
 
@@ -104,8 +102,12 @@ def read_control(path):
     noiselevel, threshold = F32(r.read(1)[0]), F32(r.read(1)[0])
     if min(nx, ny) < 4 or nz < 2 or nsrc < 1:
         raise ValueError("DSurfTomo grid needs nx, ny >= 4, nz >= 2 and at least one source")
-    if counts[0] + counts[1] < 1:
-        raise ValueError("no Rayleigh phase or group periods in %s" % path)
+    if sum(counts) < 1:
+        raise ValueError("no phase or group periods in %s" % path)
+    if sum(counts[:2]) and sum(counts[2:]):
+        raise NotImplementedError("Rayleigh and Love periods in one project (%s): joint inversion" % path)
+    wave = "love" if sum(counts[2:]) else "rayleigh"
+    phase, group = periods[2:] if wave == "love" else periods[:2]
     return Control(
         datafile,
         nx,
@@ -118,8 +120,7 @@ def read_control(path):
         nsrc,
         minthk,
         spfra,
-        periods[0],
-        *counts[1:],
+        phase,
         weight,
         damp,
         minvel,
@@ -128,7 +129,8 @@ def read_control(path):
         ifsyn,
         noiselevel,
         threshold,
-        periods[1],
+        group,
+        wave,
     )
 
 
@@ -199,18 +201,22 @@ def read_measurements(path, control):
     receivers = {}
     observed, distance = [], []
     krc, krg = len(control.periods_rc), len(control.periods_rg)
+    expected = 1 if control.wave == "love" else 2
     knum, knumo, istep, istep1 = 0, 12345, 0, 0
     source = None
     for number, line in enumerate(Path(path).read_text().splitlines(), 1):
         if line.startswith("#"):
             fields = line.split()
             lat, lon, p, wave, kind = float(fields[1]), float(fields[2]), int(fields[3]), int(fields[4]), int(fields[5])
-            if (wave, kind) not in ((2, 0), (2, 1)):
-                raise NotImplementedError("line %d: only Rayleigh phase (2 0) and group (2 1) velocities" % number)
+            if (wave, kind) not in ((expected, 0), (expected, 1)):
+                raise ValueError(
+                    "line %d: wave type %d %d; DSurfTomo.in has the periods of %s waves (%d 0: phase, %d 1: group)"
+                    % (number, wave, kind, control.wave, expected, expected)
+                )
             n_of = krc if kind == 0 else krg
             if not 1 <= p <= n_of:
                 raise ValueError("line %d: period index %d outside 1..%d" % (number, p, n_of))
-            knum = p if kind == 0 else krc + p  # main.f90: Rayleigh group blocks follow the phase blocks
+            knum = p if kind == 0 else krc + p  # main.f90: the group blocks follow the phase blocks
             if knum != knumo:
                 istep = 0
             istep += 1

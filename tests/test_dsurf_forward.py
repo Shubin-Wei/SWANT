@@ -73,11 +73,11 @@ def test_rows_follow_calsurfg_order_and_uniform_times(tmp_path, real):
     assert np.all(result.jacobian.toarray() <= 0)
 
 
-def test_rejects_other_wave_types(tmp_path):
+def test_rejects_a_wave_type_other_than_that_of_the_periods(tmp_path):
     folder = write_project(tmp_path / "p")
     text = (folder / "surfdata.dat").read_text().replace("1 2 0", "1 1 0", 1)  # Love
     (folder / "surfdata.dat").write_text(text)
-    with pytest.raises(NotImplementedError, match="Rayleigh phase"):
+    with pytest.raises(ValueError, match="wave type 1 0; DSurfTomo.in has the periods of rayleigh"):
         dsurf_input.read_project(folder)
 
 

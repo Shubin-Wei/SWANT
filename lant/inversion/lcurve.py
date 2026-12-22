@@ -106,7 +106,7 @@ def run(cfg, weights=WEIGHTS):
             inv = dict(cfg["inv"], vs_min=float(c.minvel), vs_max=float(c.maxvel), weight=w, damping=float(c.damp))
             inv.update(iterations=c.maxiter, outlier_mad=float(c.threshold))
             periods = dict(phase=list(c.periods_rc), group=list(c.periods_rg))
-            P.write_control(os.path.join(pdir, "DSurfTomo.in"), g, c.nz, c.nsrc, inv, periods)
+            P.write_control(os.path.join(pdir, "DSurfTomo.in"), g, c.nz, c.nsrc, inv, periods, wave=c.wave)
             step.say("weight %g:" % w)
             dsurf_main.run(
                 pdir, "DSurfTomo.in", n_cores, screen=Progress(step.say), write_iterations=False, vp_vs=P.vp_vs(cfg)

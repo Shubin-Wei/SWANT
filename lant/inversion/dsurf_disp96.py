@@ -1,5 +1,5 @@
-"""DSurfTomo's own dispersion code, statement by statement: surfdisp96.f (Rayleigh phase velocity, spherical earth,
-fundamental mode) and, from CalSurfG.f90, the Brocher (2005) materials and refineGrid2LayerMdl of depthkernel /
+"""DSurfTomo's own dispersion code, statement by statement: surfdisp96.f (Rayleigh and Love velocities, spherical
+earth, fundamental mode) and, from CalSurfG.f90, the Brocher (2005) materials and refineGrid2LayerMdl of depthkernel /
 caldespersion.
 
 DSurfTomo a651faf (MIT); surfdisp96.f is Herrmann's surf96 (Computer Programs in Seismology) as modified there.  The
@@ -8,13 +8,23 @@ root search and the stored phase velocity are REAL (float32, with Fortran's impl
 dispersion function and the root search are double precision.  REAL constants used in double expressions keep their
 single-precision value (e.g. dc = dble(0.005) = 0.004999999888...).  Integer powers are multiplied as gfortran expands
 them (x**3 = x**2 * x, x**4 = x**2 * x**2, x**5 = x**3 * x**2).  Only what DSurfTomo calls is ported: iwave = 2
-(Rayleigh), igr = 0 (phase) and igr = 1 (group: phase velocities at t / (1 + h) and t / (1 - h), h = 0.005, and
-U = (1/t1a - 1/t1b) / (1/(t1a c0) - 1/(t1b c1)) in REAL), mode = 1, iflsph = 1; dltar1 (Love) is not.
+(Rayleigh) and 1 (Love), igr = 0 (phase) and igr = 1 (group: phase velocities at t / (1 + h) and t / (1 - h),
+h = 0.005, and U = (1/t1a - 1/t1b) / (1/(t1a c0) - 1/(t1b c1)) in REAL), mode = 1, iflsph = 1.
+
+Love (love = True) differs in two places: the dispersion function (dltar1, Haskell-Thomson for SH; Vp does not enter)
+and the density of the flattened model (rho (a/r)^-5, Rayleigh rho (a/r)^-2.275; subroutine sphere).  The root search
+starts from the same velocity for both (0.855 of the Rayleigh velocity of the slowest layer), below the slowest Vs,
+the lower limit of Love waves.
 
 Differences, both outside normal use: where the root search fails ("improper initial value in disper"), native
 DSurfTomo writes a message and phase velocity 0 for the remaining periods; here the period is returned as 0 as well
 and the caller stops.  getsol keeps del1st in a SAVE variable that the OpenMP threads of depthkernel share; here it is
 local to the call (the value of a serial run).
+
+Love waves faster than the half-space (lant): the root search of surfdisp96 goes up to the largest Vs of the model.  A
+Love mode is trapped only while it is slower than the half-space; beyond it dltar1 has zeros that are no modes
+(2.16 km/s over a half-space of 2.0 km/s with 2.5 km/s above it).  The search therefore ends at the Vs of the
+half-space, and the period is returned as 0.
 
 Root-search step (lant): surfdisp96 brackets each root in steps of dc, starting from the root of the previous
 period; DSurfTomo takes dc = 0.005 km/s.  Where two modes come closer than dc (osculation: under a low-velocity layer,
@@ -43,7 +53,7 @@ NL = 200  # layers of the refined model (refineGrid2LayerMdl, surfdisp96)
 # REAL literals, as gfortran stores them
 _0P95, _0P90, _0P01 = F4(0.95), F4(0.90), F4(0.01)
 _ONE, _TWO, _FOUR, _HALF = F4(1.0), F4(2.0), F4(4.0), F4(0.5)
-_RHOEXP = F4(-2.275)
+_RHOEXP = F4(-2.275)  # Rayleigh; Love: flat_density
 _DC = F8(F4(0.005))  # dc = dble(ddc0), ddc0 = 0.005 REAL
 _DC_FINE = F8(F4(0.0005))  # lant: the step of every column (see the module text)
 _DC_FINER = F8(F4(0.00005))  # lant: the step where a root is still missed (see the module text)
@@ -305,16 +315,64 @@ def _dltar4(wvno, omga, d, a, b, rho, mmax, llw, e, ee, ca):
 
 
 @njit(cache=True, nogil=True)
-def _half(c1, c2, omega, d, a, b, rho, mmax, llw, e, ee, ca):
-    c3 = 0.5 * (c1 + c2)
-    wvno = omega / c3
-    return c3, _dltar4(wvno, omega, d, a, b, rho, mmax, llw, e, ee, ca)
+def _dltar1(wvno, omega, d, b, rho, mmax, llw):
+    """Love-wave dispersion function (Haskell-Thomson, from the half-space to the surface), double precision."""
+    beta1 = F8(b[mmax - 1])
+    xkb = omega / beta1
+    rb = math.sqrt((wvno + xkb) * abs(wvno - xkb))
+    e1 = F8(rho[mmax - 1]) * rb
+    e2 = 1.0 / (beta1 * beta1)
+    for m in range(mmax - 2, llw - 2, -1):
+        beta1 = F8(b[m])
+        xmu = F8(rho[m]) * beta1 * beta1
+        xkb = omega / beta1
+        rb = math.sqrt((wvno + xkb) * abs(wvno - xkb))
+        q = F8(d[m]) * rb
+        if wvno < xkb:
+            sinq = math.sin(q)
+            y = sinq / rb
+            z = -rb * sinq
+            cosq = math.cos(q)
+        elif wvno == xkb:
+            cosq = 1.0
+            y = F8(d[m])
+            z = 0.0
+        else:
+            fac = 0.0
+            if q < 16:
+                fac = math.exp(-2.0 * q)
+            cosq = (1.0 + fac) * 0.5
+            sinq = (1.0 - fac) * 0.5
+            y = sinq / rb
+            z = rb * sinq
+        e10 = e1 * cosq + e2 * xmu * z
+        e20 = e1 * y / xmu + e2 * cosq
+        xnor = max(abs(e10), abs(e20))
+        if xnor < 1.0e-40:
+            xnor = 1.0
+        e1 = e10 / xnor
+        e2 = e20 / xnor
+    return e1
 
 
 @njit(cache=True, nogil=True)
-def _nevill(t, c1, c2, del1, del2, d, a, b, rho, mmax, llw, e, ee, ca, x, y):
+def _dltar(love, wvno, omega, d, a, b, rho, mmax, llw, e, ee, ca):
+    if love:
+        return _dltar1(wvno, omega, d, b, rho, mmax, llw)
+    return _dltar4(wvno, omega, d, a, b, rho, mmax, llw, e, ee, ca)
+
+
+@njit(cache=True, nogil=True)
+def _half(love, c1, c2, omega, d, a, b, rho, mmax, llw, e, ee, ca):
+    c3 = 0.5 * (c1 + c2)
+    wvno = omega / c3
+    return c3, _dltar(love, wvno, omega, d, a, b, rho, mmax, llw, e, ee, ca)
+
+
+@njit(cache=True, nogil=True)
+def _nevill(love, t, c1, c2, del1, del2, d, a, b, rho, mmax, llw, e, ee, ca, x, y):
     omega = _TWOPI / t
-    c3, del3 = _half(c1, c2, omega, d, a, b, rho, mmax, llw, e, ee, ca)
+    c3, del3 = _half(love, c1, c2, omega, d, a, b, rho, mmax, llw, e, ee, ca)
     nev = 1
     nctrl = 1
     m = 1
@@ -324,7 +382,7 @@ def _nevill(t, c1, c2, del1, del2, d, a, b, rho, mmax, llw, e, ee, ca, x, y):
             break
         if c3 < min(c1, c2) or c3 > max(c1, c2):
             nev = 0
-            c3, del3 = _half(c1, c2, omega, d, a, b, rho, mmax, llw, e, ee, ca)
+            c3, del3 = _half(love, c1, c2, omega, d, a, b, rho, mmax, llw, e, ee, ca)
         s13 = del1 - del3
         s32 = del3 - del2
         if _sign(del3) * _sign(del1) < 0.0:
@@ -342,7 +400,7 @@ def _nevill(t, c1, c2, del1, del2, d, a, b, rho, mmax, llw, e, ee, ca, x, y):
         ss2 = abs(del2)
         s2 = _S_D * ss2
         if s1 > ss2 or s2 > ss1 or nev == 0:
-            c3, del3 = _half(c1, c2, omega, d, a, b, rho, mmax, llw, e, ee, ca)
+            c3, del3 = _half(love, c1, c2, omega, d, a, b, rho, mmax, llw, e, ee, ca)
             nev = 1
             m = 1
         else:
@@ -364,13 +422,13 @@ def _nevill(t, c1, c2, del1, del2, d, a, b, rho, mmax, llw, e, ee, ca, x, y):
                     break
                 x[j] = (-y[j] * x[j + 1] + y[m] * x[j]) / denom
             if fail:
-                c3, del3 = _half(c1, c2, omega, d, a, b, rho, mmax, llw, e, ee, ca)
+                c3, del3 = _half(love, c1, c2, omega, d, a, b, rho, mmax, llw, e, ee, ca)
                 nev = 1
                 m = 1
             else:
                 c3 = x[0]
                 wvno = omega / c3
-                del3 = _dltar4(wvno, omega, d, a, b, rho, mmax, llw, e, ee, ca)
+                del3 = _dltar(love, wvno, omega, d, a, b, rho, mmax, llw, e, ee, ca)
                 nev = 2
                 m = m + 1
                 if m > 10:
@@ -379,11 +437,11 @@ def _nevill(t, c1, c2, del1, del2, d, a, b, rho, mmax, llw, e, ee, ca, x, y):
 
 
 @njit(cache=True, nogil=True)
-def _getsol(t1, c1, clow, dc, cm, betmx, ifirst, del1st, d, a, b, rho, mmax, llw, e, ee, ca, x, y):
+def _getsol(love, t1, c1, clow, dc, cm, betmx, ifirst, del1st, d, a, b, rho, mmax, llw, e, ee, ca, x, y):
     """-> (iret, c1, del1st)."""
     omega = _TWOPI / t1
     wvno = omega / c1
-    del1 = _dltar4(wvno, omega, d, a, b, rho, mmax, llw, e, ee, ca)
+    del1 = _dltar(love, wvno, omega, d, a, b, rho, mmax, llw, e, ee, ca)
     if ifirst == 1:
         del1st = del1
     plmn = _sign(del1st) * _sign(del1)
@@ -404,9 +462,9 @@ def _getsol(t1, c1, clow, dc, cm, betmx, ifirst, del1st, d, a, b, rho, mmax, llw
             continue
         omega = _TWOPI / t1
         wvno = omega / c2
-        del2 = _dltar4(wvno, omega, d, a, b, rho, mmax, llw, e, ee, ca)
+        del2 = _dltar(love, wvno, omega, d, a, b, rho, mmax, llw, e, ee, ca)
         if _sign(del1) != _sign(del2):
-            cn = _nevill(t1, c1, c2, del1, del2, d, a, b, rho, mmax, llw, e, ee, ca, x, y)
+            cn = _nevill(love, t1, c1, c2, del1, del2, d, a, b, rho, mmax, llw, e, ee, ca, x, y)
             c1 = cn
             if c1 > F8(betmx):
                 return -1, c1, del1st
@@ -439,7 +497,16 @@ def _gtsolh(a, b):
 
 
 @njit(cache=True, nogil=True)
-def _surfdisp96_with_phase(thkm, vpm, vsm, rhom, nlayer, t, cg, c, cb, igr=0, ddc=_DC):
+def flat_density(rho, btp, love):
+    """Density of the flattened model (REAL; sphere(ifunc, 1, ...)): btp the ratio a / r of the layer."""
+    if love:  # btp**(-5), an integer power in the Fortran
+        btp2 = btp * btp
+        return rho * (_ONE / (btp2 * btp * btp2))
+    return rho * btp**_RHOEXP
+
+
+@njit(cache=True, nogil=True)
+def _surfdisp96_with_phase(thkm, vpm, vsm, rhom, nlayer, t, cg, c, cb, igr=0, ddc=_DC, love=False):
     """surfdisp96 that also writes flat-earth phase velocities c (and cb for igr > 0) for analytical kernels."""
     mmax = nlayer
     d = np.empty(NL, F4)
@@ -490,10 +557,12 @@ def _surfdisp96_with_phase(thkm, vpm, vsm, rhom, nlayer, t, cg, c, cb, igr=0, dd
             jsol = 0
         if b[i] > betmx:
             betmx = b[i]
-    # ifunc = 2: sphere(2, 1, ...)
+    if love:
+        betmx = b[mmax - 1]  # lant: module text
+    # sphere(ifunc, 1, ...)
     d[mmax - 1] = dhalf
     for i in range(mmax):
-        rho[i] = rtp[i] * btp[i] ** _RHOEXP
+        rho[i] = flat_density(rtp[i], btp[i], love)
     d[mmax - 1] = F4(0.0)
     if jsol == 0:
         cc1 = betmn
@@ -529,7 +598,7 @@ def _surfdisp96_with_phase(thkm, vpm, vsm, rhom, nlayer, t, cg, c, cb, igr=0, dd
             c1 = c[k - 1] - _ONEA * dc
             clow = cm
         iret, c1, del1st = _getsol(
-            t1, c1, clow, dc, cm, betmx, ifirst, del1st, d, a, b, rho, mmax, llw, e, ee, ca, x, y
+            love, t1, c1, clow, dc, cm, betmx, ifirst, del1st, d, a, b, rho, mmax, llw, e, ee, ca, x, y
         )
         if iret == -1:
             for i in range(k, kmax):
@@ -542,7 +611,7 @@ def _surfdisp96_with_phase(thkm, vpm, vsm, rhom, nlayer, t, cg, c, cb, igr=0, dd
             clow = cb[k] + _ONE_D * dc
             c1 = c1 - _ONEA * dc
             iret, c1, del1st = _getsol(
-                t1, c1, clow, dc, cm, betmx, ifirst, del1st, d, a, b, rho, mmax, llw, e, ee, ca, x, y
+                love, t1, c1, clow, dc, cm, betmx, ifirst, del1st, d, a, b, rho, mmax, llw, e, ee, ca, x, y
             )
             if iret == -1:
                 c1 = c[k]
@@ -556,18 +625,18 @@ def _surfdisp96_with_phase(thkm, vpm, vsm, rhom, nlayer, t, cg, c, cb, igr=0, dd
 
 
 @njit(cache=True, nogil=True)
-def surfdisp96(thkm, vpm, vsm, rhom, nlayer, t, cg, igr=0, ddc=_DC):
-    """Rayleigh phase (igr = 0) or group (igr = 1) velocities cg (double, REAL-rounded) of the layer model at the
-    periods t; 0 after a failure.  surfdisp96(thkm, vpm, vsm, rhom, nlayer, iflsph=1, iwave=2, mode=1, igr, kmax, t,
-    cg)."""
+def surfdisp96(thkm, vpm, vsm, rhom, nlayer, t, cg, igr=0, ddc=_DC, love=False):
+    """Rayleigh (love: Love) phase (igr = 0) or group (igr = 1) velocities cg (double, REAL-rounded) of the layer
+    model at the periods t; 0 after a failure.  surfdisp96(thkm, vpm, vsm, rhom, nlayer, iflsph=1, iwave=2 or 1,
+    mode=1, igr, kmax, t, cg)."""
     kmax = t.size
     c = np.zeros(kmax, F8)
     cb = np.zeros(kmax, F8)
-    _surfdisp96_with_phase(thkm, vpm, vsm, rhom, nlayer, t, cg, c, cb, igr, ddc)
+    _surfdisp96_with_phase(thkm, vpm, vsm, rhom, nlayer, t, cg, c, cb, igr, ddc, love)
 
 
 @njit(cache=True, nogil=True)
-def column_roots(dep, vs, minthk, t, igr=0, vp_vs=0.0):
+def column_roots(dep, vs, minthk, t, igr=0, vp_vs=0.0, love=False):
     """caldespersion for one column -> (cg, c, cb): the phase (igr = 0) or group (igr = 1) velocities at t of the REAL
     node model, and the flat-earth phase velocities the analytical partials start from (cb: at the second period of
     the group-velocity difference); vp_vs: materials."""
@@ -576,47 +645,47 @@ def column_roots(dep, vs, minthk, t, igr=0, vp_vs=0.0):
     cg = np.zeros(t.size, F8)
     c = np.zeros(t.size, F8)
     cb = np.zeros(t.size, F8)
-    _surfdisp96_with_phase(rthk, rvp, rvs, rrho, rmax, t, cg, c, cb, igr, _DC_FINE)
+    _surfdisp96_with_phase(rthk, rvp, rvs, rrho, rmax, t, cg, c, cb, igr, _DC_FINE, love)
     if not np.all(cg > 0):  # a root stepped over: a smaller step (module text)
-        _surfdisp96_with_phase(rthk, rvp, rvs, rrho, rmax, t, cg, c, cb, igr, _DC_FINER)
+        _surfdisp96_with_phase(rthk, rvp, rvs, rrho, rmax, t, cg, c, cb, igr, _DC_FINER, love)
     return cg, c, cb
 
 
 @njit(cache=True, nogil=True)
-def column_phase(dep, vs, minthk, t, igr=0, vp_vs=0.0):
+def column_phase(dep, vs, minthk, t, igr=0, vp_vs=0.0, love=False):
     """caldespersion for one column: phase (igr = 0) or group (igr = 1) velocities at t of the REAL node model."""
-    return column_roots(dep, vs, minthk, t, igr, vp_vs)[0]
+    return column_roots(dep, vs, minthk, t, igr, vp_vs, love)[0]
 
 
-def column_kernel(dep, vsz, minthk, t, nodes, sen_vs, igr=0, roots=None, vp_vs=0.0):
+def column_kernel(dep, vsz, minthk, t, nodes, sen_vs, igr=0, roots=None, vp_vs=0.0, love=False):
     """Phase (igr = 0) or group (igr = 1) velocities (returned) of one column and their derivatives with respect to
     the Vs of its first `nodes` nodes, written into sen_vs[period, node] (double).
 
-    Uses analytical Rayleigh eigenfunction kernels (sregn96 / Rodi 1975) from a single dispersion root search (roots:
+    Uses analytical eigenfunction kernels (sregn96, Love: slegn96; Rodi 1975) from a single dispersion root search (roots:
     column_roots of this column, already computed for the velocities: not searched again), falling back to
     finite-difference _kernel_with_step if any root or kernel fails."""
     from .dsurf_sregn import column_kernel_analytical, kernels_from_roots
 
     if roots is None:
-        cg, ok = column_kernel_analytical(dep, vsz, minthk, t, nodes, sen_vs, igr, vp_vs)
+        cg, ok = column_kernel_analytical(dep, vsz, minthk, t, nodes, sen_vs, igr, vp_vs, love)
     else:
         cg = roots[0]
-        ok = np.all(cg > 0) and kernels_from_roots(dep, vsz, minthk, t, nodes, sen_vs, igr, *roots, vp_vs)
+        ok = np.all(cg > 0) and kernels_from_roots(dep, vsz, minthk, t, nodes, sen_vs, igr, *roots, vp_vs, love)
     if ok:
         return cg
     vpz, rhoz = materials(vsz, vp_vs)
     cg = np.zeros(t.size, F8)
     # one step for the column and its perturbed copies; a root stepped over: a smaller step for all (module text)
-    if not _kernel_with_step(dep, vsz, vpz, rhoz, minthk, t, nodes, sen_vs, igr, _DC_FINE, cg, vp_vs):
-        _kernel_with_step(dep, vsz, vpz, rhoz, minthk, t, nodes, sen_vs, igr, _DC_FINER, cg, vp_vs)
+    if not _kernel_with_step(dep, vsz, vpz, rhoz, minthk, t, nodes, sen_vs, igr, _DC_FINE, cg, vp_vs, love):
+        _kernel_with_step(dep, vsz, vpz, rhoz, minthk, t, nodes, sen_vs, igr, _DC_FINER, cg, vp_vs, love)
     return cg
 
 
 @njit(cache=True, nogil=True)
-def _kernel_with_step(dep, vsz, vpz, rhoz, minthk, t, nodes, sen_vs, igr, ddc, cg, vp_vs=0.0):
+def _kernel_with_step(dep, vsz, vpz, rhoz, minthk, t, nodes, sen_vs, igr, ddc, cg, vp_vs=0.0, love=False):
     """column_kernel with root-search step ddc; False if some velocity was not found (0)."""
     rmax, rthk, rvp, rvs, rrho = refine(minthk, dep, vpz, vsz, rhoz)
-    surfdisp96(rthk, rvp, rvs, rrho, rmax, t, cg, igr, ddc)
+    surfdisp96(rthk, rvp, rvs, rrho, rmax, t, cg, igr, ddc, love)
     ok = np.all(cg > 0)
     vsm = vsz.copy()
     vpm = vpz.copy()
@@ -631,7 +700,7 @@ def _kernel_with_step(dep, vsz, vpz, rhoz, minthk, t, nodes, sen_vs, igr, ddc, c
             p, r = materials(one, vp_vs)
             vsm[i], vpm[i], rhom[i] = one[0], p[0], r[0]
             rmax, rthk, rvp, rvs, rrho = refine(minthk, dep, vpm, vsm, rhom)
-            surfdisp96(rthk, rvp, rvs, rrho, rmax, t, cg1 if sign == 0 else cg2, igr, ddc)
+            surfdisp96(rthk, rvp, rvs, rrho, rmax, t, cg1 if sign == 0 else cg2, igr, ddc, love)
         ok = ok and np.all(cg1 > 0) and np.all(cg2 > 0)
         vsm[i], vpm[i], rhom[i] = vsz[i], vpz[i], rhoz[i]
         den = F8(_0P01 * vsz[i])

@@ -1,6 +1,6 @@
 """Step 4 (lant inv): 1-D starting model and 3-D direct inversion of the travel times.
 
-  0. data: inv.data = phase (the phase travel times), group (the group travel times) or both; within inv.band_hz;
+  0. data (data.wave: Rayleigh waves, or Love waves for Vsh): inv.data = phase (the phase travel times), group (the group travel times) or both; within inv.band_hz;
   1. average curves: the median velocity of each inversion period over the pairs (the measured frequencies on every
      fifth point of the 1-2-5 measurement grid, project.INV_EVERY; a period needs max(5, min(50, a quarter of the
      pairs)) pairs, in the average curves and in the 3-D inversion);
@@ -22,7 +22,7 @@ Results in OUTPUT/4_inv/data (the figures in OUTPUT/4_inv/figures):
   start_model.csv     depth, Vs of the starting model
   start_fit.csv       period, velocity, pairs, median velocity, and starting-model prediction
   vs_model.csv        lon, lat, depth, Vs, dVs (% of the starting model), DWS (data sensitivity; 0: no data); the
-                      last depth is the fixed half-space
+                      last depth is the fixed half-space (data.wave: love: the velocity in every file is Vsh)
   residuals.csv       per period and velocity: travel times, kept, rms (start/final, of the travel times kept for
                       both), variance reduction, relative rms
 """
@@ -68,8 +68,8 @@ def run(cfg):
         sta = stations.used(cfg)
         maps.hull_ring([s["lon"] for s in sta.values()], [s["lat"] for s in sta.values()])
     with Step(cfg, DIR, ["data", "inv", "cores"]) as step:
-        constants(step)
-        inv = dict(cfg["inv"])
+        inv, wave = dict(cfg["inv"]), cfg["data"]["wave"]
+        constants(step, wave)
         n_cores, how = resources.cores(cfg["cores"])
         step.say("cores: %d (%s)" % (n_cores, how))
         tab = read_table(disp)
@@ -124,10 +124,11 @@ def run(cfg):
         step.say("average curves: median over the pairs, periods with >= %d pairs" % need_pairs)
         lam_kind = "phase" if "phase" in avgs and len(avgs["phase"]) else "group"
         lam_min = float((avgs[lam_kind][:, 0] * avgs[lam_kind][:, 1]).min())
+        hi, lo = (2, 3) if wave == "rayleigh" else (4, 6)  # Love: half of the sensitivity lies above 0.14-0.23 lambda
         step.say(
             "shortest wavelength: %.3g km (%s); shallowest depth constrained by the data ~%.3g-%.3g km "
-            "(lambda/3 to lambda/2; shallower nodes are controlled mainly by smoothing)"
-            % (lam_min, lam_kind, lam_min / 3, lam_min / 2)
+            "(lambda/%d to lambda/%d; shallower nodes are controlled mainly by smoothing)"
+            % (lam_min, lam_kind, lam_min / lo, lam_min / hi, lo, hi)
         )
         if inv["depths_km"] is not None:
             z = np.array(inv["depths_km"], float)
@@ -159,7 +160,7 @@ def run(cfg):
             d = np.concatenate([a[:, 1] for a in avgs.values()])
             npairs = np.concatenate([a[:, 2] for a in avgs.values()])
             grp = np.concatenate([np.full(len(a), kind == "group") for kind, a in avgs.items()])
-            vs, pred, _ = S.invert1d(T, d, z, log=step.say, group=grp, vp_vs=P.vp_vs(cfg))
+            vs, pred, _ = S.invert1d(T, d, z, log=step.say, group=grp, vp_vs=P.vp_vs(cfg), wave=wave)
             with open(step.path("start_fit.csv"), "w") as fh:
                 fh.write("period_s,velocity,pairs,v_average_kms,v_start_model_kms\n")
                 for t, g_, n, a, b in zip(T, grp, npairs, d, pred):
@@ -205,9 +206,9 @@ def run(cfg):
         if os.path.isdir(pdir):
             shutil.rmtree(pdir)
         os.makedirs(pdir)
-        info = P.write_surfdata(recs, os.path.join(pdir, "surfdata.dat"))
+        info = P.write_surfdata(recs, os.path.join(pdir, "surfdata.dat"), wave)
         g = P.grid(info["stations"], spacing)
-        P.write_control(os.path.join(pdir, "DSurfTomo.in"), g, len(z), info["nsrc"], inv, periods)
+        P.write_control(os.path.join(pdir, "DSurfTomo.in"), g, len(z), info["nsrc"], inv, periods, wave=wave)
         P.write_model(os.path.join(pdir, "MOD"), z, vs, g)
         step.say(
             "grid: %d x %d nodes (latitude x longitude) every %.3g km, %d depth nodes; %d travel times"
@@ -223,7 +224,7 @@ def run(cfg):
         inv_figures.make(cfg, step, pdir)
 
 
-def constants(step):
+def constants(step, wave):
     """The fixed constants of the inversion, in params.yaml (the values are those of the code)."""
     from . import dsurf_main
 
@@ -236,7 +237,7 @@ def constants(step):
         ),
         (
             "1-D starting model: smoothing",
-            S.SMOOTH,
+            S.SMOOTH[wave],
             "RMS relative velocity misfit per unit of the pseudo-Huber depth gradient of ln Vs (start_model.SMOOTH)",
         ),
         ("1-D starting model: damping", S.DAMP, "damping of each Gauss-Newton step (start_model.DAMP)"),
@@ -248,8 +249,9 @@ def constants(step):
         ("1-D starting model: largest step", S.MAX_STEP, "of ln Vs per iteration (start_model.MAX_STEP)"),
         (
             "1-D starting model: initial Vs",
-            "1.1 x the average velocity v at the depth v T / 3",
-            "wavelength-depth approximation for initial models (Foti et al. 2018)",
+            "%.1f x the average velocity v at the depth v T / %d" % S.START_RULE[wave][::-1],
+            "wavelength-depth approximation for initial models (%s)"
+            % {"rayleigh": "Foti et al. 2018", "love": "Love waves: Haney & Tsai 2020"}[wave],
         ),
         ("sublayers per node interval", S.MINTHK, "depth kernels; DSurfTomo's manual default (range 2-5)"),
         ("largest Vs change per iteration (km/s)", float(dsurf_main.MAX_STEP), "DSurfTomo main.f90 lines 521-526"),
@@ -439,11 +441,12 @@ def results(pdir, out, z, vs, step):
     step.number("relative rms residual of the final model (kept, %)", round(rel1, 2))
     step.number("rms residual of all travel times, start-final (s)", [round(rms0_all, 5), round(rms1_all, 5)])
     v = a[a[:, 2] < a[:, 2].max(), 3]  # the inverted nodes, without the fixed half-space
-    step.number("Vs range of the model (km/s)", [round(float(v.min()), 3), round(float(v.max()), 3)])
+    name = P.VS[step.cfg["data"]["wave"]]
+    step.number("%s range of the model (km/s)" % name, [round(float(v.min()), 3), round(float(v.max()), 3)])
     (lo, hi), n = at_limits(pdir, v)
-    step.number("inverted nodes at the Vs limits (lower, upper)", n)
+    step.number("inverted nodes at the %s limits (lower, upper)" % name, n)
     if any(n):
         step.say(
-            "  note: %d of %d inverted nodes at the lower Vs limit %g km/s, %d at the upper %g km/s: the model is"
-            " clipped there (inv.vs_min_kms, inv.vs_max_kms)" % (n[0], len(v), lo, n[1], hi)
+            "  note: %d of %d inverted nodes at the lower %s limit %g km/s, %d at the upper %g km/s: the model is"
+            " clipped there (inv.vs_min_kms, inv.vs_max_kms)" % (n[0], len(v), name, lo, n[1], hi)
         )

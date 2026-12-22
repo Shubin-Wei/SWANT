@@ -220,6 +220,17 @@ Vp 和密度由 Vs 按 Brocher（2005）换算，或 Vp = `inv.vp_vs_ratio` × V
 
 解析核判据：在低于相速度 c 的最深层之上，对各高速层（展平后）求衰减 D = Σ k h √(1 − (c/Vs)²)，k = 2π/(T c)。任一周期（群速度取两相速度根中较大衰减）的 D > 7.5，或解析偏导失效时，整列深度核用 Vs 的 ±0.5 % 中心差分重算，包含 Vp 和密度对 Vs 的依赖。
 
+### Love 波
+
+`data.wave: love` 时，同一套反演改用 Love 波走时，未知量是 Vsh，即水平偏振横波的速度（文件里的列名仍是 `vs_kms`）。瑞雷波和 Love 波分开反演，各用一个 `output_dir`；不含联合反演和各向异性反演。与瑞雷波不同的地方：
+
+- 频散方程用 surfdisp96 的 Love 分支（`dltar1`，Haskell–Thomson），地球展平后的密度为 ρ (a/r)⁻⁵（瑞雷波为 ρ (a/r)^−2.275；均同 surfdisp96）；已与 Fortran 逐位对照测试；
+- 偏导数用 `slegn96`（Herrmann 2013；`lant/inversion/dsurf_slegn.py`）：每层 ∂c/∂Vs = c ρ Vs ∫(u² + u′²/k²) dz / I₁，∂c/∂ρ = (c/2) ∫(Vs²(u² + u′²/k²) − c² u²) dz / I₁，u 为位移，k 为波数，I₁ = ∫ρ Vs² u² dz。与 Vp 无关（`inv.vp_vs_ratio` 不起作用）；密度随 Vs 按 Brocher（2005）变化。群速度、映射到节点的方式，以及 D > 7.5 时改用有限差分，都与上文相同；
+- Love 波模式只有在比下方半空间慢时才存在。超过半空间速度的周期没有速度值：走到这种模型的更新量按“没有降低拟合差”处理，步长减半；起始模型就没有该模式时，程序报错停止；
+- 一维反演的起始值取深度 v T / 4 处 Vs = v：Love 波敏感得更浅，速度随深度按幂函数增大时约为四分之一波长（Haney & Tsai 2020，转引自 Muir et al. 2022）。在从渐变到分层的六个模型里，c 对 ln Vs 的敏感度有一半落在 0.14–0.23 个波长以上（瑞雷波 0.33–0.37），90 % 落在 0.33–0.58 个波长以上（瑞雷波 0.60–0.66）。半空间的起始值按平均频散曲线最长两个波长（有相速度时用相速度）确定的幂函数外推到该深度，一维反演中不低于这个值：半空间在三维反演里固定不变，若它接近平均速度，速度较快的各列就没有 Love 波模式了。走到没有该模式的模型时，一维反演的步长减半；都不行就保留当前模型。
+
+深度节点（到最长波长的一半）和水平间距（中位波长的三分之一）沿用原来的规则。因此最长波长的三分之一到二分之一以下的节点，Love 波几乎约束不到，主要由平滑决定；保留较深的半空间，是因为模式存在需要它。能分辨到多深，看 `lant resolution` 和 `lant checker`。各路径速度相差很大时，平均 Love 频散曲线不对应任何一个一维模型（两套合成台阵上约差 1 %），拟合得太紧，模型就会随深度忽高忽低。因此一维反演的平滑取瑞雷波的 10 倍：三维模型的误差中位数在测线上由 16.4 % 降到 6.4 %，在有大片慢盆地的面阵上由 12.5 % 降到 11.2 %（瑞雷波为 5.7 %、4.5 %）。起始模型剩下的误差，三维反演会保留大部分，所以先看 `start_model.png`。同一台阵已经反演过瑞雷波的，把它的 `start_model.csv` 填到 `inv.start_model_file`。
+
 ### 三维直接反演
 
 （Fang et al. 2015，DSurfTomo 的方法；`lant/inversion/dsurf_*.py`）：未知量是三维网格上的 Vs（水平间距 `inv.grid_km`，默认为`inv.band_hz` 内全部实测相速度波长的中位数（仅群速度反演时用群速度波长）的三分之一，向下取到 1、1.5、2、3、4、5、7.5 × 10^k：面波的横向分辨率约为一个波长）。每轮迭代在当前相速度图或群速度图里用快速行进法（Rawlinson & Sambridge 2005；DSurfTomo 的 CalSurfG，来自 FMST）追踪每个周期的射线，计算深度核，求 Vs 的更新量：
@@ -339,6 +350,7 @@ r = t_obs − t_pred 为走时残差，t_obs 为观测走时，G 为走时导数
 - Garofalo, F., et al. (2016). InterPACIFIC project: Comparison of invasive and non-invasive methods for seismic site characterization. Part I: Intra-comparison of surface wave methods. *Soil Dyn. Earthq. Eng.*, 82, 222–240. [doi:10.1016/j.soildyn.2015.12.010](https://doi.org/10.1016/j.soildyn.2015.12.010)
 - Golub, G. H., Heath, M., & Wahba, G. (1979). Generalized cross-validation as a method for choosing a good ridge parameter. *Technometrics*, 21, 215–223. [doi:10.1080/00401706.1979.10489751](https://doi.org/10.1080/00401706.1979.10489751)
 - Haney, M. M., Mikesell, T. D., van Wijk, K., & Nakahara, H. (2012). Extension of the spatial autocorrelation (SPAC) method to mixed-component correlations of surface waves. *GJI*, 191, 189–206. [doi:10.1111/j.1365-246X.2012.05597.x](https://doi.org/10.1111/j.1365-246X.2012.05597.x)
+- Haney, M. M., & Tsai, V. C. (2020). Perturbational and nonperturbational inversion of Love-wave velocities. *Geophysics*, 85(1), F19–F26. [doi:10.1190/geo2018-0882.1](https://doi.org/10.1190/geo2018-0882.1)
 - Hansen, P. C. (1992). Analysis of discrete ill-posed problems by means of the L-curve. *SIAM Review*, 34, 561–580. [doi:10.1137/1034115](https://doi.org/10.1137/1034115)
 - Hansen, P. C., & O'Leary, D. P. (1993). The use of the L-curve in the regularization of discrete ill-posed problems. *SIAM J. Sci. Comput.*, 14, 1487–1503. [doi:10.1137/0914086](https://doi.org/10.1137/0914086)
 - Hayashi, K., & Suzuki, H. (2004). CMP cross-correlation analysis of multi-channel surface-wave data. *Exploration Geophysics*, 35, 7–13. [doi:10.1071/EG04007](https://doi.org/10.1071/EG04007)
@@ -358,6 +370,7 @@ r = t_obs − t_pred 为走时残差，t_obs 为观测走时，G 为走时导数
 - Luo, Y., Yang, Y., Xu, Y., Xu, H., Zhao, K., & Wang, K. (2015). On the limitations of interstation distances in ambient noise tomography. *GJI*, 201, 652–661. [doi:10.1093/gji/ggv043](https://doi.org/10.1093/gji/ggv043)
 - Moschetti, M. P., Ritzwoller, M. H., & Shapiro, N. M. (2007). Surface wave tomography of the western United States from ambient seismic noise: Rayleigh wave group velocity maps. *G3*, 8, Q08010. [doi:10.1029/2007GC001655](https://doi.org/10.1029/2007GC001655)
 - Lévêque, J.-J., Rivera, L., & Wittlinger, G. (1993). On the use of the checker-board test to assess the resolution of tomographic inversions. *GJI*, 115, 313–318.
+- Muir, J. B., Clayton, R. W., Tsai, V. C., & Brissaud, Q. (2022). Parsimonious velocity inversion applied to the Los Angeles Basin, CA. *JGR Solid Earth*, 127, e2021JB023103. [doi:10.1029/2021JB023103](https://doi.org/10.1029/2021JB023103)
 - Nocedal, J., & Wright, S. J. (2006). *Numerical Optimization* (2nd ed.). Springer.
 - Owen, A. B. (2007). The pigeonhole bootstrap. *The Annals of Applied Statistics*, 1, 386–411. [doi:10.1214/07-AOAS122](https://doi.org/10.1214/07-AOAS122)
 - Paige, C. C., & Saunders, M. A. (1982). LSQR: an algorithm for sparse linear equations and sparse least squares. *ACM TOMS*, 8, 43–71. [doi:10.1145/355984.355989](https://doi.org/10.1145/355984.355989)

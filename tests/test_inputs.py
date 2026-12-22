@@ -942,6 +942,7 @@ def test_checker_average_recovery_and_line_phases(tmp_path, monkeypatch):
         threshold=3.0,
         periods_rc=[0.5],
         periods_rg=[],
+        wave="rayleigh",
     )
     proj = SimpleNamespace(control=ctrl, depths=np.array([0.0, 0.5, 1.0]), vs=np.ones((3, 10, 8)))
     stations = {
@@ -1083,7 +1084,7 @@ def test_the_1d_starting_model_of_group_velocities_increases_with_depth():
 def test_start_model_regularization_is_independent_of_velocity_scale_and_sample_count(monkeypatch):
     from lant.inversion import start_model
 
-    def velocity(z, vs, periods, group, vp_vs=0.0):
+    def velocity(z, vs, periods, group, vp_vs=0.0, wave="rayleigh"):
         sensitivity = np.exp(-z / z[-1] / periods[:, None])
         return (sensitivity @ vs) / sensitivity.sum(axis=1)
 

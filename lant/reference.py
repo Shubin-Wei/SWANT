@@ -70,10 +70,10 @@ def _model_phase(z, vs, freqs, vp_vs, love):
     """Fundamental-mode phase velocities (NaN where none) of a column of nodes, of Rayleigh or Love waves."""
     from .inversion.start_model import phase_velocity
 
-    wave = {"wave": "love"} if love else {}
+    wave = "love" if love else "rayleigh"
     c = np.full(len(freqs), np.nan)
     for i0 in range(0, len(freqs), 60):  # surfdisp96 takes at most 80 periods at a time
-        c[i0 : i0 + 60] = phase_velocity(z, vs, 1.0 / freqs[i0 : i0 + 60], vp_vs=vp_vs, **wave)
+        c[i0 : i0 + 60] = phase_velocity(z, vs, 1.0 / freqs[i0 : i0 + 60], vp_vs=vp_vs, wave=wave)
     c[c <= 0] = np.nan
     return c
 

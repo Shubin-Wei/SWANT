@@ -114,6 +114,7 @@ def final_system(pdir, workers, vp_vs=0.0):
         workers=workers,
         nrc=len(c.periods_rc),
         vp_vs=vp_vs,
+        wave=c.wave,
     )
     _, weight, residual, rows, cols, values = dsurf_main._predict(
         project, start.measurements.observed, workers, kernels, {}

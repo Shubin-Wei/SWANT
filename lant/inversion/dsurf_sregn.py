@@ -3,7 +3,8 @@
 Computes exact partial derivatives dc/dVs, dc/dVp, dc/drho for a spherical layered model from a
 single dispersion root search (Herrmann 2013, Computer Programs in Seismology, sregn96; following
 the clean structure of nqdu/JDSurfG sregn96.cpp), then maps them to the grid nodes along the
-Brocher (2005) relation.
+Brocher (2005) relation.  The mapping and the group velocity serve Love waves as well, whose layer partials come from
+dsurf_slegn.
 """
 
 import math
@@ -12,6 +13,7 @@ import numpy as np
 from numba import njit
 
 from . import dsurf_disp96 as D
+from .dsurf_slegn import slegn96_flat
 
 F4 = np.float32
 F8 = np.float64
@@ -542,7 +544,16 @@ def _sregn96_flat(n, zd, za, zb, zrho, vtp, rtp, rhof, rho2f, bb2f, t, c, dcda, 
 
 
 @njit(cache=True, nogil=True)
-def _prepare_flat_model(rmax, rthk, rvp, rvs, rrho):
+def _layer_partials(love, n, zd, za, zb, zrho, vtp, rtp, rhof, rho2f, bb2f, t, c, dcda, dcdb, dcdr):
+    if love:
+        dcda[:] = 0.0
+        slegn96_flat(n, zd, zb, zrho, vtp, rtp, t, c, dcdb, dcdr)
+    else:
+        _sregn96_flat(n, zd, za, zb, zrho, vtp, rtp, rhof, rho2f, bb2f, t, c, dcda, dcdb, dcdr)
+
+
+@njit(cache=True, nogil=True)
+def _prepare_flat_model(rmax, rthk, rvp, rvs, rrho, love=False):
     """Spherical-to-flat earth transform matching dsurf_disp96.surfdisp96 exactly."""
     zd = np.empty(rmax, F8)
     za = np.empty(rmax, F8)
@@ -564,11 +575,15 @@ def _prepare_flat_model(rmax, rthk, rvp, rvs, rrho):
         z1 = _AR * math.log(_AR / r1)
         tmp = (_AR + _AR) / (r0 + r1)
         vtp[i] = F8(F4(tmp))
-        rtp[i] = F8(F4(tmp) ** _EXP_RHO)
-        # Match dsurf_disp96: a[i] = F4(F8(a[i]) * tmp), rho[i] = rtp[i] * btp[i]**_RHOEXP
+        # Match dsurf_disp96: a[i] = F4(F8(a[i]) * tmp), rho[i] = flat_density(rho[i], btp[i])
         af = F4(F8(rvp[i]) * tmp)
         bf = F4(F8(rvs[i]) * tmp)
-        rf = F4(rrho[i] * F4(tmp) ** _EXP_RHO)
+        if love:
+            rtp[i] = tmp**-5
+            rf = D.flat_density(rrho[i], F4(tmp), True)
+        else:
+            rtp[i] = F8(F4(tmp) ** _EXP_RHO)
+            rf = F4(rrho[i] * F4(tmp) ** _EXP_RHO)
         za[i] = F8(af)
         zb[i] = F8(bf)
         zrho[i] = F8(rf)
@@ -606,15 +621,15 @@ def _param_convert(dep, minthk0, rmax, rdcdm, dcdm, nodes):
 
 
 @njit(cache=True, nogil=True)
-def column_kernel_analytical(dep, vsz, minthk, t, nodes, sen_vs, igr=0, vp_vs=0.0):
+def column_kernel_analytical(dep, vsz, minthk, t, nodes, sen_vs, igr=0, vp_vs=0.0, love=False):
     """Phase (igr=0) or group (igr=1) velocities and analytical Brocher-chain derivatives sen_vs[period, node].
 
     Returns velocities (cg) and True on success, False if any dispersion root failed or derivative is non-finite.
     """
-    cg, c_phase, cb_phase = D.column_roots(dep, vsz, minthk, t, igr, vp_vs)  # solve dispersion once
+    cg, c_phase, cb_phase = D.column_roots(dep, vsz, minthk, t, igr, vp_vs, love)  # solve dispersion once
     if not np.all(cg > 0):
         return cg, False
-    return cg, kernels_from_roots(dep, vsz, minthk, t, nodes, sen_vs, igr, cg, c_phase, cb_phase, vp_vs)
+    return cg, kernels_from_roots(dep, vsz, minthk, t, nodes, sen_vs, igr, cg, c_phase, cb_phase, vp_vs, love)
 
 
 CHANNEL_DECAY = 7.5  # largest exp-decay of the eigenfunctions above a low-velocity channel for analytical partials
@@ -638,7 +653,7 @@ def _channel_decay(zd, zb, n, t, c):
 
 
 @njit(cache=True, nogil=True)
-def kernels_from_roots(dep, vsz, minthk, t, nodes, sen_vs, igr, cg, c_phase, cb_phase, vp_vs=0.0):
+def kernels_from_roots(dep, vsz, minthk, t, nodes, sen_vs, igr, cg, c_phase, cb_phase, vp_vs=0.0, love=False):
     """The analytical partials sen_vs[period, node] of column_kernel_analytical from the roots (cg, c_phase,
     cb_phase) of dsurf_disp96.column_roots -> False if a derivative is not finite or a period is guided in a
     low-velocity channel (_channel_decay above CHANNEL_DECAY)."""
@@ -646,7 +661,7 @@ def kernels_from_roots(dep, vsz, minthk, t, nodes, sen_vs, igr, cg, c_phase, cb_
     vpz, rhoz = D.materials(vsz, vp_vs)
     rmax, rthk, rvp, rvs, rrho = D.refine(minthk, dep, vpz, vsz, rhoz)
     kmax = t.size
-    zd, za, zb, zrho, vtp, rtp, rhof, rho2f, bb2f = _prepare_flat_model(rmax, rthk, rvp, rvs, rrho)
+    zd, za, zb, zrho, vtp, rtp, rhof, rho2f, bb2f = _prepare_flat_model(rmax, rthk, rvp, rvs, rrho, love)
 
     # Precompute Brocher chain derivatives at the nodes
     dvp_dvs = np.empty(nodes, F8)
@@ -680,7 +695,9 @@ def kernels_from_roots(dep, vsz, minthk, t, nodes, sen_vs, igr, cg, c_phase, cb_
         if decay > CHANNEL_DECAY:
             return False  # the finite differences of dsurf_disp96.column_kernel instead
         if igr == 0:
-            _sregn96_flat(rmax, zd, za, zb, zrho, vtp, rtp, rhof, rho2f, bb2f, t[k], c_phase[k], dcda, dcdb, dcdr)
+            _layer_partials(
+                love, rmax, zd, za, zb, zrho, vtp, rtp, rhof, rho2f, bb2f, t[k], c_phase[k], dcda, dcdb, dcdr
+            )
             _param_convert(dep, minthk, rmax, dcda, ga, nodes)
             _param_convert(dep, minthk, rmax, dcdb, gb, nodes)
             _param_convert(dep, minthk, rmax, dcdr, gr, nodes)
@@ -694,8 +711,8 @@ def kernels_from_roots(dep, vsz, minthk, t, nodes, sen_vs, igr, cg, c_phase, cb_
             t1b = F8(F4(t[k] / F8(D._ONE - D._H)))
             c0 = c_phase[k]
             c1 = cb_phase[k]
-            _sregn96_flat(rmax, zd, za, zb, zrho, vtp, rtp, rhof, rho2f, bb2f, t1a, c0, dcda, dcdb, dcdr)
-            _sregn96_flat(rmax, zd, za, zb, zrho, vtp, rtp, rhof, rho2f, bb2f, t1b, c1, dcda1, dcdb1, dcdr1)
+            _layer_partials(love, rmax, zd, za, zb, zrho, vtp, rtp, rhof, rho2f, bb2f, t1a, c0, dcda, dcdb, dcdr)
+            _layer_partials(love, rmax, zd, za, zb, zrho, vtp, rtp, rhof, rho2f, bb2f, t1b, c1, dcda1, dcdb1, dcdr1)
             _param_convert(dep, minthk, rmax, dcda, ga, nodes)
             _param_convert(dep, minthk, rmax, dcdb, gb, nodes)
             _param_convert(dep, minthk, rmax, dcdr, gr, nodes)

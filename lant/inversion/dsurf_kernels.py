@@ -1,7 +1,8 @@
 """Depth kernels of the grid columns for the DSurfTomo-compatible forward.
 
-The period axis is CalSurfG's period blocks: the first nrc periods are Rayleigh phase velocities (depthkernel with
-igr = 0), the others Rayleigh group velocities (igr = 1); ``phase`` then holds the velocity of each block.
+The period axis is CalSurfG's period blocks: the first nrc periods are phase velocities (depthkernel with igr = 0),
+the others group velocities (igr = 1), all of one wave: Rayleigh, or Love with ``wave="love"``; ``phase`` then holds
+the velocity of each block.
 
 DSurfTomo a651faf (MIT), CalSurfG.f90 ``depthkernel`` and ``caldespersion``: for each (longitude, latitude) column
 the phase velocity of the Brocher (2005) model and, for each node, the derivative of the phase velocity with respect
@@ -55,21 +56,26 @@ def _inputs(depths, vs, periods, minthk, workers):
     return z, vs, t, F4(minthk)
 
 
+class NoVelocity(RuntimeError):
+    """A column of the model has no fundamental mode at some period, or its root was not found."""
+
+
 def _checked(cg, periods):
     if not np.all(cg > 0) or not np.all(np.isfinite(cg)):
         bad = np.asarray(periods)[~(cg > 0)]
-        raise RuntimeError(
+        raise NoVelocity(
             "surfdisp96 found no (or no positive) velocity at %s s (DSurfTomo: 'improper initial value in disper - "
             "no zero found'; it would continue with 0)" % bad
         )
     return cg
 
 
-def _roots(z, col, mt, t, nrc, vp_vs=0.0):
+def _roots(z, col, mt, t, nrc, vp_vs=0.0, wave="rayleigh"):
     """caldespersion of one column: phase velocities of the first nrc periods, group velocities of the others (igr 0
     / 1) -> [(igr, periods slice, dsurf_disp96.column_roots)] of the blocks with periods."""
     blocks = ((0, slice(0, nrc)), (1, slice(nrc, t.size)))
-    return [(igr, sl, D.column_roots(z, col, mt, t[sl], igr, vp_vs)) for igr, sl in blocks if sl.start < sl.stop]
+    love = wave == "love"
+    return [(igr, sl, D.column_roots(z, col, mt, t[sl], igr, vp_vs, love)) for igr, sl in blocks if sl.start < sl.stop]
 
 
 def _velocity(roots, n):
@@ -80,12 +86,12 @@ def _velocity(roots, n):
     return out
 
 
-def _kernel(z, col, mt, t, nrc, nodes, s, roots=None, vp_vs=0.0):
+def _kernel(z, col, mt, t, nrc, nodes, s, roots=None, vp_vs=0.0, wave="rayleigh"):
     """Velocities and node partials (into s [periods, nz]) of one column: depthkernel with igr 0, then 1; roots: its
     _roots when already computed (the dispersion roots are then not searched again)."""
     out = np.empty(t.size)
-    for igr, sl, r in _roots(z, col, mt, t, nrc, vp_vs) if roots is None else roots:
-        out[sl] = D.column_kernel(z, col, mt, t[sl], nodes, s[sl], igr, r, vp_vs)
+    for igr, sl, r in _roots(z, col, mt, t, nrc, vp_vs, wave) if roots is None else roots:
+        out[sl] = D.column_kernel(z, col, mt, t[sl], nodes, s[sl], igr, r, vp_vs, wave == "love")
     return out
 
 
@@ -97,7 +103,7 @@ def _map(job, n, workers):
         return [first] + list(pool.map(job, range(1, n)))
 
 
-def depth_kernels(depths, vs, periods, minthk, workers=1, interior_only=True, nrc=None, vp_vs=0.0):
+def depth_kernels(depths, vs, periods, minthk, workers=1, interior_only=True, nrc=None, vp_vs=0.0, wave="rayleigh"):
     """Velocities and node partials of every column of a (nz, ny, nx) REAL model, as CalSurfG reads them.
 
     nrc: the first nrc periods are phase velocities, the others group velocities (default: all phase).
@@ -121,8 +127,8 @@ def depth_kernels(depths, vs, periods, minthk, workers=1, interior_only=True, nr
         col = np.ascontiguousarray(columns[first_of[i]])
         if unique[i, -1]:
             s = np.zeros((len(t), nz))
-            return _checked(_kernel(z, col, mt, t, nrc, nodes, s, vp_vs=vp_vs), t), s
-        return _checked(_velocity(_roots(z, col, mt, t, nrc, vp_vs), t.size), t), None
+            return _checked(_kernel(z, col, mt, t, nrc, nodes, s, vp_vs=vp_vs, wave=wave), t), s
+        return _checked(_velocity(_roots(z, col, mt, t, nrc, vp_vs, wave), t.size), t), None
 
     results = _map(job, len(unique), workers)
     phase = np.empty((len(unique), len(t)))
@@ -146,13 +152,13 @@ class LazyKernels(Kernels):
     partials.  Equal columns are solved once, across the blocks as well, and the partials start from the dispersion
     roots of the phase velocities (searched once per column).  seconds: the time spent on partials."""
 
-    def __init__(self, depths, vs, periods, minthk, workers=1, nrc=None, vp_vs=0.0):
+    def __init__(self, depths, vs, periods, minthk, workers=1, nrc=None, vp_vs=0.0, wave="rayleigh"):
         self._z, self._vs, self._t, self._mt = _inputs(depths, vs, periods, minthk, workers)
         self._workers = workers
         self._nrc = self._t.size if nrc is None else int(nrc)
         nz, ny, nx = self._vs.shape
-        self._vp_vs = vp_vs
-        phase, self._roots = _phase_and_roots(depths, vs, periods, minthk, workers, self._nrc, vp_vs)
+        self._vp_vs, self._wave = vp_vs, wave
+        phase, self._roots = _phase_and_roots(depths, vs, periods, minthk, workers, self._nrc, vp_vs, wave)
         shape = (len(self._t), ny, nx, nz)
         super().__init__(phase, np.zeros(shape))
         self.done = np.zeros((ny, nx), bool)
@@ -177,7 +183,9 @@ class LazyKernels(Kernels):
             col = np.frombuffer(todo[n], np.float32).copy()
             s = np.zeros((len(self._t), nz))
             roots = self._roots[todo[n]]
-            _checked(_kernel(self._z, col, self._mt, self._t, self._nrc, nz - 1, s, roots, self._vp_vs), self._t)
+            _checked(
+                _kernel(self._z, col, self._mt, self._t, self._nrc, nz - 1, s, roots, self._vp_vs, self._wave), self._t
+            )
             return s
 
         if todo:
@@ -189,7 +197,7 @@ class LazyKernels(Kernels):
         self.seconds += time.perf_counter() - start
 
 
-def _phase_and_roots(depths, vs, periods, minthk, workers=1, nrc=None, vp_vs=0.0):
+def _phase_and_roots(depths, vs, periods, minthk, workers=1, nrc=None, vp_vs=0.0, wave="rayleigh"):
     """phase_velocities and {column bytes: its _roots}."""
     z, vs, t, mt = _inputs(depths, vs, periods, minthk, workers)
     nrc = t.size if nrc is None else int(nrc)
@@ -198,12 +206,12 @@ def _phase_and_roots(depths, vs, periods, minthk, workers=1, nrc=None, vp_vs=0.0
     unique, first_of, inverse = np.unique(columns.view(np.int32), axis=0, return_index=True, return_inverse=True)
     inverse = np.asarray(inverse).ravel()
     cols = [np.ascontiguousarray(columns[i]) for i in first_of]
-    roots = _map(lambda i: _roots(z, cols[i], mt, t, nrc, vp_vs), len(cols), workers)
+    roots = _map(lambda i: _roots(z, cols[i], mt, t, nrc, vp_vs, wave), len(cols), workers)
     phase = np.array([_checked(_velocity(r, t.size), t) for r in roots])
     return phase[inverse].T.reshape(len(t), ny, nx), {c.tobytes(): r for c, r in zip(cols, roots)}
 
 
-def phase_velocities(depths, vs, periods, minthk, workers=1, nrc=None, vp_vs=0.0):
+def phase_velocities(depths, vs, periods, minthk, workers=1, nrc=None, vp_vs=0.0, wave="rayleigh"):
     """Velocity (periods, ny, nx) only, as CalSurfG's caldespersion (synthetic data); the first nrc periods phase,
     the others group velocities (default: all phase)."""
-    return _phase_and_roots(depths, vs, periods, minthk, workers, nrc, vp_vs)[0]
+    return _phase_and_roots(depths, vs, periods, minthk, workers, nrc, vp_vs, wave)[0]

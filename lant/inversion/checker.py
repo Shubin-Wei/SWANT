@@ -103,6 +103,7 @@ def run(cfg, size, flip=None):
             inv,
             dict(phase=list(c.periods_rc), group=list(c.periods_rg)),
             synthetic=1,
+            wave=c.wave,
         )
         sd = noise_file(cfg, src, pdir)
         step.say(

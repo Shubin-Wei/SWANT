@@ -461,6 +461,15 @@ def test_correlations_to_a_model_and_a_checkerboard(correlations):
     assert os.path.exists(data / "vs_model.csv")
     with pytest.raises(config.ConfigError, match="not below"):  # vs_max from the starting model, below the vs_min given
         inv.run(_chain_config(tmp, vs_min_kms=6.0))
+    cfg["data"]["wave"] = "love"
+    with pytest.raises(StepError, match="data.wave changed"):
+        inv.run(cfg)
+    for folder, sec in (("1_clean", "clean"), ("2_cc", "cc"), ("3_disp", "disp")):
+        with Step(cfg, folder, ["data", sec]):  # the same velocities taken for Love waves
+            pass
+    inv.run(cfg)
+    assert " 1 0\n" in (data / "dsurftomo" / "surfdata.dat").read_text()
+    assert "Vsh range of the model" in (tmp / "out" / "4_inv" / "log.txt").read_text()
 
 
 def test_pairs_without_data_are_not_measured_nor_counted(correlations, tmp_path):

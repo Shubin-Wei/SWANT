@@ -1,7 +1,7 @@
 """DSurfTomo-compatible forward model: predicted times and sensitivity matrix.
 
 Follows the forward part of CalSurfG in DSurfTomo a651faf (MIT) for fundamental
-Rayleigh phase and group velocities: depth kernels of every grid column, then for each
+Rayleigh or Love phase and group velocities: depth kernels of every grid column, then for each
 period and source gridder, the refined-source fast marching, srtimes and rpaths
 of every receiver, and the row assembly. Rows come in CalSurfG's order (period
 block, source, receiver). The 2-D kernels are in dsurf_bspline, dsurf_fmm,
@@ -184,13 +184,11 @@ def forward(project, real=np.float32, workers=1, kernels=None, derivatives=True,
     if not isinstance(workers, int) or workers < 1:
         raise ValueError("workers must be a positive integer")
     c, m = project.control, project.measurements
-    if c.kmax_lc or c.kmax_lg:
-        raise NotImplementedError("only Rayleigh waves (kmaxLc = kmaxLg = 0) are supported")
     seconds = {}
     start = time.perf_counter()
     if kernels is None:
         kernels = dsurf_kernels.depth_kernels(
-            project.depths, project.vs, c.periods_all, c.minthk, workers, nrc=len(c.periods_rc)
+            project.depths, project.vs, c.periods_all, c.minthk, workers, nrc=len(c.periods_rc), wave=c.wave
         )
     seconds["depth_kernels"] = time.perf_counter() - start
     rows, k, s, first, count, kk, ss, rr = _sources(m)
