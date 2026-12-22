@@ -136,6 +136,7 @@ With default jackknife QC, dispersion stops if the total number of sub-stacks is
 | `reference_error` | 0.1 | assumed largest error of the reference; the cycle count is set only where the path is at most 1/(2 × this) wavelengths (theory: half a branch spacing) |
 | `slip_cycles` | 0.3 | a phase jump larger than this fraction of a cycle ends the curve (AFTAN) |
 | `tomographic_qc` | `true` | phase spatial consistency: fit a smooth slowness map for each frequency, reject travel-time residuals more than 3 robust standard deviations (1.4826 × MAD) from their median, then retain the longest run; skipped where fewer than ten paths or at least as many fitted vertices as paths (Bensen et al. 2008; methods section 5); `false` disables |
+| `direction_correction` | `false` | areal arrays: `true` estimates the azimuthal distribution of the noise energy from the correlations and takes its bias off c (Yao & van der Hilst 2009; methods section 5); needs at least 90 accepted pairs at a frequency; group velocities are not corrected |
 | `min_points` | 6 | shortest accepted curve (consecutive frequencies; convention) |
 
 ### Reference files
@@ -163,6 +164,7 @@ With guides, `fj_reference.png` marks the inputs with red crosses, the snapped p
 | `short_run` | The contiguous run is shorter than `disp.min_points` frequencies |
 | `not_longest_run` | The pair has a longer accepted run (one run per pair and velocity kind) |
 | `tomographic_residual` | Phase travel time inconsistent with a smooth coarse-grid slowness map (Methods §5) |
+| `source_direction` | Bias by the noise direction undetermined on this path (`disp.direction_correction`; Methods §5) |
 
 `measurements.h5` stores measurements of all pairs and frequencies, with bit masks `reason` (phase) and `reason_u` (group). `reason_names` converts each mask to names; acceptance requires a zero mask and finite velocity. Rejected values are retained, with NaN where a value could not be measured. For a pair-wise query, substitute actual station names and order from the HDF5 `sta1` and `sta2` arrays:
 

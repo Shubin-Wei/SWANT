@@ -43,6 +43,7 @@ REASON_COLOURS = (
     "0.62",
     "0.82",
     "#ec4647",
+    "#8c5a2b",
 )
 REASON_NAMES = {"path_short": "Path too short", "snr": "Low SNR", "jackknife": "Jackknife scatter"}
 

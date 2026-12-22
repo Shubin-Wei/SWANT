@@ -80,6 +80,7 @@ REASONS = {
     "short_run": 256,
     "not_longest_run": 512,
     "tomographic_residual": 1024,
+    "source_direction": 2048,
 }
 
 

@@ -300,6 +300,12 @@ def check_disp(cfg):
         raise ConfigError("disp.phase_match_isolate must be true or false")
     if not isinstance(d["tomographic_qc"], bool):
         raise ConfigError("disp.tomographic_qc must be true or false")
+    if not isinstance(d["direction_correction"], bool):
+        raise ConfigError("disp.direction_correction must be true or false")
+    if d["direction_correction"] and cfg["data"]["array"] == "line":
+        raise ConfigError(
+            "disp.direction_correction needs an areal array: a line does not show where the noise comes from"
+        )
     if d["branch"] not in ("symmetric", "stronger"):
         raise ConfigError("disp.branch must be symmetric or stronger")
     if d["reference"] != "fj" and not d["reference_file"]:

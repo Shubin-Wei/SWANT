@@ -417,12 +417,18 @@ def test_configuration_rules(tmp_path):
         ("alpha_mode", "invalid", "disp.alpha_mode"),
         ("phase_match_isolate", "yes", "disp.phase_match_isolate"),
         ("tomographic_qc", "yes", "disp.tomographic_qc"),
+        ("direction_correction", "yes", "disp.direction_correction"),
     ):
         prev = cfg["disp"][key]
         cfg["disp"][key] = bad
         with pytest.raises(config.ConfigError, match=msg):
             config.check_disp(cfg)
         cfg["disp"][key] = prev
+    cfg["disp"]["direction_correction"] = True
+    config.check_disp(cfg)
+    cfg["data"]["array"] = "line"
+    with pytest.raises(config.ConfigError, match="needs an areal array"):
+        config.check_disp(cfg)
     p.write_text("clean:\n  fs_hzz: 50\n")
     with pytest.raises(config.ConfigError, match="did you mean 'fs_hz'"):
         config.load(str(p))

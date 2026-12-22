@@ -1,6 +1,6 @@
 import numpy as np
 
-from lant.disp_qc import _ray_matrix, reject_phase_outliers
+from lant.disp_qc import ray_matrix, reject_phase_outliers
 from lant.dispersion import REASONS
 from lant.geo import geodesic_km
 
@@ -9,7 +9,7 @@ def test_coarse_ray_weights_integrate_constant_slowness():
     start = np.array([[0.0, 0.0], [0.5, 0.5], [0.0, 0.0]])
     end = np.array([[2.0, 2.0], [1.0, 1.0], [0.0, 2.0]])
     distances = np.linalg.norm(end - start, axis=1)
-    matrix = _ray_matrix(start, end, distances, 0.5)
+    matrix = ray_matrix(start, end, distances, 0.5)
     np.testing.assert_allclose(matrix @ np.ones(matrix.shape[1]), distances)
 
 

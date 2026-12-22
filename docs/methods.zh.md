@@ -20,7 +20,7 @@
 
 lant 两处用到这一关系：台阵 F-J 谱（第 4 节）和两台法相位（第 5 节，远场形式 J₀(x) ≈ √(2/πx) cos(x − π/4)）。
 
-**适用条件**：噪声源分布不均匀会使走时有偏差（Tsai 2009），lant 不做改正，结果在噪声接近各向同性时成立。台阵噪声的方向性看 `2_cc/figures/noise_direction.png`（第 3 节）。软层覆盖硬岩时高阶模式可能强于基阶，必须检查参考曲线（第 4 节）。
+**适用条件**：噪声源分布不均匀会使走时有偏差（Tsai 2009），lant 默认不做改正，结果在噪声接近各向同性时成立（面状台阵的改正 `disp.direction_correction` 见第 5 节）。台阵噪声的方向性看 `2_cc/figures/noise_direction.png`（第 3 节）。软层覆盖硬岩时高阶模式可能强于基阶，必须检查参考曲线（第 4 节）。
 
 ## 2. 数据清洗（`lant clean`）
 
@@ -160,6 +160,20 @@ F-J 参考至少需三个拾取点。文件参考在端点之间按 ln f 对 ln 
 
 **空间一致性检查（仅相速度）**：默认 `disp.tomographic_qc: true`。按 Bensen 等（2008）和 Moschetti 等（2007）的做法，用初次通过质控的相走时在每个频率拟合过度平滑的速度图，剔除走时残差偏离该频率残差中位数超过 3 倍标准差的测量（`tomographic_residual`）。标准差取稳健估计 1.4826 × 绝对中位差，与 surfpy 的层析质控（`raytomo/tomorun.py`）相同：Bensen 等（2008）用均方根，而均方根会被离群值本身抬高（第 9 节的合成数据上，用均方根留下的差半周以上的值约多一倍）。lant 在局部平面坐标的粗网格上拟合慢度，网格间距取两个中位最近邻台距与该频率中位相速度对应波长中的较大值，沿直线路径对双线性插值慢度积分；台对不足 10 个或参与拟合的网格节点不少于台对时跳过检查。剔除后重新保留每个台对最长的合格连续段。真实的局部异常也可能产生较大的残差，系统性的整周数错误仍可能漏过。
 
+**噪声源不均匀的改正（仅相速度）**：设 `disp.direction_correction: true` 时启用（默认 `false`；面状台阵；`lant/noise_direction.py`）。lant 按 Yao & van der Hilst（2009）和 Wang 等（2016）的做法，由互相关估计噪声能量随方位的分布，在空间一致性检查之前从 c 中扣除它造成的偏差。远处噪声源的波以平面波穿过台阵；E(θ) 为来自方位 θ 的能量，则相距 r、第二台位于第一台方位 φ 的两台，其互相关谱为
+
+$$C(f)=\frac{1}{2\pi}\int_0^{2\pi}E(\theta)\,e^{\,i k r\cos(\theta-\varphi)}\,d\theta ,\qquad k=2\pi f/c .$$
+
+能量均匀时为 J₀(kr)。E 随方位变化平缓时，c 的相对变化为路径方位上的 E″/(2E(kr)²)（Weaver et al. 2009；Froment et al. 2010；对称分量以 E(φ) + E(φ + 180°) 代替 E）：沿噪声最强方向的路径测得偏慢，其两侧的路径偏快，路径越长偏差越小。强而窄的噪声源两侧该展开式不成立，lant 直接计算上述积分。
+
+1. **能量**：每个频率用被接受且通过空间一致性检查的台对，取其互相关谱的实部和虚部，以带一阶差分平滑的线性最小二乘（Yao & van der Hilst 2009 式 17）求每 4° 一点的 E（其间线性），并要求 E ≥ 0；平滑权重由广义交叉验证确定（Golub et al. 1979）。k 取自该频率全部接受值拟合的平滑速度图（直射线，网格间距取中位台距与一个波长中的较大值）；若用每个台对自己的 c，偏差会被解释成沿路径的能量。每个频率至少需要 90 个被接受的台对（与方位点数相同），不足的频率在 ln f 上插值。
+2. **偏差**：对 E 在每条路径上的合成互相关做与实测相同的测量（上述第 1–6 步），除以均匀能量的测量值再减 1。
+3. **改正**：c 除以 1 + 偏差；第 1–3 步共做两遍。
+
+合成互相关测不出速度，或 E 与均匀能量两者的相位相差四分之一周以上时，两台之间的直达波不再主导该到时，该值剔除（`source_direction`）。白化后的记录在每个台站的功率相同，与仪器增益、到噪声源的距离和途中的衰减无关，因此所有互相关共用一个比例常数，它在偏差中消去。台站本地噪声和两台之间的衰减仍会减弱个别互相关，但不随路径方位变化，在最小二乘中表现为残差。`measurements.h5` 保存扣除的偏差（`direction_bias`）和 E（`noise_energy`，方位见 `noise_azimuth_deg`）。群速度不做改正。
+
+合成检验（100 个台、平面波互相关、介质带横向构造和两个模式）：能量随方位平缓变化约 4.5 倍时，按路径方位每 15° 统计的中位偏差不超过 0.04 %（2–3 个波长的路径为 0.4 %）；80 % 能量来自一个 90° 扇区时达 6.0 %。改正后分别为 0.03 %（0.12 %）和 1.4 %，后一种情形差半周以上的值由 4.3 % 降为 2.3 %。能量均匀时改正不改变结果（误差中位数均为 0.19 %）。另用模拟波形经 `lant cc` 得到的互相关检验（80 % 的噪声源在一个 45° 扇区，其余遍布台阵周围，层状介质）：估计的能量峰在该扇区内，但台阵上能量的峰值只有平均值的 2–4 倍，偏差本来就小，改正前后 c 误差中位数均约 0.33 %。因此只有能量几乎全部来自一两个扇区时改正才有明显作用；`lant disp` 的用时约为原来的二到五倍。
+
 每个被拒的值都记下原因（`measurements.h5` 中的位掩码 `reason` 和 `reason_u`，名称见 `lant.dispersion.REASONS`）。`median_vs_reference.csv` 逐频率比较接受值中位数与参考。偏离很大或突然跳变时应检查参考和整周递推；偏差小也不能单独证明测量准确。
 
 **在精确互相关上的精度**（频散介质的 J₀ 谱，`tests/test_measurement.py`，SNR 门限 5，关闭刀切质控，采用默认自适应滤波）：c 在 5 个波长以上 95 % 误差在 0.4 % 以内，3–5 个波长在 1.5 % 以内；U 的 95 % 误差在 1 % 以内，测试中中位偏差绝对值小于 0.7 %（滤波器带宽会影响包络峰的位置）。
@@ -246,7 +260,7 @@ r = t_obs − t_pred 为走时残差，t_obs 为观测走时，G 为走时导数
 
 ## 8. 局限
 
-- 假定噪声各向同性；方向性噪声可使相速度存在系统偏差（Tsai 2009），两种分支设置均未包含对此偏差的校正。
+- 假定噪声各向同性；方向性噪声可使相速度存在系统偏差（Tsai 2009），两种分支设置均未包含对此偏差的校正。面状台阵可用 `disp.direction_correction` 从相速度中扣除该偏差（第 5 节），其前提是平面波，不能描述台阵内部或近旁的噪声源；高阶模式较强或横向变化剧烈时扣除不完全。测线无法给出噪声来向，没有此项改正。
 - 方法旨在测量基阶 Rayleigh 波；振幅相当的高阶会混入其相位（合成结果见第 9 节）。两者要在约 2π / (k₀ − k₁) 的孔径或路径上才能分开（k₀、k₁ 为两者的波数），示例模型在 0.8–1.1 Hz 为 5–8 km。靠这类频率约束、又小于这一尺度的构造，在单条测线上恢复很弱或恢复不出，其信号还可能落得过深（测线示例的岩体在 0.6–1.6 km，下方 2–3 km 却出现约 +13 % 的假高速，换成真实频散为 +7 至 +9 %）；低速盆地下方会留下弱的假低速（面阵示例 −30 % 的盆地下方为 −3 至 −4 %）。
 - 不考虑地形，距离按椭球面计算。地形陡峭时沿地表的路径比这个距离长，测得的速度按同一比例低于地下的真实速度，路径穿过陡坡时可达百分之几。
 - 默认 Vp 和密度按 Brocher（2005）计算。当 Vs 很低（0.25–0.4 km/s）时，Brocher 的 Vp/Vs 约为 4.2–5.7。真实 Vp/Vs 更低时正演相速度和反演 Vs 可能有偏差。已知浅部干燥时，可按物理依据设置常比值（如 1.8）`inv.vp_vs_ratio`，在所有深度上用于起始模型、三维反演、棋盘和模型参考。密度仍由原 Brocher Vp(Vs) 计算。
@@ -297,7 +311,9 @@ r = t_obs − t_pred 为走时残差，t_obs 为观测走时，G 为走时导数
 - Fang, H., Yao, H., Zhang, H., Huang, Y.-C., & van der Hilst, R. D. (2015). Direct inversion of surface wave dispersion for three-dimensional shallow crustal structure based on ray tracing. *GJI*, 201, 1251–1263. [doi:10.1093/gji/ggv080](https://doi.org/10.1093/gji/ggv080)
 - Fong, D. C.-L., & Saunders, M. (2011). LSMR: an iterative algorithm for sparse least-squares problems. *SIAM J. Sci. Comput.*, 33, 2950–2971. [doi:10.1137/10079687X](https://doi.org/10.1137/10079687X)
 - Foti, S., et al. (2018). Guidelines for the good practice of surface wave analysis. *Bull. Earthq. Eng.*, 16, 2367–2420. [doi:10.1007/s10518-017-0206-7](https://doi.org/10.1007/s10518-017-0206-7)
+- Froment, B., Campillo, M., Roux, P., Gouédard, P., Verdel, A., & Weaver, R. L. (2010). Estimation of the effect of nonisotropically distributed energy on the apparent arrival time in correlations. *Geophysics*, 75, SA85–SA93. [doi:10.1190/1.3483102](https://doi.org/10.1190/1.3483102)
 - Garofalo, F., et al. (2016). InterPACIFIC project: Comparison of invasive and non-invasive methods for seismic site characterization. Part I: Intra-comparison of surface wave methods. *Soil Dyn. Earthq. Eng.*, 82, 222–240. [doi:10.1016/j.soildyn.2015.12.010](https://doi.org/10.1016/j.soildyn.2015.12.010)
+- Golub, G. H., Heath, M., & Wahba, G. (1979). Generalized cross-validation as a method for choosing a good ridge parameter. *Technometrics*, 21, 215–223. [doi:10.1080/00401706.1979.10489751](https://doi.org/10.1080/00401706.1979.10489751)
 - Hansen, P. C. (1992). Analysis of discrete ill-posed problems by means of the L-curve. *SIAM Review*, 34, 561–580. [doi:10.1137/1034115](https://doi.org/10.1137/1034115)
 - Hansen, P. C., & O'Leary, D. P. (1993). The use of the L-curve in the regularization of discrete ill-posed problems. *SIAM J. Sci. Comput.*, 14, 1487–1503. [doi:10.1137/0914086](https://doi.org/10.1137/0914086)
 - Hayashi, K., & Suzuki, H. (2004). CMP cross-correlation analysis of multi-channel surface-wave data. *Exploration Geophysics*, 35, 7–13. [doi:10.1071/EG04007](https://doi.org/10.1071/EG04007)
@@ -337,13 +353,16 @@ r = t_obs − t_pred 为走时残差，t_obs 为观测走时，G 为走时导数
 - Vincenty, T. (1975). Direct and inverse solutions of geodesics on the ellipsoid with application of nested equations. *Survey Review*, 23, 88–93. [doi:10.1179/sre.1975.23.176.88](https://doi.org/10.1179/sre.1975.23.176.88)
 - Wang, J., Wu, G., & Chen, X. (2019). Frequency-Bessel transform method for effective imaging of higher-mode Rayleigh dispersion curves from ambient seismic noise data. *JGR Solid Earth*, 124, 3708–3723. [doi:10.1029/2018JB016595](https://doi.org/10.1029/2018JB016595)
 - Wang, K., Lu, L., Maupin, V., Ding, Z., et al. (2020). Surface wave tomography of northeastern Tibetan Plateau using beamforming of seismic noise at a dense array. *JGR: Solid Earth*, 125, e2019JB018416. [doi:10.1029/2019JB018416](https://doi.org/10.1029/2019JB018416)
+- Wang, K., Luo, Y., & Yang, Y. (2016). Correction of phase velocity bias caused by strong directional noise sources in high-frequency ambient noise tomography: a case study in Karamay, China. *GJI*, 205, 715–727. [doi:10.1093/gji/ggw039](https://doi.org/10.1093/gji/ggw039)
 - Wapenaar, K. (2004). Retrieving the elastodynamic Green's function of an arbitrary inhomogeneous medium by cross correlation. *Phys. Rev. Lett.*, 93, 254301. [doi:10.1103/PhysRevLett.93.254301](https://doi.org/10.1103/PhysRevLett.93.254301)
 - Wapenaar, K., Draganov, D., Snieder, R., Campman, X., & Verdel, A. (2010). Tutorial on seismic interferometry: Part 1 — Basic principles and applications. *Geophysics*, 75, 75A195–75A209. [doi:10.1190/1.3457445](https://doi.org/10.1190/1.3457445)
+- Weaver, R., Froment, B., & Campillo, M. (2009). On the correlation of non-isotropically distributed ballistic scalar diffuse waves. *JASA*, 126, 1817–1826. [doi:10.1121/1.3203359](https://doi.org/10.1121/1.3203359)
 - Woodhouse, J. H., & Dziewonski, A. M. (1984). Mapping the upper mantle: three-dimensional modeling of earth structure by inversion of seismic waveforms. *JGR*, 89, 5953–5986. [doi:10.1029/JB089iB07p05953](https://doi.org/10.1029/JB089iB07p05953)
 - Xi, C., Xia, J., Mi, B., Dai, T., Liu, Y., & Ning, L. (2021). Modified frequency–Bessel transform method for dispersion imaging of Rayleigh waves from ambient seismic noise. *GJI*, 225, 1271–1280. [doi:10.1093/gji/ggab008](https://doi.org/10.1093/gji/ggab008)
 - Xu, Y., Lebedev, S., Meier, T., Bonadio, R., & Bean, C. J. (2021). Optimized workflows for high-frequency seismic interferometry using dense arrays. *GJI*, 227, 875–897. [doi:10.1093/gji/ggab260](https://doi.org/10.1093/gji/ggab260)
 - Yang, X., Bryan, J., Okubo, K., Jiang, C., Clements, T., & Denolle, M. A. (2023). Optimal stacking of noise cross-correlation functions. *GJI*, 232, 1600–1618. [doi:10.1093/gji/ggac410](https://doi.org/10.1093/gji/ggac410)
 - Yang, Y., & Ritzwoller, M. H. (2008). Characteristics of ambient seismic noise as a source for surface wave tomography. *Geochem. Geophys. Geosyst.*, 9, Q02008. [doi:10.1029/2007GC001814](https://doi.org/10.1029/2007GC001814)
+- Yao, H., & van der Hilst, R. D. (2009). Analysis of ambient noise energy distribution and phase velocity bias in ambient noise tomography, with application to SE Tibet. *GJI*, 179, 1113–1132. [doi:10.1111/j.1365-246X.2009.04329.x](https://doi.org/10.1111/j.1365-246X.2009.04329.x)
 - Yao, H., van der Hilst, R. D., & de Hoop, M. V. (2006). Surface-wave array tomography in SE Tibet from ambient seismic noise and two-station analysis — I. Phase velocity maps. *GJI*, 166, 732–744. [doi:10.1111/j.1365-246X.2006.03028.x](https://doi.org/10.1111/j.1365-246X.2006.03028.x)
 - Zaroli, C. (2019). Seismic tomography using parameter-free Backus–Gilbert inversion. *Geophysical Journal International*, 218, 619–630. [doi:10.1093/gji/ggz175](https://doi.org/10.1093/gji/ggz175)
 - Zelt, C. A. (1998). Lateral velocity resolution from three-dimensional seismic refraction data. *GJI*, 135, 1101–1112. [doi:10.1046/j.1365-246X.1998.00695.x](https://doi.org/10.1046/j.1365-246X.1998.00695.x)

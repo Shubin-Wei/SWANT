@@ -17,7 +17,7 @@ from .dispersion import REASONS, accepted, one_run
 from .geo import local_xy_km
 
 
-def _ray_matrix(start, end, distances, spacing):
+def ray_matrix(start, end, distances, spacing):
     """Path lengths on a coarse bilinear grid, integrated at midpoints no farther than half a grid step apart."""
     origin = np.minimum(start.min(axis=0), end.min(axis=0))
     start, end = (start - origin) / spacing, (end - origin) / spacing
@@ -62,7 +62,7 @@ def reject_phase_outliers(m, coords, distances, freqs, min_points):
         c = m["c"][good, k]
         ref = np.median(c)
         d = distances[good]
-        A = _ray_matrix(start[good], end[good], d, max(2 * spacing, ref / f))
+        A = ray_matrix(start[good], end[good], d, max(2 * spacing, ref / f))
         if A.shape[1] >= len(c):
             continue  # no redundant paths with which to test the map
         target = d / c - d / ref

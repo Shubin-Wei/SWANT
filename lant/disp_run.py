@@ -6,7 +6,9 @@ Results in OUTPUT/3_disp/data (the figures in OUTPUT/3_disp/figures):
   fj.h5                    the F-J spectrum (frequencies, velocities, max(I, 0))
   measurements.h5          every pair and frequency: phase velocity c, sigma (jackknife), reason; group velocity u,
                            u_sigma, reason_u; snr (reasons: bit masks, lant.dispersion.REASONS); side: the
-                           branch measured per pair (0 symmetric component, 1 positive lags, -1 negative lags)
+                           branch measured per pair (0 symmetric component, 1 positive lags, -1 negative lags); with
+                           disp.direction_correction direction_bias (c is already divided by 1 + it) and
+                           noise_energy [frequency, noise_azimuth_deg: where the noise comes from], mean 1
   dispersion.csv           the accepted values, one row per pair and frequency where c or U was accepted (the other
                            left empty when rejected): the input of `lant inv`
   median_vs_reference.csv  per frequency: accepted pairs, their median c and U, and the reference
@@ -24,7 +26,7 @@ import h5py
 import numpy as np
 
 from . import config as C
-from . import disp_pairs, disp_qc, fj, ftan, reference, resources
+from . import disp_pairs, disp_qc, fj, ftan, noise_direction, reference, resources
 from . import dispersion as D
 from .signal import grid_freqs
 from .step import Step, data_dir, need
@@ -95,6 +97,7 @@ def settings(cfg):
         slip_cycles=float(d["slip_cycles"]),
         min_points=int(d["min_points"]),
         tomographic_qc=bool(d["tomographic_qc"]),
+        direction_correction=bool(d["direction_correction"]),
         branch=d["branch"],
         alpha_mode=d["alpha_mode"],
         phase_match_isolate=bool(d["phase_match_isolate"]),
@@ -187,16 +190,21 @@ def run(cfg):
         step.say("measuring %d pairs, %d with data (%d jackknife groups: the sub-stacks)" % (len(cnt), len(use), nsub))
         p = settings(cfg)
         vel = [float(v) for v in cfg["data"]["velocity_range_kms"]][::-1]
-        m = disp_pairs.measure_all(
-            stack, day_files, freqs, ref.get("pair_c", ref["c"]), ref.get("pair_u", ref["u"]), p, vel, n_cores, step.say
-        )
+        c_ref, u_ref = ref.get("pair_c", ref["c"]), ref.get("pair_u", ref["u"])
+        m = disp_pairs.measure_all(stack, day_files, freqs, c_ref, u_ref, p, vel, n_cores, step.say)
+        energy = None
+        if p["direction_correction"]:
+            step.say("bias of the phase velocities by the source direction, from the correlations")
+            energy = noise_direction.correct(m, stack, coords, dist_all, freqs, c_ref, u_ref, p, n_cores, step.say)
         if p["tomographic_qc"]:
             step.say("phase travel-time quality control against smooth dispersion maps")
             disp_qc.reject_phase_outliers(m, coords, dist_all, freqs, p["min_points"])
         with h5py.File(step.path("measurements.h5.tmp"), "w") as h:
             for k, v in m.items():
                 h[k] = v if k.startswith("reason") or k == "side" else v.astype(np.float32)
-            h["freqs"], h["c_ref"], h["u_ref"] = freqs, ref.get("pair_c", ref["c"]), ref.get("pair_u", ref["u"])
+            h["freqs"], h["c_ref"], h["u_ref"] = freqs, c_ref, u_ref
+            if energy is not None:
+                h["noise_energy"], h["noise_azimuth_deg"] = energy, noise_direction.AZIMUTHS
             h["sta1"], h["sta2"], h["dist_km"] = np.array(sta1, "S"), np.array(sta2, "S"), dist_all
             h.attrs.update(
                 {
