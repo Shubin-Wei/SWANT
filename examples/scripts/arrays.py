@@ -8,7 +8,10 @@ line   81 stations 0.20 km apart on a straight line of azimuth 350 degrees throu
 
 import numpy as np
 
-LON0, LAT0, KM = 105.0, 35.0, 111.195
+from lant.geo import km_per_degree
+
+LON0, LAT0 = 105.0, 35.0
+KX, KY = km_per_degree(LAT0)  # on the WGS84 ellipsoid, as the distances of lant
 LINE_CENTRE = np.array([-1.8, 0.0])
 LINE_AZIMUTH = np.radians(350.0)
 LINE_ALONG = np.array([np.sin(LINE_AZIMUTH), np.cos(LINE_AZIMUTH)])
@@ -35,8 +38,8 @@ def on_line(s, across=0.0):
 
 
 def to_lonlat(xy):
-    return LON0 + xy[:, 0] / (KM * np.cos(np.radians(LAT0))), LAT0 + xy[:, 1] / KM
+    return LON0 + xy[:, 0] / KX, LAT0 + xy[:, 1] / KY
 
 
 def to_xy(lon, lat):
-    return np.c_[(lon - LON0) * KM * np.cos(np.radians(LAT0)), (lat - LAT0) * KM]
+    return np.c_[(lon - LON0) * KX, (lat - LAT0) * KY]
