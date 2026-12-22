@@ -146,15 +146,17 @@ def test_progress_shows_the_stages_of_every_iteration():
         p.write(" solving the linear system (LSMR)...\n")
         p.write(" %dth iteration...\n mean,std_devs and rms of residual after weighting:   -2.4 33.5 0.034\n" % it)
     assert said[:3] == [
-        "  iteration 1: depth kernels and ray tracing",
+        "  depth kernels and ray tracing",
         "  iteration 1: solving the linear system (LSMR)",
         "  iteration 1: residuals after weighting, mean -2.4, standard deviation 33.5",
     ]
-    assert said[3] == "  iteration 2: depth kernels and ray tracing" and len(said) == 6
-    p.write(" forward modelling of the final model...\n")
+    assert said[4] == "  iteration 2: solving the linear system (LSMR)" and len(said) == 6
+    p.write(" update x 1 does not lower the objective\n")
+    p.write(" converged: the next update would lower the objective by 0.02 %\n")
     p.write(" final model: mean,std_devs and rms of residual after weighting:   -1.0 20.5 0.021\n")
     assert said[6:] == [
-        "  final model: depth kernels and ray tracing",
+        "  iteration 2: update x 1 does not lower the objective",
+        "  iteration 2: converged: the next update would lower the objective by 0.02 %",
         "  final model: residuals after weighting, mean -1.0, standard deviation 20.5",
     ]
 
@@ -175,6 +177,39 @@ def test_an_lsmr_that_stops_at_its_iteration_limit_is_reported(tmp_path, monkeyp
     screen = io.StringIO()
     timings = dsurf_main.run(folder, "DSurfTomo.in", kernels=fake_kernels(folder), screen=screen)
     assert timings[0]["lsmr_istop"] == 7 and "LSMR stopped before converging after 1 iterations" in screen.getvalue()
+
+
+def test_an_update_that_overshoots_is_halved(tmp_path, monkeypatch):
+    """An update eight times too long raises the objective: it is halved until it lowers it; one of the wrong sign
+    never does, and the model stays."""
+    from lant.inversion import least_squares
+
+    def scaled(factor):
+        def solve(*a):
+            result = least_squares.solve(*a)
+            return least_squares.Solution(result.x * factor, result.istop, result.itn)
+
+        return solve
+
+    folder = project(tmp_path, iterations=1)
+    k = fake_kernels(folder)
+    monkeypatch.setattr(dsurf_main, "solve", scaled(8))
+    assert 0 < dsurf_main.run(folder, "DSurfTomo.in", kernels=k, screen=io.StringIO())[0]["step"] < 1
+    monkeypatch.setattr(dsurf_main, "solve", scaled(-1))
+    screen = io.StringIO()
+    assert dsurf_main.run(folder, "DSurfTomo.in", kernels=k, screen=screen)[0]["step"] == 0
+    assert screen.getvalue().count("does not lower the objective") == dsurf_main.MAX_HALVINGS + 1
+
+
+def test_the_iterations_end_when_the_next_update_promises_too_little(tmp_path, monkeypatch):
+    """Converged (here by a threshold above any decrease): no further forward calculation, the model stays."""
+    folder = project(tmp_path, iterations=3)
+    monkeypatch.setattr(dsurf_main, "CONVERGED", 1.0)
+    screen = io.StringIO()
+    timings = dsurf_main.run(folder, "DSurfTomo.in", kernels=fake_kernels(folder), screen=screen)
+    assert [t["step"] for t in timings] == [0.0] and screen.getvalue().count(" converged:") == 1
+    assert screen.getvalue().count("computing sensitivity matrix") == 1
+    assert (folder / "residualFirst.dat").read_text() == (folder / "residualLast.dat").read_text()
 
 
 def test_the_smoothing_scale_follows_the_grid_spacing(tmp_path):

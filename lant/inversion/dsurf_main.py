@@ -56,7 +56,9 @@ periods), except where lant 2.0.1 changes the method on purpose: steps 4, 6, 7a,
       itnlim = 400, localSize = 10, 469-489);
    h. mean, std and rms of the weighted residuals of this iteration's
       starting model, screen and log (491-516), min/max of dv (513-516);
-   i. dv clipped to +/-0.5 km/s, added to the interior Vs above the last
+   i. lant: the update of i is halved while it does not lower the objective, and the iterations end when it
+      would lower it by less than ``CONVERGED`` (``_iteration``);
+      dv clipped to +/-0.5 km/s, added to the interior Vs above the last
       depth, Vs clipped to [Minvel, Maxvel] (518-532);
    j. ``<input>Measure.dat.iterNNN`` (534-543).
 8. Final model (550-592): ``<input>Measure.dat``, or for ifsyn = 1
@@ -97,6 +99,11 @@ from .model_regularization import Regularization, smoothing_scale
 F = np.float32
 # main.f90 lines 521-526: largest velocity change per iteration, km/s.
 MAX_STEP = F(0.5)
+# lant: backtracking line search of the update, as in SimPEG (Cockett et al. 2015; simpeg/optimization.py): the step is
+# halved until the objective falls by this fraction of what its slope promises (Armijo's condition).
+SUFFICIENT_DECREASE = 1e-4
+MAX_HALVINGS = 4  # SimPEG: up to 10 trials; each costs a forward calculation
+CONVERGED = 1e-3  # expected decrease, relative to the objective, below which the iterations end
 # Seed of the stand-in noise generator (step 6); not gfortran's stream.
 NOISE_SEED = 0
 # lant: noise of the synthetic travel times per period, in seconds (lines "period_s sigma_s"); see synthetic_data.
@@ -339,23 +346,19 @@ def run(
             depths=depths,
             h_scale=h_scale,
         )
-        timings = [
-            _iteration(
-                out,
-                directory,
-                inputfile,
-                project,
-                obst,
-                maxvp,
-                it,
-                workers,
-                kernels,
-                reg,
-                write_iterations,
+        predict = partial(_predict, project, obst, workers, kernels)
+        timings, seconds = [], {}
+        out.say(*_stage(c))
+        state = predict(seconds)
+        for it in range(1, c.maxiter + 1):
+            state, following, accepted = _iteration(
+                out, directory, inputfile, project, obst, maxvp, it, predict, state, seconds, reg, write_iterations
             )
-            for it in range(1, c.maxiter + 1)
-        ]
-        _final_residuals(out, directory, project, obst, maxvp, workers, kernels, dws_file)
+            timings.append(seconds)
+            seconds = following
+            if not accepted:
+                break
+        _final_residuals(out, directory, project, obst, maxvp, state, dws_file)
         _finish(out, directory, inputfile, project, true_vs)
     finally:
         out.close()
@@ -401,12 +404,11 @@ def _residual_numbers(cbst, weight):
     return fmt.fixed(mean * F(1000), 8, 1) + "ms " + fmt.fixed(F(1000) * std, 8, 2) + "ms " + fmt.fixed(rms, 8, 3)
 
 
-def _final_residuals(out, directory, project, obst, maxvp, workers, kernels, dws_file):
+def _final_residuals(out, directory, project, obst, maxvp, state, dws_file):
     """residualLast.dat and the DWS of the model the inversion delivers, after its last update.  main.f90 writes them
     in its last iteration, before that update: of the model one iteration earlier."""
     c, m = project.control, project.measurements
-    out.say(" forward modelling of the final model...")
-    dsyn, weight, cbst, _, cols, values = _predict(project, obst, workers, kernels, {})
+    dsyn, weight, _, _, cols, values = state
     _residual_file(directory / "residualLast.dat", m.distance, dsyn, obst, weight)
     largest, average = dsurf_system.dws(cols, values, maxvp)
     out.write(fmt.list_record("Maximum and Average DWS values of the final model:", largest, average))
@@ -417,13 +419,28 @@ def _final_residuals(out, directory, project, obst, maxvp, workers, kernels, dws
     out.write("final model: mean,std_devs and rms of residual: " + numbers)
 
 
-def _iteration(out, directory, inputfile, project, obst, maxvp, it, workers, kernels, reg, write_iterations):
+def _stage(c):
+    kind = "phase and group" if c.kmax_rg and len(c.periods_rc) else "group" if c.kmax_rg else "phase"
+    return " computing sensitivity matrix...", " Rayleigh wave %s velocity depth kernel" % kind
+
+
+def _objective(obst, dsyn, weight, reg, inner):
+    """Weighted mean square of the relative residuals plus the model terms: what one iteration minimizes, for fixed
+    Huber weights (lowering it also lowers the Huber loss they stand for)."""
+    w = weight.astype(np.float64)
+    r = w * (obst.astype(np.float64) - dsyn) / np.maximum(obst.astype(np.float64), 1e-6)
+    return float(r @ r / max(1.0, w @ w)) + reg.penalty(inner)
+
+
+def _iteration(out, directory, inputfile, project, obst, maxvp, it, predict, state, seconds, reg, write_iterations):
+    """One update of the model from state (_predict of the present model) -> (state of the new model, its forward
+    seconds, whether an update was accepted).  The Gauss-Newton update is halved until it lowers the objective
+    enough (Armijo's condition; Nocedal & Wright 2006, sect. 3.1): a full step can overshoot, because the travel times
+    are not linear in Vs and the rays move.  No update is tried when the decrease it promises, half of gradient x
+    update (the Newton decrement; Boyd & Vandenberghe 2004, sect. 9.5.1), is below CONVERGED x the objective."""
     c, m = project.control, project.measurements
     dall = len(obst)
-    seconds = {}
-    kind = "phase and group" if c.kmax_rg and len(c.periods_rc) else "group" if c.kmax_rg else "phase"
-    out.say(" computing sensitivity matrix...", " Rayleigh wave %s velocity depth kernel" % kind)
-    dsyn, weight, cbst, rows, cols, values = _predict(project, obst, workers, kernels, seconds)
+    dsyn, weight, cbst, rows, cols, values = state
     start = time.perf_counter()
     largest, average = dsurf_system.dws(cols, values, maxvp)
     out.write(fmt.list_record("Maximum and Average DWS values:", largest, average))
@@ -431,14 +448,14 @@ def _iteration(out, directory, inputfile, project, obst, maxvp, it, workers, ker
         _residual_file(directory / "residualFirst.dat", m.distance, dsyn, obst, weight)
     # data rows per effective datum (1/sqrt(sum w^2)), smoothing of the model itself (model_regularization)
     scale = F(1.0 / math.sqrt(max(1.0, float(np.sum(weight.astype(np.float64) ** 2)))))
-    r_rows, r_cols, r_values, r_rhs = reg.rows(project.vs[:-1, 1:-1, 1:-1], dall)
+    old = project.vs[:-1, 1:-1, 1:-1].copy()
+    r_rows, r_cols, r_values, r_rhs = reg.rows(old, dall)
     rhs = np.r_[cbst * scale, r_rhs]
     seconds["assembly"] = time.perf_counter() - start
     out.say(" solving the linear system (LSMR)...")  # lant: a stage line between the rays and the result
     start = time.perf_counter()
-    solution = solve(
-        np.r_[rows, r_rows], np.r_[cols, r_cols], np.r_[values * scale, r_values], dall + reg.row_count(), maxvp, rhs
-    )
+    a_rows, a_cols, a_values = np.r_[rows, r_rows], np.r_[cols, r_cols], np.r_[values * scale, r_values]
+    solution = solve(a_rows, a_cols, a_values, dall + reg.row_count(), maxvp, rhs)
     seconds["lsmr"] = time.perf_counter() - start
     seconds["lsmr_iterations"] = solution.itn
     seconds["lsmr_istop"] = int(solution.istop)
@@ -448,7 +465,6 @@ def _iteration(out, directory, inputfile, project, obst, maxvp, it, workers, ker
             % (solution.itn, LSMR_NOT_CONVERGED[solution.istop])
         )
     seconds["downweighted"] = int((weight < 1).sum())
-    start = time.perf_counter()
     numbers = _residual_numbers((obst - dsyn) * weight, weight)
     dv = solution.x.astype(F)
     variation = fmt.fixed(dv.min(), 7, 4) + fmt.fixed(dv.max(), 7, 4)
@@ -456,15 +472,33 @@ def _iteration(out, directory, inputfile, project, obst, maxvp, it, workers, ker
     out.write(fmt.integer(it, 2) + "th iteration...", "mean,std_devs and rms of residual: " + numbers)
     out.say(" min and max velocity variation " + variation)
     out.write("min and max velocity variation " + variation)
-    step = np.clip(dv, -MAX_STEP, MAX_STEP).reshape(c.nz - 1, c.ny - 2, c.nx - 2)
-    inner = project.vs[:-1, 1:-1, 1:-1] + step
-    project.vs[:-1, 1:-1, 1:-1] = np.minimum(np.maximum(inner, F(c.minvel)), F(c.maxvel))
+    step = np.clip(dv, -MAX_STEP, MAX_STEP).reshape(old.shape)
+    before = _objective(obst, dsyn, weight, reg, old)
+    for halving in range(MAX_HALVINGS + 1):
+        inner = np.minimum(np.maximum(old + step * F(0.5**halving), F(c.minvel)), F(c.maxvel))
+        change = (inner - old).ravel().astype(np.float64)
+        slope = -2.0 * float(rhs[a_rows].astype(np.float64) @ (a_values * change[a_cols]))  # gradient x change
+        if halving == 0 and abs(slope) / 2 < CONVERGED * before:
+            out.say(" converged: the next update would lower the objective by %.2g %%" % (50 * abs(slope) / before))
+            seconds["step"] = 0.0
+            return state, {}, False
+        project.vs[:-1, 1:-1, 1:-1] = inner
+        out.say(*_stage(c))
+        following = {}
+        state = predict(following)
+        accepted = _objective(obst, state[0], weight, reg, inner) <= before + SUFFICIENT_DECREASE * slope and slope < 0
+        if accepted:
+            break
+        out.say(" update x %g does not lower the objective" % 0.5**halving)
+    seconds["step"] = 0.5**halving if accepted else 0.0
+    if not accepted:  # a minimum within the accuracy of the forward: keep the model
+        project.vs[:-1, 1:-1, 1:-1] = old
+        state = predict(following)
     if write_iterations:
         _write_lines(
             directory / ("%sMeasure.dat.iter%03d" % (inputfile, it)), model_lines(c, project.depths, project.vs)
         )
-    seconds["update"] = time.perf_counter() - start
-    return seconds
+    return state, following, accepted
 
 
 def _finish(out, directory, inputfile, project, true_vs):

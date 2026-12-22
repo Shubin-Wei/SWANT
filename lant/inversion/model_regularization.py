@@ -130,5 +130,10 @@ class Regularization:
             rhs = np.r_[rhs, (-d * u).astype(F)]
         return rows, cols, vals, rhs
 
+    def penalty(self, m):
+        """The smoothing and damping terms of the objective for model m: the squared norm of their right-hand side."""
+        rhs = self.rows(m, 0)[3].astype(np.float64)
+        return float(rhs @ rhs)
+
     def row_count(self):
         return self.n_smooth + (self.n if self.damping > 0 else 0)

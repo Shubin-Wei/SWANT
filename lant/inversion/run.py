@@ -300,12 +300,12 @@ class Progress:
         while "\n" in self.buf:
             line, self.buf = self.buf.split("\n", 1)
             if "computing sensitivity matrix" in line:
-                self.it += 1
-                self.say("  iteration %d: depth kernels and ray tracing" % self.it)
+                self.say("  depth kernels and ray tracing")
             elif "solving the linear system" in line:
+                self.it += 1
                 self.say("  iteration %d: solving the linear system (LSMR)" % self.it)
-            elif "forward modelling of the final model" in line:
-                self.say("  final model: depth kernels and ray tracing")
+            elif "does not lower the objective" in line or line.startswith(" converged:"):
+                self.say("  iteration %d:%s" % (self.it, line))
             elif line.startswith(" final model:"):
                 mean, std = line.split(":")[2].split()[:2]
                 self.say("  final model: residuals after weighting, mean %s, standard deviation %s" % (mean, std))
