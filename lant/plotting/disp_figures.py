@@ -142,7 +142,7 @@ def fj_reference(ref, med, vrange, out, dpi, label="Phase"):
     style.freq_axis(ax, f)
     ax.set_ylim(c[0], c[-1])
     ax.set_ylabel(label + " velocity (km/s)")
-    ax.legend(loc="lower left", fontsize=11, frameon=True, framealpha=0.85, edgecolor="none")
+    ax.legend(loc="upper right", fontsize=11, frameon=True, framealpha=0.85, edgecolor="none")
     cb = fig.colorbar(pm, ax=ax, pad=0.02, ticks=[0, 0.5, 1])
     cb.set_label("Normalised F-J amplitude")
     style.save(fig, out, dpi)

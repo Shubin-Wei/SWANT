@@ -25,6 +25,8 @@ RR J1(k r) / (k r), J1'(x) = [J0 - J2](x) / 2 and J1(x) / x = [J0 + J2](x) / 2, 
 combinations of Y0 and Y2 (Luo et al. 2022).  The spectra then have a last axis of two, TT and RR.
 """
 
+from time import monotonic
+
 import numpy as np
 from scipy.signal import find_peaks
 from scipy.special import j0, j1, y0, y1
@@ -148,9 +150,10 @@ def stack_spectra(path, rows, freqs, block=2000, analytic=False, key="ccf"):
 def image(X, dist, freqs, c, log=None):
     """max(I(f, c), 0) [nfreq, nc] of the spectra X [npair, nfreq] (or [npair, nfreq, 2], TT and RR, for Love waves;
     stack_spectra, spectrum_at, or causal_spectra_at for Modified F-J when X is complex) of the pairs at distances dist
-    (km): the positive main lobes, as Wang et al. (2019), Xi et al. (2021) and CC-FJpy (Li et al. 2021); log: a line per tenth of the frequencies."""
+    (km): the positive main lobes, as Wang et al. (2019), Xi et al. (2021) and CC-FJpy (Li et al. 2021).
+    log: a line per tenth of the frequencies, at most one a second."""
     out = np.zeros((len(freqs), len(c)))
-    every = max(1, len(freqs) // 10)
+    every, last = max(1, len(freqs) // 10), monotonic()
     is_mfj = np.iscomplexobj(X)
     for i, f in enumerate(freqs):
         k = 2 * np.pi * f / c
@@ -161,7 +164,8 @@ def image(X, dist, freqs, c, log=None):
             for x, bessel, neumann in components(X[:, i])
         )
         out[i] = np.maximum(val, 0.0)
-        if log and ((i + 1) % every == 0 or i + 1 == len(freqs)):
+        if log and (((i + 1) % every == 0 and monotonic() - last >= 1) or i + 1 == len(freqs)):
+            last = monotonic()
             log("  F-J spectrum: %d / %d frequencies" % (i + 1, len(freqs)))
     return out
 

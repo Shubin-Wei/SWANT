@@ -165,6 +165,10 @@ def load(path):
             d[key[-1]] = os.path.normpath(os.path.join(base, os.path.expanduser(str(d[key[-1]]))))
     _check_numbers(cfg)
     _check_dates(cfg)
+    for key, unit in (("cores", "a positive whole number"), ("checker.noise", "a standard deviation in s (>= 0)")):
+        v = get(cfg, key)
+        if v != "auto" and not (_is_number(v) and (v >= 0 if key == "checker.noise" else v >= 1 and v == int(v))):
+            raise ConfigError("%s must be auto or %s" % (key, unit))
     ex = cfg["data"]["exclude_stations"]
     if not isinstance(ex, list) or not all(isinstance(n, str) for n in ex):
         raise ConfigError(  # a bare string would be taken letter by letter, 001 read by YAML as the number 1
@@ -401,8 +405,6 @@ def check_checker(cfg, size, flip=None):
     k = cfg["checker"]
     if not 0 < float(k["amplitude"]) < 1:
         raise ConfigError("checker.amplitude must be a fraction of the starting model in (0, 1), e.g. 0.1")
-    if k["noise"] != "auto" and float(k["noise"]) < 0:
-        raise ConfigError("checker.noise must be auto or a standard deviation in s (>= 0)")
 
 
 def snapshot(cfg, sections):

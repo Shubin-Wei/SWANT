@@ -313,7 +313,10 @@ def run(
         print("  " + n)
     if len(recs) < 2:
         what = " and ".join(channel) if love else channel
-        raise R.DataError("fewer than two stations of the table have %s records under %s" % (what, raw_dir))
+        raise R.DataError(
+            "fewer than two stations of the table have %s records under %s (channels of the records there: %s)"
+            % (what, raw_dir, R.channels(rows))
+        )
     _, per_day = common_hours(recs, sorted(recs))
     print("records on %s" % day_runs(per_day))
     first, last = deployment(per_day)

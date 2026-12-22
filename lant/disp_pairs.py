@@ -2,6 +2,7 @@
 from the day files, and the worker processes; the measurement of one pair is lant.dispersion.measure_pair."""
 
 import json
+from time import monotonic
 
 import numpy as np
 
@@ -164,7 +165,7 @@ def measure_all(stack_path, day_files, freqs, c_ref, u_ref, p, vel, n_cores, log
     out["reason"][have] = 0
     out["reason_u"] = out["reason"].copy()
     out["side"] = np.zeros(npair, np.int8)
-    done = 0
+    done, last = 0, monotonic()
     with processes(max(1, min(n_cores, len(chunks))), initializer=_init, initargs=(shared,)) as ex:
         for f in as_completed([ex.submit(_chunk, c) for c in chunks]):
             idx, res = f.result()
@@ -172,6 +173,8 @@ def measure_all(stack_path, day_files, freqs, c_ref, u_ref, p, vel, n_cores, log
                 for k in out:
                     out[k][q] = r[k]
             done += len(idx)
-            if done == have.size or done % max(size, have.size // 10) < len(idx):
+            tenth = done % max(size, have.size // 10) < len(idx)
+            if done == have.size or (tenth and monotonic() - last >= 1):
+                last = monotonic()
                 log("  pairs measured: %d / %d" % (done, have.size))
     return out

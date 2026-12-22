@@ -82,7 +82,7 @@ disp:
   max_jackknife_rel: 0.02       # maximum relative jackknife standard deviation; null: skip this criterion
   reference_error: 0.1          # assumed relative reference error; set cycle count at <= 1/(2 x error) wavelengths
   slip_cycles: 0.3              # phase tracking stops at a jump larger than this fraction of a cycle
-  tomographic_qc: true         # reject phase travel-time outliers against a smooth map (3 robust SD)
+  tomographic_qc: true          # reject phase travel-time outliers against a smooth map (3 robust SD)
   direction_correction: false   # areal arrays: estimate uneven noise sources from the correlations and take their bias off c
   min_points: 6                 # minimum consecutive accepted frequencies
 

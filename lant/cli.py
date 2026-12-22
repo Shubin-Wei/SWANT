@@ -157,7 +157,7 @@ def main(argv=None):
     except KeyboardInterrupt:
         print("interrupted", file=sys.stderr)
         return 130
-    except (ValueError, OSError, RuntimeError) as exc:  # a message for the user (OSError: files, permissions, disk)
+    except (ValueError, OSError, RuntimeError, MemoryError) as exc:  # a message for the user (OSError: files, disk)
         where = getattr(exc, "lant_log", None)
         print("lant %s: %s%s" % (a.cmd, exc, "\n  (full traceback in %s)" % where if where else ""), file=sys.stderr)
         return 1

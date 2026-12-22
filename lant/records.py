@@ -87,6 +87,11 @@ def _matches(code, channel):
     return any(fnmatch.fnmatch(code, p) for p in ([channel] if isinstance(channel, str) else channel))
 
 
+def channels(rows):
+    """The channel codes of the records, for a message."""
+    return ", ".join(sorted({r["channel"] or "(blank)" for r in rows})) or "none"
+
+
 def _scan(path, want_codes=None, channel=None):
     st = os.stat(path)
     try:
@@ -168,7 +173,9 @@ def build_index(raw_dir, index_csv, n_cores=1, log=print, table=None, channel=No
         from . import resources
 
         tasks = iter(todo)
-        every = max(1, len(todo) // 10)  # a line per tenth of the files, or every INDEX_PROGRESS_S seconds
+        every = max(
+            1, len(todo) // 10
+        )  # a line per tenth of the files, at most one a second, or every INDEX_PROGRESS_S
         workers = max(1, min(n_cores, len(todo)))
         completed = reported = done_bytes = 0
         sizes = {f: os.path.getsize(f) for f in todo}
@@ -198,7 +205,8 @@ def build_index(raw_dir, index_csv, n_cores=1, log=print, table=None, channel=No
                 pending.update(ex.submit(_scan, f, want, channel) for f in islice(tasks, len(finished)))
                 completed += len(finished)
                 now = monotonic()
-                if completed - reported >= every or now - last >= INDEX_PROGRESS_S or not pending:
+                tenth = completed - reported >= every and now - last >= 1
+                if tenth or now - last >= INDEX_PROGRESS_S or not pending:
                     elapsed = now - start
                     remaining = resources.remaining_time(elapsed, done_bytes, total_bytes)
                     log(

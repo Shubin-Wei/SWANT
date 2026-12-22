@@ -251,7 +251,10 @@ def run(cfg):
             _report_unused(step, name, reason, R.days({name: indexed}))
         if len(recs) < 2:
             what = " and ".join(channel) if love else channel
-            raise R.DataError("fewer than two stations of the table have %s records" % what)
+            raise R.DataError(
+                "fewer than two stations of the table have %s records (channels of the records: %s)"
+                % (what, R.channels(rows))
+            )
         days = R.days(recs, cfg["data"]["start_date"], cfg["data"]["end_date"])
         names = sorted(recs)
         station_days = [
