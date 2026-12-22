@@ -11,14 +11,16 @@ def median_spectrum(ccf):
     return np.median(np.abs(np.fft.rfft(sub.astype(np.float64), axis=1)), axis=0)
 
 
-def spectral_diagnostics(ccf, fs, fmin, fmax, ratio_min=4.0, bg_hz=0.5):
-    """Frequency grid, median amplitude, running median background and lines of the unnotched stack."""
+def spectral_diagnostics(ccf, fs, fmin, fmax, ratio_min=4.0):
+    """Frequency grid, median amplitude, running median background and lines of the unnotched stack.  The background
+    window is 0.5 Hz, or fmin where that is less: a long-period band lies within 0.5 Hz as a whole."""
     from scipy.ndimage import maximum_filter1d, median_filter
 
     ccf = np.atleast_2d(ccf)
     med = median_spectrum(ccf)
     freqs = np.fft.rfftfreq(ccf.shape[1], 1.0 / fs)
     df = freqs[1] - freqs[0]
+    bg_hz = min(0.5, fmin)
     w = max(9, int(round(bg_hz / df)))
     if w % 2 == 0:
         w += 1
@@ -35,7 +37,7 @@ def spectral_diagnostics(ccf, fs, fmin, fmax, ratio_min=4.0, bg_hz=0.5):
     idx = np.flatnonzero(inside & (ratio >= ratio_min))
     lines = []
     if ccf.shape[1] >= 16 and idx.size:
-        gap = max(1, int(round(0.06 / df)))
+        gap = max(1, int(round(0.12 * bg_hz / df)))
         # Peaks separated by a return below the shoulder threshold need
         # separate stopbands, even when their detection bins are close.
         below = np.cumsum(ratio < 2)
@@ -53,12 +55,12 @@ def spectral_diagnostics(ccf, fs, fmin, fmax, ratio_min=4.0, bg_hz=0.5):
     return freqs, med, bg, lines
 
 
-def detect_spectral_lines(ccf, fs, fmin, fmax, ratio_min=4.0, bg_hz=0.5):
+def detect_spectral_lines(ccf, fs, fmin, fmax, ratio_min=4.0):
     """Coherent narrowband spectral spikes in the stacked correlations -> [(fc_Hz, half_width_Hz, ratio), ...]."""
     ccf = np.atleast_2d(ccf)
     if ccf.shape[0] == 0 or ccf.shape[1] < 16:
         return []
-    return spectral_diagnostics(ccf, fs, fmin, fmax, ratio_min, bg_hz)[-1]
+    return spectral_diagnostics(ccf, fs, fmin, fmax, ratio_min)[-1]
 
 
 def _suggest_notch(fc, hw, dec):

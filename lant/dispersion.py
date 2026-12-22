@@ -11,7 +11,8 @@ For each pair of the stack, at the measurement frequencies f (the 1-2-5 grid of 
   3. group arrival t_g: the envelope maximum between dist / ((1 + w) U_ref) and dist / ((1 - w) U_ref), w =
      disp.group_window, U_ref the reference group velocity; a maximum on the edge of this window is no arrival;
      signal-to-noise ratio: the envelope at t_g over the rms of the filtered signal after the window (two periods
-     after its end to the end of the lag window before the 1 s taper of the filter bank, at least the last 15 %);
+     after its end to the end of the lag window before the taper of the filter bank (one
+     period of the lowest frequency, at least 1 s), at least the last 15 %);
      group velocity: t_g belongs to the instantaneous frequency of the filtered signal at the arrival, not to the
      centre of the filter (Levshin et al. 1972; Bensen et al. 2007); within each run of consecutive arrivals the
      group times are interpolated (in ln f) from the instantaneous frequencies back onto the measurement
@@ -134,7 +135,7 @@ def measure_pair(sym, subsets, dist, fs, freqs, c_ref, u_ref, p, shares=None):
             out["reason"][k] |= R["no_arrival"]
             continue
         t_end = max(dist / ((1 - p["group_window"]) * u_ref[k]), tg[k]) + 2.0 / freqs[k]
-        noise = np.sqrt(np.mean(np.real(an[k, noise_window(nt, fs, t_end)]) ** 2)) + 1e-30
+        noise = np.sqrt(np.mean(np.real(an[k, noise_window(nt, fs, t_end, np.min(freqs))]) ** 2)) + 1e-30
         out["snr"][k] = env[k, j] / noise
         if out["snr"][k] < p["snr_min"]:
             out["reason"][k] |= R["snr"]

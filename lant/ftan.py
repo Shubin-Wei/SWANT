@@ -83,13 +83,13 @@ def group_curve(freqs, tg, u_ref):
     return freqs[use], out[use]
 
 
-def matched_phase(sig, fs, ffine, curve, alpha, phi0=PHI0, taper_s=1.0):
+def matched_phase(sig, fs, ffine, curve, alpha, phi0=PHI0):
     """Phase travel times (cycle count 0) at ffine of the one-sided signals sig [n, nt] (t = 0 first), with the
     phase-matched filter of the group-time curve (group_curve) -> [n, nf].  alpha may be scalar or [len(ffine)]."""
     sig = np.atleast_2d(sig)
     nt = sig.shape[-1]
     w = np.ones(nt)
-    ntap = taper_samples(nt, fs, taper_s)
+    ntap = taper_samples(nt, fs, np.min(ffine))
     w[-ntap:] = 0.5 + 0.5 * np.cos(np.pi * np.arange(ntap) / ntap)
     nfft = int(2 ** np.ceil(np.log2(max(4 * nt, 4096))))
     X = np.fft.rfft(sig * w, n=nfft, axis=-1)
@@ -110,7 +110,7 @@ def matched_phase(sig, fs, ffine, curve, alpha, phi0=PHI0, taper_s=1.0):
     return tp
 
 
-def phase_match_isolate(sigs, fs, f_lo, f_hi, curve, alpha_lo, alpha_hi, fsnr=0.2, fmatch=1.0, taper_s=1.0):
+def phase_match_isolate(sigs, fs, f_lo, f_hi, curve, alpha_lo, alpha_hi, fsnr=0.2, fmatch=1.0):
     """Two-pass AFTAN phase-matched time-domain isolation (Levshin & Ritzwoller 2001).
 
     Equalizes the dispersion on sigs [n, nt] (row 0: full stack, rows 1:: jackknife subsets) with the group-time curve
@@ -123,7 +123,7 @@ def phase_match_isolate(sigs, fs, f_lo, f_hi, curve, alpha_lo, alpha_hi, fsnr=0.
     sigs = np.atleast_2d(sigs)
     nt = sigs.shape[-1]
     w = np.ones(nt)
-    ntap = taper_samples(nt, fs, taper_s)
+    ntap = taper_samples(nt, fs, f_lo)
     w[-ntap:] = 0.5 + 0.5 * np.cos(np.pi * np.arange(ntap) / ntap)
     nfft = int(2 ** np.ceil(np.log2(max(4 * nt, 4096))))
     X = np.fft.rfft(sigs * w, n=nfft, axis=-1)
@@ -378,11 +378,11 @@ def track(tp0, ffine, tg, dist, c_ref, slip):
     return tp
 
 
-def noise_window(nt, fs, t_end):
+def noise_window(nt, fs, t_end, f_lo):
     """Samples of the noise of the SNR in a filtered branch of nt samples: after t_end (s), at least the last 15 % of
-    the branch, up to the cosine taper of analytic_bank, which would lower the noise."""
+    the branch, up to the cosine taper of analytic_bank (f_lo: its lowest frequency), which would lower the noise."""
     t = np.arange(nt) / fs
-    t_free = t[nt - taper_samples(nt, fs) - 1]
+    t_free = t[nt - taper_samples(nt, fs, f_lo) - 1]
     return (t > min(t_end, 0.85 * t_free)) & (t <= t_free)
 
 

@@ -217,10 +217,11 @@ def test_the_noise_window_leaves_out_the_taper():
     on a short lag window the noise came out low and the SNR high."""
     from lant.signal import taper_samples
 
-    for maxlag, t_end in ((4.0, 2.0), (4.0, 9.0), (14.0, 3.0)):
+    for maxlag, t_end, f_lo in ((4.0, 2.0, 2.0), (4.0, 9.0, 1.0), (14.0, 3.0, 0.25)):
         nt = int(maxlag * FS) + 1
-        m = ftan.noise_window(nt, FS, t_end)
-        tap = taper_samples(nt, FS)
+        m = ftan.noise_window(nt, FS, t_end, f_lo)
+        tap = taper_samples(nt, FS, f_lo)
+        assert tap == int(max(1.0, 1.0 / f_lo) * FS)
         assert m.any() and not m[nt - tap :].any() and m[nt - tap - 1]
 
 
