@@ -145,8 +145,9 @@ def ridge(img, c, freqs, band, weight):
     """Maximise sum of normalised peak heights minus weight * sum of squared speed steps (km/s).
 
     The amplitude and continuity objective follows pysismo.pscrosscorr.dispcurve_penaltyfunc.
-    Here dynamic programming searches all paths through positive interior F-J peaks. A missing
-    row breaks the path, so it supplies neither a pick nor a constraint across the gap.
+    Here dynamic programming searches all paths through positive interior F-J peaks.  A row whose peaks all
+    cost more than they add is left without a pick (_ridge_path).  A row without peaks breaks the path, so it
+    supplies neither a pick nor a constraint across the gap.
     """
     candidates = []
     for f, row in zip(freqs, img):
@@ -163,32 +164,45 @@ def ridge(img, c, freqs, band, weight):
     return out
 
 
-def _ridge_path(img, c, rows, candidates, weight, log_spacing=None):
-    """Dynamic programming over the candidate peaks, then parabolic refinement of the selected ridge."""
-    velocity = c if log_spacing is None else np.log(c)
-    back = []
-    previous = None
+def _ridge_path(img, c, rows, candidates, weight, log_freqs=None, required=None):
+    """Dynamic programming over the candidate peaks, then parabolic refinement of the selected ridge.
+
+    The steps are between successive picks, and a row may be left without one (NaN), except where `required`
+    (one flag per row).  At the lowest frequencies, where the wavelength nears the length of the array, the ridge
+    can have no peak in the velocity range; a pick forced there would draw the ridge above it onto weak peaks.
+    log_freqs: score the guided ridge (trace) instead, with steps in log velocity per step in log frequency.
+    """
+    velocity = c if log_freqs is None else np.log(c)
+    required = np.zeros(len(rows), bool) if required is None else np.asarray(required)
+    scores, back = [], []
+    first = 0  # the earliest row the next pick may follow: none beyond a required row
     for k, (i, j) in enumerate(zip(rows, candidates)):
-        amplitude = img[i, j]
-        if log_spacing is None:
-            score = amplitude / amplitude.max()
+        if log_freqs is None:
+            amplitude = img[i, j] / img[i, j].max()
         else:
-            score = np.sqrt(amplitude / img[i].max())
-        if previous is not None:
-            jumps = velocity[j, None] - velocity[candidates[k - 1]]
-            spacing = 1.0 if log_spacing is None else log_spacing[k - 1]
-            paths = previous - (weight / spacing) * jumps**2
-            back.append(np.argmax(paths, axis=1))
-            score += paths[np.arange(len(j)), back[-1]]
-        previous = score
-    best = int(np.argmax(previous))
-    out = np.empty(len(rows))
+            amplitude = np.sqrt(img[i, j] / img[i].max())
+        best = np.full(len(j), -np.inf if required[:k].any() else 0.0)
+        origin = np.full((len(j), 2), -1)
+        for m in range(first, k):
+            spacing = 1.0 if log_freqs is None else log_freqs[k] - log_freqs[m]
+            jumps = velocity[j, None] - velocity[candidates[m]]
+            paths = scores[m] - (weight / spacing) * jumps**2
+            chosen = np.argmax(paths, axis=1)
+            value = paths[np.arange(len(j)), chosen]
+            better = value > best
+            best[better] = value[better]
+            origin[better] = np.c_[np.full(len(j), m), chosen][better]
+        scores.append(amplitude + best)
+        back.append(origin)
+        if required[k]:
+            first = k
+    k = first + int(np.argmax([s.max() for s in scores[first:]]))
+    n = int(np.argmax(scores[k]))
+    out = np.full(len(rows), np.nan)
     grid = np.arange(len(c))
-    for k in range(len(rows) - 1, -1, -1):
-        j = candidates[k][best]
-        out[k] = np.interp(refine_peak(img[rows[k]], j), grid, c)
-        if k:
-            best = back.pop()[best]
+    while k >= 0:
+        out[k] = np.interp(refine_peak(img[rows[k]], candidates[k][n]), grid, c)
+        k, n = back[k][n]
     return out
 
 
@@ -240,7 +254,8 @@ def trace(img, c, freqs, points, band=None):
             v = points[idx][1]
             peaks = candidates[k]
             candidates[k] = peaks[[np.argmin(np.abs(c[peaks] - v))]]
-        out[rows] = _ridge_path(img, c, rows, candidates, weight=10.0, log_spacing=np.diff(log_rows))
+        every_row = np.ones(len(rows), bool)
+        out[rows] = _ridge_path(img, c, rows, candidates, 10.0, log_rows, every_row)
     if band is not None:
         out[(freqs < band[0] * (1 - 1e-9)) | (freqs > band[1] * (1 + 1e-9))] = np.nan
     return out, snapped

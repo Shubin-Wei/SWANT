@@ -980,6 +980,17 @@ def test_automatic_fj_ridge_uses_both_sides_of_a_stronger_mode():
     assert np.max(abs(picks() / fast - 1)) < 0.001
 
 
+def test_automatic_fj_ridge_is_not_drawn_away_by_a_row_that_does_not_resolve_it():
+    c, f = np.arange(0.5, 4.0, 0.01), np.geomspace(0.3, 3.0, 24)
+    true = 2.4 * f**-0.3
+    peak = lambda v, height: height * np.exp(-(((c - v) / 0.05) ** 2))  # noqa: E731
+    img = np.array([peak(v, 1.0) + peak(1.1, 0.4) for v in true])
+    img[0] = peak(1.1, 0.4)  # the ridge is not resolved at the lowest frequency; only a weak slow peak is left
+    picks = fj.ridge(img, c, f, None, 10.0)
+    assert np.isnan(picks[0])
+    np.testing.assert_allclose(picks[1:], true[1:], atol=0.02)
+
+
 def test_fj_ridge_restarts_after_gap_and_obeys_limits():
     c = np.arange(0.5, 4.1, 0.1)
     f = np.arange(1.0, 8.0)
