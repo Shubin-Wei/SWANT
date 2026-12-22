@@ -9,6 +9,7 @@ import contextlib
 import math
 import os
 import signal
+from multiprocessing import connection
 from multiprocessing.context import ForkContext, ForkProcess
 
 CORE_FRACTION = 0.8
@@ -107,6 +108,8 @@ class WorkerProcess(ForkProcess):
 
     def terminate(self):
         if not self.stopped:  # the pool terminates twice: at the second call a peer has the exit code of the first
+            if connection.wait([self.sentinel], timeout=0):  # exiting by itself: its exit code comes a moment later
+                self.join()
             self.failed_exitcode, self.stopped = self.exitcode, True
         super().terminate()
 
