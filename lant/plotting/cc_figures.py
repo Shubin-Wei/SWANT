@@ -24,7 +24,7 @@ ccf_time_<pair>.png three pairs (short, middle, long path) in the middle sub-ban
                     growth as sqrt(n) of random noise (Bensen et al. 2007) from the first sub-stack.
 noise_direction.png the noise directionality (Stehly et al. 2006; Yang & Ritzwoller 2008), one rose diagram per
                     sub-band: the median, in 10-degree sectors, of the signal-to-noise ratio of each branch of each
-                    pair (lant.dispersion.branch_snr: the peak between the fastest and the slowest velocity over the
+                    pair (lant.disp_pairs.branch_snr: the peak between the fastest and the slowest velocity over the
                     rms after it) at the geographic azimuth the energy travels to (the positive lags travel from
                     station 1 to station 2, azimuth az_deg; the negative lags the other way, az_deg + 180); the noise
                     comes from the opposite azimuth.  Pairs at least disp.min_wavelengths
@@ -47,7 +47,7 @@ from matplotlib import patheffects
 from matplotlib.ticker import FuncFormatter, MaxNLocator
 from scipy.signal import butter, sosfiltfilt
 
-from ..dispersion import branch_snr
+from ..disp_pairs import branch_snr
 from ..geo import nearest_neighbour_km, nice_number
 from ..signal import branches
 from . import style
@@ -420,7 +420,7 @@ def sub_stacks(step, p, name, d, xy, fs, maxlag, band, vel, dpi):
     n = len(X)
     if n < 2:
         return
-    from ..correlate import apply_notches
+    from ..spectral_lines import apply_notches
 
     with h5py.File(step.path("stack.h5"), "r") as h:  # the notches of the stack (cc.notch_hz) on its sub-stacks
         X = apply_notches(X, fs, json.loads(h.attrs["notches_hz"]))

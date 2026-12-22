@@ -1,7 +1,7 @@
 """Step 1 (lant clean): the raw records cut into UTC days and cleaned station by station, one file per day.
 
 The records of the station table are found (lant.records: index and matching), and every station-day is read and
-cleaned (lant.records.read_day): the samples of the UTC day 00:00-24:00, gaps kept as gaps, median removed,
+cleaned (lant.waveforms.read_day): the samples of the UTC day 00:00-24:00, gaps kept as gaps, median removed,
 instrument response removed when data.response is given, anti-alias low-pass and decimation to clean.fs_hz.
 Nothing is discarded here for its amplitude: lant cc leaves out the segments with gaps or large amplitudes.
 
@@ -29,7 +29,7 @@ import h5py
 import numpy as np
 
 from . import config as C
-from . import init, resources, stations
+from . import init, resources, stations, waveforms
 from . import records as R
 from .step import Step, files_sha1
 
@@ -75,7 +75,7 @@ def _sources(recs, names, t0, fs, band=None):
     at its place when the table gives one.  A change of any of them cleans the day again."""
     rows = []
     for s in names:
-        extra = R.read_margin(recs[s][0]["fs"], fs, band)[2]
+        extra = waveforms.read_margin(recs[s][0]["fs"], fs, band)[2]
         rows += sorted(
             (s, r["network"], r["station"], r["location"], r["channel"], r["fs"], r["file"], r["size"], r["mtime"])
             + (r["cmpinc"], r.get("on"), r.get("off"))
@@ -137,7 +137,7 @@ def _one_day(t0):
         G["active"][i] = os.getpid()
         try:
             reasons = set()
-            return s, R.read_day(recs[s], t0, opt["fs"], G.get("inv"), band, reasons), reasons
+            return s, waveforms.read_day(recs[s], t0, opt["fs"], G.get("inv"), band, reasons), reasons
         except Exception as exc:
             return s, exc, set()
         finally:
@@ -173,7 +173,9 @@ def settings(cfg):
     c = cfg["clean"]
     resp = cfg["data"]["response"]
     pre = [float(cfg["cc"]["fmin_hz"]), float(cfg["cc"]["fmax_hz"])] if resp else []
-    digest = files_sha1(R.response_files(resp)) if resp else ""  # an edited response file cleans every day again
+    digest = (
+        files_sha1(waveforms.response_files(resp)) if resp else ""
+    )  # an edited response file cleans every day again
     return dict(
         fs=float(c["fs_hz"]), response=resp or "none", prefilter_hz=pre, response_sha1=digest, format=DAY_FORMAT
     )
@@ -250,14 +252,18 @@ def run(cfg):
         if lag is not None and sub in init.SUBSTACKS:
             _, gb = init.substack_estimate(overlap, per_day, sub, 2 * int(round(lag * fs)) + 1)
             step.say("  estimated size of 2_cc/data/days: %.3g GB" % gb)
-        off = ["%s (%g Hz)" % (s, recs[s][0]["fs"]) for s in names if R.decimation(recs[s][0]["fs"], opt["fs"]) is None]
+        off = [
+            "%s (%g Hz)" % (s, recs[s][0]["fs"])
+            for s in names
+            if waveforms.decimation(recs[s][0]["fs"], opt["fs"]) is None
+        ]
         if off:
             raise R.DataError(
                 "sampling rates not a whole multiple of clean.fs_hz = %g Hz (lant clean only decimates): %s; set a "
                 "clean.fs_hz that divides every rate, or leave these stations out (data.exclude_stations)"
                 % (opt["fs"], ", ".join(off))
             )
-        inv = R.load_responses(cfg["data"]["response"]) if cfg["data"]["response"] else None
+        inv = waveforms.load_responses(cfg["data"]["response"]) if cfg["data"]["response"] else None
         step.say(
             "instrument responses: %s"
             % (

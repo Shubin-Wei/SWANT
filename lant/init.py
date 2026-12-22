@@ -31,11 +31,11 @@ from collections import defaultdict
 import numpy as np
 
 from . import config as C
-from . import geo, resources, stations
+from . import geo, resources, stations, waveforms
 from . import records as R
 
 SUBSTACKS = (24, 12, 8, 6, 4, 3, 2, 1)  # whole divisors of a day: the sub-stacks of every day line up
-HALF = math.sqrt(math.log(2) / 5.0)  # sqrt(ln 2 / alpha), alpha = 5 of the short paths (lant.dispersion.alpha_of)
+HALF = math.sqrt(math.log(2) / 5.0)  # sqrt(ln 2 / alpha), alpha = 5 of the short paths (lant.ftan.alpha_of)
 
 
 def _up(x, step):
@@ -71,7 +71,7 @@ def suggest(table, rates, vrange, min_wavelengths=2.0):
         for q in range(1, int(lo) + 1)
         if abs(lo / q - round(lo / q)) < 1e-6 and all(abs(r / (lo / q) - round(r / (lo / q))) < 1e-6 for r in rates)
     ]
-    if not cand and any(R.decimation(r, lo) is None for r in rates):
+    if not cand and any(waveforms.decimation(r, lo) is None for r in rates):
         raise ValueError(
             "the raw sampling rates %s Hz have no common rate that each reaches by a whole factor (lant clean only "
             "decimates): leave the records of one rate out of the raw folder, or resample them first"

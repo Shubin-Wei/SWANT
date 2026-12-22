@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 import yaml
 
-from lant import clean, config, correlate, disp_run, export
+from lant import clean, config, correlate, disp_run, export, spectral_lines
 from lant.correlate import pairs_of
 from lant.inversion import checker
 from lant.inversion import run as inv
@@ -84,7 +84,7 @@ def test_records_to_sac_with_responses_a_changed_setting_and_a_stopped_step(tmp_
     assert sorted(os.listdir(tmp_path / "out" / "2_cc" / "figures")) == figures and "ccf_spectrum.png" in figures
     with h5py.File(need(cfg, "2_cc", "stack.h5"), "r") as h:
         assert "median_after" not in h["spectrum"]
-        np.testing.assert_allclose(h["spectrum/median_before"][:], correlate.median_spectrum(h["ccf"][:]))
+        np.testing.assert_allclose(h["spectrum/median_before"][:], spectral_lines.median_spectrum(h["ccf"][:]))
     need(cfg, "2_cc", "stack.h5")  # still the finished step
     narrow = _config(  # with a notch: the sub-stacks of the figures get it as well
         tmp_path, data=dict(data, exclude_stations=["XX.C"]), clean=dict(fs_hz=5), cc=dict(cc, notch_hz=[[1.0, 0.05]])
@@ -93,7 +93,7 @@ def test_records_to_sac_with_responses_a_changed_setting_and_a_stopped_step(tmp_
     assert export.run(narrow, str(tmp_path / "sac_ab")) == 1
     assert (tmp_path / "out" / "2_cc" / "figures" / "ccf_spectrum.png").is_file()
     with h5py.File(need(narrow, "2_cc", "stack.h5"), "r") as h:
-        np.testing.assert_allclose(h["spectrum/median_after"][:], correlate.median_spectrum(h["ccf"][:]))
+        np.testing.assert_allclose(h["spectrum/median_after"][:], spectral_lines.median_spectrum(h["ccf"][:]))
         before = h["spectrum/median_before"][:]
         assert not np.array_equal(before, h["spectrum/median_after"][:])
     from lant.plotting import cc_figures
@@ -143,7 +143,7 @@ def test_a_narrower_selection_needs_no_new_cleaning():
 def test_clean_stalled_progress_names_all_active_station_days(tmp_path, monkeypatch):
     from multiprocessing import Barrier, Event
 
-    from lant import records
+    from lant import records, waveforms
     from lant.plotting import clean_figures
     from tests.test_inputs import _row
 
@@ -163,7 +163,7 @@ def test_clean_stalled_progress_names_all_active_station_days(tmp_path, monkeypa
             assert resume.wait(timeout=10)
         return np.zeros(int(records.DAY), np.float32), np.ones(int(records.DAY), bool)
 
-    monkeypatch.setattr(records, "read_day", read_day)
+    monkeypatch.setattr(waveforms, "read_day", read_day)
     wait = clean.wait
     first = True
 
@@ -203,7 +203,7 @@ def test_clean_worker_death_reports_signal_and_station_day(tmp_path, monkeypatch
     import os
     import signal
 
-    from lant import records
+    from lant import records, waveforms
     from tests.test_inputs import _row
 
     (tmp_path / "stations.csv").write_text("network,station,longitude,latitude\nXX,A,100,30\nXX,B,100.1,30\n")
@@ -213,7 +213,7 @@ def test_clean_worker_death_reports_signal_and_station_day(tmp_path, monkeypatch
     def read_day(rows, *args):
         os.kill(os.getpid(), signal.SIGTERM)
 
-    monkeypatch.setattr(records, "read_day", read_day)
+    monkeypatch.setattr(waveforms, "read_day", read_day)
     cfg = _config(
         tmp_path,
         cores=1,
@@ -460,6 +460,7 @@ def test_pairs_without_data_are_not_measured_nor_counted(correlations, tmp_path)
     """The progress counted the pairs without data (no_data at once) with those measured: 36 / 36 for 31 measured."""
     import shutil
 
+    from lant import disp_pairs
     from lant import dispersion as D
     from lant.reference import group_velocity
 
@@ -472,7 +473,9 @@ def test_pairs_without_data_are_not_measured_nor_counted(correlations, tmp_path)
     f = grid_freqs(1.0, 4.0)
     said = []
     p = disp_run.settings(_chain_config(correlations))
-    m = D.measure_all(str(stack), days, f, C_TRUE(f), group_velocity(f, C_TRUE(f)), p, [3.5, 1.5], 2, said.append)
+    m = disp_pairs.measure_all(
+        str(stack), days, f, C_TRUE(f), group_velocity(f, C_TRUE(f)), p, [3.5, 1.5], 2, said.append
+    )
     assert said[-1] == "  pairs measured: %d / %d" % (npair - 5, npair - 5)
     assert (m["reason"][:5] == D.REASONS["no_data"]).all() and (m["reason_u"][:5] == D.REASONS["no_data"]).all()
     assert np.isfinite(m["c"][5:]).any()

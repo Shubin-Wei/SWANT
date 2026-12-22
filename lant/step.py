@@ -92,7 +92,7 @@ def input_files(cfg, folder="1_clean"):
     """SHA-1 of the files a step reads besides the configuration: edited in place under the same name, they make its
     results out of date.  lant clean: the station table and the response files (its station coordinates are used by
     the later steps); lant disp: a model or curve reference."""
-    from .records import response_files
+    from .waveforms import response_files
 
     d = cfg["data"]
     out = {}

@@ -23,6 +23,7 @@ import h5py
 import numpy as np
 from scipy.signal import butter, resample, sosfiltfilt
 
+from .. import disp_pairs, ftan
 from .. import dispersion as D
 from ..signal import analytic_bank, branches, grid_step, sample_at_times
 from ..step import data_dir
@@ -202,22 +203,22 @@ def pair(cfg, step, q, name, dist, freqs, ref, m, ok, ok_u, vrange, dpi):
         fs, maxlag = float(h.attrs["fs"]), float(h.attrs["maxlag"])
     pos, neg = branches(x[None, :], fs, maxlag)
     side = int(m["side"][q])
-    sym = D.one_sided(pos, neg, side)
+    sym = disp_pairs.one_sided(pos, neg, side)
     v = np.linspace(0.8 * vrange[0], 1.1 * vrange[1], 300)
     fine = image_freqs(freqs, dist, v[0])
     t = np.broadcast_to(dist / v, (len(fine), len(v)))
     # phase image as EGFAnalysisTimeFreq draws it: band-pass as wide as the step of the measurement frequencies there
     narrow = np.vstack([analytic_bank(sym, fs, [f], np.log(2) / (grid_step(f) / (2 * f)) ** 2)[0] for f in fine])
     a = sample_at_times(narrow, fs, np.ascontiguousarray(t))
-    cimg = np.real(a * np.exp(-1j * D.PHI0)) / (np.abs(narrow).max(axis=1, keepdims=True) + 1e-30)
+    cimg = np.real(a * np.exp(-1j * ftan.PHI0)) / (np.abs(narrow).max(axis=1, keepdims=True) + 1e-30)
     # Group image shows the first-pass envelopes on the original branch, before time isolation.
     c_ref_pair = ref.get("pair_c", ref["c"][None])[q if "pair_c" in ref else 0]
     ok_ref = np.isfinite(c_ref_pair)
     if ok_ref.any():
         c_ref_fine = np.interp(np.log(fine), np.log(freqs[ok_ref]), c_ref_pair[ok_ref])
-        alphas_fine = D.alpha_for_freqs(dist, fine, c_ref_fine, cfg["disp"]["alpha_mode"])
+        alphas_fine = ftan.alpha_for_freqs(dist, fine, c_ref_fine, cfg["disp"]["alpha_mode"])
     else:
-        alphas_fine = D.alpha_of(dist)
+        alphas_fine = ftan.alpha_of(dist)
     env = np.abs(sample_at_times(analytic_bank(sym, fs, fine, alphas_fine)[0], fs, np.ascontiguousarray(t)))
     gimg = (env / (env.max(axis=1, keepdims=True) + 1e-30)) ** 2
 

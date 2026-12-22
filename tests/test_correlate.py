@@ -45,7 +45,7 @@ def test_linear_detrend_matches_least_squares():
 
 
 def test_detect_spectral_lines_and_zero_phase_notch():
-    from lant.correlate import apply_notches, detect_spectral_lines
+    from lant.spectral_lines import apply_notches, detect_spectral_lines
 
     fs, n = 50.0, 2001
     t = (np.arange(n) - n // 2) / fs
@@ -63,7 +63,7 @@ def test_detect_spectral_lines_and_zero_phase_notch():
 
 
 def test_spectral_half_width_follows_peak_shoulders_and_not_group_span():
-    from lant.correlate import spectral_diagnostics
+    from lant.spectral_lines import spectral_diagnostics
 
     fs, n = 10.0, 1001
     f = np.fft.rfftfreq(n, 1 / fs)
@@ -82,7 +82,7 @@ def test_spectral_half_width_follows_peak_shoulders_and_not_group_span():
 
 
 def test_spectral_background_excludes_strong_line_and_its_shoulders():
-    from lant.correlate import spectral_diagnostics
+    from lant.spectral_lines import spectral_diagnostics
 
     fs, n = 50.0, 3001
     f = np.fft.rfftfreq(n, 1 / fs)
@@ -101,7 +101,7 @@ def test_spectral_line_log_lists_suggestions_and_incomplete_notches():
     import json
     from types import SimpleNamespace
 
-    from lant.correlate import report_spectral_lines
+    from lant.spectral_lines import report_spectral_lines
 
     messages = []
     lines = [(1.0, 0.02, 5.0), (2.0, 0.04, 6.0), (3.0, 0.03, 7.0), (4.0, 0.02, 8.0)]
@@ -127,7 +127,7 @@ def test_suggested_notch_list_covers_lines_verbatim_after_rounding():
     import json
     from types import SimpleNamespace
 
-    from lant.correlate import report_spectral_lines
+    from lant.spectral_lines import report_spectral_lines
 
     df = 50.0 / 7501  # non-terminating spacing: rounding fc shifts the stopband edge
     lines = [(k * df, w * df, 6.0) for k, w in ((150, 1), (300, 1), (817, 2), (2001, 3))]
@@ -423,7 +423,7 @@ def test_pair_sums_matrix_products_and_pair_loop_match_the_direct_sum():
 def test_robust_stack_downweights_a_disturbed_substack_and_the_jackknife_uses_its_weights(tmp_path):
     import h5py
 
-    from lant import correlate, dispersion
+    from lant import correlate, disp_pairs
 
     rng = np.random.default_rng(31)
     nlag, nsub = 41, 6
@@ -447,9 +447,9 @@ def test_robust_stack_downweights_a_disturbed_substack_and_the_jackknife_uses_it
     assert np.linalg.norm(rob[0] - wave) < 0.25 * np.linalg.norm(lin[0] - wave)
     fs, maxlag = 10.0, 2.0
     w = wts[:, 0].astype(float)
-    sets_rob = dispersion.delete_one_stacks(rob[0] * w.sum(), w.sum(), traces[:, 0], w, fs, maxlag, 21)
+    sets_rob = disp_pairs.delete_one_stacks(rob[0] * w.sum(), w.sum(), traces[:, 0], w, fs, maxlag, 21)
     c = counts[:, 0].astype(float)
-    sets_lin = dispersion.delete_one_stacks(lin[0] * c.sum(), c.sum(), traces[:, 0], c, fs, maxlag, 21)
+    sets_lin = disp_pairs.delete_one_stacks(lin[0] * c.sum(), c.sum(), traces[:, 0], c, fs, maxlag, 21)
     assert sets_rob.std(axis=0).max() < 0.3 * sets_lin.std(axis=0).max()
 
 

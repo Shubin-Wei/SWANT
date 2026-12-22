@@ -13,7 +13,7 @@ from scipy.sparse import coo_matrix
 from scipy.sparse.linalg import lsmr
 from scipy.spatial import cKDTree
 
-from .dispersion import REASONS, _one_run, accepted
+from .dispersion import REASONS, accepted, one_run
 from .geo import local_xy_km
 
 
@@ -72,4 +72,4 @@ def reject_phase_outliers(m, coords, distances, freqs, min_points):
         bad[good, k] = dev > 3 * 1.4826 * np.median(dev)  # three robust standard deviations
     m["reason"][bad] |= REASONS["tomographic_residual"]
     for q in np.flatnonzero(bad.any(axis=1)):
-        _one_run(accepted(m["reason"][q], m["c"][q]), m["snr"][q], min_points, m["reason"][q])
+        one_run(accepted(m["reason"][q], m["c"][q]), m["snr"][q], min_points, m["reason"][q])

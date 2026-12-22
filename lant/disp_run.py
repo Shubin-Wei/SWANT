@@ -24,7 +24,7 @@ import h5py
 import numpy as np
 
 from . import config as C
-from . import disp_qc, fj, reference, resources
+from . import disp_pairs, disp_qc, fj, ftan, reference, resources
 from . import dispersion as D
 from .signal import grid_freqs
 from .step import Step, data_dir, need
@@ -36,7 +36,7 @@ def measurement_band(cfg, step):
     (lant.signal.grid_freqs: 1.0, 1.1, ... 2.0, 2.2, ... 5.0, 5.5, ... x 10^k Hz, neighbours 4-10 % apart: about the
     constant relative spacing of AFTAN's and EGFAnalysisTimeFreq's log-spaced grids, in round numbers)."""
     d, c = cfg["disp"], cfg["cc"]
-    half = math.sqrt(math.log(2) / D.ALPHA_TABLE[1][0])
+    half = math.sqrt(math.log(2) / ftan.ALPHA_TABLE[1][0])
     lo_raw = float(d["fmin_hz"]) if d["fmin_hz"] is not None else float(c["fmin_hz"]) / (1 - half)
     hi_raw = float(d["fmax_hz"]) if d["fmax_hz"] is not None else float(c["fmax_hz"]) / (1 + half)
     f = grid_freqs(lo_raw, hi_raw)
@@ -186,7 +186,7 @@ def run(cfg):
         step.say("measuring %d pairs, %d with data (%d jackknife groups: the sub-stacks)" % (len(cnt), len(use), nsub))
         p = settings(cfg)
         vel = [float(v) for v in cfg["data"]["velocity_range_kms"]][::-1]
-        m = D.measure_all(
+        m = disp_pairs.measure_all(
             stack, day_files, freqs, ref.get("pair_c", ref["c"]), ref.get("pair_u", ref["u"]), p, vel, n_cores, step.say
         )
         if p["tomographic_qc"]:

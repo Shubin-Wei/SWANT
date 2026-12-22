@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from lant import clean, config, correlate, init, records, stations
+from lant import clean, config, correlate, init, records, stations, waveforms
 
 
 def test_stations_after_lant_cc_leave_out_the_excluded(tmp_path):
@@ -129,14 +129,14 @@ def test_index_and_station_day(tmp_path):
     rows2, bad2 = records.build_index(str(raw), idx, 1, log=msgs.append)  # read again from the index
     assert [r["start"] for r in rows2] == [r["start"] for r in rows]
     assert len(bad2) == 1 and "0 to read" in msgs[0] and "cached" in bad2[0][1]
-    y, ok = records.read_day(rows, t0, 5.0)  # valid only beyond the guard of max(1 s, 50 samples) = 10 s
+    y, ok = waveforms.read_day(rows, t0, 5.0)  # valid only beyond the guard of max(1 s, 50 samples) = 10 s
     assert (
         y.size == 86400 * 5 and ok[60:1000].all() and not ok[:40].any() and not ok[int(1900 * 5)] and ok[int(2400 * 5)]
     )
     assert not ok[int(3700 * 5) :].any()
     assert records.days({"A": rows}) == [t0]
     with pytest.raises(records.DataError, match="whole multiple"):
-        records.read_day(rows, t0, 3.0)
+        waveforms.read_day(rows, t0, 3.0)
 
 
 def test_index_progress_reports_elapsed_and_remaining_even_during_a_slow_read(tmp_path, monkeypatch):
@@ -188,7 +188,7 @@ def test_nonfinite_overlap_can_be_recovered_but_conflicting_samples_remain_a_gap
     _mseed(tmp_path / "b.mseed", "A", x[1800:2600], fs, t0 + 1800 / fs)
     _mseed(tmp_path / "c.mseed", "A", x[4000:4400] + 1, fs, t0 + 4000 / fs)
     rows, _ = records.build_index(str(tmp_path), str(tmp_path / "index.csv"), 1, log=lambda s: None)
-    y, ok = records.read_day(rows, t0, 5.0)
+    y, ok = waveforms.read_day(rows, t0, 5.0)
     assert ok[450:650].all() and np.isfinite(y[450:650]).all()
     assert not ok[1000:1100].any()
 
@@ -204,7 +204,7 @@ def test_files_off_the_sample_grid_and_with_their_own_offsets_are_aligned_before
     t = 7000 / fs + dt + np.arange(n) / fs  # after a gap, 0.3 sample off the grid
     _mseed(tmp_path / "b.mseed", "A", -1e3 + wave(t), fs, t0 + t[0])
     rows, _ = records.build_index(str(tmp_path), str(tmp_path / "index.csv"), 1, log=lambda s: None)
-    y, ok = records.read_day(rows, t0, 10.0)
+    y, ok = waveforms.read_day(rows, t0, 10.0)
     for a, b in ((200, 2800), (3800, 6400)):  # within the two pieces (10 Hz samples)
         assert ok[a:b].all() and abs(y[a:b].mean()) < 0.2  # each piece without its own offset
         err = y[a:b] - y[a:b].mean() - wave(np.arange(a, b) / 10.0)
@@ -252,8 +252,8 @@ def test_a_sensor_pointing_down_is_flipped_file_by_file_and_by_the_stationxml_di
         tr.stats.sac = obspy.core.AttribDict(cmpinc=inc)
         tr.write(str(raw / ("a%d.sac" % k)), format="SAC")
     rows, _ = records.build_index(str(raw), str(tmp_path / "index.csv"), 1, log=lambda s: None)
-    y, ok = records.read_day(rows, t0, 5.0)
-    ref, _ = records.read_day([dict(r, cmpinc="") for r in rows], t0, 5.0)  # both halves as recorded
+    y, ok = waveforms.read_day(rows, t0, 5.0)
+    ref, _ = waveforms.read_day([dict(r, cmpinc="") for r in rows], t0, 5.0)  # both halves as recorded
     first, second = slice(int(100 * 5), int(3500 * 5)), slice(int(3700 * 5), int(7100 * 5))
     assert ok[first].all() and ok[second].all()
     r = [np.corrcoef(y[h], ref[h])[0, 1] for h in (first, second)]  # the day's median differs: correlation
@@ -263,8 +263,8 @@ def test_a_sensor_pointing_down_is_flipped_file_by_file_and_by_the_stationxml_di
     for dip, down in ((90.0, True), (-90.0, False), (None, False)):
         cha = Channel("DPZ", "", 0, 0, 0, 0, dip=dip, start_date=obspy.UTCDateTime(t0 - 1))
         inv = Inventory(networks=[Network("XX", stations=[Station("A", 0, 0, 0, channels=[cha])])], source="t")
-        assert records.points_down(tr, 0.0, inv) == down  # the response file's dip, when it gives one
-    assert records.points_down(tr, 180.0, inv)  # no dip: the SAC header
+        assert waveforms.points_down(tr, 0.0, inv) == down  # the response file's dip, when it gives one
+    assert waveforms.points_down(tr, 180.0, inv)  # no dip: the SAC header
 
 
 def test_response_found_on_a_day_the_station_was_installed():
@@ -278,11 +278,11 @@ def test_response_found_on_a_day_the_station_was_installed():
     inv = Inventory([Network("XX", [Station("A1", 30.0, 100.0, 0.0, start_date=on, channels=[cha])])])
     tr = obspy.Trace(np.random.default_rng(0).normal(size=60000), dict(network="XX", station="A1", channel="DPZ"))
     tr.stats.sampling_rate, tr.stats.starttime = 100.0, on + 1800
-    records.remove_response(tr, inv, (1.0, 10.0))
+    waveforms.remove_response(tr, inv, (1.0, 10.0))
     assert np.isfinite(tr.data).all()
     tr.stats.starttime = on - 3600
     with pytest.raises(records.DataError, match="no response for XX.A1..DPZ"):
-        records.remove_response(tr, inv, (1.0, 10.0))
+        waveforms.remove_response(tr, inv, (1.0, 10.0))
 
 
 def test_moved_station_with_responses_cut_to_its_time_and_its_epochs_first(tmp_path):
@@ -320,18 +320,18 @@ def test_moved_station_with_responses_cut_to_its_time_and_its_epochs_first(tmp_p
     inv = Inventory([Network("XX", [Station("A", 30, 100, 0, channels=epochs)])])
     rows, _ = records.build_index(str(tmp_path), str(tmp_path / "index.csv"), 1, log=lambda s: None)
     found, _, _ = records.match(rows, {"XX.A": dict(network="XX", station="A", start=t0 + h, end=np.inf)}, "*Z")
-    y, ok = records.read_day(found["XX.A"], t0, 5.0, inv, (1.0, 2.0))
+    y, ok = waveforms.read_day(found["XX.A"], t0, 5.0, inv, (1.0, 2.0))
     assert not ok[: int(h * 5)].any()
     a, b = y[int(1.2 * h * 5) : int(1.9 * h * 5)], y[int(2.1 * h * 5) : int(2.9 * h * 5)]
     assert ok[int(1.2 * h * 5) : int(2.9 * h * 5)].sum() >= 0.98 * 1.7 * h * 5  # the guards at 02:00 only
     assert abs(np.std(b) / np.std(a) - 1) < 0.05  # the same ground motion on both sides of the change
     found, _, _ = records.match(rows, {"XX.A": dict(network="XX", station="A", start=t0 + h, end=t0 + h + 0.5)}, "*Z")
-    assert records.read_day(found["XX.A"], t0, 5.0) == (None, None)  # 10 samples
+    assert waveforms.read_day(found["XX.A"], t0, 5.0) == (None, None)  # 10 samples
 
 
 def test_guard_covers_the_response_taper():
-    assert records.read_margin(100.0, 25.0)[1] == 200  # 2 s: 50 output samples
-    assert records.read_margin(100.0, 25.0, (0.5, 10.0))[1] == 800  # 8 s: two periods of 0.25 Hz
+    assert waveforms.read_margin(100.0, 25.0)[1] == 200  # 2 s: 50 output samples
+    assert waveforms.read_margin(100.0, 25.0, (0.5, 10.0))[1] == 800  # 8 s: two periods of 0.25 Hz
 
 
 def test_configuration_rules(tmp_path):
@@ -1142,7 +1142,7 @@ def test_station_day_only_within_the_station_time(tmp_path):
     _mseed(tmp_path / "a.mseed", "A", np.random.default_rng(0).standard_normal(int(7200 * fs)), fs, t0)
     rows, _ = records.build_index(str(tmp_path), str(tmp_path / "index.csv"), 1, log=lambda s: None)
     found, _, _ = records.match(rows, {"XX.A": dict(network="XX", station="A", start=t0 + 3600, end=np.inf)}, "*Z")
-    y, ok = records.read_day(found["XX.A"], t0, 5.0)
+    y, ok = waveforms.read_day(found["XX.A"], t0, 5.0)
     assert not ok[: 3600 * 5].any() and (y[: 3600 * 5] == 0).all()  # before the start: nothing
     assert ok[(3600 + 10) * 5 : (7200 - 10) * 5].all() and not ok[(3600 + 9) * 5]  # the guard of 10 s at the start
 
@@ -1405,7 +1405,7 @@ def test_a_day_cut_into_many_overlapping_records_merges_in_one_pass():
               range(20000)]  # fmt: skip
     traces[100].data[-1] += 1  # a disagreeing sample in the overlap of records 100 and 101
     start = time.time()
-    pieces = records.merge_on_grid(traces, t0, fs)
+    pieces = waveforms.merge_on_grid(traces, t0, fs)
     assert time.time() - start < 5
     assert [(round(p.stats.starttime.timestamp - t0, 3), p.stats.npts) for p in pieces] == [(0, 2020), (101.1, 397980)]
     assert np.array_equal(pieces[1].data, x[2022:400002])

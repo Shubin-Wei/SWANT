@@ -9,8 +9,8 @@ import numpy as np
 import pytest
 from scipy.special import j0
 
+from lant import disp_pairs, fj, ftan, reference
 from lant import dispersion as D
-from lant import fj, reference
 from lant.signal import branches, grid_freqs
 
 C_TRUE = lambda f: 2.2 + 0.9 / (1 + (np.asarray(f) / 2.0) ** 1.5)  # km/s, normal dispersion
@@ -116,11 +116,11 @@ def test_instantaneous_frequency_up_to_nyquist():
     fs = 50.0
     for f in (3.0, 15.0, 20.0, 24.0):
         an = np.exp(2j * np.pi * f * np.arange(10) / fs)
-        assert abs(D.instantaneous_frequency(an, 5, fs) - f) < 1e-9
+        assert abs(ftan.instantaneous_frequency(an, 5, fs) - f) < 1e-9
 
 
 def test_filter_width_follows_the_distance_as_in_egfanalysistimefreq():
-    assert np.allclose(D.alpha_of(np.array([0.0, 5.0, 100.0, 175.0, 500.0])), [5.0, 5.15, 8.0, 10.0, 20.0])
+    assert np.allclose(ftan.alpha_of(np.array([0.0, 5.0, 100.0, 175.0, 500.0])), [5.0, 5.15, 8.0, 10.0, 20.0])
 
 
 def test_analytic_bank_of_a_branch_shorter_than_its_taper():
@@ -137,12 +137,12 @@ def test_group_times_follow_the_instantaneous_frequency():
     freqs = np.array([1.0, 1.1, 1.2, 1.3, 1.4, 1.5])
     f_inst = np.array([1.02, 1.12, 1.22, np.nan, 1.42, 1.52])
     tg = np.array([2.0, 2.1, 2.2, np.nan, 2.4, 2.5])
-    out = D.group_times(freqs, f_inst, tg)
+    out = ftan.group_times(freqs, f_inst, tg)
     assert np.isnan(out[0]) and np.isnan(out[3]) and np.isnan(out[4])  # below the first run, in the gap
     assert np.allclose(out[1:3], np.interp(np.log(freqs[1:3]), np.log(f_inst[:3]), tg[:3]))
     assert np.isclose(out[5], np.interp(np.log(1.5), np.log(f_inst[4:]), tg[4:]))
     f_inst[4] = 1.18  # the second run's instantaneous frequencies reach back over the gap into the first
-    out = D.group_times(freqs, f_inst, tg)
+    out = ftan.group_times(freqs, f_inst, tg)
     assert np.isnan(out[3]) and np.isfinite(out[4])  # it stays within its own frequencies: 1.2 Hz keeps the first's
     assert np.allclose(out[1:3], np.interp(np.log(freqs[1:3]), np.log(f_inst[:3]), tg[:3]))
 
@@ -200,7 +200,7 @@ def test_the_noise_window_leaves_out_the_taper():
 
     for maxlag, t_end in ((4.0, 2.0), (4.0, 9.0), (14.0, 3.0)):
         nt = int(maxlag * FS) + 1
-        m = D.noise_window(nt, FS, t_end)
+        m = ftan.noise_window(nt, FS, t_end)
         tap = taper_samples(nt, FS)
         assert m.any() and not m[nt - tap :].any() and m[nt - tap - 1]
 
@@ -326,7 +326,7 @@ def test_matched_phase_reads_a_delayed_pulse():
     f = grid_freqs(1.0, 8.0)
     sig = np.zeros(t.size)
     sig[int(t0 * fs)] = 1.0
-    tp = D.matched_phase(sig[None, :], fs, f, np.full(len(f), t0), 5.0, phi0=0.0)[0]
+    tp = ftan.matched_phase(sig[None, :], fs, f, np.full(len(f), t0), 5.0, phi0=0.0)[0]
     T = 1 / f
     assert np.allclose((tp - t0 + T / 2) % T - T / 2, 0, atol=1e-6)
 
@@ -409,9 +409,11 @@ def test_delete_one_stacks_of_a_pair_with_one_sub_stack():
     nlag = 2 * int(MAXLAG * FS) + 1
     x = np.random.default_rng(0).standard_normal(nlag)
     subs = np.array([x, np.zeros(nlag), np.zeros(nlag)])
-    sets = D.delete_one_stacks(10 * x, 10.0, subs, np.array([10.0, 0.0, 0.0]), FS, MAXLAG, int(MAXLAG * FS) + 1)
+    sets = disp_pairs.delete_one_stacks(
+        10 * x, 10.0, subs, np.array([10.0, 0.0, 0.0]), FS, MAXLAG, int(MAXLAG * FS) + 1
+    )
     assert sets.shape == (0, int(MAXLAG * FS) + 1)
-    sets = D.delete_one_stacks(
+    sets = disp_pairs.delete_one_stacks(
         10 * x + 5 * x,
         15.0,
         np.array([x, x, np.zeros(nlag)]),
@@ -528,8 +530,8 @@ def test_substacks_of_pairs_missing_on_some_days(tmp_path):
             h["count"] = np.array([[p + 1 for p in pairs]] * 2, np.int32)
         files.append(f)
     h5py.File(str(tmp_path / "stack.h5"), "w").close()
-    D._init(dict(stack=str(tmp_path / "stack.h5"), day_files=files, nlag=3))
-    ccf, cnt = D._substacks(np.array([2, 3, 4]))
+    disp_pairs._init(dict(stack=str(tmp_path / "stack.h5"), day_files=files, nlag=3))
+    ccf, cnt = disp_pairs._substacks(np.array([2, 3, 4]))
     assert ccf.shape == (4, 3, 3) and cnt.shape == (4, 3)
     assert ccf[:, :, 0].tolist() == [[20, 0, 0], [21, 0, 0], [20, 30, 0], [21, 31, 0]]
     assert cnt.tolist() == [[3, 0, 0], [3, 0, 0], [3, 4, 0], [3, 4, 0]]
@@ -548,10 +550,10 @@ def test_a_disp_worker_does_not_hold_every_day_file_open(tmp_path):
             h["pair"], h["ccf"], h["count"] = np.array([0]), np.ones((1, 1, 3), np.float32), np.ones((1, 1), np.int32)
     h5py.File(str(tmp_path / "stack.h5"), "w").close()
     before = len(os.listdir("/proc/self/fd"))
-    D._init(dict(stack=str(tmp_path / "stack.h5"), day_files=files, nlag=3))
-    D._substacks(np.array([0]))
+    disp_pairs._init(dict(stack=str(tmp_path / "stack.h5"), day_files=files, nlag=3))
+    disp_pairs._substacks(np.array([0]))
     assert len(os.listdir("/proc/self/fd")) <= before + 1  # the stack only
-    D.G["stack_file"].close()
+    disp_pairs.G["stack_file"].close()
 
 
 def test_fj_cache_reuse_and_invalidation(tmp_path):
@@ -686,11 +688,11 @@ def test_stronger_branch_follows_the_noise_direction_whatever_the_station_order(
     clear = (np.abs(cosine) >= 0.5) & (dist >= 2.0)  # the stationary path within the sector; signal off zero lag
     assert clear.sum() >= 30 and (cosine[clear] > 0).any() and (cosine[clear] < 0).any()
     for q in np.where(clear)[0]:
-        side = D.side_of(pos[q], neg[q], dist[q], FS, vel, 1.0, "stronger")
+        side = disp_pairs.side_of(pos[q], neg[q], dist[q], FS, vel, 1.0, "stronger")
         assert side == (1 if cosine[q] > 0 else -1)
-        assert D.side_of(neg[q], pos[q], dist[q], FS, vel, 1.0, "stronger") == -side  # stations swapped
-        assert D.side_of(pos[q], neg[q], dist[q], FS, vel, 1.0, "symmetric") == 0
-        assert np.array_equal(D.one_sided(pos[q], neg[q], side), pos[q] if side == 1 else neg[q])
+        assert disp_pairs.side_of(neg[q], pos[q], dist[q], FS, vel, 1.0, "stronger") == -side  # stations swapped
+        assert disp_pairs.side_of(pos[q], neg[q], dist[q], FS, vel, 1.0, "symmetric") == 0
+        assert np.array_equal(disp_pairs.one_sided(pos[q], neg[q], side), pos[q] if side == 1 else neg[q])
 
 
 def test_delete_one_stacks_keep_the_side_of_the_stack():
@@ -701,10 +703,10 @@ def test_delete_one_stacks_keep_the_side_of_the_stack():
     wts = np.array([4.0, 5.0, 6.0])
     total = (wts[:, None] * subs).sum(0)
     for side in (1, -1, 0):
-        sets = D.delete_one_stacks(total, wts.sum(), subs, wts, FS, MAXLAG, nt, side)
+        sets = disp_pairs.delete_one_stacks(total, wts.sum(), subs, wts, FS, MAXLAG, nt, side)
         for s in range(3):
             p, n = branches(((total - wts[s] * subs[s]) / (wts.sum() - wts[s]))[None, :], FS, MAXLAG)
-            assert np.allclose(sets[s], D.one_sided(p[0], n[0], side))
+            assert np.allclose(sets[s], disp_pairs.one_sided(p[0], n[0], side))
 
 
 def test_lant_disp_with_the_stronger_branch(tmp_path):
@@ -799,8 +801,8 @@ def test_sub_sample_instantaneous_frequency():
     an = np.exp(2j * np.pi * (f0 * t + 0.5 * k_chirp * t**2))
     j, frac = 15, 0.35
     f_exact = f0 + k_chirp * (j + frac) / fs
-    f_sub = D.instantaneous_frequency(an, j, fs, frac=frac)
-    f_int = D.instantaneous_frequency(an, j, fs, frac=0.0)
+    f_sub = ftan.instantaneous_frequency(an, j, fs, frac=frac)
+    f_int = ftan.instantaneous_frequency(an, j, fs, frac=0.0)
     assert abs(f_sub - f_exact) < 1e-3
     assert abs(f_sub - f_exact) < 0.2 * abs(f_int - f_exact)
 
@@ -885,7 +887,7 @@ def test_hankel_correction_near_field():
     kr_true = 2 * np.pi * freqs * dist / c_true
     dphi = np.angle(hankel2(0, kr_true) * np.conj(np.sqrt(2 / (np.pi * kr_true)) * np.exp(-1j * (kr_true - np.pi / 4))))
     c_far = 2 * np.pi * freqs * dist / (kr_true - dphi)
-    c_corr = D.hankel_correct(c_far, freqs, dist)
+    c_corr = ftan.hankel_correct(c_far, freqs, dist)
     assert np.allclose(c_corr, c_true, rtol=1e-10)
     assert abs(c_corr[-1] - c_far[-1]) < 1e-4
 
@@ -975,11 +977,11 @@ def test_fj_ridge_restarts_after_gap_and_obeys_limits():
 def test_isolated_filter_width_respects_short_paths_and_distance_mode():
     f = np.array([1.0, 2.0, 4.0, 8.0, 25.0])
     c = np.full_like(f, 2.0)
-    first = D.alpha_for_freqs(3.0, f, c)
-    second = D.alpha_for_freqs(3.0, f, c, isolated=True)
+    first = ftan.alpha_for_freqs(3.0, f, c)
+    second = ftan.alpha_for_freqs(3.0, f, c, isolated=True)
     np.testing.assert_allclose(first[:2], second[:2])
-    np.testing.assert_allclose(second, [D.alpha_of(3.0), D.alpha_of(3.0), 10.0, 20.0, 50.0])
-    np.testing.assert_allclose(D.alpha_for_freqs(3.0, f, c, "distance", isolated=True), D.alpha_of(3.0))
+    np.testing.assert_allclose(second, [ftan.alpha_of(3.0), ftan.alpha_of(3.0), 10.0, 20.0, 50.0])
+    np.testing.assert_allclose(ftan.alpha_for_freqs(3.0, f, c, "distance", isolated=True), ftan.alpha_of(3.0))
 
 
 def test_guided_dp_ridge_avoids_spurious_faster_jump_between_points():
@@ -1012,7 +1014,7 @@ def test_dp_group_arrivals_follows_slow_basin_past_window_edge():
         env1 = 0.8 * np.exp(-0.5 * ((t - t1) / 0.25) ** 2)
         an[k] = (env0 + env1) * np.exp(2j * np.pi * f * t)
     alphas = np.full_like(freqs, 8.0)
-    tg, fi, j_out = D.dp_group_arrivals(an, fs_t, dist, freqs, alphas, u_ref, np.ones(len(freqs), bool), 0.3)
+    tg, fi, j_out = ftan.dp_group_arrivals(an, fs_t, dist, freqs, alphas, u_ref, np.ones(len(freqs), bool), 0.3)
     assert np.all(j_out > 0)
     assert np.median(np.abs((dist / tg) / u_slow - 1.0)) < 0.03
     assert np.allclose(fi, freqs, rtol=1e-2)
@@ -1052,8 +1054,8 @@ def test_group_bank_batches_match_full_fft(monkeypatch):
     rng = np.random.default_rng(34)
     sig = rng.normal(size=(7, 175))
     f, a = np.array([1.0, 2.0, 4.0]), np.array([5.0, 10.0, 20.0])
-    monkeypatch.setattr(D, "GROUP_BANK_BYTES", 2 * len(f) * sig.shape[1] * 16)
-    blocks = list(D._group_banks(sig, 20.0, f, a))
+    monkeypatch.setattr(ftan, "GROUP_BANK_BYTES", 2 * len(f) * sig.shape[1] * 16)
+    blocks = list(ftan.group_banks(sig, 20.0, f, a))
     assert [b[0] for b in blocks] == [0, 2, 4, 6]
     np.testing.assert_allclose(np.concatenate([b[1] for b in blocks]), analytic_bank(sig, 20.0, f, a[None, :]))
 
