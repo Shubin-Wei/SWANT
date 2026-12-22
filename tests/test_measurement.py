@@ -82,6 +82,25 @@ def true_group_velocity(f):
     return np.interp(f, ff, c / (1 - ff / c * np.gradient(c, ff)))
 
 
+def test_short_paths_are_not_biased_at_the_ends_of_the_band():
+    """2-3 wavelengths, where a pair's lowest frequencies lie: the group-time curve goes on beyond the measured run
+    with the shape of the reference (group_curve).  Held constant there, 95 % were within 0.29 % instead of 0.11 %."""
+    dist = np.linspace(1.0, 12.0, 34)
+    freqs = grid_freqs(1.0, 8.0)
+    res = measure(dist, j0_correlations(dist), freqs, C_TRUE(freqs), settings())
+    c = np.array([r["c"] for r in res])
+    n = dist[:, None] * freqs / C_TRUE(freqs)
+    ok = np.array([D.accepted(r["reason"], r["c"]) for r in res]) & (n < 3)
+    assert ok.sum() > 50 and np.percentile(np.abs(c / C_TRUE(freqs) - 1)[ok], 95) < 0.002
+
+
+def test_the_group_curve_keeps_the_measured_times_and_the_reference_shape():
+    f, u = np.array([1.0, 2.0, 3.0, 4.0, 5.0]), np.array([2.0, 1.8, 1.5, 1.2, np.nan])
+    x, t = ftan.group_curve(f, np.array([np.nan, 5.0, 6.0, np.nan, np.nan]), u)
+    assert list(x) == [1.0, 2.0, 3.0, 4.0]  # none where the reference ends
+    np.testing.assert_allclose(t, [5.0 * 1.8 / 2.0, 5.0, 6.0, 6.0 * 1.5 / 1.2])
+
+
 def test_group_velocity_of_exact_correlations():
     """Envelope maximum at the instantaneous frequency (FTAN): within 1 % (95 %) of the exact group velocity; the
     median bias of the wide Gaussian filter (alpha = 5) is below 0.7 %."""
@@ -326,7 +345,7 @@ def test_matched_phase_reads_a_delayed_pulse():
     f = grid_freqs(1.0, 8.0)
     sig = np.zeros(t.size)
     sig[int(t0 * fs)] = 1.0
-    tp = ftan.matched_phase(sig[None, :], fs, f, np.full(len(f), t0), 5.0, phi0=0.0)[0]
+    tp = ftan.matched_phase(sig[None, :], fs, f, (f, np.full(len(f), t0)), 5.0, phi0=0.0)[0]
     T = 1 / f
     assert np.allclose((tp - t0 + T / 2) % T - T / 2, 0, atol=1e-6)
 

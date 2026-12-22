@@ -22,7 +22,8 @@ For each pair of the stack, at the measurement frequencies f (the 1-2-5 grid of 
      the far-field phase of the 2-D Green's function in the correlation (Lin et al. 2008) and N the cycle count;
      t_g here and in step 5 is the group-time curve of step 3, at the instantaneous frequencies, as AFTAN builds
      the filter from the measured group-velocity curve (the envelope maxima at the filter centres are off by up to
-     a period where the dispersion is steep, and turn the phase by up to half a cycle there);
+     a period where the dispersion is steep, and turn the phase by up to half a cycle there), and go on beyond the
+     ends of the run with the shape of the reference (group_curve);
   5. cycle count: at the lowest frequency of each run of usable frequencies, the N that brings dist / t_p closest to
      the reference; this is unambiguous when the reference is within half a branch spacing, i.e. when the path is
      at most 1 / (2 e) wavelengths long for a reference error e (disp.reference_error) (first order in e: for a
@@ -52,6 +53,7 @@ from .ftan import (
     arrivals,
     dp_group_arrivals,
     group_banks,
+    group_curve,
     group_times,
     hankel_correct,
     matched_phase,
@@ -147,12 +149,13 @@ def measure_pair(sym, subsets, dist, fs, freqs, c_ref, u_ref, p, shares=None):
         for k0, k1 in runs_of(usable):
             if k1 - k0 < 2:
                 continue
-            g = np.isfinite(tgu1[k0:k1])
-            tg_r = tgu1[k0:k1] if g.sum() >= 2 else tg[k0:k1]
-            g = np.isfinite(tg_r)
-            if g.sum() < 2:
+            tg_run = np.full(nf, np.nan)
+            tg_run[k0:k1] = (tgu1 if np.isfinite(tgu1[k0:k1]).sum() >= 2 else tg)[k0:k1]
+            measured = freqs[np.isfinite(tg_run)]
+            if len(measured) < 2:
                 continue
-            iso = phase_match_isolate(all_sigs, fs, freqs[k0:k1][g], tg_r[g], alphas[k0], alphas[k1 - 1])
+            curve = group_curve(freqs, tg_run, u_ref)
+            iso = phase_match_isolate(all_sigs, fs, measured[0], measured[-1], curve, alphas[k0], alphas[k1 - 1])
             iso_runs[(k0, k1)] = iso
             # A narrower second bank resolves variation with frequency after time isolation.
             a2 = final_alphas[k0:k1]
@@ -206,12 +209,13 @@ def measure_pair(sym, subsets, dist, fs, freqs, c_ref, u_ref, p, shares=None):
             continue
         n = ek1 - ek0  # FINE - 1 frequencies, evenly in ln f, between neighbouring measurement frequencies
         ffine = np.exp(np.interp(np.arange((n - 1) * FINE + 1) / FINE, np.arange(n), np.log(freqs[ek0:ek1])))
-        tg_run = tgu[ek0:ek1]  # the group times of step 3; at the run's ends nearest-value extension
-        g = np.isfinite(tg_run)
-        tgf = np.interp(np.log(ffine), np.log(freqs[ek0:ek1][g]), tg_run[g])
+        tg_run = np.full(nf, np.nan)
+        tg_run[ek0:ek1] = tgu[ek0:ek1]  # the group times of step 3
+        curve = group_curve(freqs, tg_run, u_ref)
+        tgf = np.interp(np.log(ffine), np.log(curve[0]), curve[1])
         afine = np.interp(np.log(ffine), np.log(freqs[ek0:ek1]), final_alphas[ek0:ek1])
         sig_set = iso_runs.get((k0, k1), all_sigs)
-        tp0 = matched_phase(sig_set, fs, ffine, tgf, afine)
+        tp0 = matched_phase(sig_set, fs, ffine, curve, afine)
         tp = track(tp0[0], ffine, tgf, dist, c_ref[ek0], p["slip_cycles"])
         at = np.arange(ek1 - ek0) * FINE  # the measurement frequencies on the fine grid
         c = hankel_correct(dist / tp[at], freqs[ek0:ek1], dist)

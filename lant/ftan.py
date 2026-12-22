@@ -25,8 +25,9 @@ def alpha_for_freqs(dist, freqs, c_ref, mode="wavelength", *, isolated=False):
     """Filter width alpha at each frequency.
 
     Distance mode uses the EGFAnalysisTimeFreq table in both passes. In wavelength mode,
-    s = max(1, N_lambda / 3) controls alpha. The first bank uses 5 sqrt(s) to locate the
-    arrival. On the isolated signal, 5 s gives better frequency resolution for long paths.
+    s = max(1, N_lambda / 3) controls alpha: the filtered packet is shortest for alpha = pi N_lambda (c / U)
+    |d ln U / d ln f| (Inston et al. 1971; Cara 1973), proportional to N_lambda.  The first bank uses 5 sqrt(s) to
+    locate the arrival, the second, on the isolated signal, 5 s.
     Both banks respect the distance floor and a maximum alpha of 50.
     """
     freqs = np.asarray(freqs, float)
@@ -68,9 +69,23 @@ def hankel_correct(c, freqs, dist, n_iter=4):
 PHI0 = np.pi / 4
 
 
-def matched_phase(sig, fs, ffine, tg_fine, alpha, phi0=PHI0, taper_s=1.0):
+def group_curve(freqs, tg, u_ref):
+    """The group-time curve of a phase-matched filter -> (frequencies, times): the measured times tg [nf] (NaN where
+    none), and beyond the first and the last of them the reference's group times dist / u_ref scaled to meet them.  The
+    Gaussian filters near the ends of a run reach frequencies that were not measured; with a constant time there, the
+    dispersion left in the pulse turned its phase (c 1.4-1.9 % too slow at 2-3 wavelengths, one mode without noise)."""
+    has = np.flatnonzero(np.isfinite(tg))
+    lo, hi = has[0], has[-1]
+    out = np.array(tg, float)
+    out[:lo] = tg[lo] * u_ref[lo] / u_ref[:lo]
+    out[hi + 1 :] = tg[hi] * u_ref[hi] / u_ref[hi + 1 :]
+    use = np.isfinite(out)
+    return freqs[use], out[use]
+
+
+def matched_phase(sig, fs, ffine, curve, alpha, phi0=PHI0, taper_s=1.0):
     """Phase travel times (cycle count 0) at ffine of the one-sided signals sig [n, nt] (t = 0 first), with the
-    phase-matched filter of the group delays tg_fine -> [n, nf].  alpha may be scalar or [len(ffine)]."""
+    phase-matched filter of the group-time curve (group_curve) -> [n, nf].  alpha may be scalar or [len(ffine)]."""
     sig = np.atleast_2d(sig)
     nt = sig.shape[-1]
     w = np.ones(nt)
@@ -79,7 +94,7 @@ def matched_phase(sig, fs, ffine, tg_fine, alpha, phi0=PHI0, taper_s=1.0):
     nfft = int(2 ** np.ceil(np.log2(max(4 * nt, 4096))))
     X = np.fft.rfft(sig * w, n=nfft, axis=-1)
     f = np.fft.rfftfreq(nfft, 1 / fs)
-    tg = np.interp(f, ffine, tg_fine)
+    tg = np.interp(np.log(np.maximum(f, f[1])), np.log(curve[0]), curve[1])
     psi = 2 * np.pi * np.concatenate([[0.0], np.cumsum(0.5 * (tg[1:] + tg[:-1]) * np.diff(f))])
     psi_c = np.interp(ffine, f, psi)
     tp = np.full((len(sig), len(ffine)), np.nan)
@@ -95,13 +110,14 @@ def matched_phase(sig, fs, ffine, tg_fine, alpha, phi0=PHI0, taper_s=1.0):
     return tp
 
 
-def phase_match_isolate(sigs, fs, f_run, tg_run, alpha_lo, alpha_hi, fsnr=0.2, fmatch=1.5, taper_s=1.0):
+def phase_match_isolate(sigs, fs, f_lo, f_hi, curve, alpha_lo, alpha_hi, fsnr=0.2, fmatch=1.0, taper_s=1.0):
     """Two-pass AFTAN phase-matched time-domain isolation (Levshin & Ritzwoller 2001).
 
-    Equalizes the dispersion on sigs [n, nt] (row 0: full stack, rows 1:: jackknife subsets) using tg_run(f_run),
+    Equalizes the dispersion on sigs [n, nt] (row 0: full stack, rows 1:: jackknife subsets) with the group-time curve
+    (group_curve) of the run f_lo-f_hi,
     isolates the collapsed fundamental-mode pulse around tg0 in the time domain with a scale-invariant tgauss
     window derived from row 0, and reverses the phase equalization.  The frequency-domain flat-top window covers
-    [f_run[0] - margin_lo, f_run[-1] + margin_hi] with cosine roll-off strictly outside so pass-2 instantaneous
+    [f_lo - margin_lo, f_hi + margin_hi] with cosine roll-off strictly outside so pass-2 instantaneous
     frequencies at the band edges do not shrink inward.
     """
     sigs = np.atleast_2d(sigs)
@@ -113,10 +129,9 @@ def phase_match_isolate(sigs, fs, f_run, tg_run, alpha_lo, alpha_hi, fsnr=0.2, f
     X = np.fft.rfft(sigs * w, n=nfft, axis=-1)
     f = np.fft.rfftfreq(nfft, 1 / fs)
     df = f[1]
-    f_lo, f_hi = float(f_run[0]), float(f_run[-1])
     f0 = np.sqrt(f_lo * f_hi)
-    tg_f = np.interp(np.log(np.maximum(f, df)), np.log(f_run), tg_run)
-    tg0 = float(np.interp(np.log(f0), np.log(f_run), tg_run))
+    tg_f = np.interp(np.log(np.maximum(f, df)), np.log(curve[0]), curve[1])
+    tg0 = float(np.interp(np.log(f0), np.log(curve[0]), curve[1]))
     d_tg = tg_f - tg0
     psi = 2 * np.pi * np.concatenate([[0.0], np.cumsum(0.5 * (d_tg[1:] + d_tg[:-1]) * np.diff(f))])
     psi -= float(np.interp(f0, f, psi))
