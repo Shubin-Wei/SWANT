@@ -1356,6 +1356,18 @@ def test_worker_processes_lost_or_stopped():
     assert not multiprocessing.active_children()
 
 
+def test_a_worker_stopped_by_the_cleanup_did_not_fail():
+    """concurrent.futures terminates the workers twice; the second call saw the SIGTERM of the first as a failure."""
+    from lant import resources
+
+    proc = resources.WorkerProcess(target=_sleep, args=(30,))
+    proc.start()
+    proc.terminate()
+    proc.join(10)
+    proc.terminate()
+    assert proc.exitcode is not None and proc.failed_exitcode is None
+
+
 def test_worker_exit_code():
     import os
 

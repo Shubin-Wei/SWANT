@@ -90,9 +90,11 @@ class WorkerProcess(ForkProcess):
     """Remember whether the worker had already exited before pool cleanup killed its peers."""
 
     failed_exitcode = None
+    stopped = False
 
     def terminate(self):
-        self.failed_exitcode = self.exitcode
+        if not self.stopped:  # the pool terminates twice: at the second call a peer has the exit code of the first
+            self.failed_exitcode, self.stopped = self.exitcode, True
         super().terminate()
 
 
