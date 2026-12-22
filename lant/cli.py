@@ -1,4 +1,4 @@
-"""Command line: lant init | clean | cc | disp | inv | lcurve | checker | export-sac | check.
+"""Command line: lant download | init | clean | cc | disp | inv | lcurve | checker | export-sac | check.
 
 Run the steps one at a time and look at each step's log and figures before the next one (docs/tutorial.md).
 """
@@ -10,6 +10,7 @@ import sys
 from . import __version__
 
 STEPS = """steps (inspect each step's log and figures; see docs/tutorial.md):
+  lant download -o DIR --start DAY --end DAY --network NET     (optional) open records from data centres
   lant init -o CONFIG --raw DIR --stations FILE --out DIR [--velocity SLOW FAST]
   lant clean -c CONFIG               station-days cleaned and decimated    -> OUT/1_clean
   lant cc -c CONFIG                  cross-correlation and stack           -> OUT/2_cc
@@ -40,11 +41,33 @@ def main(argv=None):
     )
     p.add_argument("--version", action="version", version="lant %s" % __version__)
     sub = p.add_subparsers(dest="cmd", metavar="COMMAND")
+    d = sub.add_parser(
+        "download", help="download continuous records, responses and a station table (FDSN data centres)"
+    )
+    d.add_argument("-o", "--out", required=True, help="folder for the records, responses and station table")
+    d.add_argument("--start", required=True, help="first UTC day, YYYY-MM-DD")
+    d.add_argument("--end", required=True, help="last UTC day (included), YYYY-MM-DD")
+    d.add_argument("--network", help='network codes, e.g. CI or "CI,AZ" (wildcards * ?)')
+    d.add_argument("--station", help='station codes, e.g. "PAS,USC" (wildcards * ?)')
+    d.add_argument("--region", nargs=4, type=float, metavar=("WEST", "EAST", "SOUTH", "NORTH"), help="degrees")
+    d.add_argument(
+        "--channel",
+        nargs="+",
+        help="vertical channels in order of preference; each station gives the first one it has (default: HHZ, BHZ, "
+        "then others, docs/parameters.md)",
+    )
+    d.add_argument(
+        "--provider",
+        nargs="+",
+        help="data centres by ObsPy name (e.g. SCEDC GEOFON) or address, the preferred one first (default: EarthScope)",
+    )
+    d.add_argument("--list", action="store_true", help="only list the stations and the estimated size")
     i = sub.add_parser("init", help="write a configuration with the values suggested for an array")
     i.add_argument("-o", "--config", required=True, help="new configuration file to write")
     i.add_argument("--raw", required=True, help="folder of the continuous records")
     i.add_argument("--stations", required=True, help="station table")
     i.add_argument("--out", required=True, help="output folder")
+    i.add_argument("--response", help="response file or folder (data.response), e.g. of lant download")
     i.add_argument(
         "--velocity",
         nargs=2,
@@ -121,6 +144,11 @@ def _run(a):
         return check()
     if getattr(a, "cores", None) is not None and a.cores < 1:
         raise ValueError("--cores must be at least 1")
+    if a.cmd == "download":
+        from . import download
+
+        download.run(a.out, a.start, a.end, a.network, a.station, a.region, a.channel, a.provider, list_only=a.list)
+        return 0
     if a.cmd == "init":
         from . import init
 
@@ -133,6 +161,7 @@ def _run(a):
             a.channel,
             a.cores,
             array=a.array,
+            response=a.response,
         )
         return 0
     from . import config

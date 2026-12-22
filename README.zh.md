@@ -18,6 +18,7 @@ lant（`local_ANT`）是用于密集（节点）台阵（面状或测线）高�
 
 | 命令 | 用途 | 结果目录 |
 |---|---|---|
+| `lant download`（选做） | 从公开数据中心下载连续记录、仪器响应和台站表 | 由 `-o` 指定 |
 | `lant clean` | 匹配台站、按日清洗及降采样 | `1_clean` |
 | `lant cc` | 计算台对互相关并叠加 | `2_cc` |
 | `lant disp` | 测量频散（波速随频率变化）并质控 | `3_disp` |
@@ -47,6 +48,8 @@ lant check
 
 - ObsPy 能读取的垂直分量连续记录（如 miniSEED、SAC），目录结构不限。
 - 带表头的台站表（必填 `station longitude latitude`，可选 `network elevation`），或 StationXML。代码须与记录头一致。
+
+没有自己的数据时，可用 `lant download` 从 FDSN 数据中心下载这两项和仪器响应（教程[从公开数据中心下载](docs/tutorial.zh.md#从公开数据中心下载选做)）。
 
 先阅读[教程第 0 节](docs/tutorial.zh.md#0-准备输入和配置)，按自己的路径初始化：
 

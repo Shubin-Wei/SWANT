@@ -250,7 +250,7 @@ def _yaml(v):
 DEFAULT_VELOCITY = (0.15, 3.2)
 
 
-def run(path, raw_dir, station_file, out_dir, vrange=None, channel="*Z", n_cores=None, array="areal"):
+def run(path, raw_dir, station_file, out_dir, vrange=None, channel="*Z", n_cores=None, array="areal", response=None):
     given = vrange is not None
     vrange = vrange if given else DEFAULT_VELOCITY
     if array not in ("areal", "line"):
@@ -260,6 +260,8 @@ def run(path, raw_dir, station_file, out_dir, vrange=None, channel="*Z", n_cores
     if os.path.exists(path):  # an edited configuration, or an input given as -o by mistake
         raise ValueError("%s exists: lant init writes a new file; give another name or remove it" % path)
 
+    if response and not os.path.exists(response):
+        raise ValueError("--response: %s not found" % response)
     table = stations.read_table(station_file)
     print("station table: %d stations" % len(table))
     cores = "auto" if n_cores is None else n_cores
@@ -317,6 +319,8 @@ def run(path, raw_dir, station_file, out_dir, vrange=None, channel="*Z", n_cores
         "data.channel": channel,
         "data.velocity_range_kms": [float(vrange[0]), float(vrange[1])],
     }
+    if response:
+        values["data.response"] = os.path.abspath(response)
     values.update({k: v for k, (v, _) in sug.items()})
     write(path, values, {k: r for k, (_, r) in sug.items()})
     print(

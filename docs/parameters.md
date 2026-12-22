@@ -14,6 +14,22 @@ The template follows the processing steps, with data-dependent settings first in
 | REVIEW | Before first run and when checking each step | Phase velocity range (init defaults to 0.15–3.2 km/s; refine after the first dispersion run), geometry, channel, response, dates, sampling rate, band, lag, segment and sub-stack lengths; F-J reference and distance; inversion band, Vp/Vs, grid and smoothing; computing resources |
 | ADVANCED | When results or a physical model justify changes | Correlation stacking, dispersion processing and quality thresholds, inversion damping and bounds, figures |
 
+## Downloading records (`lant download`)
+
+Optional; given on the command line, not in the configuration.
+
+| Option | Default | Meaning and basis |
+|---|---|---|
+| `-o` | required | folder for the waveforms, responses and station table |
+| `--start`, `--end` | required | first and last UTC day, both included |
+| `--network`, `--station` | all | codes, comma-separated, wildcards `*` and `?` |
+| `--region` | none | WEST EAST SOUTH NORTH (degrees). `--network` or `--region` must be given |
+| `--channel` | HHZ, BHZ, MHZ, EHZ, LHZ, HLZ, BLZ, MLZ, ELZ, LLZ, SHZ, DPZ, GPZ, CPZ, EPZ, SPZ | vertical channels in order of preference; each station gives the first one it has. The seismometer codes follow the order of ObsPy's mass downloader; the geophone codes of nodal arrays (`DPZ` and others) are added |
+| `--provider` | EarthScope | data centres by [ObsPy name](https://docs.obspy.org/packages/obspy.clients.fdsn.html) or address, the preferred one first |
+| `--list` | off | only list the stations and the estimated size (2 bytes per sample, stations recording all the time) |
+
+Gaps are kept, and so are stations less than 1 km apart, which ObsPy drops by default. The response files hold every epoch of the channel.
+
 ## Required inputs
 
 Supply a new configuration filename and the following three paths to `lant init`. A manually written configuration must supply the settings required by each processing step (such as `clean.fs_hz`, the correlation band, lag and segment length). The entries initialized from `null` are indicated below; relative paths are resolved from the configuration file’s directory.

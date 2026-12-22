@@ -18,6 +18,7 @@ lant (`local_ANT`) is a command-line tool for high-frequency ambient-noise imagi
 
 | Command | Purpose | Result directory |
 |---|---|---|
+| `lant download` (optional) | Fetch continuous records, responses and a station table from open data centres | chosen with `-o` |
 | `lant clean` | Match stations, clean daily records and decimate | `1_clean` |
 | `lant cc` | Cross-correlate and stack station pairs | `2_cc` |
 | `lant disp` | Measure and quality-check dispersion (wave speed versus frequency) | `3_disp` |
@@ -47,6 +48,8 @@ After activating the environment, work in your own project directory. Prepare:
 
 - Continuous vertical-component recordings in a format ObsPy reads (e.g. miniSEED, SAC), in any folder layout.
 - A station table with a header (required `station longitude latitude`; optional `network elevation`), or StationXML. Codes must match the recording headers.
+
+Without your own data, `lant download` fetches both, with the instrument responses, from FDSN data centres (tutorial, [records from open data centres](docs/tutorial.md#records-from-open-data-centres-optional)).
 
 Read [tutorial section 0](docs/tutorial.md#0-prepare-inputs-and-configuration), and initialize with your own paths:
 
