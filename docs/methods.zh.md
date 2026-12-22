@@ -94,7 +94,7 @@ c 等于某个模式的相速度时最大。默认采用改进 F-J 法（`mfj`�
 
 ### 自动拾取
 
-在 `disp.fj_band_hz` 内，逐频率找出 `data.velocity_range_kms` 内部的正局部峰。每个候选峰的振幅 A 除以该频率最高候选峰的振幅。借鉴 [pysismo 的曲线评分](https://github.com/bgoutorbe/seismic-noise-tomography/blob/master/pysismo/pscrosscorr.py#L2824)，用动态规划选择使 ΣA − w Σ(Δc)² 最大的路径。Δc 是相邻频率的速度差（km/s），w 为 `disp.fj_smoothness`，默认 10。速度跳变 0.1 km/s 会扣 0.1 分。某频率无候选峰时，拾取值留空，下一段重新选脊。设为 0 可恢复逐频率取最大值的方式，此时速度范围边界上的最大值会被丢弃。
+在 `disp.fj_band_hz` 内，逐频率找出 `data.velocity_range_kms` 内部的正局部峰。每个候选峰的振幅 A 除以该频率最高候选峰的振幅。借鉴 [pysismo 的曲线评分](https://github.com/bgoutorbe/seismic-noise-tomography/blob/master/pysismo/pscrosscorr.py#L2824)，用动态规划选择使 ΣA − w Σ(Δc)² 最大的路径。Δc 是前后两个拾取的速度差（km/s），w 为 `disp.fj_smoothness`，默认 10。速度跳变 0.1 km/s 会扣 0.1 分。某频率的候选峰扣分都多于得分时不拾取：低频端波长接近台阵长度，基阶在速度范围内可能没有峰，硬选一个会把上面各频率的脊拖到弱旁瓣上。给了引导点时每个频率都拾取，因为允许不拾取会使脊在基阶较弱处换到别的模式。某频率无候选峰时，拾取值留空，下一段重新选脊。设为 0 可恢复逐频率取最大值的方式，此时速度范围边界上的最大值会被丢弃。
 
 ### 引导点与参考曲线平滑
 
@@ -106,6 +106,17 @@ F-J 参考至少需三个拾取点。文件参考在端点之间按 ln f 对 ln 
 
 参考群速度：U = c / (1 − d ln c / d ln f)，在每段连续频率上按对数频率差分（Bensen et al. 2007 式 7）。
 
+### 测线的局部参考
+
+速度沿测线变化很大时，全台阵共用的一条曲线会偏离许多台对的真实值，使整周数定错。因此 `data.array: line` 且用 F-J 参考时，每个台对有自己的参考曲线（`disp.fj_window_wavelengths`，默认 4；`null` 为全台阵一条）：
+
+1. 窗口沿测线移动，只用窗口内的台对计算 F-J 谱。滑动窗是面波研究横向变化的常用做法（Hayashi & Suzuki 2004；SWIP，Pasquet & Bodet 2017；密集台阵噪声的滑动子台阵，Wang et al. 2020）；
+2. 每个频率的窗长为 `fj_window_wavelengths` 个波长，频率越高窗越短（随频率变化的窗，Vignoli et al. 2016）；窗内不足 30 个台对时取最近的 30 个；
+3. 每个窗口从全台阵曲线的最低频率起追踪一条连续的脊线，拾取和平滑方法同上；
+4. 台对的参考为沿直线路径平均的相慢度（Woodhouse & Dziewonski 1984）。
+
+全程只用互相关，不用速度模型。面阵仍用一条曲线：台间距大于短波长时，几个波长长的窗口内台对太少。
+
 ### 更新模型参考
 
 参考决定群到时的搜索窗及整周数。重复使用三维模型作参考可能使测量值偏向模型，在残差降低的同时强化整周数的系统误差，尤其是穿过强横向异常的测线（第 8 节）。因此首轮反演的三维模型至多再作一次频散参考，读入时 lant 在日志中报告。测量顺序见[教程](tutorial.zh.md#更新参考曲线选做)。
@@ -115,11 +126,11 @@ F-J 参考至少需三个拾取点。文件参考在端点之间按 ln f 对 ln 
 默认测量频带从 cc.fmin_hz / (1 − √(ln 2/5)) 至 cc.fmax_hz / (1 + √(ln 2/5))，向内取到测量网格频率。对每个台对、每个测量频率 f（1-2-5 网格：在 1–2、2–5、5–10 × 10^k Hz 各段内以该段下端的十分之一为步长，即 1.0、1.1、… 1.9、2.0、2.2、… 4.8、5.0、5.5、… 9.5、10 Hz；相邻频率相差 4–10 %，接近 AFTAN 和 EGFAnalysisTimeFreq 对数等间隔网格的相对间距，取整齐的数）：
 
 1. **单侧信号**（`disp.branch`）：默认对称分量，即正时延与反转后负时延的平均（Bensen et al. 2007）。`stronger` 在全叠加上为每个台对选择 SNR 较高的一支，留一组的波形沿用此支。分支 SNR 为预期速度到时窗内峰值绝对振幅除以窗后 RMS（见 `branch_snr`）。`measurements.h5` 记录分支 0、1 或 −1。与路径成 θ 角入射的噪声可能使视速度偏快 1/cos θ（Tsai 2009）。
-2. **窄带滤波**：高斯滤波器 G(f′) = exp[−α ((f′ − f)/f)²]（相对带宽不变，FTAN；Levshin & Ritzwoller 2001）。取 `disp.alpha_mode: distance` 时，α 按台距取值，与 EGFAnalysisTimeFreq 相同（Yao et al. 2006）：0 km 为 5，100 km 为 8，250 km 为 12，500 km 为 20，1000 km 为 25，2000 km 为 35，4000 km 为 50，20000 km 为 75，其间线性插值，超出端点取端点值。默认取 `disp.alpha_mode: wavelength`，令 α = clip(max(α_dist, 5 √(max(N_λ, 3)/3)), 5, 50)，其中 N_λ = r f / c_ref，使短路径保持足够宽的滤波器以免零时延能量渗漏，同时多波长路径自动采用更窄滤波器以压制频散陡变处的群速度偏差。
+2. **窄带滤波**：高斯滤波器 G(f′) = exp[−α ((f′ − f)/f)²]（相对带宽不变，FTAN；Levshin & Ritzwoller 2001）。取 `disp.alpha_mode: distance` 时，α 按台距取值，与 EGFAnalysisTimeFreq 相同（Yao et al. 2006）：0 km 为 5，100 km 为 8，250 km 为 12，500 km 为 20，1000 km 为 25，2000 km 为 35，4000 km 为 50，20000 km 为 75，其间线性插值，超出端点取端点值。默认取 `disp.alpha_mode: wavelength`，令 α = clip(max(α_dist, 5 √(max(N_λ, 3)/3)), 5, 50)，其中 N_λ = r f / c_ref，短路径保持足够宽的滤波器以免零时延能量渗漏，波长数多的路径用较窄的滤波器。宽度随波长数变化的依据是时间分辨率最好的滤波宽度（Inston et al. 1971；Cara 1973）：到时随频率近似线性变化时，滤波后波包最短的 α = π N_λ (c/U) |d ln U / d ln f|，与 N_λ 成正比。在四套合成数据的参考曲线上，α/N_λ 的中位数为 1.8–2.0；第二遍用 5/3，第一遍还没有压制其他波，取介于常数与正比之间的平方根。
 3. **群到时** t_g：每个频率在 r/((1+w)U_ref) 到 r/(max(0.5, 1−2w)U_ref) 之间取包络的内部极大值（最多 6 个，取最大的），w = `disp.group_window`（默认 0.3，慢速一侧放宽，盆地里的到时在这一侧）；再用动态规划在各频率间追踪一条连续的到时脊，像 AFTAN 和 pysismo 那样跟脊而不是逐个频率取最大值：最大化归一化包络高度之和减 10 Σ(Δln U)²、向快速跳变再减 4 Σ(Δln U)²、超出参考 ±w 的部分减 2 max(|U/U_ref − 1| − w, 0)²。偏离 ±w 的候选峰至少达到最强候选峰的 25 %。在有效时延范围内搜索内部峰；默认速度搜索范围为 U_ref 的 0.5–1.3 倍。**信噪比**：峰值采样点的包络除以 max(r/((1−w)U_ref), t_g) 后两个周期起到未渐变时延窗末尾（至少是未渐变部分最后 15 %）的滤波信号实部均方根，不含末端渐变窗（1 s 与半个分支长度中较小值）（滤波前在这里做了尖灭）。
    **群速度** U = r / t_g。到时归属于滤波信号在 t_g 处的瞬时频率（t_g 两侧两个单样点相位差的亚采样线性插值，与 AFTAN 的 `fmax` 算法相同，直到奈奎斯特频率都不会卷绕，并要求 |f_inst/f − 1| ≤ min(0.5, √(2/α))），而不是滤波器的中心频率（Levshin et al. 1972；Bensen et al. 2007）；在每一段连续有到时的频率内，把群到时从瞬时频率按 ln f 插值回这一段的测量频率，不跨越缺口；某频率自己的到时不合格（信噪比不够或没有到时）时拒掉。
-   当 `disp.phase_match_isolate: true`（默认；两遍法 AFTAN，Levshin & Ritzwoller 2001）时，对每段可用频率用第一遍群到时曲线做相位匹配均衡（平顶频域窗在频段两端分别延伸 f_edge √(0.5/α_edge)），在压扁的脉冲主峰附近用尺度无关的 `tgauss` 时域窗隔离基阶面波、压制高阶与尾波干扰，再在隔离后的波形上重测 U 与 c。 在 `wavelength` 模式下，隔离后改用 α = clip(max(α_dist, 5 max(N_λ, 3)/3), 5, 50)，用于第二遍群到时、相位匹配及留一法误差估计。第二遍未找到有效峰时沿用第一遍到时和瞬时频率。信噪比仍按第一遍计算。
-4. **相位匹配滤波**（Herrin & Goforth 1977；FTAN）：频谱（启用 `phase_match_isolate` 时为隔离后的波形）乘以 exp(iΨ)，Ψ(ω) = ∫ t_g dω，消去到时的频散，相位 Φ(f) 为 F(f′) exp(i[Ψ(2πf′) − Ψ(2πf)]) 在 f 附近按高斯权求和所得复数的辐角。直接在 t_g 读窄带信号的相位，在滤波带内群延迟随频率变化时会有偏差。这里和第 6 步的 t_g 是第 3 步的群到时曲线（瞬时频率处的），与 AFTAN 用实测群速度曲线构造滤波器相同：频散陡变处，滤波器中心频率上的包络极大最多偏一个周期，用它构造的 Ψ 会使相位偏转最多半周，足以让整周数滑到相邻一周。
+   当 `disp.phase_match_isolate: true`（默认；两遍法 AFTAN，Levshin & Ritzwoller 2001）时，对每段可用频率用第一遍群到时曲线做相位匹配均衡（平顶频域窗在频段两端分别延伸 f_edge √(0.5/α_edge)），在压扁的脉冲主峰附近用尺度无关的 `tgauss` 时域窗（AFTAN；窗长系数 `fmatch` 取其默认值 1）隔离基阶面波、压制高阶与尾波干扰，再在隔离后的波形上重测 U 与 c。 在 `wavelength` 模式下，隔离后改用 α = clip(max(α_dist, 5 max(N_λ, 3)/3), 5, 50)，用于第二遍群到时、相位匹配及留一法误差估计。第二遍未找到有效峰时沿用第一遍到时和瞬时频率。信噪比仍按第一遍计算。
+4. **相位匹配滤波**（Herrin & Goforth 1977；FTAN）：频谱（启用 `phase_match_isolate` 时为隔离后的波形）乘以 exp(iΨ)，Ψ(ω) = ∫ t_g dω，消去到时的频散，相位 Φ(f) 为 F(f′) exp(i[Ψ(2πf′) − Ψ(2πf)]) 在 f 附近按高斯权求和所得复数的辐角。直接在 t_g 读窄带信号的相位，在滤波带内群延迟随频率变化时会有偏差。这里和第 6 步的 t_g 是第 3 步的群到时曲线（瞬时频率处的），与 AFTAN 用实测群速度曲线构造滤波器相同：频散陡变处，滤波器中心频率上的包络极大最多偏一个周期，用它构造的 Ψ 会使相位偏转最多半周，足以让整周数滑到相邻一周。在所测频段两端以外，群到时按参考群速度的形状延续并与端点相接：两端附近的高斯滤波会用到这些频率，若在那里取常数，脉冲中残留的频散会使 2–3 个波长处的 c 偏慢（只有基阶、没有噪声的示例层状模型上 1.4–1.9 %，按参考延续后 0.1–0.6 %）。
 5. **相位走时**：
 
    t_p = −(Φ − π/4) / (2πf) + N / f，  c = r / t_p，
@@ -136,7 +147,7 @@ F-J 参考至少需三个拾取点。文件参考在端点之间按 ln f 对 ln 
 
 | 判据 | 默认 | 依据 |
 |---|---|---|
-| 信噪比 ≥ `snr_min` | 10 | Bensen et al.（2007）和 Lin et al.（2008）用 10，EGFAnalysisTimeFreq 用 5。合成结果见第 9 节 |
+| 信噪比 ≥ `snr_min` | 10 | Bensen et al.（2007）和 Lin et al.（2008）用 10，EGFAnalysisTimeFreq 用 5。合成测线上每个台对有自己的局部参考（第 4 节），取 5 时接受值约为 1.7 倍，整周数错误不增；面阵上取 5 会使整周数错误增多（1.2 % 对 0.3 %） |
 | 路径 ≥ `min_wavelengths`（c）/ `group_min_wavelengths`（U）个波长（c：测量前按 λ = c_ref/f 筛一次，测出后再按实测 c 筛一次；U：λ = c_ref/f） | 2 / 3 | 远场近似：Bensen et al.（2007）对群速度要求 3；Luo et al.（2015）表明相速度 1–2 个波长即可 |
 | σ ≤ `max_jackknife_rel` × c（或 × U） | 2 % | 约定取值；设为 `null` 即不用。对 c，该段在第一个不满足的频率处截止：追踪的整周数不跨过随时间不可重复的值 |
 | 只留一段连续、至少 `min_points` 个频点 | 6 | 每个台对和速度类型保留最长合格段，等长时选平均 SNR 较高者；长度为约定取值 |
@@ -178,6 +189,7 @@ Vp 和密度由 Vs 按 Brocher（2005）换算，或 Vp = `inv.vp_vs_ratio` × V
 r = t_obs − t_pred 为走时残差，t_obs 为观测走时，G 为走时导数，W = diag(w_i) 为 Huber IRLS 权重，S_W = Σ w_i²，n 为参数个数。相对起始模型 m₀ 的速度扰动为 u = (m − m₀) / m₀，更新为 Δu = Δm / m₀。正则化权重为 w = `inv.weight` 和 d = `inv.damping`。水平一阶差分 D_h 乘以 (λ/3)/h，λ 为走时数据的中位波长、h 为网格间距：度量 u 在三分之一波长上的变化，即其梯度的离散形式，因此同一权重在任意网格上的平滑程度相同（相邻节点的普通差分随 h 变小，网格越细平滑越弱）。D_h 和阻尼对角矩阵 B 使用同一权重，即各节点深度支撑宽度与反演区间间距中位数之比的平方根，最大为 1。垂向算子 D_z 惩罚内点相对于两邻点连线的偏离的两倍，乘以间距中位数与两侧较短间距之比的平方根。反演深度区间两端使用镜像邻点计算垂向差分，平方权重为整格的一半。与 DSurfTomo 的主要差异如下。
 
 - 平滑和阻尼作用于模型本身（Occam 的 "jumping" 形式；Constable et al. 1987），约束的是最终模型，不随迭代累加；但结果仍随迭代次数变化，因为每轮都重新追踪射线、重新更新 Huber 权重、更新量限制在 0.5 km/s 以内、Vs 限制在上下限之间；
+- 更新量先检查再接受（带 Armijo 条件的回退线搜索；Nocedal & Wright 2006 第 3.1 节；同 SimPEG，Cockett et al. 2015）：拟合差与模型项之和没有下降时步长减半，最多四次；仍不下降，或预计的下降（梯度与更新量之积的一半，即牛顿减量；Boyd & Vandenberghe 2004 第 9.5.1 节）不到目标函数的 0.1 %，就结束迭代。DSurfTomo 总是走满步，在有强异常的测线上会越过极小点，使拟合重新变差；
 - 数据项和模型项均为无量纲均值，默认 w = 0.15、d = 0.03（即相对走时残差均方根与按三分之一中位波长尺度归一的相对速度变化均方根之比）；仍可用 `lant lcurve`（L 曲线，Hansen 1992；拐角取对数坐标下曲率最大处，Hansen & O'Leary 1993）检查残差与粗糙度的折中；残差和粗糙度都大于另一权重的点不参与找拐角（正则化解此消彼长，这样的反演多在小权重时出现，没有收敛到正则化解）；
 - 台站几何、快速行进和射线采用双精度，减小密集网格上的舍入误差；
 - 每轮最小二乘采用双精度 LSMR 及列归一化（Fong & Saunders 2011；Paige & Saunders 1982），容差 10⁻⁶，条件数上限 10⁸，迭代上限 min(m,n)，提前停止时写入日志；
@@ -213,11 +225,11 @@ r = t_obs − t_pred 为走时残差，t_obs 为观测走时，G 为走时导数
 ## 8. 局限
 
 - 假定噪声各向同性；方向性噪声可使相速度存在系统偏差（Tsai 2009），两种分支设置均未包含对此偏差的校正。
-- 方法旨在测量基阶 Rayleigh 波；振幅相当的高阶会混入其相位。合成结果见第 9 节。
+- 方法旨在测量基阶 Rayleigh 波；振幅相当的高阶会混入其相位（合成结果见第 9 节）。两者要在约 2π / (k₀ − k₁) 的孔径或路径上才能分开（k₀、k₁ 为两者的波数），示例模型在 0.8–1.1 Hz 为 5–8 km。靠这类频率约束、又小于这一尺度的构造，在单条测线上恢复很弱或恢复不出，其信号还可能落得过深（测线示例的岩体在 0.6–1.6 km，下方 2–3 km 却出现约 +13 % 的假高速，换成真实频散为 +7 至 +9 %）；低速盆地下方会留下弱的假低速（面阵示例 −30 % 的盆地下方为 −3 至 −4 %）。
 - 不考虑地形，距离按椭球面计算。地形陡峭时沿地表的路径比这个距离长，测得的速度按同一比例低于地下的真实速度，路径穿过陡坡时可达百分之几。
 - 默认 Vp 和密度按 Brocher（2005）计算。当 Vs 很低（0.25–0.4 km/s）时，Brocher 的 Vp/Vs 约为 4.2–5.7。真实 Vp/Vs 更低时正演相速度和反演 Vs 可能有偏差。已知浅部干燥时，可按物理依据设置常比值（如 1.8）`inv.vp_vs_ratio`，在所有深度上用于起始模型、三维反演、棋盘和模型参考。密度仍由原 Brocher Vp(Vs) 计算。
 - 群速度走时沿群速度图中的射线计算。理论上群走时是群慢度沿相位射线（相速度图中的射线）的积分；两张图使射线弯曲不同的地方两者有差别，只影响 `inv.data: group` 和 `both`。
-- 整周数要求在起点频率处参考与该台对速度之差不超过 `disp.reference_error`。穿过强异常的台对（L4，第 9 节）可能不满足，这时整周数错一周，速度就差约一个波长与路径长度之比，与真实的横向变化同量级，相速度曲线诊断与空间一致性检查（第 5 节）也可能难以区分此误差与实际构造。另外三种办法在合成数据上试过，均未采用：收紧滑周门限或缩短定整周数的路径，去掉少量错误值的同时丢掉数千个正确值；用滑动子阵的参考曲线，测线反而变差；用三维模型作参考（第 4 节）在面阵上有效，但在测线上使 L4 中错值的比例从约 5 % 升到 60 %。
+- 整周数要求在起点频率处参考与该台对速度之差不超过 `disp.reference_error`。穿过强异常的台对（L4，第 9 节）可能不满足，这时整周数错一周，速度就差约一个波长与路径长度之比，与真实的横向变化同量级，相速度曲线诊断与空间一致性检查（第 5 节）也可能难以区分此误差与实际构造。另外三种办法在合成数据上试过，均未采用：收紧滑周门限或缩短定整周数的路径，去掉少量错误值的同时丢掉数千个正确值；用固定台数的滑动子阵作参考，测线反而变差（低频展不开、高频混叠；现行做法的窗长随波长变化，见第 4 节）；用三维模型作参考（第 4 节）在面阵上有效，但在测线上使 L4 中错值的比例从约 5 % 升到 60 %。
 - 刀切标准差量化不同时间子叠加的重复性；参考曲线、整周选择及噪声方向导致的系统误差需结合频散质控评估（第 5 节）。
 - 群速度仍受滤波带宽影响。在频散变化陡峭的位置，宽频带会混合相邻频率的到时。收窄频带会降低时间分辨率，可能使多个波包更难分开。
 - 横向分辨率随深度变粗：对较深层敏感的周期波长更长（基阶 Rayleigh 波的深度灵敏度通常在约三分之一波长处较高；Fang et al. 2015），路径更少，相邻深度的敏感核相互重叠。因此小于约一个这样波长的棋盘，在深部即使图案还能辨认，斜率也小；在深部合成示例的对比中，原版 DSurfTomo 在走时拟合与 lant 相近时，深部恢复的振幅相当或更低，与深度灵敏度受限的现象一致。测线统计节点较少、走时噪声较高时，四相位均值和范围有助于判断恢复稳定性。路径覆盖、多格宽棋盘和测线统计的解释见[教程第 5 节](tutorial.zh.md#5-检验空间分辨率及解释模型)。
@@ -227,7 +239,7 @@ r = t_obs − t_pred 为走时残差，t_obs 为观测走时，G 为走时导数
 
 使用现行代码运行两个[示例](../examples/README.zh.md)（面阵与测线，各自包含两部分），并由 `examples/scripts/score.py` 逐值对比已知真值：
 
-- **互相关（`lant cc`，第一部分）**：按台距分箱的经验互相关与层状模型精确漫射场格林函数对比，0.4–1.2 Hz 的波形相关系数中位数为 `r = 0.66`（四分位距 `0.61–0.72`，116 箱，面阵）与 `0.65`（`0.59–0.72`，80 箱，测线；受圆盘内部近场噪声源影响），在 1.5–4.5 Hz（`r <= 8 km`）升至 `0.995`（`0.99–1.00`，49 箱）与 `0.98`（`0.95–0.99`，39 箱）。
+- **互相关（`lant cc`，第一部分）**：按台距分箱的经验互相关与层状模型精确漫射场格林函数对比，0.4–1.2 Hz 的波形相关系数中位数为 `r = 0.66`（四分位距 `0.61–0.72`，116 箱，面阵）与 `0.66`（`0.60–0.71`，80 箱，测线；受圆盘内部近场噪声源影响），在 1.5–4.5 Hz（`r <= 8 km`）升至 `0.995`（`0.99–1.00`，49 箱）与 `0.99`（`0.97–1.00`，40 箱）。
 - **频散提取（`lant disp`）**：只统计被接受的值。误差：`|实测 / 真值 − 1|`；错半周以上：`|r / c − r / c_真| f >= 1/2`。按合成真值将接受的测量划分为三类（误差用中位数、95 百分位 P95 及相走时偏差达到半周期的比例表示，单位 %）：
   - **前提内**：L1 和 L4 以外的值；
   - **L1**：互相关中第一高阶不弱于基阶的频率（第 8 节）；
@@ -235,12 +247,12 @@ r = t_obs − t_pred 为走时残差，t_obs 为观测走时，G 为走时导数
 
 | 数据 | 前提内 c：个数，中位 / P95，≥ 半周 | 前提内 U：个数，中位 / P95 | L1 c：个数，中位，≥ 半周 | L4 c：个数，中位，≥ 半周 |
 |---|---|---|---|---|
-| 面阵，层状（示例第一部分） | 42 453，0.21 % / 1.18 %，0.00 % | 41 293，1.03 % / 2.98 % | 916，2.11 %，0.00 % | 0 |
-| 测线，层状（示例第一部分） | 35 881，0.34 % / 0.96 %，0.00 % | 31 637，1.36 % / 3.78 % | 364，1.93 %，0.00 % | 0 |
-| 面阵，带构造（示例第二部分） | 88 930，0.20 % / 1.57 %，0.25 % | 104 748，0.57 % / 2.56 % | 14 037，1.37 %，0.06 % | 2 671，0.22 %，11.64 % |
-| 测线，带构造（示例第二部分） | 5 306，1.11 % / 3.77 %，0.08 % | 370，1.49 % / 9.23 % | 3 565，2.52 %，0.00 % | 917，0.26 %，1.31 % |
+| 面阵，层状（示例第一部分） | 42 355，0.21 % / 1.21 %，0.00 % | 42 043，1.03 % / 3.65 % | 1 159，1.96 %，0.00 % | 0 |
+| 测线，层状（示例第一部分） | 49 725，0.21 % / 1.12 %，0.00 % | 48 593，1.01 % / 3.58 % | 3 524，1.33 %，0.00 % | 0 |
+| 面阵，带构造（示例第二部分） | 88 870，0.20 % / 1.39 %，0.37 % | 104 818，0.59 % / 2.60 % | 13 955，1.37 %，0.07 % | 2 705，0.22 %，12.42 % |
+| 测线，带构造（示例第二部分） | 49 628，0.28 % / 1.68 %，0.00 % | 52 759，0.77 % / 3.99 % | 3 233，1.96 %，0.00 % | 1 075，0.24 %，0.00 % |
 
-- **第二部分的反演（`lant inv`）与棋盘（`lant checker`）**（面阵 `inv.weight: 1.0`、测线 `inv.weight: 0.1`，均取各自 `lant lcurve` 的拐角；在有数据的节点上）：面阵恢复的 Vs 扰动与真值的相关在 0–0.2 km 为 0.86–0.92，0.3–0.5 km 为 0.64–0.80，0.75–1.0 km 为 0.71–0.74，1.5 km 为 0.61；测线只计距台站半个水平网格间距以内的节点（测线旁的节点只有平滑带出的值），0–0.4 km 为 0.78–0.81，0.6–1.5 km 为 0.25–0.45：0.70–0.95 Hz 被接受的相速度都是高阶不弱于基阶的混合相位（上表 L1 一类），比真值慢约 2–3 %，把盆地拖到 0.6–1.0 km；把测量值换成真实频散，0.6–1.5 km 为 0.45–0.84。2.5 km 棋盘的恢复相关为 0.64–0.98（面阵）和 0.68–0.97（测线，4 个相位的均值），振幅恢复 11–83 % 和 29–102 %。
+- **第二部分的反演（`lant inv`）与棋盘（`lant checker`）**（面阵 `inv.weight: 1.0`、测线 `inv.weight: 0.5`，均取各自 `lant lcurve` 的拐角；在有数据的节点上）：面阵恢复的 Vs 扰动与真值的相关在 0–0.2 km 为 0.87–0.92，0.3–0.5 km 为 0.64–0.81，0.75–1.0 km 为 0.70–0.74，1.5 km 为 0.62。测线只计距台站半个水平网格间距以内的节点（测线旁的节点只有平滑带出的值），0–0.4 km 为 0.85–0.97，0.5–1.5 km 为 0.57–0.68：盆地和断裂带得到恢复，隐伏岩体没有恢复（第 8 节）。在相同台对和频率上把测量值换成真实相速度，0.5–1.5 km 为 0.67–0.82（1.0–1.5 km 为 0.77–0.81，用测量值为 0.57），因此深部的损失约一半来自测量（第一高阶混入），一半来自单条测线的覆盖和平滑。2.5 km 棋盘的恢复相关为 0.61–0.98（面阵）和 0.88–0.99（测线，4 个相位的均值），振幅恢复 11–82 % 和 35–107 %。
 
 ## 参考文献
 
@@ -248,10 +260,13 @@ r = t_obs − t_pred 为走时残差，t_obs 为观测走时，G 为走时导数
 - Aster, R. C., Borchers, B., & Thurber, C. H. (2013). *Parameter Estimation and Inverse Problems* (2nd ed.). Academic Press.
 - Bensen, G. D., et al. (2007). Processing seismic ambient noise data to obtain reliable broad-band surface wave dispersion measurements. *GJI*, 169, 1239–1260. [doi:10.1111/j.1365-246X.2007.03374.x](https://doi.org/10.1111/j.1365-246X.2007.03374.x)
 - Bensen, G. D., Ritzwoller, M. H., & Shapiro, N. M. (2008). Broadband ambient noise surface wave tomography across the United States. *JGR*, 113, B05306. [doi:10.1029/2007JB005248](https://doi.org/10.1029/2007JB005248)
+- Boyd, S., & Vandenberghe, L. (2004). *Convex Optimization*. Cambridge University Press.
 - Brocher, T. M. (2005). Empirical relations between elastic wavespeeds and density in the Earth's crust. *BSSA*, 95, 2081–2092. [doi:10.1785/0120050077](https://doi.org/10.1785/0120050077)
 - Busing, F. M. T. A., Meijer, E., & van der Leeden, R. (1999). Delete-m jackknife for unequal m. *Stat. Comput.*, 9, 3–8. [doi:10.1023/A:1008800423698](https://doi.org/10.1023/A:1008800423698)
+- Cara, M. (1973). Filtering of dispersed wavetrains. *Geophys. J. R. Astron. Soc.*, 33, 65–80. [doi:10.1111/j.1365-246X.1973.tb03415.x](https://doi.org/10.1111/j.1365-246X.1973.tb03415.x)
 - Charbonnier, P., Blanc-Féraud, L., Aubert, G., & Barlaud, M. (1997). Deterministic edge-preserving regularization in computed imaging. *IEEE Transactions on Image Processing*, 6, 298–311. [doi:10.1109/83.551699](https://doi.org/10.1109/83.551699)
 - Cleveland, W. S. (1979). Robust locally weighted regression and smoothing scatterplots. *J. Am. Stat. Assoc.*, 74, 829–836. [doi:10.1080/01621459.1979.10481038](https://doi.org/10.1080/01621459.1979.10481038)
+- Cockett, R., Kang, S., Heagy, L. J., Pidlisecky, A., & Oldenburg, D. W. (2015). SimPEG: an open source framework for simulation and gradient based parameter estimation in geophysical applications. *Computers & Geosciences*, 85, 142–154. [doi:10.1016/j.cageo.2015.09.015](https://doi.org/10.1016/j.cageo.2015.09.015)
 - Constable, S. C., Parker, R. L., & Constable, C. G. (1987). Occam's inversion. *Geophysics*, 52, 289–300. [doi:10.1190/1.1442303](https://doi.org/10.1190/1.1442303)
 - Cox, B. R., & Teague, D. P. (2016). Layering ratios: a systematic approach to the inversion of surface wave data in the absence of a priori information. *GJI*, 207, 422–438. [doi:10.1093/gji/ggw282](https://doi.org/10.1093/gji/ggw282)
 - Efron, B., & Stein, C. (1981). The jackknife estimate of variance. *Ann. Stat.*, 9, 586–596. [doi:10.1214/aos/1176345462](https://doi.org/10.1214/aos/1176345462)
@@ -261,9 +276,11 @@ r = t_obs − t_pred 为走时残差，t_obs 为观测走时，G 为走时导数
 - Garofalo, F., et al. (2016). InterPACIFIC project: Comparison of invasive and non-invasive methods for seismic site characterization. Part I: Intra-comparison of surface wave methods. *Soil Dyn. Earthq. Eng.*, 82, 222–240. [doi:10.1016/j.soildyn.2015.12.010](https://doi.org/10.1016/j.soildyn.2015.12.010)
 - Hansen, P. C. (1992). Analysis of discrete ill-posed problems by means of the L-curve. *SIAM Review*, 34, 561–580. [doi:10.1137/1034115](https://doi.org/10.1137/1034115)
 - Hansen, P. C., & O'Leary, D. P. (1993). The use of the L-curve in the regularization of discrete ill-posed problems. *SIAM J. Sci. Comput.*, 14, 1487–1503. [doi:10.1137/0914086](https://doi.org/10.1137/0914086)
+- Hayashi, K., & Suzuki, H. (2004). CMP cross-correlation analysis of multi-channel surface-wave data. *Exploration Geophysics*, 35, 7–13. [doi:10.1071/EG04007](https://doi.org/10.1071/EG04007)
 - Herrin, E., & Goforth, T. (1977). Phase-matched filters: application to the study of Rayleigh waves. *BSSA*, 67, 1259–1275.
 - Herrmann, R. B. (2013). Computer programs in seismology: an evolving tool for instruction and research. *SRL*, 84, 1081–1088. [doi:10.1785/0220110096](https://doi.org/10.1785/0220110096)
 - Huber, P. J. (1981). *Robust Statistics*. Wiley, New York.
+- Inston, H. H., Marshall, P. D., & Blamey, C. (1971). Optimization of filter bandwidth in spectral analysis of wavetrains. *Geophys. J. R. Astron. Soc.*, 23, 243–250. [doi:10.1111/j.1365-246X.1971.tb01815.x](https://doi.org/10.1111/j.1365-246X.1971.tb01815.x)
 - Jiang, C., & Denolle, M. A. (2020). NoisePy: a new high-performance Python tool for ambient-noise seismology. *SRL*, 91, 1853–1866. [doi:10.1785/0220190364](https://doi.org/10.1785/0220190364)
 - Levshin, A. L., & Ritzwoller, M. H. (2001). Automated detection, extraction, and measurement of regional surface waves. *PAGEOPH*, 158, 1531–1545.
 - Levshin, A. L., Pisarenko, V. F., & Pogrebinsky, G. A. (1972). On a frequency-time analysis of oscillations. *Annales de Géophysique*, 28, 211–218.
@@ -273,7 +290,9 @@ r = t_obs − t_pred 为走时残差，t_obs 为观测走时，G 为走时导数
 - Luo, Y., Yang, Y., Xu, Y., Xu, H., Zhao, K., & Wang, K. (2015). On the limitations of interstation distances in ambient noise tomography. *GJI*, 201, 652–661. [doi:10.1093/gji/ggv043](https://doi.org/10.1093/gji/ggv043)
 - Moschetti, M. P., Ritzwoller, M. H., & Shapiro, N. M. (2007). Surface wave tomography of the western United States from ambient seismic noise: Rayleigh wave group velocity maps. *G3*, 8, Q08010. [doi:10.1029/2007GC001655](https://doi.org/10.1029/2007GC001655)
 - Lévêque, J.-J., Rivera, L., & Wittlinger, G. (1993). On the use of the checker-board test to assess the resolution of tomographic inversions. *GJI*, 115, 313–318.
+- Nocedal, J., & Wright, S. J. (2006). *Numerical Optimization* (2nd ed.). Springer.
 - Paige, C. C., & Saunders, M. A. (1982). LSQR: an algorithm for sparse linear equations and sparse least squares. *ACM TOMS*, 8, 43–71. [doi:10.1145/355984.355989](https://doi.org/10.1145/355984.355989)
+- Pasquet, S., & Bodet, L. (2017). SWIP: an integrated workflow for surface-wave dispersion inversion and profiling. *Geophysics*, 82(6), WB47–WB61. [doi:10.1190/geo2016-0625.1](https://doi.org/10.1190/geo2016-0625.1)
 - Pavlis, G. L., & Vernon, F. L. (2010). Array processing of teleseismic body waves with the USArray. *Computers & Geosciences*, 36, 910–920. [doi:10.1016/j.cageo.2009.10.008](https://doi.org/10.1016/j.cageo.2009.10.008)
 - Rawlinson, N., & Sambridge, M. (2005). The fast marching method: an effective tool for tomographic imaging and tracking multiple phases in complex layered media. *Exploration Geophysics*, 36, 341–350. [doi:10.1071/EG05341](https://doi.org/10.1071/EG05341)
 - Rawlinson, N., & Spakman, W. (2016). On the use of sensitivity tests in seismic tomography. *GJI*, 205, 1221–1243. [doi:10.1093/gji/ggw084](https://doi.org/10.1093/gji/ggw084)
@@ -288,10 +307,13 @@ r = t_obs − t_pred 为走时残差，t_obs 为观测走时，G 为走时导数
 - Tsai, V. C. (2009). On establishing the accuracy of noise tomography travel-time measurements in a realistic medium. *GJI*, 178, 1555–1564. [doi:10.1111/j.1365-246X.2009.04239.x](https://doi.org/10.1111/j.1365-246X.2009.04239.x)
 - Tsai, V. C., & Moschetti, M. P. (2010). An explicit relationship between time-domain noise correlation and spatial autocorrelation (SPAC) results. *GJI*, 182, 454–460. [doi:10.1111/j.1365-246X.2010.04633.x](https://doi.org/10.1111/j.1365-246X.2010.04633.x)
 - Vantassel, J. P., & Cox, B. R. (2022). SWprocess: a workflow for developing robust estimates of surface wave dispersion uncertainty. *J. Seismol.*, 26, 731–756. [doi:10.1007/s10950-021-10035-y](https://doi.org/10.1007/s10950-021-10035-y)
+- Vignoli, G., Gervasio, I., Brancatelli, G., Boaga, J., Della Vedova, B., & Cassiani, G. (2016). Frequency-dependent multi-offset phase analysis of surface waves: an example of high-resolution characterization of a riparian aquifer. *Geophysical Prospecting*, 64, 102–111. [doi:10.1111/1365-2478.12256](https://doi.org/10.1111/1365-2478.12256)
 - Vincenty, T. (1975). Direct and inverse solutions of geodesics on the ellipsoid with application of nested equations. *Survey Review*, 23, 88–93. [doi:10.1179/sre.1975.23.176.88](https://doi.org/10.1179/sre.1975.23.176.88)
 - Wang, J., Wu, G., & Chen, X. (2019). Frequency-Bessel transform method for effective imaging of higher-mode Rayleigh dispersion curves from ambient seismic noise data. *JGR Solid Earth*, 124, 3708–3723. [doi:10.1029/2018JB016595](https://doi.org/10.1029/2018JB016595)
+- Wang, K., Lu, L., Maupin, V., Ding, Z., et al. (2020). Surface wave tomography of northeastern Tibetan Plateau using beamforming of seismic noise at a dense array. *JGR: Solid Earth*, 125, e2019JB018416. [doi:10.1029/2019JB018416](https://doi.org/10.1029/2019JB018416)
 - Wapenaar, K. (2004). Retrieving the elastodynamic Green's function of an arbitrary inhomogeneous medium by cross correlation. *Phys. Rev. Lett.*, 93, 254301. [doi:10.1103/PhysRevLett.93.254301](https://doi.org/10.1103/PhysRevLett.93.254301)
 - Wapenaar, K., Draganov, D., Snieder, R., Campman, X., & Verdel, A. (2010). Tutorial on seismic interferometry: Part 1 — Basic principles and applications. *Geophysics*, 75, 75A195–75A209. [doi:10.1190/1.3457445](https://doi.org/10.1190/1.3457445)
+- Woodhouse, J. H., & Dziewonski, A. M. (1984). Mapping the upper mantle: three-dimensional modeling of earth structure by inversion of seismic waveforms. *JGR*, 89, 5953–5986. [doi:10.1029/JB089iB07p05953](https://doi.org/10.1029/JB089iB07p05953)
 - Xi, C., Xia, J., Mi, B., Dai, T., Liu, Y., & Ning, L. (2021). Modified frequency–Bessel transform method for dispersion imaging of Rayleigh waves from ambient seismic noise. *GJI*, 225, 1271–1280. [doi:10.1093/gji/ggab008](https://doi.org/10.1093/gji/ggab008)
 - Xu, Y., Lebedev, S., Meier, T., Bonadio, R., & Bean, C. J. (2021). Optimized workflows for high-frequency seismic interferometry using dense arrays. *GJI*, 227, 875–897. [doi:10.1093/gji/ggab260](https://doi.org/10.1093/gji/ggab260)
 - Yang, X., Bryan, J., Okubo, K., Jiang, C., Clements, T., & Denolle, M. A. (2023). Optimal stacking of noise cross-correlation functions. *GJI*, 232, 1600–1618. [doi:10.1093/gji/ggac410](https://doi.org/10.1093/gji/ggac410)
