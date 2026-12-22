@@ -1354,6 +1354,18 @@ def test_worker_exit_code():
             ex.submit(os._exit, 17).result(timeout=10)
 
 
+def test_worker_exit_code_when_the_cleanup_comes_first(monkeypatch):
+    """The pool sees the closed pipe before the worker has exited: terminate() finds no exit code yet."""
+    import os
+
+    from lant import resources
+
+    monkeypatch.setattr(resources.WorkerProcess, "terminate", lambda self: None)
+    with pytest.raises(RuntimeError, match=r"worker process died: PID \d+: exit code 17"):
+        with resources.processes(1) as ex:
+            ex.submit(os._exit, 17).result(timeout=10)
+
+
 def test_sigterm_stops_like_an_interrupt(monkeypatch, tmp_path):
     import os
     import signal

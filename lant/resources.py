@@ -118,8 +118,10 @@ def processes(n, initializer=None, initargs=(), describe=None):
             failures = []
             for proc in workers:
                 code = proc.failed_exitcode
-                if code is None:
-                    continue
+                if code is None:  # alive at the cleanup, or still exiting: then its own exit code stands
+                    if proc.exitcode in (None, -signal.SIGTERM):
+                        continue
+                    code = proc.exitcode
                 why = "signal %s (%d)" % (signal.Signals(-code).name, -code) if code < 0 else "exit code %d" % code
                 if code == -signal.SIGKILL:
                     why += " (the kernel kills this way when memory runs out: check with dmesg, reduce cores if so)"
