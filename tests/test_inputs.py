@@ -1357,15 +1357,22 @@ def test_worker_processes_lost_or_stopped():
 
 
 def test_a_worker_stopped_by_the_cleanup_did_not_fail():
-    """concurrent.futures terminates the workers twice; the second call saw the SIGTERM of the first as a failure."""
-    from lant import resources
+    """concurrent.futures terminates the workers twice; the second call saw the SIGTERM of the first as a failure.  A
+    worker stopped right after its start exits, also with the SIGTERM handler of the command line in the main process."""
+    import signal
 
-    proc = resources.WorkerProcess(target=_sleep, args=(30,))
-    proc.start()
+    from lant import cli, resources
+
+    before = signal.signal(signal.SIGTERM, cli._terminate)
+    try:
+        proc = resources.WorkerProcess(target=_sleep, args=(30,))
+        proc.start()
+    finally:
+        signal.signal(signal.SIGTERM, before)
     proc.terminate()
     proc.join(10)
     proc.terminate()
-    assert proc.exitcode is not None and proc.failed_exitcode is None
+    assert proc.exitcode == -signal.SIGTERM and proc.failed_exitcode is None
 
 
 def test_worker_exit_code():

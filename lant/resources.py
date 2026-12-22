@@ -81,16 +81,29 @@ def limit_threads(n=1):
 def _worker_start(initializer, initargs):
     """A worker leaves interrupts to the main process, which stops the workers (processes)."""
     signal.signal(signal.SIGINT, signal.SIG_IGN)
-    signal.signal(signal.SIGTERM, signal.SIG_DFL)
     if initializer is not None:
         initializer(*initargs)
 
 
 class WorkerProcess(ForkProcess):
-    """Remember whether the worker had already exited before pool cleanup killed its peers."""
+    """Remember whether the worker had already exited before pool cleanup killed its peers.  SIGTERM is blocked over the
+    fork until the worker has the default handler: with the handler of the command line, inherited from the main
+    process, a worker terminated right after its start did not exit, and the main process waited for it."""
 
     failed_exitcode = None
     stopped = False
+
+    def start(self):
+        mask = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM})
+        try:
+            super().start()
+        finally:
+            signal.pthread_sigmask(signal.SIG_SETMASK, mask)
+
+    def run(self):
+        signal.signal(signal.SIGTERM, signal.SIG_DFL)
+        signal.pthread_sigmask(signal.SIG_UNBLOCK, {signal.SIGTERM})
+        super().run()
 
     def terminate(self):
         if not self.stopped:  # the pool terminates twice: at the second call a peer has the exit code of the first
