@@ -197,6 +197,10 @@ Grid dimensions in the log (latitude × longitude) include the fixed outer ring.
 
 `lant lcurve` defaults to scanning seven weights: 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2. A custom `--weights` list must have at least three distinct positive weights. A sweep takes roughly the number of weights × an inversion and requires a completed inversion with matching settings. Compare `5_lcurve/figures/lcurve.png` and `5_lcurve/data/lcurve.csv`; revise the range if no corner is found. See [methods, section 6](methods.md#6-3-d-inversion-lant-inv).
 
+### Averaging kernels
+
+`lant resolution` reads the finished `4_inv` and has one option, `--nodes` (default 500): the most nodes evaluated. Every depth is kept and the nodes under the array are thinned evenly in the horizontal; more nodes hardly change the medians per depth or the time. It needs `inv.damping` > 0 and holds a matrix of (number of travel times)² × 8 bytes, 3.8 GB for 21 800. The two examples took 1 min (11 000 travel times, 8 cores) and 25 min (21 800, 81 000 nodes, 12 cores of a busy machine). See [methods, section 7](methods.md#averaging-kernels-lant-resolution).
+
 ## checker
 
 | Key | Default | Meaning and basis |

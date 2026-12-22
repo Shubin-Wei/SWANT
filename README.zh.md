@@ -24,6 +24,7 @@ lant（`local_ANT`）是用于密集（节点）台阵（面状或测线）高�
 | `lant disp` | 测量频散（波速随频率变化）并质控 | `3_disp` |
 | `lant inv` | 用走时反演三维 Vs 模型 | `4_inv` |
 | `lant lcurve`（选做） | 检查拟合和平滑程度的折中 | `5_lcurve` |
+| `lant resolution`（选做） | 平均核：模型每一点是多宽、多厚范围内的平均 | `5_resolution` |
 | `lant checker` | 检验不同尺度结构的恢复能力 | `5_checker_<size>km` |
 
 ## 安装
@@ -72,6 +73,8 @@ lant inv   -c my.yaml
 lant checker -c my.yaml --size 2
 ```
 
+`lant resolution -c my.yaml` 按深度给出最终模型是多宽、多厚范围内的平均。
+
 ## 结果
 
 ```text
@@ -84,6 +87,7 @@ output/<步骤>/data/        结果：
   3_disp    dispersion.csv, measurements.h5, reference.csv, median_vs_reference.csv, fj.h5
   4_inv     vs_model.csv, start_model.csv, start_fit.csv, residuals.csv, dsurftomo/
   5_lcurve  lcurve.csv
+  5_resolution  resolution.csv, depth_kernels.csv, centre_kernels.h5
   5_checker_<size>km  model.csv, recovery.csv
 ```
 

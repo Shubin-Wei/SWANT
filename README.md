@@ -24,6 +24,7 @@ lant (`local_ANT`) is a command-line tool for high-frequency ambient-noise imagi
 | `lant disp` | Measure and quality-check dispersion (wave speed versus frequency) | `3_disp` |
 | `lant inv` | Invert travel times for a 3-D Vs model | `4_inv` |
 | `lant lcurve` (optional) | Inspect the trade-off between fit and smoothing | `5_lcurve` |
+| `lant resolution` (optional) | Averaging kernels: over which width and depth range the model is an average | `5_resolution` |
 | `lant checker` | Test recovery of structures at different scales | `5_checker_<size>km` |
 
 ## Install
@@ -72,6 +73,8 @@ Optionally run `lant lcurve -c my.yaml` to assess the smoothing weight, set `inv
 lant checker -c my.yaml --size 2
 ```
 
+`lant resolution -c my.yaml` tells, depth by depth, over which width and depth range the final model is an average.
+
 ## Results
 
 ```text
@@ -84,6 +87,7 @@ output/<step>/data/        results:
   3_disp    dispersion.csv, measurements.h5, reference.csv, median_vs_reference.csv, fj.h5
   4_inv     vs_model.csv, start_model.csv, start_fit.csv, residuals.csv, dsurftomo/
   5_lcurve  lcurve.csv
+  5_resolution  resolution.csv, depth_kernels.csv, centre_kernels.h5
   5_checker_<size>km  model.csv, recovery.csv
 ```
 

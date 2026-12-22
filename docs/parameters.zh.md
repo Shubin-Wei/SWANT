@@ -197,6 +197,10 @@ with h5py.File("output/3_disp/data/measurements.h5", "r") as h:
 
 `lant lcurve` 默认扫描 0.02、0.05、0.1、0.2、0.5、1、2 七个平滑权重，自定义 `--weights` 须给出至少三个不同正值。总耗时约为权重数乘一次反演耗时；仅在有已完成且配置匹配的反演后运行。比较 `5_lcurve/figures/lcurve.png` 与 `5_lcurve/data/lcurve.csv`；无拐角时调整扫描范围。原理见[方法第 6 节](methods.zh.md#6-三维反演lant-inv)。
 
+### 平均核
+
+`lant resolution` 读取已完成的 `4_inv`，只有一个选项 `--nodes`（默认 500），即最多计算的节点数：各深度都保留，台阵下方的节点在水平方向均匀抽稀；增加节点对各深度的中位数和耗时影响很小。要求 `inv.damping` > 0，内存中存放一个（走时个数）² × 8 字节的矩阵，21 800 个走时为 3.8 GB。两个示例分别耗时 1 分钟（11 000 个走时、8 核）和 25 分钟（21 800 个走时、81 000 个节点、12 核，机器较忙）。原理见[方法第 7 节](methods.zh.md#平均核lant-resolution)。
+
 ## checker
 
 | 键 | 默认 | 含义与依据 |

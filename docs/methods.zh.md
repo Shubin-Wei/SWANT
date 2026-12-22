@@ -222,13 +222,29 @@ r = t_obs − t_pred 为走时残差，t_obs 为观测走时，G 为走时导数
 
 线状台阵（`data.array: line`）：图案为 1 + a sin(π(u/s − shift))，u 是沿线距离、shift 以格宽计，测线无论落在网格何处都看到完整幅度；由于只统计台站附近的节点，单个图案的结果取决于异常波峰与过零点相对台站及合成噪声的位置，因此 `lant checker` 计算沿线 4 个相位（平移 0 和 1/2 格，各取正负号；Zelt 1998；Rawlinson & Spakman 2016）。`recovery.csv` 写 4 相位均值，日志按深度报均值与最小–最大范围，`model.csv` 和沿线剖面图 `checker.png` 对应未平移的图案。
 
+### 平均核（`lant resolution`）
+
+最后一轮迭代求极小的二次函数，矩阵为 GᵀG + P：G 是最终模型处加权的走时偏导数，P 是第 6 节的平滑和阻尼。其分辨率矩阵（Backus & Gilbert 1968；Aster et al. 2013）
+
+    R = (GᵀG + P)⁻¹ GᵀG = P⁻¹Gᵀ (I + G P⁻¹ Gᵀ)⁻¹ G
+
+说明每个节点的含义：m = m₀ + R (m_真 − m₀)，再加上数据误差的影响，因此 R 的第 i 行就是节点 i 的平均核。它不同于敏感核（深度核）∂c/∂Vs：敏感核是某一周期在某一模型中的性质，是 G 的组成部分；平均核则由全部周期和路径的敏感核与平滑、阻尼共同决定。第二种写法（Tarantola 2005）只需与数据个数同阶的矩阵，直接求解，不用迭代或随机抽样。R 的迹是数据能分辨的参数个数。对相对扰动 δVs / Vs₀，`resolution.csv` 给出每个核的
+
+- 水平分辨率：对深度求和后的核拟合高斯函数，取两倍标准差（Levshin et al. 2005），不小于网格间距。高斯函数以节点为中心，核偏离节点时这个数不能反映偏移，需看图；
+- 所平均深度范围的中心和厚度：各深度求和后的核按 Backus & Gilbert（1970）求中心和展布，12 ∫(z − z_c)² A² dz / (∫A dz)²，长度为 L 的箱形核结果就是 L；
+- 总和：均匀扰动全部恢复时为 1，停留在起始模型时为 0。
+
+图中给出三个深度的核，各画平面图和剖面（同 Zaroli 2019），以及各深度层对各深度模型值的贡献。
+
+测线示例（第二部分）的最终 Vs 与真模型在节点上相差的中位数为 6.0 %，与按平均核平均后的真模型相差 2.2 %，差别主要来自平均。余下部分包含测量误差（第 8 节）和线性化误差。这里不给由 (GᵀG + P)⁻¹ 和残差算出的标准差：它假定各走时误差相互独立且无偏，而在这个示例中，两倍标准差只在 50 % 的节点上包含平均后的真值，应为 95 %。
+
 ## 8. 局限
 
 - 假定噪声各向同性；方向性噪声可使相速度存在系统偏差（Tsai 2009），两种分支设置均未包含对此偏差的校正。
 - 方法旨在测量基阶 Rayleigh 波；振幅相当的高阶会混入其相位（合成结果见第 9 节）。两者要在约 2π / (k₀ − k₁) 的孔径或路径上才能分开（k₀、k₁ 为两者的波数），示例模型在 0.8–1.1 Hz 为 5–8 km。靠这类频率约束、又小于这一尺度的构造，在单条测线上恢复很弱或恢复不出，其信号还可能落得过深（测线示例的岩体在 0.6–1.6 km，下方 2–3 km 却出现约 +13 % 的假高速，换成真实频散为 +7 至 +9 %）；低速盆地下方会留下弱的假低速（面阵示例 −30 % 的盆地下方为 −3 至 −4 %）。
 - 不考虑地形，距离按椭球面计算。地形陡峭时沿地表的路径比这个距离长，测得的速度按同一比例低于地下的真实速度，路径穿过陡坡时可达百分之几。
 - 默认 Vp 和密度按 Brocher（2005）计算。当 Vs 很低（0.25–0.4 km/s）时，Brocher 的 Vp/Vs 约为 4.2–5.7。真实 Vp/Vs 更低时正演相速度和反演 Vs 可能有偏差。已知浅部干燥时，可按物理依据设置常比值（如 1.8）`inv.vp_vs_ratio`，在所有深度上用于起始模型、三维反演、棋盘和模型参考。密度仍由原 Brocher Vp(Vs) 计算。
-- 群速度走时沿群速度图中的射线计算。理论上群走时是群慢度沿相位射线（相速度图中的射线）的积分；两张图使射线弯曲不同的地方两者有差别，只影响 `inv.data: group` 和 `both`。
+- 群速度走时沿群速度图中的射线计算。理论上群走时是群慢度沿相位射线（相速度图中的射线）的积分；两张图使射线弯曲不同的地方两者有差别，只影响 `inv.data: group` 和 `both`。在两种合成构造上，95 % 的台对和周期的群走时与精确积分相差不到 0.15 %（最大 0.44 %，出现在速度低 30 % 的盆地一带），远小于群速度的测量误差。
 - 整周数要求在起点频率处参考与该台对速度之差不超过 `disp.reference_error`。穿过强异常的台对（L4，第 9 节）可能不满足，这时整周数错一周，速度就差约一个波长与路径长度之比，与真实的横向变化同量级，相速度曲线诊断与空间一致性检查（第 5 节）也可能难以区分此误差与实际构造。另外三种办法在合成数据上试过，均未采用：收紧滑周门限或缩短定整周数的路径，去掉少量错误值的同时丢掉数千个正确值；用固定台数的滑动子阵作参考，测线反而变差（低频展不开、高频混叠；现行做法的窗长随波长变化，见第 4 节）；用三维模型作参考（第 4 节）在面阵上有效，但在测线上使 L4 中错值的比例从约 5 % 升到 60 %。
 - 刀切标准差量化不同时间子叠加的重复性；参考曲线、整周选择及噪声方向导致的系统误差需结合频散质控评估（第 5 节）。
 - 群速度仍受滤波带宽影响。在频散变化陡峭的位置，宽频带会混合相邻频率的到时。收窄频带会降低时间分辨率，可能使多个波包更难分开。
@@ -258,6 +274,8 @@ r = t_obs − t_pred 为走时残差，t_obs 为观测走时，G 为走时导数
 
 - Aki, K. (1957). Space and time spectra of stationary stochastic waves, with special reference to microtremors. *Bull. Earthq. Res. Inst.*, 35, 415–456.
 - Aster, R. C., Borchers, B., & Thurber, C. H. (2013). *Parameter Estimation and Inverse Problems* (2nd ed.). Academic Press.
+- Backus, G., & Gilbert, F. (1968). The resolving power of gross Earth data. *Geophysical Journal International*, 16, 169–205. [doi:10.1111/j.1365-246X.1968.tb00216.x](https://doi.org/10.1111/j.1365-246X.1968.tb00216.x)
+- Backus, G., & Gilbert, F. (1970). Uniqueness in the inversion of inaccurate gross Earth data. *Philosophical Transactions of the Royal Society A*, 266, 123–192. [doi:10.1098/rsta.1970.0005](https://doi.org/10.1098/rsta.1970.0005)
 - Bensen, G. D., et al. (2007). Processing seismic ambient noise data to obtain reliable broad-band surface wave dispersion measurements. *GJI*, 169, 1239–1260. [doi:10.1111/j.1365-246X.2007.03374.x](https://doi.org/10.1111/j.1365-246X.2007.03374.x)
 - Bensen, G. D., Ritzwoller, M. H., & Shapiro, N. M. (2008). Broadband ambient noise surface wave tomography across the United States. *JGR*, 113, B05306. [doi:10.1029/2007JB005248](https://doi.org/10.1029/2007JB005248)
 - Boyd, S., & Vandenberghe, L. (2004). *Convex Optimization*. Cambridge University Press.
@@ -283,6 +301,7 @@ r = t_obs − t_pred 为走时残差，t_obs 为观测走时，G 为走时导数
 - Inston, H. H., Marshall, P. D., & Blamey, C. (1971). Optimization of filter bandwidth in spectral analysis of wavetrains. *Geophys. J. R. Astron. Soc.*, 23, 243–250. [doi:10.1111/j.1365-246X.1971.tb01815.x](https://doi.org/10.1111/j.1365-246X.1971.tb01815.x)
 - Jiang, C., & Denolle, M. A. (2020). NoisePy: a new high-performance Python tool for ambient-noise seismology. *SRL*, 91, 1853–1866. [doi:10.1785/0220190364](https://doi.org/10.1785/0220190364)
 - Levshin, A. L., & Ritzwoller, M. H. (2001). Automated detection, extraction, and measurement of regional surface waves. *PAGEOPH*, 158, 1531–1545.
+- Levshin, A. L., Barmin, M. P., Ritzwoller, M. H., & Trampert, J. (2005). Minor-arc and major-arc global surface wave diffraction tomography. *Physics of the Earth and Planetary Interiors*, 149, 205–223. [doi:10.1016/j.pepi.2004.10.006](https://doi.org/10.1016/j.pepi.2004.10.006)
 - Levshin, A. L., Pisarenko, V. F., & Pogrebinsky, G. A. (1972). On a frequency-time analysis of oscillations. *Annales de Géophysique*, 28, 211–218.
 - Leys, C., et al. (2013). Detecting outliers: do not use standard deviation around the mean, use absolute deviation around the median. *J. Exp. Soc. Psychol.*, 49, 764–766. [doi:10.1016/j.jesp.2013.03.013](https://doi.org/10.1016/j.jesp.2013.03.013)
 - Li, Z., Zhou, J., Wu, G., Wang, J., et al. (2021). CC-FJpy: a Python package for extracting overtone surface-wave dispersion from seismic ambient-noise cross correlation. *SRL*, 92, 3179–3186. [doi:10.1785/0220210042](https://doi.org/10.1785/0220210042)
@@ -304,6 +323,7 @@ r = t_obs − t_pred 为走时残差，t_obs 为观测走时，G 为走时导数
 - Shaw, P. R., & Orcutt, J. A. (1985). Waveform inversion of seismic refraction data and applications to young Pacific crust. *Geophys. J. R. astr. Soc.*, 82, 375–414.
 - Snieder, R. (2004). Extracting the Green's function from the correlation of coda waves: a derivation based on stationary phase. *Phys. Rev. E*, 69, 046610. [doi:10.1103/PhysRevE.69.046610](https://doi.org/10.1103/PhysRevE.69.046610)
 - Stehly, L., Campillo, M., & Shapiro, N. M. (2006). A study of the seismic noise from its long-range correlation properties. *JGR*, 111, B10306. [doi:10.1029/2005JB004237](https://doi.org/10.1029/2005JB004237)
+- Tarantola, A. (2005). *Inverse Problem Theory and Methods for Model Parameter Estimation*. SIAM. [doi:10.1137/1.9780898717921](https://doi.org/10.1137/1.9780898717921)
 - Tsai, V. C. (2009). On establishing the accuracy of noise tomography travel-time measurements in a realistic medium. *GJI*, 178, 1555–1564. [doi:10.1111/j.1365-246X.2009.04239.x](https://doi.org/10.1111/j.1365-246X.2009.04239.x)
 - Tsai, V. C., & Moschetti, M. P. (2010). An explicit relationship between time-domain noise correlation and spatial autocorrelation (SPAC) results. *GJI*, 182, 454–460. [doi:10.1111/j.1365-246X.2010.04633.x](https://doi.org/10.1111/j.1365-246X.2010.04633.x)
 - Vantassel, J. P., & Cox, B. R. (2022). SWprocess: a workflow for developing robust estimates of surface wave dispersion uncertainty. *J. Seismol.*, 26, 731–756. [doi:10.1007/s10950-021-10035-y](https://doi.org/10.1007/s10950-021-10035-y)
@@ -319,4 +339,5 @@ r = t_obs − t_pred 为走时残差，t_obs 为观测走时，G 为走时导数
 - Yang, X., Bryan, J., Okubo, K., Jiang, C., Clements, T., & Denolle, M. A. (2023). Optimal stacking of noise cross-correlation functions. *GJI*, 232, 1600–1618. [doi:10.1093/gji/ggac410](https://doi.org/10.1093/gji/ggac410)
 - Yang, Y., & Ritzwoller, M. H. (2008). Characteristics of ambient seismic noise as a source for surface wave tomography. *Geochem. Geophys. Geosyst.*, 9, Q02008. [doi:10.1029/2007GC001814](https://doi.org/10.1029/2007GC001814)
 - Yao, H., van der Hilst, R. D., & de Hoop, M. V. (2006). Surface-wave array tomography in SE Tibet from ambient seismic noise and two-station analysis — I. Phase velocity maps. *GJI*, 166, 732–744. [doi:10.1111/j.1365-246X.2006.03028.x](https://doi.org/10.1111/j.1365-246X.2006.03028.x)
+- Zaroli, C. (2019). Seismic tomography using parameter-free Backus–Gilbert inversion. *Geophysical Journal International*, 218, 619–630. [doi:10.1093/gji/ggz175](https://doi.org/10.1093/gji/ggz175)
 - Zelt, C. A. (1998). Lateral velocity resolution from three-dimensional seismic refraction data. *GJI*, 135, 1101–1112. [doi:10.1046/j.1365-246X.1998.00695.x](https://doi.org/10.1046/j.1365-246X.1998.00695.x)
