@@ -6,6 +6,8 @@ from scipy.sparse import csr_matrix
 
 pytest.importorskip("numba")
 from lant.inversion import resolution as R  # noqa: E402
+from lant.inversion.block_solver import GridCholesky  # noqa: E402
+from lant.inversion.model_regularization import Regularization  # noqa: E402
 
 
 def _system(n=60, m=90, seed=1):
@@ -18,7 +20,7 @@ def _system(n=60, m=90, seed=1):
 def test_kernels_and_trace_are_those_of_the_inverse():
     g, p, data, prior = _system()
     inverse = np.linalg.inv(g.T @ g + p.T @ p)
-    kernels, trace = R.solve(data, prior, np.array([0, 17, 59]), 2)
+    kernels, trace = R.solve(data, prior, np.array([0, 17, 59]), (1, 10, 6), 2)
     np.testing.assert_allclose(kernels, (inverse @ g.T @ g)[[0, 17, 59]], atol=1e-10)
     assert trace == pytest.approx(np.trace(inverse @ g.T @ g), rel=1e-9)
 
@@ -27,8 +29,19 @@ def test_a_noise_free_estimate_is_the_truth_averaged_with_the_kernels():
     g, p, data, prior = _system()
     truth = np.random.default_rng(2).normal(size=60)
     estimate = np.linalg.solve(g.T @ g + p.T @ p, g.T @ (g @ truth))
-    kernels, _ = R.solve(data, prior, np.arange(60))
+    kernels, _ = R.solve(data, prior, np.arange(60), (1, 10, 6))
     np.testing.assert_allclose(kernels @ truth, estimate, atol=1e-10)
+
+
+@pytest.mark.parametrize("shape", [(3, 5, 4), (3, 4, 6)])
+def test_grid_cholesky_solves_the_smoothing_matrix(shape):
+    nz, ny, nx = shape
+    reg = Regularization(nx, ny, nz, np.linspace(1, 3, nz * ny * nx), 0.5, 0.03, depths=np.array([0, 0.1, 0.3, 0.6]))
+    rows, cols, values, _ = reg.rows(reg.m0, 0)
+    prior = csr_matrix((values.astype(float), (rows, cols)), shape=(reg.row_count(), reg.n))
+    matrix = prior.T @ prior
+    b = np.random.default_rng(3).normal(size=(reg.n, 7))
+    np.testing.assert_allclose(GridCholesky(matrix, shape).solve(b), np.linalg.solve(matrix.toarray(), b), rtol=1e-8)
 
 
 def test_horizontal_resolution_of_a_gaussian_is_two_standard_deviations():
@@ -36,6 +49,15 @@ def test_horizontal_resolution_of_a_gaussian_is_two_standard_deviations():
     r = np.hypot(x, y).ravel()
     assert R.horizontal_resolution(3 * np.exp(-0.5 * (r / 0.5) ** 2), r, 0.2) == pytest.approx(1.0, rel=1e-3)
     assert R.horizontal_resolution((r == 0).astype(float), r, 0.2) == 0.2
+
+
+def test_the_centre_offset_is_the_shift_of_the_kernel_from_its_node():
+    x, y = np.meshgrid(np.arange(-15, 16) * 0.2, np.arange(-15, 16) * 0.2)
+    xy = np.c_[x.ravel(), y.ravel()]
+    node = int(np.argmin(np.hypot(*xy.T)))
+    kernel = np.exp(-0.5 * (np.hypot(*(xy - (0.6, -0.8)).T) / 0.3) ** 2)
+    shape = R.summarize(np.r_[0.5 * kernel, 0.5 * kernel], node, (2, 31, 31), xy, np.ones(2), np.arange(2.0), 0.2)
+    assert shape[1] == pytest.approx(1.0, abs=1e-6)
 
 
 def test_depth_spread_of_a_boxcar_is_its_length():

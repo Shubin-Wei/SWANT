@@ -203,7 +203,7 @@ Grid dimensions in the log (latitude × longitude) include the fixed outer ring.
 
 ### Averaging kernels
 
-`lant resolution` reads the finished `4_inv` and has one option, `--nodes` (default 500): the most nodes evaluated. Every depth is kept and the nodes under the array are thinned evenly in the horizontal; more nodes hardly change the medians per depth or the time. It needs `inv.damping` > 0 and holds a matrix of (number of travel times)² × 8 bytes, 3.8 GB for 21 800. The two examples took 1 min (11 000 travel times, 8 cores) and 25 min (21 800, 81 000 nodes, 12 cores of a busy machine). See [methods, section 7](methods.md#averaging-kernels-lant-resolution).
+`lant resolution` reads the finished `4_inv` and has one option, `--nodes` (default 500): the most nodes evaluated. Every depth is kept and the nodes under the array are thinned evenly in the horizontal; more nodes hardly change the medians per depth or the time. It needs `inv.damping` > 0 and holds a matrix of (number of travel times)² × 8 bytes, 3.8 GB for 21 800. The two examples took 40 s (11 000 travel times) and 7 min (21 800, 81 000 nodes) on 10 cores. See [methods, section 7](methods.md#averaging-kernels-lant-resolution).
 
 ## checker
 

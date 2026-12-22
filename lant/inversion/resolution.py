@@ -8,12 +8,15 @@ errors of the data.
 
 With m data and W = P^-1 G' both follow exactly from S = I + G W, the size of the data (Tarantola 2005):
     R = W S^-1 G     trace R = m - trace S^-1, the number of parameters the data resolve.
-P is sparse and factorized once; it has an inverse only with damping (inv.damping > 0).  Kernels are computed at nodes
-under the array, thinned horizontally to at most --nodes of them.
+P is sparse and factorized once (block_solver); it has an inverse only with damping (inv.damping > 0).  Kernels are
+computed at nodes under the array, thinned horizontally to at most --nodes of them.
 
-Three numbers sum up a kernel, taken for the relative perturbation dVs / Vs0:
+Four numbers sum up a kernel, taken for the relative perturbation dVs / Vs0:
   horizontal resolution   two standard deviations of the Gaussian that fits the kernel summed over depth (Levshin et
                           al. 2005), at least the grid spacing;
+  centre offset           the horizontal distance from the node to the centre (Backus & Gilbert 1970) of that same
+                          kernel, the distortion of Fichtner & Trampert (2011): the Gaussian is centred at the node, so
+                          where the offset is not small against the resolution, the value comes from beside the node;
   depth centre, thickness  the centre and the spread of Backus & Gilbert (1970) of the kernel summed over each depth:
                           a centre off the depth of the node means that its value comes from another depth.
 
@@ -21,15 +24,14 @@ The errors of the data are not in these numbers.  A standard deviation from H^-1
 errors of the travel times for independent and unbiased, which those of the periods of one pair are not.
 
 Results in OUTPUT/5_resolution/data (the figure in its figures/):
-  resolution.csv   lon, lat, depth, Vs, horizontal resolution (km), depth centre and thickness (km), sum of the kernel
-                   (1: a uniform perturbation is recovered in full; 0: the starting model)
+  resolution.csv   lon, lat, depth, Vs, horizontal resolution, centre offset, depth centre and thickness (km), sum of
+                   the kernel (1: a uniform perturbation is recovered in full; 0: the starting model)
   depth_kernels.csv  a row per node depth: what each depth layer contributes to the value there, the kernel summed
                    horizontally (medians over the nodes; negative: the layer enters with the opposite sign)
   centre_kernels.h5  the kernels of every depth at the node nearest the centre of the array [node depth, depth, lon, lat]
 """
 
 import os
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 
 import h5py
@@ -38,20 +40,20 @@ from numba import njit, prange
 from scipy.linalg import cho_solve, cholesky
 from scipy.linalg.lapack import dtrtri
 from scipy.sparse import csr_matrix
-from scipy.sparse.linalg import splu
 from threadpoolctl import threadpool_limits
 
 from .. import resources
 from ..step import Step, data_dir, need
 from . import dsurf_input, dsurf_main
 from . import project as P
+from .block_solver import GridCholesky
 from .model_regularization import Regularization, smoothing_scale
 from .run import DIR as INV_DIR
 from .run import PROJECT
 
 FOLDER = "5_resolution"
 NODES = 500  # nodes evaluated at most, by default
-COLUMNS = 32  # right-hand sides of one sparse solution
+COLUMNS = 1000  # right-hand sides of one sparse solution
 
 
 @njit(cache=True, parallel=True)
@@ -66,31 +68,25 @@ def _product(indptr, indices, data, x):
     return y
 
 
-def solve(data, prior, nodes, workers=1, say=lambda text: None):
-    """Data rows G and regularization rows (P = prior' prior), both csr -> (rows i of R [k, n] for the parameters
-    i = nodes, trace of R)."""
+def solve(data, prior, nodes, shape, workers=1, say=lambda text: None):
+    """Data rows G and regularization rows (P = prior' prior), both csr, of the parameters [depth, y, x] of shape ->
+    (rows i of R [k, n] for the parameters i = nodes, trace of R)."""
     data = data[np.diff(data.indptr) > 0]  # a row without derivatives resolves nothing
     m = data.shape[0]
     if 8 * m * m > 0.8 * (resources.available_memory() or np.inf):
         raise MemoryError("lant resolution: %d data need %.0f GB of memory" % (m, 8e-9 * m * m))
     prior = prior.astype(np.float64)
-    options = {"SymmetricMode": True}
-    factor = splu((prior.T @ prior).tocsc(), permc_spec="MMD_AT_PLUS_A", diag_pivot_thresh=0.0, options=options)
     system = np.empty((m, m), order="F")
     w = np.empty((len(nodes), m))  # the rows of W at the nodes
-
-    def columns(first):
-        return factor.solve(data[first : first + COLUMNS].toarray().T.astype(np.float64))
-
-    group = COLUMNS * workers
-    with ThreadPoolExecutor(workers) as pool, threadpool_limits(1, "blas"):
-        for first in range(0, m, group):
-            block = np.hstack(list(pool.map(columns, range(first, min(first + group, m), COLUMNS))))
-            system[:, first : first + group] = _product(data.indptr, data.indices, data.data, block)
-            w[:, first : first + group] = block[nodes]
-            say("  data: %d / %d" % (min(first + group, m), m))
-    system[np.diag_indices(m)] += 1.0
     with threadpool_limits(workers, "blas"):
+        factor = GridCholesky(prior.T @ prior, shape)
+        for first in range(0, m, COLUMNS):
+            part = slice(first, first + COLUMNS)
+            block = factor.solve(data[part].toarray().T.astype(np.float64))
+            system[first:, part] = _product(data.indptr[first:], data.indices, data.data, block)  # the lower triangle
+            w[:, part] = block[nodes]
+            say("  data: %d / %d" % (min(first + COLUMNS, m), m))
+        system[np.diag_indices(m)] += 1.0
         lower = cholesky(system, lower=True, overwrite_a=True, check_finite=False)
         gain = cho_solve((lower, True), w.T, check_finite=False)
         inverse, _ = dtrtri(lower, lower=1, overwrite_c=1)
@@ -153,6 +149,13 @@ def horizontal_resolution(kernel, distance, spacing):
     return max(spacing, 2 * float(np.exp(minimize_scalar(misfit, bounds=limits, method="bounded").x)))
 
 
+def horizontal_centre(kernel, xy):
+    """Centre [2] of the kernel [n] at the points xy [n, 2]: the point about which the spread of Backus & Gilbert
+    (1970), integral |x - centre|^2 A^2, is smallest."""
+    power = kernel**2
+    return power @ xy / power.sum()
+
+
 def depth_centre_and_thickness(kernel, thickness, depths):
     """Centre and spread (Backus & Gilbert 1970) of the kernel [nz], whose values are integrals over cells of the
     given thickness: 12 integral (z - centre)^2 A^2 dz / (integral A dz)^2, L for a boxcar of length L."""
@@ -194,11 +197,18 @@ def nearest_column(nodes, xy, stations, ky, kx):
 
 
 def summarize(kernel, node, shape, xy, cells, depths, spacing):
-    """horizontal_resolution, depth_centre_and_thickness and the sum of one kernel [n] of the relative perturbation."""
+    """horizontal_resolution, the distance of horizontal_centre from the node, depth_centre_and_thickness and the sum
+    of one kernel [n] of the relative perturbation."""
     k = kernel.reshape(shape[0], -1)
     at = node % k.shape[1]
-    across = horizontal_resolution(k.sum(axis=0), np.hypot(*(xy - xy[at]).T), spacing)
-    return (across, *depth_centre_and_thickness(k.sum(axis=1), cells, depths), float(kernel.sum()))
+    flat = k.sum(axis=0)
+    across = horizontal_resolution(flat, np.hypot(*(xy - xy[at]).T), spacing)
+    return (
+        across,
+        float(np.hypot(*(horizontal_centre(flat, xy) - xy[at]))),
+        *depth_centre_and_thickness(k.sum(axis=1), cells, depths),
+        float(kernel.sum()),
+    )
 
 
 def run(cfg, nodes=NODES):
@@ -228,7 +238,7 @@ def run(cfg, nodes=NODES):
         xy = np.c_[np.repeat(lon, nx) * kx, np.tile(lat, ny) * ky]
         depths = np.asarray(project.depths, float)
         edges = np.r_[0.0, 0.5 * (depths[:-1] + depths[1:])]
-        kernels, resolved = solve(data, prior, chosen, n_cores, step.say)
+        kernels, resolved = solve(data, prior, chosen, (nz, ny, nx), n_cores, step.say)
         step.number("parameters", m0.size)
         step.number("parameters resolved by the data (trace of R)", round(resolved, 1))
         centre = nearest_column(chosen, xy, stations, ky, kx)
@@ -245,9 +255,9 @@ def run(cfg, nodes=NODES):
         np.savetxt(
             step.path("resolution.csv"),
             table,
-            fmt=("%.6f", "%.6f", "%.4f", "%.5f", "%.4f", "%.4f", "%.4f", "%.4f"),
+            fmt=("%.6f", "%.6f", "%.4f", "%.5f", "%.4f", "%.4f", "%.4f", "%.4f", "%.4f"),
             delimiter=",",
-            header="lon,lat,depth_km,vs_kms,horizontal_resolution_km,depth_centre_km,depth_thickness_km,kernel_sum",
+            header="lon,lat,depth_km,vs_kms,horizontal_resolution_km,centre_offset_km,depth_centre_km,depth_thickness_km,kernel_sum",
             comments="",
         )
         layers = np.array([np.median(np.array(layers)[table[:, 2] == z], axis=0) for z in np.unique(table[:, 2])])
@@ -266,14 +276,14 @@ def run(cfg, nodes=NODES):
         summary = by_depth(table)
         for row in summary:
             step.say(
-                "  depth %.3g km: horizontal resolution %.3g km, kernel "
-                "centred at %.3g km, %.3g km thick, sum %.2f (medians)" % tuple(row)
+                "  depth %.3g km: horizontal resolution %.3g km, kernel %.3g km beside the node, "
+                "centred at %.3g km depth, %.3g km thick, sum %.2f (medians)" % tuple(row)
             )
         resolution_figure.draw(step.path(), stations, step.fig("resolution"), int(cfg["plots"]["dpi"]))
 
 
 def by_depth(table):
-    """Medians over the nodes of each depth: depth and the four numbers of the kernels."""
+    """Medians over the nodes of each depth: depth and the five numbers of the kernels."""
     out = []
     for z in np.unique(table[:, 2]):
         t = table[table[:, 2] == z]

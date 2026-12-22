@@ -1,11 +1,12 @@
 """Figure of lant resolution (5_resolution/figures/resolution.png), from the files in its data/:
 
 (a-c) the averaging kernels of three depths at the node nearest the centre of the array (cross), summed over depth;
-      circle: its diameter is the horizontal resolution; triangles: stations; dashed: the section below
+      circle: its diameter is the horizontal resolution; dot: the centre of the kernel; triangles: stations; dashed: the section below
 (d-f) the same kernels in the vertical section along the array, what each depth layer contributes; a map and a section
       of each kernel as in Zaroli (2019, Fig. 6), each relative to its maximum, with the contour of one half
 (g)   what each depth layer contributes to the model value at each depth, the node itself framed
-(h)   the horizontal resolution, median and 16-84 % range of the nodes under the array
+(h)   the horizontal resolution and the distance of the kernel's centre from the node, median and 16-84 % range of the
+      nodes under the array
 """
 
 import os
@@ -15,6 +16,7 @@ import numpy as np
 from scipy.ndimage import map_coordinates
 
 from .. import geo
+from ..inversion.resolution import horizontal_centre
 from . import style
 from .style import plt
 
@@ -50,6 +52,7 @@ def _kernels(fig, kernels, lon, lat, depths, node, stations, table):
     deep = np.linspace(0, n - 1, 241)
     step = (lon[1] - lon[0]) * kx, (lat[1] - lat[0]) * ky
     at = [np.argmin(np.abs(v - c)) for v, c in ((lon, node[0]), (lat, node[1]))]
+    xy = np.c_[np.repeat((lon - node[0]) * kx, len(lat)), np.tile((lat - node[1]) * ky, len(lon))]
     axes = fig.subplots(2, len(targets), sharex=True, sharey="row", height_ratios=(1.25, 1))
     for k, width, (ax, bx), a, b in zip(targets, widths, axes.T, "abc", "def"):
         across = map_coordinates(
@@ -69,6 +72,7 @@ def _kernels(fig, kernels, lon, lat, depths, node, stations, table):
             ax.add_patch(plt.Circle((0, 0), width / 2, fill=False, ec=MARK, lw=1.4))
         for q, z in ((ax, 0), (bx, k)):
             q.plot(0, z, "+", color=MARK, ms=9, mew=1.6)
+        ax.plot(*horizontal_centre(kernels[k].sum(axis=0).ravel(), xy), "o", color=MARK, ms=5, mec="w", mew=0.8)
         ax.set_box_aspect(1)
         bx.set_box_aspect(0.8)
         ax.set_xlim(-half, half)
@@ -109,15 +113,16 @@ def _summary(fig, table, layers, depths):
     bar = fig.colorbar(image, ax=ax, pad=0.015, aspect=28, label="Contribution (%)")
     bar.ax.set_ylim(min(0, 10 * np.floor(percent.min() / 10)), top)
 
-    low, mid, high = np.array(
-        [np.nanpercentile(table[np.isclose(table[:, 2], z, atol=1e-4), 4], (16, 50, 84)) for z in depths]
-    ).T
-    bx.fill_betweenx(rows, low, high, color=style.BLUE, alpha=0.2, lw=0)
-    bx.plot(mid, rows, "o-", color=style.BLUE, ms=5.5, lw=1.4, mec="w", mew=0.7)
-    bx.set_xlim(0, 1.08 * np.nanmax(high))
+    at = [np.isclose(table[:, 2], z, atol=1e-4) for z in depths]
+    for column, color, label in ((4, style.BLUE, "Resolution"), (5, MARK, "Centre to node")):
+        low, mid, high = np.array([np.nanpercentile(table[m, column], (16, 50, 84)) for m in at]).T
+        bx.fill_betweenx(rows, low, high, color=color, alpha=0.2, lw=0)
+        bx.plot(mid, rows, "o-", color=color, ms=5.5, lw=1.4, mec="w", mew=0.7, label=label)
+    bx.set_xlim(0, 1.08 * np.nanmax([np.nanpercentile(table[m, 4:6], 84, axis=0) for m in at]))
+    bx.legend(loc="upper right", fontsize=10)
     bx.set_ylim(n - 0.5, -0.5)
     bx.set_yticks(rows, names)
     bx.tick_params(axis="y", length=0)
-    bx.set_xlabel("Horizontal resolution (km)")
+    bx.set_xlabel("Horizontal distance (km)")
     bx.set_ylabel("Depth (km)")
     bx.set_title("(h)", loc="left", fontsize=13)

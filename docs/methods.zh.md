@@ -250,13 +250,14 @@ r = t_obs − t_pred 为走时残差，t_obs 为观测走时，G 为走时导数
 
 说明每个节点的含义：m = m₀ + R (m_真 − m₀)，再加上数据误差的影响，因此 R 的第 i 行就是节点 i 的平均核。它不同于敏感核（深度核）∂c/∂Vs：敏感核是某一周期在某一模型中的性质，是 G 的组成部分；平均核则由全部周期和路径的敏感核与平滑、阻尼共同决定。第二种写法（Tarantola 2005）只需与数据个数同阶的矩阵，直接求解，不用迭代或随机抽样。R 的迹是数据能分辨的参数个数。对相对扰动 δVs / Vs₀，`resolution.csv` 给出每个核的
 
-- 水平分辨率：对深度求和后的核拟合高斯函数，取两倍标准差（Levshin et al. 2005），不小于网格间距。高斯函数以节点为中心，核偏离节点时这个数不能反映偏移，需看图；
+- 水平分辨率：对深度求和后的核拟合高斯函数，取两倍标准差（Levshin et al. 2005），不小于网格间距。高斯函数以节点为中心，核偏离节点时这个数偏小，要与下一项一起看；
+- 核中心偏移量：节点到同一个核的中心的水平距离，中心 x_c = ∫x A² dS / ∫A² dS，Backus & Gilbert（1970）的展布以它为中心时最小。Fichtner & Trampert（2011）把这种偏移称为 distortion。偏移与水平分辨率相比不小时，该值反映的是节点旁边的构造；
 - 所平均深度范围的中心和厚度：各深度求和后的核按 Backus & Gilbert（1970）求中心和展布，12 ∫(z − z_c)² A² dz / (∫A dz)²，长度为 L 的箱形核结果就是 L；
 - 总和：均匀扰动全部恢复时为 1，停留在起始模型时为 0。
 
 图中给出三个深度的核，各画平面图和剖面（同 Zaroli 2019），以及各深度层对各深度模型值的贡献。
 
-测线示例（第二部分）的最终 Vs 与真模型在节点上相差的中位数为 6.0 %，与按平均核平均后的真模型相差 2.2 %，差别主要来自平均。余下部分包含测量误差（第 8 节）和线性化误差。这里不给由 (GᵀG + P)⁻¹ 和残差算出的标准差：它假定各走时误差相互独立且无偏，而在这个示例中，两倍标准差只在 50 % 的节点上包含平均后的真值，应为 95 %。
+测线示例（第二部分）的最终 Vs 与真模型在节点上相差的中位数为 6.0 %，与按平均核平均后的真模型相差 2.2 %，差别主要来自平均。面阵示例的这两个数为 4.9 % 和 1.1 %。余下部分包含测量误差（第 8 节）和线性化误差。这里不给由 (GᵀG + P)⁻¹ 和残差算出的标准差：它假定各走时误差相互独立且无偏，而在这个示例中，两倍标准差只在 50 % 的节点上包含平均后的真值，应为 95 %。按台站重抽样、重复反演（pigeonhole 自助法，Owen 2007）得到的标准差也不提供：面阵示例取 0.4 km 网格时，两倍标准差包含 74 %。把测得的速度换成真值后，那里的差别大部分仍在，属于反演本身的偏差，重抽样反映不出来。
 
 ## 8. 局限
 
@@ -310,6 +311,7 @@ r = t_obs − t_pred 为走时残差，t_obs 为观测走时，G 为走时导数
 - Efron, B., & Stein, C. (1981). The jackknife estimate of variance. *Ann. Stat.*, 9, 586–596. [doi:10.1214/aos/1176345462](https://doi.org/10.1214/aos/1176345462)
 - Fang, H., Yao, H., Zhang, H., Huang, Y.-C., & van der Hilst, R. D. (2015). Direct inversion of surface wave dispersion for three-dimensional shallow crustal structure based on ray tracing. *GJI*, 201, 1251–1263. [doi:10.1093/gji/ggv080](https://doi.org/10.1093/gji/ggv080)
 - Fong, D. C.-L., & Saunders, M. (2011). LSMR: an iterative algorithm for sparse least-squares problems. *SIAM J. Sci. Comput.*, 33, 2950–2971. [doi:10.1137/10079687X](https://doi.org/10.1137/10079687X)
+- Fichtner, A., & Trampert, J. (2011). Resolution analysis in full waveform inversion. *Geophysical Journal International*, 187, 1604–1624. [doi:10.1111/j.1365-246X.2011.05218.x](https://doi.org/10.1111/j.1365-246X.2011.05218.x)
 - Foti, S., et al. (2018). Guidelines for the good practice of surface wave analysis. *Bull. Earthq. Eng.*, 16, 2367–2420. [doi:10.1007/s10518-017-0206-7](https://doi.org/10.1007/s10518-017-0206-7)
 - Froment, B., Campillo, M., Roux, P., Gouédard, P., Verdel, A., & Weaver, R. L. (2010). Estimation of the effect of nonisotropically distributed energy on the apparent arrival time in correlations. *Geophysics*, 75, SA85–SA93. [doi:10.1190/1.3483102](https://doi.org/10.1190/1.3483102)
 - Garofalo, F., et al. (2016). InterPACIFIC project: Comparison of invasive and non-invasive methods for seismic site characterization. Part I: Intra-comparison of surface wave methods. *Soil Dyn. Earthq. Eng.*, 82, 222–240. [doi:10.1016/j.soildyn.2015.12.010](https://doi.org/10.1016/j.soildyn.2015.12.010)
@@ -332,6 +334,7 @@ r = t_obs − t_pred 为走时残差，t_obs 为观测走时，G 为走时导数
 - Moschetti, M. P., Ritzwoller, M. H., & Shapiro, N. M. (2007). Surface wave tomography of the western United States from ambient seismic noise: Rayleigh wave group velocity maps. *G3*, 8, Q08010. [doi:10.1029/2007GC001655](https://doi.org/10.1029/2007GC001655)
 - Lévêque, J.-J., Rivera, L., & Wittlinger, G. (1993). On the use of the checker-board test to assess the resolution of tomographic inversions. *GJI*, 115, 313–318.
 - Nocedal, J., & Wright, S. J. (2006). *Numerical Optimization* (2nd ed.). Springer.
+- Owen, A. B. (2007). The pigeonhole bootstrap. *The Annals of Applied Statistics*, 1, 386–411. [doi:10.1214/07-AOAS122](https://doi.org/10.1214/07-AOAS122)
 - Paige, C. C., & Saunders, M. A. (1982). LSQR: an algorithm for sparse linear equations and sparse least squares. *ACM TOMS*, 8, 43–71. [doi:10.1145/355984.355989](https://doi.org/10.1145/355984.355989)
 - Pasquet, S., & Bodet, L. (2017). SWIP: an integrated workflow for surface-wave dispersion inversion and profiling. *Geophysics*, 82(6), WB47–WB61. [doi:10.1190/geo2016-0625.1](https://doi.org/10.1190/geo2016-0625.1)
 - Pavlis, G. L., & Vernon, F. L. (2010). Array processing of teleseismic body waves with the USArray. *Computers & Geosciences*, 36, 910–920. [doi:10.1016/j.cageo.2009.10.008](https://doi.org/10.1016/j.cageo.2009.10.008)
