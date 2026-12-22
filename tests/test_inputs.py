@@ -1239,10 +1239,12 @@ def test_plots_sections_relief_env_and_cli_cores(monkeypatch, tmp_path):
         config.check_inv(cfg)
 
     monkeypatch.delenv("LANT_RELIEF", raising=False)
-    assert gmt.relief_source("auto") == "@earth_relief_03s"
+    local, regional = (100.0, 100.2, 30.0, 30.1), (-118.0, -109.0, 37.0, 42.0)
+    assert gmt.relief_source("auto", local) == "@earth_relief_03s"
+    assert gmt.relief_source("auto", regional) == "@earth_relief_30s"
     monkeypatch.setenv("LANT_RELIEF", "/tmp/local_relief.nc")
-    assert gmt.relief_source("auto") == "/tmp/local_relief.nc"
-    assert gmt.relief_source(None) is None
+    assert gmt.relief_source("auto", regional) == "/tmp/local_relief.nc"
+    assert gmt.relief_source(None, local) is None
 
     assert cli.main(["inv", "-c", str(tmp_path / "missing.yaml"), "--cores", "0"]) == 1
 

@@ -127,7 +127,7 @@ With default jackknife QC, dispersion stops if the total number of sub-stacks is
 | `fj_method` | `mfj` | F-J transform kernel: `mfj` (Modified F-J with Hankel function H₀⁽¹⁾, Xi et al. 2021; suppresses crossed artifacts) or `fj` (classic J₀ transform, Wang et al. 2019) |
 | `alpha_mode` | `wavelength` | Gaussian filter width α: `wavelength` (scales with the square root of the wavelength count initially and linearly after isolation, bounded to 5–50) or `distance` (EGFAnalysisTimeFreq distance table) |
 | `phase_match_isolate` | `true` | two-pass AFTAN phase-matched time-domain isolation of the fundamental mode before measuring U and c (Levshin & Ritzwoller 2001) |
-| `branch` | `symmetric` | lags measured: `symmetric`, the average of the positive and the time-reversed negative lags (Bensen et al. 2007); `stronger`, per pair the branch with the higher signal-to-noise ratio (Yang & Ritzwoller 2008), a fallback only for noise from one side so strong that few pairs are left (see `2_cc/figures/noise_direction.png`). It does not remove the 1/cos θ speed-up of noise arriving at an angle θ to the path. |
+| `branch` | `symmetric` | lags measured: `symmetric`, the average of the positive and the time-reversed negative lags (Bensen et al. 2007); `stronger`, per pair the branch with the higher signal-to-noise ratio (Yang & Ritzwoller 2008), a fallback only for noise from one side so strong that few pairs are left (see `2_cc/figures/noise_direction.png` and the `branches` lines of the log). It does not remove the 1/cos θ speed-up of noise arriving at an angle θ to the path. |
 | `group_window` | 0.3 | with w equal to this value, the main ridge search spans max(0.5, 1−2w) to 1+w times the reference group velocity (default 0.5–1.3); deviations beyond ±w are penalized and the cycle-count anchor must be within ±w. Jackknife group arrivals use a symmetric window centred on the full-stack arrival. |
 | `snr_min` | 10 | lowest SNR of the arrival (Bensen et al. 2007; Lin et al. 2008; EGFAnalysisTimeFreq, Yao et al. 2006, uses 5). On a line with local references, 5 is worth trying |
 | `min_wavelengths` | 2 | shortest path in wavelengths for phase velocity c (checked with reference c and again with measured c) (EGFAnalysisTimeFreq default, with 2–3 in its manual for the far-field expression; Bensen et al. 2007: 3; Luo et al. 2015: 1–2) |
@@ -212,10 +212,12 @@ Grid dimensions in the log (latitude × longitude) include the fixed outer ring.
 
 ## plots, cores
 
+Figures drawn against frequency switch to period, in axes, titles and labels, when the highest frequency shown is at most 1 Hz (all periods at least 1 s), as regional surface-wave studies present them; the reciprocal is on the top axis of the curves. The configuration and the log stay in Hz.
+
 | Key | Default | Meaning |
 |---|---|---|
-| `plots.relief` | `auto` | relief under the maps: `auto` uses the `LANT_RELIEF` environment variable if set, otherwise GMT's `@earth_relief_03s` (needs internet; maps without relief when not available), a grid file, or `null` |
-| `plots.sections` | `true` | areal array: draw the two automatic principal-axis sections (`sections.png`) and their lines on `slices.png` (`false` skips them; line arrays always draw the section along the line) |
+| `plots.relief` | `auto` | relief under the maps: `auto` uses the `LANT_RELIEF` environment variable if set, otherwise GMT's `@earth_relief` at the resolution the map needs, 3 arc seconds for a local array (needs internet; maps without relief when not available), a grid file, or `null` |
+| `plots.sections` | `true` | areal array: draw the two automatic principal-axis sections (`section_A.png`, `section_B.png`) and their lines on `slices.png` (`false` skips them; line arrays always draw the section along the line) |
 | `plots.vs_range_kms` | `null` | colour range of Vs in the sections (`null`: 2–98 % of the model under the stations); each slice has its own colour range |
 | `plots.slice_depths_km` | `null` | depths of the map slices (`null`: every inverted depth node, at most 12) |
 | `plots.dpi` | 300 | resolution of the PNG figures |

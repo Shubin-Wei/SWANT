@@ -85,12 +85,12 @@ Watch the completed days (`day ... [n/N]`), followed by stacking and plotting. C
 |---|---|
 | `ccf_sections.png` | In each band, coherent arrivals should move away from zero lag as distance increases, broadly between the velocity guides. Note the distances at which surface waves remain visible, checking the distance and lag limits of each panel. Repeated vertical stripes may indicate narrowband interference. Weak far-offset arrivals at high frequencies are common. |
 | `ccf_spectrum.png` | Inspect prominent narrow peaks relative to the local background and the spectral-line warnings in the log. If interference is identified, set `cc.notch_hz` to the appropriate suggested [centre frequency, half-width] pairs, rerun CC and compare the spectrum and arrival moveout. |
-| `ccf_time_*.png` | Selected pairs in the middle band show sub-stacks and cumulative linear stacks. Grey shading marks expected signal arrivals, blue the displayed late-lag noise window. Stable arrivals and increasing signal-to-noise ratio (SNR) indicate repeatability. The `robust stack` log reports downweighting in the final stack. |
-| `noise_direction.png` | Roses show median branch SNR by direction of energy propagation (sources are on the opposite side). Pronounced lobes indicate directional noise and possible velocity bias. Some bands may have too few suitable pairs to plot. |
+| `ccf_time_*.png` | Selected pairs in the middle band: the stack above the sub-stacks against time. Grey shading marks expected signal arrivals, blue the late-lag noise window. Arrivals that stay at the same lag through the record indicate repeatability. The `robust stack` log reports downweighting in the final stack. |
+| `noise_direction.png` | Areal arrays: beam power of the noise against the azimuth it comes from and its slowness (radius). Surface waves form a ring at 1/phase velocity; a ring filled on one side indicates directional noise and possible velocity bias. Power at the centre is steep body waves or a signal common to the stations. |
 
 If several pairs show anomalies on the same dates, examine the recording coverage in `1_clean/data/availability.csv`. Trim anomalous end days with `data.start_date` and `data.end_date`; for interior anomalies inspect robust downweighting and compare continuous intervals if necessary. Use `data.exclude_stations` for persistent station problems (use full names as in the station results table).
 
-Keep `disp.branch: symmetric` for the first measurements. It averages the positive-lag signal and the reversed negative-lag signal. The direction log reports how many eligible pairs exceed the SNR threshold on both branches or only one. Consider `stronger` only when one branch dominates and the symmetric component yields few measurements. Directional noise can bias either choice.
+Keep `disp.branch: symmetric` for the first measurements. It averages the positive-lag signal and the reversed negative-lag signal. The `branches` lines of the log report how many eligible pairs exceed the SNR threshold on both branches or only one. Consider `stronger` only when one branch dominates and the symmetric component yields few measurements. Directional noise can bias either choice.
 
 If arrivals are clipped by the maximum lag, increase the lag and segment length and rerun CC. Otherwise continue to dispersion, using the first-pass reference and group arrivals to refine a broad initial velocity range (section 3). See [parameters](parameters.md#cc-step-2) for the window rules, spectral diagnostics and stacking settings.
 
@@ -177,10 +177,10 @@ The log gives the minimum pairs per period (5–50, depending on the number of p
 
 | Inspect in `output/4_inv/` | What to look for and how to respond |
 |---|---|
-| `figures/start_model.png`, `data/start_fit.csv` | Check the fit to the median and the number of pairs per period. If the fit is poor, revisit the measurement band, material properties and starting model. |
+| `figures/start_model.png`, `data/start_fit.csv` | (a) The average measured dispersion (dots) and the curve of the starting model: a poor fit calls for revisiting the measurement band, material properties and starting model. (b) The starting model with the median and the 16–84 % range of the final model: how far the inversion moved from its start. The table gives the number of pairs per period. |
 | `figures/residuals.png`, `data/residuals.csv` | Compare starting and final RMS residuals on common retained data and the counts per period. Investigate persistent poor fits by checking dispersion at those periods. |
 | `figures/paths.png` | Check where paths constrain the model. A line array shows paths and depth sensitivity along the line. |
-| `figures/slices.png`, `figures/sections.png` | Inspect coherent structures in the sampled region (a line array shows a section). Compare with `data/vs_model.csv` and its DWS (derivative weight sum, sum of absolute travel-time derivatives for a model node); zero DWS at an inverted node indicates no direct data sensitivity. The last depth is a fixed half-space. |
+| `figures/slices.png`, `figures/section_A.png`, `figures/section_B.png` | Inspect coherent structures in the sampled region (a line array shows section A only; the vertical exaggeration, V.E., is printed on the sections). Compare with `data/vs_model.csv` and its DWS (derivative weight sum, sum of absolute travel-time derivatives for a model node); zero DWS at an inverted node indicates no direct data sensitivity. The last depth is a fixed half-space. |
 
 Read the shortest wavelength and shallowest constrained depth (approximately one third to half of that wavelength) in the log. Shallower nodes mainly represent an average velocity. Interpret structures at depth with resolution tests.
 

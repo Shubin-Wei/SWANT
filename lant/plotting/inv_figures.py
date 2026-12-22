@@ -1,6 +1,8 @@
 """Figures of step 4 (4_inv/figures) and of the resolution test (5_checker_*/figures):
 
-start_model.png  the average curve with the fit of the starting model, and the starting model
+start_model.png  what the 3-D inversion starts from: (a) the average measured curve and that of the 1-D starting model
+                 (they should agree); (b) the starting model and the final 3-D model (median and 16-84 % of the nodes
+                 with data at each depth): how far the inversion moved from it
 residuals.png    travel-time residuals of the starting and the final model (the travel times kept for both)
 paths.png        the paths of the shortest, a middle and the longest period (GMT); a line array, where the paths lie on
                  top of each other on a map, as two sections along the line instead: (a) every path from station to
@@ -9,12 +11,13 @@ paths.png        the paths of the shortest, a middle and the longest period (GMT
                  respect to a node: path density and depth kernels together) of the inversion along the line
 slices.png       Vs at the slice depths (plots.slice_depths_km), each with its own colour range, with the two
                  section lines (GMT); not for a line array
-sections.png     Vs along the two principal directions of the station distribution through its centre (a line
-                 array: along the line), with contours, the relief along the line and the stations near it (GMT)
+section_A.png    Vs along the two principal directions of the station distribution through its centre, one figure
+section_B.png    each (a line array: section_A.png along the line), with contours, the relief along the line and the stations near it (GMT)
 checker.png      the input checkerboard and the recovered one at the slice depths; a line array: along the line
                  (GMT)
 """
 
+import glob
 import os
 
 import numpy as np
@@ -89,25 +92,18 @@ def make(cfg, step, pdir):
             slices(cfg, step, lon, lat, dep, V, inside[:, :, 0], sta, lines)
         except Exception as exc:
             step.say("  figures/slices.png not drawn: %s: %s" % (type(exc).__name__, exc))
+    for old in glob.glob(step.fig("section*") + ".png"):  # lines of an earlier run
+        os.remove(old)
     if not draw_sections:
-        sec_png = step.fig("sections") + ".png"
-        if os.path.exists(sec_png):
-            os.remove(sec_png)
         step.say("  sections skipped (plots.sections = false)")
         return
-    try:
-        maps.sections(
-            cfg,
-            (lon, lat, dep, V),
-            sta,
-            lines,
-            vr,
-            step.fig("sections"),
-            zmax=dep[-1],
-            log=step.say,
-        )
-    except Exception as exc:
-        step.say("  figures/sections.png not drawn: %s: %s" % (type(exc).__name__, exc))
+    ve = maps.exaggeration(max(maps.line_length(ln) for ln in lines), dep[-1])  # the same for every section
+    for ln in lines:
+        out = step.fig("section_" + ln[0])
+        try:
+            maps.sections(cfg, (lon, lat, dep, V), sta, [ln], vr, out, zmax=dep[-1], ve=ve, log=step.say)
+        except Exception as exc:
+            step.say("  figures/%s.png not drawn: %s: %s" % (os.path.basename(out), type(exc).__name__, exc))
 
 
 def _nice_range(lo, hi):
@@ -162,44 +158,49 @@ def _inside(sta, lon, lat, nz, line):
 def start_model(step, dpi):
     z, vs = np.loadtxt(step.path("start_model.csv"), delimiter=",", skiprows=1, unpack=True)
     fit = step.path("start_fit.csv")
-    fig, (ax, bx) = plt.subplots(1, 2, figsize=(9.0, 4.2))
+    fig, (ax, bx) = plt.subplots(1, 2, figsize=(8.6, 5.0), gridspec_kw=dict(width_ratios=[1.45, 1], wspace=0.28))
     if os.path.exists(fit):
         from ..inversion.run import read_table
 
         a = read_table(fit, ("velocity",))
-        for kind, mk in (("phase", "o"), ("group", "s")):
+        f = 1 / a["period_s"]
+        x = style.abscissa(f)
+        for kind, ls, face in (("phase", "-", "k"), ("group", "--", "white")):
             m = a["velocity"] == kind
             if m.any():
-                ax.plot(
-                    a["period_s"][m],
-                    a["v_average_kms"][m],
-                    "k" + mk,
-                    ms=4,
-                    mfc="none" if kind == "group" else "k",
-                    label="Median of the pairs, %s" % kind,
-                )
                 pred = a["v_start_model_kms"][m]
                 fin = np.isfinite(pred)
-                if fin.any():
-                    ax.plot(
-                        a["period_s"][m][fin],
-                        pred[fin],
-                        color=style.RED,
-                        lw=1.5,
-                        ls="-" if kind == "phase" else "--",
-                        label="Starting model, %s" % kind,
-                    )
+                ax.plot(*_smooth(x[m][fin], pred[fin]), color=style.RED, lw=2.0, ls=ls, label="Starting model, " + kind)
+                ax.plot(x[m], a["v_average_kms"][m], "o", color="k", mfc=face, ms=6, label="Measured, " + kind)
         ax.legend()
-    style.log_axis(ax.xaxis)
-    ax.set_xlabel("Period (s)")
+        style.freq_axis(ax, f, top=False)
     ax.set_ylabel("Velocity (km/s)")
-    bx.plot(vs, z, "k.-")
-    bx.invert_yaxis()
+    ax.set_title("(a) Average dispersion", loc="left", fontsize=13)
+    q = np.loadtxt(step.path("vs_model.csv"), delimiter=",", skiprows=1)
+    q = q[q[:, 5] > 0]  # nodes with data
+    depths = np.array([d for d in np.unique(q[:, 2]) if d < z[-1]])
+    if depths.size:
+        lo, mid, hi = np.array([np.percentile(q[q[:, 2] == d, 3], [16, 50, 84]) for d in depths]).T
+        bx.fill_betweenx(depths, lo, hi, color="0.85", lw=0, label="Final, 16\u201384 %")
+        bx.plot(mid, depths, "k-", lw=1.8, label="Final, median")
+    bx.plot(vs, z, "-", color=style.RED, lw=2.0, label="Starting")
+    bx.set_ylim(depths[-1] if depths.size else z[-1], 0)
     bx.set_xlabel("Vs (km/s)")
     bx.set_ylabel("Depth (km)")
-    bx.plot(vs[-1:], z[-1:], "s", color=style.RED, ms=6, label="Fixed half-space")
-    bx.legend(loc="lower left")
+    bx.set_title("(b) Vs", loc="left", fontsize=13)
+    bx.legend(loc="lower left", fontsize=11)
     style.save(fig, step.fig("start_model"), dpi)
+
+
+def _smooth(x, y):
+    """A smooth monotone curve through points on a logarithmic x axis, for drawing."""
+    from scipy.interpolate import PchipInterpolator
+
+    if len(x) < 3:
+        return x, y
+    i = np.argsort(x)
+    t = np.linspace(np.log(x[i[0]]), np.log(x[i[-1]]), 200)
+    return np.exp(t), PchipInterpolator(np.log(x[i]), y[i])(t)
 
 
 def lcurve(a, k, off, out, dpi):
@@ -235,20 +236,20 @@ def residuals(pdir, out, dpi):
     first = np.loadtxt(os.path.join(pdir, "residualFirst.dat"), ndmin=2)
     last = np.loadtxt(os.path.join(pdir, "residualLast.dat"), ndmin=2)
     both = kept_both(first, last)  # the same travel times for both models
-    r0 = 1e3 * (first[:, 2] - first[:, 1])[both]
-    r1 = 1e3 * (last[:, 2] - last[:, 1])[both]
+    r0, r1 = (first[:, 2] - first[:, 1])[both], (last[:, 2] - last[:, 1])[both]
+    k, unit, fmt = (1.0, "s", "%.2f") if r0.size and np.sqrt(np.mean(r0**2)) >= 1.0 else (1e3, "ms", "%.1f")
+    r0, r1 = k * r0, k * r1
     lim = np.percentile(np.abs(np.r_[r0, r1]), 99.5) if r0.size else 1.0
     bins = np.linspace(-lim, lim, 61)
     fig, ax = plt.subplots(figsize=(6.5, 4.2))
     rms0 = float(np.sqrt(np.mean(r0**2))) if r0.size else 0.0
     rms1 = float(np.sqrt(np.mean(r1**2))) if r1.size else 0.0
     vr = 100.0 * (1.0 - (rms1 / rms0) ** 2) if rms0 > 0 else 0.0
-    ax.hist(r0, bins, color="0.75", label="starting model, rms %.1f ms" % rms0)
-    ax.hist(
-        r1, bins, histtype="step", color="k", lw=1.5, label="final model, rms %.1f ms (var. red. %.0f%%)" % (rms1, vr)
-    )
-    ax.set_xlabel("Travel-time residual, observed - predicted (ms)")
-    ax.set_ylabel("Travel times")
+    ax.hist(r0, bins, color="0.75", ec="white", lw=0.3, label="Starting model, rms %s %s" % (fmt % rms0, unit))
+    ax.hist(r1, bins, histtype="step", color="k", lw=1.5, label="Final model, rms %s %s" % (fmt % rms1, unit))
+    ax.set_xlabel("Observed \u2212 predicted travel time (%s)" % unit)
+    ax.set_ylabel("Number of travel times")
+    ax.set_title("Variance reduction %.0f %%" % vr, loc="right", fontsize=12)
     ax.set_ylim(0, 1.3 * ax.get_ylim()[1])  # room for the legend above the histograms
     ax.legend(loc="upper left")
     style.save(fig, out, dpi)
@@ -259,7 +260,8 @@ def _clean_period(t, steps):
 
 
 def _pick_periods(ks, periods):
-    """Prefer clean round periods (1, 2, 5 x 10^k; then 1, 1.5, 2, 2.5, 4, 5, 7.5 x 10^k) over 0.333 s etc."""
+    """The first, a middle and the last of the indices ks (1-based) of periods (or frequencies), clean round values
+    (1, 2, 5 x 10^k; then 1, 1.5, 2, 2.5, 4, 5, 7.5 x 10^k) preferred over 0.333 etc."""
     for steps in ((1.0, 2.0, 5.0), (1.0, 1.5, 2.0, 2.5, 4.0, 5.0, 7.5)):
         pool = [k for k in ks if _clean_period(periods[k - 1], steps)]
         if len(pool) >= min(3, len(ks)):
@@ -350,9 +352,10 @@ def line_paths(pdir, model, sta, out, dpi):
     for v in t[::-1]:
         keep.append(np.log(last / v) >= gap)
         last = v if keep[-1] else last
-    ax.set_yticklabels(["%g" % float("%.3g" % v) if k else "" for v, k in zip(t, keep[::-1])])
+    period = style.by_period(1 / periods.min())
+    ax.set_yticklabels(["%g" % float("%.3g" % (v if period else 1 / v)) if k else "" for v, k in zip(t, keep[::-1])])
     ax.minorticks_off()
-    ax.set_ylabel("Period (s)")
+    ax.set_ylabel("Period (s)" if period else "Frequency (Hz)")
     if (ks > nrc).any():  # above the frame: the paths fill it
         ax.legend(
             [plt.Line2D([], [], color="k"), plt.Line2D([], [], color=style.RED)],
@@ -363,7 +366,7 @@ def line_paths(pdir, model, sta, out, dpi):
             frameon=False,
             borderaxespad=0.1,
         )
-    ax.set_title("(a) paths, number per period at the right", loc="left", fontsize=13)
+    ax.set_title("(a) paths, number of each at the right", loc="left", fontsize=13)
     s = np.linspace(0, L, 400)
     z = np.linspace(0, zmax, 200)
     f = RegularGridInterpolator((lon, lat, dep), W, bounds_error=False, fill_value=np.nan)
@@ -402,9 +405,12 @@ def paths(cfg, pdir, sta, out, log=print):
     nrc = len(c.periods_rc)
     ks = np.unique(a[:, 0]).astype(int)
     periods = c.periods_all
-    pick = _pick_periods(ks, periods)
+    values = style.abscissa(1 / np.asarray(periods))
+    unit = "s" if style.by_period(1 / min(periods)) else "Hz"
+    pick = _pick_periods(ks, values)
     labels = [
-        "%g s %s, %d paths" % (float("%.4g" % periods[k - 1]), "phase" if k <= nrc else "group", (a[:, 0] == k).sum())
+        "%g %s %s, %d paths"
+        % (float("%.4g" % values[k - 1]), unit, "phase" if k <= nrc else "group", (a[:, 0] == k).sum())
         for k in pick
     ]
 

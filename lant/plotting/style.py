@@ -37,6 +37,8 @@ SEIS = LinearSegmentedColormap.from_list("seis", [tuple(v / 255 for v in c) for 
 SHARE = LinearSegmentedColormap.from_list(  # contributions: orange negative, white 0, blue positive
     "share", ["#a63603", "#fd8d3c", "#ffffff", "#6baed6", "#08306b"]
 )
+WAVES = "bwr"  # correlation amplitudes, -1 to 1
+PERIOD_HZ = 1.0  # figures whose highest frequency is at most this use the period as their main axis
 PERTURBATION = LinearSegmentedColormap.from_list("vs_anomaly", ["#c50000", "#ffffff", "#0032cc"], N=257)
 
 
@@ -68,18 +70,35 @@ def apply(scale=1.0):
     )
 
 
-def period_axis(ax):
-    """Period (s) on the top axis of a logarithmic frequency axis."""
-    sec = ax.secondary_xaxis(
-        "top", functions=(lambda x: 1 / np.clip(x, 1e-6, None), lambda x: 1 / np.clip(x, 1e-6, None))
-    )
+def by_period(f_max):
+    """Whether a figure up to f_max (Hz) is drawn against period: long-period (regional) surface waves are described
+    by their period, those of local arrays by their frequency."""
+    return f_max <= PERIOD_HZ
+
+
+def abscissa(f):
+    """The frequencies f (Hz) as the x values of freq_axis: periods (s) when by_period."""
+    f = np.asarray(f, float)
+    return 1 / f if by_period(f.max()) else f
+
+
+def band_text(lo, hi, period):
+    """A band lo-hi (Hz) for titles: "5\u201310 s" (period) or "1\u20132 Hz (0.5\u20131 s)"."""
+    t = "%g\u2013%g s" % (float("%.2g" % (1 / hi)), float("%.2g" % (1 / lo)))
+    return t if period else "%g\u2013%g Hz (%s)" % (float("%.3g" % lo), float("%.3g" % hi), t)
+
+
+def reciprocal_axis(ax, label):
+    """The reciprocal of a logarithmic period or frequency axis on the top axis."""
+    inverse = lambda x: 1 / np.clip(x, 1e-6, None)  # noqa: E731
+    sec = ax.secondary_xaxis("top", functions=(inverse, inverse))
     lo, hi = sorted(1 / np.array(ax.get_xlim()))
-    ticks = [v for v in nice_log_ticks(lo, hi)]
+    ticks = nice_log_ticks(lo, hi)
     sec.set_xticks(ticks)
     sec.set_xticklabels(["%g" % v for v in ticks])
     sec.minorticks_off()
-    sec.tick_params(direction="in")
-    sec.set_xlabel("Period (s)", labelpad=8)
+    sec.tick_params(direction="in", pad=3)
+    sec.set_xlabel(label, labelpad=5)
     ax.tick_params(axis="x", which="both", top=False)
     return sec
 
@@ -94,12 +113,16 @@ def nice_log_ticks(lo, hi):
     return t
 
 
-def freq_axis(ax, f):
-    """Logarithmic frequency axis over the frequencies f, labelled 0.5, 1, 2, 5 ...; period on the top axis."""
+def freq_axis(ax, f, top=True):
+    """Logarithmic axis over the frequencies f, of the values abscissa(f): frequency with the period on the top axis,
+    or period (by_period) with the frequency on the top axis; labelled 0.5, 1, 2, 5 ..."""
+    names = ("Period (s)", "Frequency (Hz)") if by_period(np.max(f)) else ("Frequency (Hz)", "Period (s)")
+    x = abscissa(f)
     log_axis(ax.xaxis)
-    ax.set_xlim(f[0] / 1.02, f[-1] * 1.02)
-    ax.set_xlabel("Frequency (Hz)")
-    period_axis(ax)
+    ax.set_xlim(x.min() / 1.02, x.max() * 1.02)
+    ax.set_xlabel(names[0])
+    if top:
+        reciprocal_axis(ax, names[1])
 
 
 def log_axis(axis):

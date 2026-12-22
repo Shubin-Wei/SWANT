@@ -1256,3 +1256,21 @@ def test_jackknife_truncates_cycle_carry_and_implied_u_runs_first(monkeypatch):
     assert not D.accepted(res["reason"][mid_k:], res["c"][mid_k:]).any()
     assert (res["reason"][mid_k] & D.REASONS["jackknife"]) > 0
     assert D.accepted(res["reason"][:mid_k], res["c"][:mid_k]).sum() >= 6
+
+
+def test_figures_up_to_1_hz_are_drawn_against_period():
+    from lant.plotting import style
+
+    f = np.array([0.05, 0.1, 0.2])
+    for scale, x, names, band in (
+        (1, 1 / f, ("Period (s)", "Frequency (Hz)"), "5\u201320 s"),
+        (10, 10 * f, ("Frequency (Hz)", "Period (s)"), "0.5\u20132 Hz (0.5\u20132 s)"),
+    ):
+        fig, ax = style.plt.subplots()
+        style.freq_axis(ax, scale * f)
+        np.testing.assert_allclose(style.abscissa(scale * f), x)
+        assert ax.get_xlabel() == names[0] and ax.child_axes[0].get_xlabel() == names[1]
+        assert ax.get_xlim()[0] < x.min() < x.max() < ax.get_xlim()[1]
+        assert style.band_text(scale * f[0], scale * f[-1], style.by_period(scale * f[-1])) == band
+        style.plt.close(fig)
+    assert style.by_period(1.0)

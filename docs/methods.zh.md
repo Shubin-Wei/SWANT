@@ -60,9 +60,15 @@ lant 两处用到这一关系：台阵 F-J 谱（第 4 节）和两台法相位�
 
 ### 噪声方向及时间诊断
 
-**噪声方向**（`2_cc/figures/noise_direction.png`；Stehly et al. 2006；Yang & Ritzwoller 2008）：每个子频段一幅图，把每个台对每一支的信噪比（最快与最慢速度到时之间的最大绝对振幅除以该窗之后的均方根，窗口为第 5 节的分支 SNR 窗）画在能量传播去的地理方位角上：正时延在第 1 台到第 2 台的方位角，负时延在该方位角 + 180°，与台站顺序无关；玫瑰图为每 10° 扇区的中位数。噪声来自相反方向。只用长度至少为频带几何平均频率处最快速度下 `disp.min_wavelengths` 个波长（信号窗避开零时延）、且信号窗在时延窗以内的台对；没有这种台对的频段不画，日志中写明。
+**噪声方向**（`2_cc/figures/noise_direction.png`，面状台阵；`lant/beam.py`）：互相关波束形成（Ruigrok et al. 2017）。C_ij(f) 为位于 x_i、x_j 的台站 i、j 叠加互相关的频谱，慢度矢量 **p** 的波束能量为
 
-**时间诊断**（`2_cc/figures/ccf_time_*.png`）：选取代表台对的中间频带，显示各子叠加和按有效段数加权的累计线性叠加。正负时延灰色信号窗位于预期快端与慢端到时之间，蓝色为图中可见的晚时延噪声窗，由慢端到时之后两个最低频率周期起算。累计 SNR 采用对称分量，噪声标准差由该起点（上限 0.85 × `cc.maxlag_s`）算到最大时延处。实际 `stack.h5` 中的稳健叠加权重见上文。
+B(**p**, f) = Re Σ_ij C_ij(f) exp(i2πf **p**·(x_j − x_i))，
+
+对每个子频段的 16 个频率和全部有数据的台对求和。极坐标图以相对该频段最大值的分贝数显示，方位角为波的**来向**，半径为慢度（s/km）。面波在 1/相速度处成环，噪声各向同性时环上均匀；零慢度附近的能量是近垂直入射的体波或各台共有的信号。日志给出最大能量的方位角和慢度。主瓣宽约 1/(f × 台阵孔径)，小台阵的低频因此较模糊，旁瓣取决于台站布局。线状台阵只能分辨沿线慢度，不画此图。
+
+**分支**：日志按子频段给出信噪比在双支均达到 `disp.snr_min`、以及只有单支达到的台对比例（第 5 节的分支 SNR 窗）。只统计长度至少为频带几何平均频率处最快速度下 `disp.min_wavelengths` 个波长（信号窗避开零时延）、且信号窗在时延窗以内的台对。
+
+**时间诊断**（`2_cc/figures/ccf_time_*.png`）：取三个台对的中间频带，上方为总叠加，下方为按日期排列的各子叠加（无数据处留白）。灰色信号窗位于预期快端与慢端到时之间（子叠加上为虚线），蓝色噪声窗由慢端到时之后两个最低频率周期起算。图中总叠加为按有效段数加权的线性叠加；`stack.h5` 中的稳健叠加权重见上文。
 
 时频相位加权叠加（tf-PWS，Schimmel et al. 2011）会随数据改变波形。稳健叠加采用标量权重，保持每个子叠加的波形，再由加权结果测量相位。
 
@@ -317,12 +323,12 @@ r = t_obs − t_pred 为走时残差，t_obs 为观测走时，G 为走时导数
 - Rawlinson, N., & Spakman, W. (2016). On the use of sensitivity tests in seismic tomography. *GJI*, 205, 1221–1243. [doi:10.1093/gji/ggw084](https://doi.org/10.1093/gji/ggw084)
 - Rodi, W. L., Glover, P., Li, T. M. C., & Alexander, S. S. (1975). A fast, accurate method for computing group-velocity partial derivatives for Rayleigh and Love modes. *BSSA*, 65, 1105–1114.
 - Rousseeuw, P. J., & Croux, C. (1993). Alternatives to the median absolute deviation. *JASA*, 88, 1273–1283. [doi:10.1080/01621459.1993.10476408](https://doi.org/10.1080/01621459.1993.10476408)
+- Ruigrok, E., Gibbons, S., & Wapenaar, K. (2017). Cross-correlation beamforming. *Journal of Seismology*, 21, 495–508. [doi:10.1007/s10950-016-9612-6](https://doi.org/10.1007/s10950-016-9612-6)
 - Sadeghisorkhani, H., Gudmundsson, Ó., & Tryggvason, A. (2018). GSpecDisp: a Matlab GUI package for phase-velocity dispersion measurements from ambient-noise correlations. *Computers & Geosciences*, 110, 41–53. [doi:10.1016/j.cageo.2017.09.006](https://doi.org/10.1016/j.cageo.2017.09.006)
 - Schimmel, M., Stutzmann, E., & Gallart, J. (2011). Using instantaneous phase coherence for signal extraction from ambient noise data at a local to a global scale. *GJI*, 184, 494–506. [doi:10.1111/j.1365-246X.2010.04861.x](https://doi.org/10.1111/j.1365-246X.2010.04861.x)
 - Seats, K. J., Lawrence, J. F., & Prieto, G. A. (2012). Improved ambient noise correlation functions using Welch's method. *GJI*, 188, 513–523. [doi:10.1111/j.1365-246X.2011.05263.x](https://doi.org/10.1111/j.1365-246X.2011.05263.x)
 - Shaw, P. R., & Orcutt, J. A. (1985). Waveform inversion of seismic refraction data and applications to young Pacific crust. *Geophys. J. R. astr. Soc.*, 82, 375–414.
 - Snieder, R. (2004). Extracting the Green's function from the correlation of coda waves: a derivation based on stationary phase. *Phys. Rev. E*, 69, 046610. [doi:10.1103/PhysRevE.69.046610](https://doi.org/10.1103/PhysRevE.69.046610)
-- Stehly, L., Campillo, M., & Shapiro, N. M. (2006). A study of the seismic noise from its long-range correlation properties. *JGR*, 111, B10306. [doi:10.1029/2005JB004237](https://doi.org/10.1029/2005JB004237)
 - Tarantola, A. (2005). *Inverse Problem Theory and Methods for Model Parameter Estimation*. SIAM. [doi:10.1137/1.9780898717921](https://doi.org/10.1137/1.9780898717921)
 - Tsai, V. C. (2009). On establishing the accuracy of noise tomography travel-time measurements in a realistic medium. *GJI*, 178, 1555–1564. [doi:10.1111/j.1365-246X.2009.04239.x](https://doi.org/10.1111/j.1365-246X.2009.04239.x)
 - Tsai, V. C., & Moschetti, M. P. (2010). An explicit relationship between time-domain noise correlation and spatial autocorrelation (SPAC) results. *GJI*, 182, 454–460. [doi:10.1111/j.1365-246X.2010.04633.x](https://doi.org/10.1111/j.1365-246X.2010.04633.x)

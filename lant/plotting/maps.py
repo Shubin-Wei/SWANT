@@ -26,7 +26,7 @@ def station_map(cfg, stations, out, log=print, *, unused=None):
     W, E, S, N = G.region([s["lon"] for s in all_stations.values()], [s["lat"] for s in all_stations.values()])
     width = min(12.0, 14.0 / G.mercator_height(1.0, W, E, S, N))
     R, J = [W, E, S, N], "M%gc" % width
-    dx, dy = G.nice_step(E - W, 3), G.nice_step(N - S, 4)
+    dx, dy = G.nice_step(E - W, 5 if E - W > 3 else 3), G.nice_step(N - S, 4)
     km = G.scale_km(W, E, S, N)
     sym = 0.2 if len(all_stations) < 120 else 0.15
 
@@ -146,7 +146,7 @@ def panels(
     gx, gy, x0 = 0.45, 2.6 if own else 1.0, 1.8
     y0 = 2.6 if cpt else 1.2
     R, J = [W, E, S, N], "M%gc" % pw
-    dx, dy = G.nice_step(E - W, 3), G.nice_step(N - S, 4)
+    dx, dy = G.nice_step(E - W, 5 if E - W > 3 else 3), G.nice_step(N - S, 4)
     ring = hull_ring(slon, slat) if any(lay is not None for lay in layers) else None
 
     def make(cv, relief):
@@ -191,7 +191,7 @@ def panels(
                 )
             fig.text(
                 position="TC",
-                text=labels[k],
+                text="(%s) %s" % (chr(ord("a") + k), labels[k]),
                 font="11p,%s" % G.FONT,
                 justify="BC",
                 offset="0/0.15c",
@@ -283,6 +283,17 @@ def section_lines(stations, line=False):
     return out
 
 
+def exaggeration(length, zmax):
+    """Vertical exaggeration of a section: a whole number that makes it at least a quarter as high as long."""
+    return max(1.0, float(np.ceil(length / (4 * zmax))))
+
+
+def line_length(line):
+    """Length (km) of a section line (name, (lon0, lat0), (lon1, lat1))."""
+    _, a, b = line
+    return float(geo.geodesic_km(*a, *b)[0])
+
+
 def _sample(relief, lo, la):
     """Relief (m) at the points (lo, la), bilinear."""
     t = relief["topo"]
@@ -303,12 +314,13 @@ def sections(
     label="Vs (km/s)",
     contours=True,
     titles=None,
+    ve=None,
     log=print,
 ):
     """Vertical sections of model (lon, lat, depth, V [nlon, nlat, nz]; or a list of them, one per line) along lines
     (section_lines), Vs in colour with contours, the relief along the line above each when available, the stations
-    within half a station spacing of the line as triangles, titles above them if given; no vertical exaggeration
-    unless the section would be flatter than 1:6."""
+    within half a station spacing of the line as triangles, titles above them if given; vertical exaggeration ve
+    (default: exaggeration of the lines)."""
     import pygmt
     import xarray as xr
 
@@ -323,9 +335,10 @@ def sections(
     spacing = float(np.median(geo.nearest_neighbour_km(slon, slat)))
     lens = [float(np.hypot((b[0] - a[0]) * kx, (b[1] - a[1]) * ky)) for _, a, b in lines]
     cm = 16.0 / max(lens)
-    ve = max(1.0, float(np.ceil(max(lens) / (6 * zmax))))
-    topo_h, gap = 1.3, 1.5  # gap: between the end labels and titles of one section and the annotations of the next
+    ve = exaggeration(max(lens), zmax) if ve is None else ve
+    topo_h, gap = 1.3, 1.1  # gap: between the end labels and titles of one section and the annotations of the next
     cstep = geo.nice_number((vr[1] - vr[0]) / 8, "nearest")
+    decimals = len(("%.6f" % (2 * cstep)).rstrip("0").split(".")[1])  # of the contour labels
     zstep = geo.nice_number(zmax / 4, "nearest")
     is_line = cfg["data"]["array"] == "line"
     x0 = 2.0
@@ -347,7 +360,7 @@ def sections(
             cv.at(x0, y)
             fig.grdimage(grid, cmap=vs_cpt, nan_transparent=True, region=R, projection=J)
             if contours:
-                with pygmt.config(FORMAT_FLOAT_MAP="%.4g"):
+                with pygmt.config(FORMAT_FLOAT_MAP="%%.%df" % decimals):
                     fig.grdcontour(
                         grid,
                         levels=cstep,
@@ -380,13 +393,20 @@ def sections(
             top = y + hgt
             if relief:
                 el = _sample(relief, lo, la)
-                d = max(10.0, float(np.nanmax(el) - np.nanmin(el)))
-                zl, zh = np.floor(np.nanmin(el) - 0.15 * d - 1), np.ceil(np.nanmax(el) + 0.15 * d + 1)
+                km = np.nanmax(el) - np.nanmin(el) >= 1000
+                el = el / 1000 if km else el
+                d = max(0.0 if km else 10.0, float(np.nanmax(el) - np.nanmin(el)))
+                zl, zh = np.nanmin(el) - 0.15 * d, np.nanmax(el) + 0.15 * d
+                estep = G.nice_step(zh - zl, 3)
                 Rt, Jt = [0, L, zl, zh], "X%.3fc/%.3fc" % (w, topo_h)
                 cv.at(x0, top + TOPO_GAP)
                 fig.plot(x=np.r_[s, L, 0], y=np.r_[el, zl, zl], fill="gray85", region=Rt, projection=Jt)
                 fig.plot(x=s, y=el, pen="0.8p,gray30", region=Rt, projection=Jt)
-                fig.basemap(region=Rt, projection=Jt, frame=["Wsen", "xf", "yaf+lm"])
+                fig.basemap(
+                    region=Rt,
+                    projection=Jt,
+                    frame=["Wsen", "xf", "ya%gf%g+lElev. (%s)" % (estep, estep / 2, "km" if km else "m")],
+                )
                 top += topo_h + TOPO_GAP
             # end labels above the station symbols (or above the relief), the title above them
             cv.at(x0, top)

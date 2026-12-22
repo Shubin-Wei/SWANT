@@ -16,21 +16,17 @@ ccf_sections.png    the stacked correlations against distance in sub-bands of th
                     lag (at most the longest distance), so high bands show the short offsets their signal reaches.
                     Dashed lines: the fastest and slowest velocity of data.velocity_range_kms.  Surface waves appear
                     as a moveout between them, on both sides when the noise comes from all directions.
-ccf_time_<pair>.png three pairs (short, middle, long path) in the middle sub-band: (a) the stack with its signal
-                    window (between the two velocities) and noise window, the sub-stacks in time order below it, in
-                    the colours of ccf_sections.png (a stable arrival means a stable correlation; a sub-stack that
-                    differs points at a problem of a station on that day or at a strong local source); (b) the
-                    signal-to-noise ratio of the symmetric component of the stack of the first n sub-stacks, with the
-                    growth as sqrt(n) of random noise (Bensen et al. 2007) from the first sub-stack.
-noise_direction.png the noise directionality (Stehly et al. 2006; Yang & Ritzwoller 2008), one rose diagram per
-                    sub-band: the median, in 10-degree sectors, of the signal-to-noise ratio of each branch of each
-                    pair (lant.disp_pairs.branch_snr: the peak between the fastest and the slowest velocity over the
-                    rms after it) at the geographic azimuth the energy travels to (the positive lags travel from
-                    station 1 to station 2, azimuth az_deg; the negative lags the other way, az_deg + 180); the noise
-                    comes from the opposite azimuth.  Pairs at least disp.min_wavelengths
-                    wavelengths of the fastest velocity at the band centre long (the window clear of zero lag), whose
-                    signal window ends inside the lag window.  The station order does not matter: swapping the
-                    stations swaps the branches and turns the azimuth by 180 degrees.
+ccf_time_<pair>.png three pairs (short, middle, long path) in the middle sub-band: the stack with its signal
+                    window (between the two velocities, grey) and noise window (blue), below it the sub-stacks against
+                    calendar time, each normalised to its largest value, blank where the pair has no data (a stable
+                    arrival means a stable correlation; a sub-stack that differs points at a problem of a station on
+                    that day or at a strong local source).
+noise_direction.png where the noise comes from: the beam power of the correlations (lant.beam) per sub-band against
+                    azimuth (north up, clockwise) and horizontal slowness, in dB below its largest value, as in
+                    Cheng et al. (2021, fig. 3).  Surface waves lie on a ring at their slowness; an evenly coloured
+                    ring means noise from all directions.  A line array cannot tell the two sides of the line apart
+                    (the figure is symmetric about it).
+Up to 1 Hz (style.PERIOD_HZ) the bands are named, and the spectrum drawn, by period, otherwise by frequency.
 In ccf_time_*.png the lag axis ends a little after the slowest velocity reaches the pair's distance.
 
 Redraw them from an existing 2_cc:  python -m lant.plotting.cc_figures -c config.yaml [-o folder]
@@ -43,10 +39,12 @@ import os
 
 import h5py
 import numpy as np
-from matplotlib import patheffects
+from matplotlib import dates as mdates
+from matplotlib.patheffects import withStroke
 from matplotlib.ticker import FuncFormatter, MaxNLocator
-from scipy.signal import butter, sosfiltfilt
+from scipy.signal import butter, resample, sosfiltfilt
 
+from .. import beam
 from ..disp_pairs import branch_snr
 from ..geo import nearest_neighbour_km, nice_number
 from ..signal import branches
@@ -58,7 +56,8 @@ STEPS = (1.0, 2.0, 5.0)
 MAX_BINS = 250
 SHORT_S = 0.5  # periods below this go into one band
 PERIODS = 20  # lag shown: at most this many periods of a band's lowest frequency (display choice)
-SECTOR = 10.0  # degrees: azimuth sectors of the median in noise_direction.png
+SIGNAL, NOISE = "0.8", "#cfe3f5"  # signal and noise windows
+DB = 12.0  # range of the beam power shown (dB below the largest)
 
 
 def bands(fmin, fmax):
@@ -125,31 +124,45 @@ def spectrum_figure(h, step, fmin, fmax, dpi):
 
     fig, ax = plt.subplots(figsize=(9, 4))
     show = (f >= fmin) & (f <= fmax)
-    ax.plot(f[show], med[show], color="0.2", lw=1.1, label="Before notches" if notches else "Median amplitude")
-    ax.plot(f[show], bg[show], color="0.5", ls="--", lw=1.1, label="Background")
+    period = style.by_period(fmax)
+    x = style.abscissa(f[show])
+    at = lambda fc: 1 / fc if period else fc  # noqa: E731
+    ax.plot(x, med[show], color="0.2", lw=1.1, label="Before notches" if notches else "Median amplitude")
+    ax.plot(x, bg[show], color="0.5", ls="--", lw=1.1, label="Background")
     if notches:
-        ax.plot(f[show], after[show], color=style.BLUE, lw=1.0, label="After notches")
+        ax.plot(x, after[show], color=style.BLUE, lw=1.0, label="After notches")
     for i, (fc, hw, _) in enumerate(lines):
-        ax.axvspan(fc - hw, fc + hw, color=style.RED, alpha=0.15, lw=0, label="Suggested stopband" if i == 0 else None)
+        ax.axvspan(
+            at(fc - hw), at(fc + hw), color=style.RED, alpha=0.15, lw=0, label="Suggested stopband" if i == 0 else None
+        )
         ax.plot(
-            fc, med[np.argmin(np.abs(f - fc))], "v", color=style.RED, ms=5, label="Detected line" if i == 0 else None
+            at(fc),
+            med[np.argmin(np.abs(f - fc))],
+            "v",
+            color=style.RED,
+            ms=5,
+            label="Detected line" if i == 0 else None,
         )
     for i, (fc, hw) in enumerate(notches):
         ax.axvspan(
-            fc - hw,
-            fc + hw,
+            at(fc - hw),
+            at(fc + hw),
             facecolor="none",
             edgecolor=style.BLUE,
             hatch="///",
             lw=0.9,
             label="Applied stopband" if i == 0 else None,
         )
-    ax.set_xlim(fmin, fmax)
+    if period:
+        style.freq_axis(ax, f[show])
+    else:
+        ax.set_xlabel("Frequency (Hz)")
+    ax.set_xlim(*sorted((at(fmin), at(fmax))))
     ax.set_yscale("log")
-    ax.set_ylim(0.01 * np.percentile(med[show], 5), 3 * med[show].max())  # the zeros of a notch off the scale
-    ax.set_xlabel("Frequency (Hz)")
+    # the band edges and the zeros of a notch off the scale
+    ax.set_ylim(0.3 * np.percentile(med[show], 10), 3 * med[show].max())
     ax.set_ylabel("Median FFT amplitude")
-    ax.legend(loc="lower center", ncol=3, fontsize=10, frameon=True, framealpha=0.9, edgecolor="none")
+    ax.legend(loc="lower center", ncol=3, fontsize=11, frameon=True, framealpha=0.9, edgecolor="none")
     style.save(fig, step.fig("ccf_spectrum"), dpi)
 
 
@@ -159,7 +172,7 @@ def make(cfg, step):
     with h5py.File(step.path("stack.h5"), "r") as h:
         fs, maxlag = float(h.attrs["fs"]), float(h.attrs["maxlag"])
         fmin, fmax = float(h.attrs["fmin"]), float(h.attrs["fmax"])
-        cnt, dist, az = h["count"][:], h["dist_km"][:], h["az_deg"][:]
+        cnt, dist = h["count"][:], h["dist_km"][:]
         idx = np.where(cnt > 0)[0]
         if idx.size:
             spectrum_figure(h, step, fmin, fmax, dpi)
@@ -183,11 +196,11 @@ def make(cfg, step):
                 % (*b, _fmt_period(1 / b[1]), _fmt_period(1 / b[0]), tm, dm, w)
             )
         bs = list(view)
-        # noise direction: pairs whose signal window is clear of zero lag and ends inside the lag window
+        # signal-to-noise ratio of the branches: pairs whose signal window is clear of zero lag and ends inside the lag window
         dlim = {
             b: (float(cfg["disp"]["min_wavelengths"]) * v_fast / math.sqrt(b[0] * b[1]), v_slow * maxlag) for b in bs
         }
-        snr_az = {b: ([], [], []) for b in bs}
+        snr = {b: ([], []) for b in bs}
         acc = {
             b: [np.zeros((len(e) - 1, k.sum())), np.zeros(len(e) - 1), np.zeros(len(e) - 1)]
             for b, (k, _, e) in view.items()
@@ -214,9 +227,8 @@ def make(cfg, step):
                     continue
                 y = sosfiltfilt(_sos(fs, b), x[n] - x[n].mean(axis=1, keepdims=True), axis=1)
                 sp, sn = branch_snr(*branches(y, fs, maxlag), d[n], fs, (v_fast, v_slow), b[0])
-                snr_az[b][0].append(az[sel][n])
-                snr_az[b][1].append(sp)
-                snr_az[b][2].append(sn)
+                snr[b][0].append(sp)
+                snr[b][1].append(sn)
     empty = [b for b in view if not acc[b][1].any()]
     if empty:
         step.say(
@@ -226,16 +238,18 @@ def make(cfg, step):
     sections(
         [(acc[b], edges, dm, lag[keep], b) for b, (keep, dm, edges) in view.items()],
         (v_fast, v_slow),
+        style.by_period(fmax),
         step.fig("ccf_sections"),
         dpi,
     )
-    noise_direction(
+    branch_log(
         step,
-        {b: [np.concatenate(v) if v else np.zeros(0) for v in snr_az[b]] for b in bs},
+        {b: [np.concatenate(v) if v else np.zeros(0) for v in snr[b]] for b in bs},
         dlim,
-        dpi,
-        snr_min=float(cfg["disp"]["snr_min"]),
+        float(cfg["disp"]["snr_min"]),
     )
+    if cfg["data"]["array"] == "areal":  # a line resolves only the slowness along it
+        noise_direction(step, beam.bands_power(step.path("stack.h5"), idx, bs, v_slow), dpi)
     mid = bs[len(bs) // 2]
     q = idx[np.argsort(dist[idx])]
     best = cnt[q] >= 0.8 * cnt[q].max()  # among the pairs recorded about as long as the best ones
@@ -248,7 +262,9 @@ def make(cfg, step):
             picks.append(p)
     for p in picks:
         try:
-            sub_stacks(step, p, names[p], float(dist[p]), xy, fs, maxlag, mid, (v_fast, v_slow), dpi)
+            sub_stacks(
+                step, p, names[p], float(dist[p]), xy, fs, maxlag, mid, (v_fast, v_slow), style.by_period(fmax), dpi
+            )
         except Exception as exc:  # a figure must not stop the step
             step.say("  figure of %s not drawn: %s" % (names[p], exc))
 
@@ -268,7 +284,7 @@ def tag(ax, text):
     )
 
 
-def sections(panels, vel, out, dpi):
+def sections(panels, vel, period, out, dpi):
     """Record sections side by side; panels: (a = [sum of traces, pairs, sum of distances] per bin, bin edges,
     distance shown, lags, band)."""
     n = len(panels)
@@ -286,7 +302,7 @@ def sections(panels, vel, out, dpi):
             np.clip(img, -1, 1),
             aspect="auto",
             origin="lower",
-            cmap="bwr",
+            cmap=style.WAVES,
             vmin=-1,
             vmax=1,
             extent=(t[0], t[-1], edges[0], edges[-1]),
@@ -306,7 +322,7 @@ def sections(panels, vel, out, dpi):
             ax.set_ylabel("Distance (km)")
         tag(
             ax,
-            "(%s) %g–%g Hz (%s–%s s)" % (chr(ord("a") + k), *band, _fmt_period(1 / band[1]), _fmt_period(1 / band[0])),
+            "(%s) %s" % (chr(ord("a") + k), style.band_text(*band, period)),
         )
     cb = fig.colorbar(im, cax=fig.add_subplot(gs[0, n]), ticks=[-1, 0, 1])
     cb.set_label("Normalised amplitude")
@@ -321,84 +337,75 @@ def sections(panels, vel, out, dpi):
     style.save(fig, out, dpi)
 
 
-def noise_direction(step, data, dlim, dpi, snr_min=10.0):
-    """Rose diagrams (north up, clockwise) of {band: (azimuths, snr_pos, snr_neg)}; the log names the sectors of
-    the largest and smallest median SNR, the fraction of pairs passing snr_min on both branches vs one branch, and
-    the bands left out (no pair within their distances dlim {band: (km, km)})."""
-    for b, (az_p, _, _) in data.items():
-        if not az_p.size:
+def branch_log(step, data, dlim, snr_min):
+    """Log, per band {band: (snr_pos, snr_neg)}, the fraction of pairs passing snr_min on both branches and on one
+    (one-sided noise), and the bands with no pair within their distances dlim {band: (km, km)}."""
+    for b, (sp, sn) in data.items():
+        n = sp.size
+        if not n:
             step.say(
-                "  noise direction %g-%g Hz: not drawn, no pair %.3g-%.3g km long (signal window clear of zero lag: "
+                "  branches %g-%g Hz: no pair %.3g-%.3g km long (signal window clear of zero lag: "
                 "disp.min_wavelengths wavelengths at the fastest velocity; inside cc.maxlag_s)" % (*b, *dlim[b])
             )
-    have = [b for b, (az_p, _, _) in data.items() if az_p.size]
-    if not have:
-        return
-    nc = min(3, len(have))
-    nr = math.ceil(len(have) / nc)
-    fig = plt.figure(figsize=(4.6 * nc, 4.9 * nr))
-    edges = np.arange(0.0, 360.0 + SECTOR, SECTOR)
-    mid = np.radians(edges[:-1] + SECTOR / 2)
-    for k, b in enumerate(have):
-        az_p, sp, sn = data[b]
-        a = np.r_[az_p, (az_p + 180.0) % 360.0]
-        r = np.r_[sp, sn]
-        i = np.minimum((a // SECTOR).astype(int), len(mid) - 1)
-        med = np.array([np.median(r[i == j]) if (i == j).any() else np.nan for j in range(len(mid))])
-        ax = fig.add_subplot(nr, nc, k + 1, projection="polar")
+            continue
+        both, one = int(((sp >= snr_min) & (sn >= snr_min)).sum()), int(((sp >= snr_min) ^ (sn >= snr_min)).sum())
+        step.say(
+            "  branches %g-%g Hz: SNR >= %g (disp.snr_min): both branches %d/%d (%.1f %%), one branch %d/%d (%.1f %%)"
+            % (*b, snr_min, both, n, 100.0 * both / n, one, n, 100.0 * one / n)
+        )
+
+
+def noise_direction(step, beams, dpi):
+    """Beam power of {band: (slowness, power [slowness, beam.AZIMUTHS])} on polar axes: azimuth the noise comes from
+    (north up, clockwise), radius the slowness, dB below the largest value of the band.  All bands share the radius, 1.5
+    times the largest slowness of a maximum: a band with its maximum near zero slowness (steep body waves, or a signal
+    common to the stations) then still shows the slownesses of its surface waves."""
+    period = style.by_period(max(b[1] for b in beams))
+    nc = min(4, len(beams)) if len(beams) != 4 else 2
+    nr = math.ceil(len(beams) / nc)
+    fig, axs = plt.subplots(
+        nr, nc, figsize=(3.9 * nc + 0.9, 4.2 * nr), subplot_kw={"projection": "polar"}, squeeze=False
+    )
+    fig.subplots_adjust(left=0.05, right=1 - 1.2 / fig.get_figwidth(), bottom=0.05, top=0.92, wspace=0.28, hspace=0.32)
+    az = np.radians(np.r_[beam.AZIMUTHS, 360.0])
+    peak = max(s[np.argmax(q.max(axis=1))] for s, q in beams.values())
+    top = min(min(s[-1] for s, _ in beams.values()), nice_number(1.5 * peak, "up", STEPS) if peak else np.inf)
+    for ax in axs.flat[len(beams) :]:
+        ax.remove()
+    for k, (b, (s, power)) in enumerate(beams.items()):
+        ax = axs.flat[k]
+        i, j = np.unravel_index(int(np.argmax(power)), power.shape)
+        step.say(
+            "  noise direction %g-%g Hz: largest beam power from azimuth %g deg, slowness %.3g s/km (%.3g km/s)"
+            % (*b, beam.AZIMUTHS[j], s[i], 1 / max(s[i], 1e-9))
+        )
+        db = 10 * np.log10(np.maximum(power / power[i, j], 10 ** (-DB / 10)))
         ax.set_theta_zero_location("N")
         ax.set_theta_direction(-1)
-        ax.bar(
-            mid,
-            np.nan_to_num(med),
-            width=np.radians(SECTOR),
-            color=style.RED,
-            alpha=0.55,
-            edgecolor="white",
-            linewidth=0.8,
-            zorder=2,
+        pm = ax.pcolormesh(
+            az, s, np.c_[db, db[:, :1]], cmap=style.ENERGY, vmin=-DB, vmax=0, shading="gouraud", rasterized=True
         )
-        ax.set_rlim(0, 1.15 * np.nanmax(med))
-        ax.set_thetagrids(range(0, 360, 45), ["N", "45", "E", "135", "S", "225", "W", "315"])
-        ax.set_rlabel_position(22.5)
-        ax.tick_params(axis="y", labelsize=10)
-        for t in ax.get_yticklabels():
-            t.set_path_effects([patheffects.withStroke(linewidth=2.5, foreground="white")])
-        ax.set_axisbelow(False)
-        ax.grid(color="0.45", lw=0.5, alpha=0.6)
-        ax.set_title(
-            "(%s) %g–%g Hz (%s–%s s), %d pairs"
-            % (chr(ord("a") + k), *b, _fmt_period(1 / b[1]), _fmt_period(1 / b[0]), az_p.size),
-            fontsize=13,
-            pad=14,
-        )
-        j0, j1 = int(np.nanargmax(med)), int(np.nanargmin(med))
-        npair = az_p.size
-        both = int(((sp >= snr_min) & (sn >= snr_min)).sum())
-        one = int(((sp >= snr_min) ^ (sn >= snr_min)).sum())
-        step.say(
-            "  noise direction %g-%g Hz: %d pairs; median SNR %.3g towards %g-%g deg (largest), %.3g towards %g-%g deg"
-            % (*b, npair, med[j0], edges[j0], edges[j0 + 1], med[j1], edges[j1], edges[j1 + 1])
-        )
-        step.say(
-            "  noise direction %g-%g Hz: SNR >= %g (disp.snr_min): both branches %d/%d (%.1f %%), one branch %d/%d (%.1f %%)"
-            % (*b, snr_min, both, npair, 100.0 * both / npair, one, npair, 100.0 * one / npair)
-        )
-    fig.text(
-        0.5,
-        0.01,
-        "Azimuth the noise travels to (it comes from the opposite side); radius: median SNR per %g° sector" % SECTOR,
-        ha="center",
-        va="bottom",
-        fontsize=12,
-    )
-    fig.tight_layout(rect=(0, 0.04, 1, 1))
+        ax.set_rlim(0, top)
+        ax.yaxis.set_major_locator(MaxNLocator(nbins=4, steps=[1, 2, 5, 10], prune="both"))
+        ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: "%g" % round(v, 6)))
+        ax.set_rlabel_position(22.5 + 45 * ((beam.AZIMUTHS[j] + 180) % 360 // 45))  # away from the largest power
+        ax.tick_params(axis="y", labelsize=11)
+        for label in ax.get_yticklabels():
+            label.set_path_effects([withStroke(linewidth=2.5, foreground="white")])
+        ax.set_thetagrids(range(0, 360, 45), ["N", "", "E", "", "S", "", "W", ""])
+        ax.tick_params(axis="x", pad=1)
+        ax.grid(color="0.35", lw=0.5, alpha=0.7)
+        ax.set_title("(%s) %s" % (chr(ord("a") + k), style.band_text(*b, period)), fontsize=14, pad=8)
+    height = min(0.7, 3.4 / fig.get_figheight())
+    cax = fig.add_axes([1 - 0.85 / fig.get_figwidth(), 0.5 - height / 2, 0.16 / fig.get_figwidth(), height])
+    cb = fig.colorbar(pm, cax=cax, ticks=np.arange(-DB, 1, 3))
+    cb.set_label("Beam power (dB)")
     style.save(fig, step.fig("noise_direction"), dpi)
 
 
 def _pair_rows(step, p):
-    """Sub-stacks of pair p in time order -> (rows, segment counts, labels)."""
-    rows, w, labels = [], [], []
+    """Sub-stacks of pair p in time order -> (rows, segment counts, start times (matplotlib days), length (days))."""
+    rows, w, start, length = [], [], [], 1.0
     for f in sorted(f for f in os.listdir(step.path("days")) if f.endswith(".h5")):
         with h5py.File(step.path("days", f), "r") as h:
             gp = h["pair"][:]
@@ -406,17 +413,18 @@ def _pair_rows(step, p):
             if k >= gp.size or gp[k] != p:
                 continue
             ns = h["count"].shape[0]
+            length = 1.0 / ns
             for s in range(ns):
                 n = h["count"][s, k]
                 if n > 0:
                     rows.append(h["ccf"][s, k].astype(np.float64))
                     w.append(float(n))
-                    labels.append(f[:-3] if ns == 1 else "%s %02dh" % (f[:-3], s * 24 // ns))
-    return np.array(rows), np.array(w), labels
+                    start.append(mdates.datestr2num(f[:-3]) + s / ns)
+    return np.array(rows), np.array(w), np.array(start), length
 
 
-def sub_stacks(step, p, name, d, xy, fs, maxlag, band, vel, dpi):
-    X, W, labels = _pair_rows(step, p)
+def sub_stacks(step, p, name, d, xy, fs, maxlag, band, vel, period, dpi):
+    X, W, start, length = _pair_rows(step, p)
     n = len(X)
     if n < 2:
         return
@@ -428,78 +436,62 @@ def sub_stacks(step, p, name, d, xy, fs, maxlag, band, vel, dpi):
     lag = (np.arange(X.shape[1]) - X.shape[1] // 2) / fs
     sos = _sos(fs, band)
     filt = lambda x: sosfiltfilt(sos, x - x.mean(axis=-1, keepdims=True), axis=-1)  # noqa: E731
-    cum = np.cumsum(X * W[:, None], axis=0) / np.cumsum(W)[:, None]
-    XF, CF = filt(X), filt(cum)
+    XF, stack = filt(X), filt(W @ X / W.sum())
     s0, s1 = d / v_fast, d / v_slow
     n0 = s1 + 2.0 / band[0]
-    pos = lag >= 0
-    sym = lambda y: 0.5 * (y[..., pos] + y[..., ::-1][..., pos])  # noqa: E731
-    tp = lag[pos]
-    sig, noi = (tp >= s0) & (tp <= s1), tp >= min(n0, 0.85 * maxlag)
-    snr = lambda y: np.abs(y[..., sig]).max(axis=-1) / (y[..., noi].std(axis=-1) + 1e-30)  # noqa: E731
-    one, acc = snr(sym(XF)), snr(sym(CF))
     tmax = lag_window(max(d, 1e-3), v_slow, maxlag, extra=1.6)
     tmax = max(tmax, min(maxlag, n0 + 2.0 / band[0]))
-    m = np.abs(lag) <= tmax
-    fig = plt.figure(figsize=(13.0, 7.0))
-    gs = fig.add_gridspec(2, 2, width_ratios=[1.35, 1], height_ratios=[1, 4.0], hspace=0.05, wspace=0.24)
-    ax0 = fig.add_subplot(gs[0, 0])
-    ax1 = fig.add_subplot(gs[1, 0], sharex=ax0)
-    ax2 = fig.add_subplot(gs[:, 1])
-    st = CF[-1]
-    ax0.plot(lag[m], st[m] / (np.abs(st[m]).max() + 1e-30), "k-", lw=1.0)
+    up = max(1, math.ceil(12 * band[1] / fs))  # band-limited interpolation, for drawing
+    fine = lambda y: resample(y, up * y.shape[-1], axis=-1)  # noqa: E731
+    t = lag[0] + np.arange(up * lag.size) / (up * fs)
+    m = np.abs(t) <= tmax
+
+    fig, (ax0, ax1) = plt.subplots(
+        2, 1, figsize=(7.5, 6.5), sharex=True, gridspec_kw=dict(height_ratios=[1, 4], hspace=0.04)
+    )
+    st = fine(stack)[m]
+    ax0.plot(t[m], st / (np.abs(st).max() + 1e-30), "k-", lw=1.1)
     for sgn in (-1, 1):
-        ax0.axvspan(sgn * s0, sgn * s1, color="0.8", lw=0, zorder=0)
+        ax0.axvspan(sgn * s0, sgn * s1, color=SIGNAL, lw=0, zorder=0)
         if n0 < tmax:
-            ax0.axvspan(sgn * n0, sgn * tmax, color="#cfe3f5", lw=0, zorder=0)
-    ax0.set_ylim(-1.15, 1.15)
+            ax0.axvspan(sgn * n0, sgn * tmax, color=NOISE, lw=0, zorder=0)
+        for v in (s0, s1):
+            ax1.axvline(sgn * v, color="k", ls=(0, (5, 3)), lw=0.8)
+    ax0.set_ylim(-1.2, 1.2)
     ax0.set_yticks([])
     ax0.tick_params(labelbottom=False)
-    ax0.set_title("(a) %s, %.2f km, %g–%g Hz" % (name.replace("_", "–"), d, *band), loc="left", fontsize=13, pad=4)
-    ax0.set_title("stack of %d" % n, loc="right", fontsize=13, pad=4)
-    R = XF[:, m] / (np.abs(XF[:, m]).max(axis=1, keepdims=True) + 1e-30)
+    ax0.set_title(
+        "%s, %.4g km, %s" % (name.replace("_", "\u2013"), d, style.band_text(*band, period)),
+        loc="left",
+        fontsize=13,
+    )
+
+    # one row per sub-stack interval from the first to the last: those without data stay blank
+    k = np.round((start - start[0]) / length).astype(int)
+    img = np.full((k[-1] + 1, int(m.sum())), np.nan)
+    img[k] = fine(XF)[:, m]
+    img /= np.nanmax(np.abs(img), axis=1, keepdims=True, initial=1e-30)
+    y0, y1 = start[0], start[0] + (k[-1] + 1) * length
     ax1.imshow(
-        R,
+        img,
         aspect="auto",
-        cmap="bwr",
+        cmap=style.WAVES,
         vmin=-1,
         vmax=1,
-        extent=(lag[m][0], lag[m][-1], n + 0.5, 0.5),
-        interpolation="nearest",
+        extent=(t[m][0], t[m][-1], y1, y0),
+        interpolation="bilinear",
+        interpolation_stage="data",
         rasterized=True,
     )
-    every = max(1, int(math.ceil(n / 12)))
-    ax1.set_yticks(np.arange(1, n + 1)[::every])
-    ax1.set_yticklabels(labels[::every], fontsize=10)
+    ax1.yaxis.set_major_locator(mdates.AutoDateLocator(minticks=3, maxticks=9))
+    ax1.yaxis.set_major_formatter(mdates.DateFormatter("%Y-%m-%d" if y1 - y0 > 4 else "%m-%d %H:%M"))
+    ax1.tick_params(axis="y", labelsize=11)
     ax1.set_xlabel("Lag time (s)")
     ax1.set_xlim(-tmax, tmax)
+    ax1.set_ylim(y1, y0)
     ax1.xaxis.set_major_locator(MaxNLocator(nbins=8, steps=[1, 2, 5, 10]))
     ax1.xaxis.set_major_formatter(FuncFormatter(lambda x, _: ("%g" % x).replace("-", "\u2212")))
-    ins = ax1.inset_axes([0.012, 0.015, 0.22, 0.28])
-    kx = np.cos(np.radians(xy[:, 1].mean()))
-    u = np.unique(np.round(xy, 6), axis=0)
-    ins.plot(u[:, 0], u[:, 1], ".", ms=2, color="0.55")
-    half = len(xy) // 2
-    p1, p2 = xy[p], xy[half + p]
-    ins.plot(*zip(p1, p2), "-", color=style.RED, lw=1.3)
-    ins.plot(*zip(p1, p2), "^", ms=7, mfc=style.RED, mec="k", mew=0.5)
-    ins.set_aspect(1 / kx, adjustable="datalim")
-    ins.set_xticks([])
-    ins.set_yticks([])
-    k = np.arange(1, n + 1)
-    ax2.loglog(k, one, ".", ms=5, color="0.5", alpha=0.5, label="single sub-stack")
-    ax2.loglog(k, acc, "-", lw=2.4, color=style.RED, label="stack of the first n")
-    ax2.loglog(k, acc[0] * np.sqrt(k), "--", lw=1.0, color="0.35", label="\u221d \u221an")
-    ax2.set_xlim(0.8, n * 1.25)
-    ax2.set_xlabel("Number of sub-stacks n")
-    ax2.set_ylabel("SNR of the symmetric component")
-    ax2.set_title("(b)", loc="left", fontsize=13, pad=4)
-    ax2.grid(which="major", alpha=0.3, lw=0.6)
-    style.plain_log(ax2.xaxis)
-    style.plain_log(ax2.yaxis)
-    if n < 10:  # a few sub-stacks: every n
-        ax2.set_xticks(k)
-    ax2.legend(loc="upper left")
+
     style.save(fig, step.fig("ccf_time_" + name), dpi)
 
 

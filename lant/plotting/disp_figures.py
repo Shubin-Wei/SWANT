@@ -13,10 +13,11 @@ pair_<pair>.png       three pairs (short, middle, long path): the correlation me
                       stronger branch with disp.branch: stronger) with the window between the fastest and slowest
                       velocity; below, as EGFAnalysisTimeFreq shows them, the group image on the
                       left (squared envelope of the measurement filters at t = dist / U) and the phase-velocity image
-                      on the right (real part of a band-pass as wide as the step of the measurement frequencies there,
-                      at t = dist / c and shifted by the far-field pi/4: its crests are the 2 pi branches), both in
+                      on the right (real part of a band-pass as wide as the median step of the measurement
+                      frequencies, at t = dist / c and shifted by the far-field pi/4: its crests are the 2 pi branches), both in
                       the same colours, each with the accepted (black) and rejected (grey) values and the reference
                       (dashed)
+Up to 1 Hz (style.PERIOD_HZ) the figures are drawn against period, otherwise against frequency.
 """
 
 import h5py
@@ -29,6 +30,21 @@ from ..signal import analytic_bank, branches, grid_step, sample_at_times
 from ..step import data_dir
 from . import style
 from .style import plt
+
+# colours of the rejection reasons, in the order of dispersion.REASONS without no_data
+REASON_COLOURS = (
+    "#257de0",
+    "#f47230",
+    "#00b894",
+    "#f2a600",
+    "#ee7fac",
+    "#008a17",
+    "#6a4ce2",
+    "0.62",
+    "0.82",
+    "#ec4647",
+)
+REASON_NAMES = {"path_short": "Path too short", "snr": "Low SNR", "jackknife": "Jackknife scatter"}
 
 
 def make(cfg, step, ref, m, ok, ok_u, freqs, dist, sta1, sta2):
@@ -56,13 +72,14 @@ def make(cfg, step, ref, m, ok, ok_u, freqs, dist, sta1, sta2):
 
 def fj_reference(ref, med, vrange, out, dpi):
     f, c, img = ref["freqs"], ref["fj_c"], ref["fj_image"]
+    x = style.abscissa(f)
     Y = img / (img.max(axis=1, keepdims=True) + 1e-30)
     fig, ax = plt.subplots(figsize=(8.0, 5.2))
-    pm = ax.pcolormesh(f, c, Y.T, cmap=style.ENERGY, vmin=0, vmax=1, shading="gouraud", rasterized=True)
+    pm = ax.pcolormesh(x, c, Y.T, cmap=style.ENERGY, vmin=0, vmax=1, shading="gouraud", rasterized=True)
     points = ref.get("fj_points")
     guides = ref.get("fj_guides")
     ax.plot(
-        f,
+        x,
         ref["fj_picks"],
         "o",
         ms=5,
@@ -73,8 +90,9 @@ def fj_reference(ref, med, vrange, out, dpi):
     )
     if points:
         p = np.asarray(points, float)
+        at = (lambda v: 1 / np.asarray(v, float)) if style.by_period(f[-1]) else np.asarray
         ax.plot(
-            p[:, 0],
+            at(p[:, 0]),
             p[:, 1],
             "+",
             ms=11,
@@ -87,16 +105,16 @@ def fj_reference(ref, med, vrange, out, dpi):
             snapped_active = [g for g in guides if not g["overridden"]]
             snapped_overridden = [g for g in guides if g["overridden"]]
             for g in snapped_overridden:
-                xs, ys = [g["guide_f"], g["row_f"]], [g["guide_c"], g["peak_c"]]
+                xs, ys = at([g["guide_f"], g["row_f"]]), [g["guide_c"], g["peak_c"]]
                 ax.plot(xs, ys, "--", color="white", lw=2.6, zorder=6.8)
                 ax.plot(xs, ys, "--", color=style.RED, lw=1.3, zorder=7)
             for g in snapped_active:
-                xs, ys = [g["guide_f"], g["row_f"]], [g["guide_c"], g["peak_c"]]
+                xs, ys = at([g["guide_f"], g["row_f"]]), [g["guide_c"], g["peak_c"]]
                 ax.plot(xs, ys, "-", color="white", lw=3.0, zorder=6.8)
                 ax.plot(xs, ys, "-", color=style.RED, lw=1.6, zorder=7)
             if snapped_active:
                 ax.plot(
-                    [g["row_f"] for g in snapped_active],
+                    at([g["row_f"] for g in snapped_active]),
                     [g["peak_c"] for g in snapped_active],
                     "o",
                     ms=6.0,
@@ -106,9 +124,9 @@ def fj_reference(ref, med, vrange, out, dpi):
                     zorder=9,
                     label="Snapped peak" if len(snapped_active) == 1 else "Snapped peaks",
                 )
-    ax.plot(f, ref["c"], "k-", lw=2.2, label="Reference (median of the pairs)" if "pair_c" in ref else "Reference")
+    ax.plot(x, ref["c"], "k-", lw=2.2, label="Reference (median of the pairs)" if "pair_c" in ref else "Reference")
     if med is not None:  # None: before lant disp (F-J check figures)
-        ax.plot(f, med, "D", ms=4.5, mfc="#6a3d9a", mec="white", mew=0.5, label="Median of the accepted pairs")
+        ax.plot(x, med, "D", ms=4.5, mfc="#6a3d9a", mec="white", mew=0.5, label="Median of the accepted pairs")
     style.freq_axis(ax, f)
     ax.set_ylim(c[0], c[-1])
     ax.set_ylabel("Phase velocity (km/s)")
@@ -127,7 +145,8 @@ def curves(v, ok, freqs, v_ref, label, out, dpi):
     fig, (ax, axn) = plt.subplots(
         2, 1, figsize=(8.0, 7.0), sharex=True, gridspec_kw=dict(height_ratios=[3.2, 1], hspace=0.05)
     )
-    segs = [np.c_[freqs[ok[q]], v[q, ok[q]]] for q in rows]
+    x = style.abscissa(freqs)
+    segs = [np.c_[x[ok[q]], v[q, ok[q]]] for q in rows]
     alpha = float(np.clip(40.0 / max(rows.size, 1), 0.03, 0.5))  # about 40 overlapping curves reach full grey
     ax.add_collection(LineCollection(segs, colors="0.3", linewidths=0.5, alpha=alpha, rasterized=True))
     n = ok.sum(axis=0)
@@ -137,11 +156,12 @@ def curves(v, ok, freqs, v_ref, label, out, dpi):
             [np.percentile(v[ok[:, k], k], [16, 50, 84]) if full[k] else [np.nan] * 3 for k in range(len(freqs))]
         )
     ax.plot([], [], "-", color="0.45", lw=1.5, label="Pairs (%d)" % rows.size)
-    ax.plot(freqs, pct[:, 1], "-", color="k", lw=2.2, zorder=6, label="Median")
-    ax.plot(freqs, pct[:, 0], "--", color="k", lw=1.1, zorder=6, label="16\u201384 %")
-    ax.plot(freqs, pct[:, 2], "--", color="k", lw=1.1, zorder=6)
-    ax.plot(freqs, v_ref, "-", color=style.RED, lw=1.6, zorder=7, label="Reference")
+    ax.plot(x, pct[:, 1], "-", color="k", lw=2.2, zorder=6, label="Median")
+    ax.plot(x, pct[:, 0], "--", color="k", lw=1.1, zorder=6, label="16\u201384 %")
+    ax.plot(x, pct[:, 2], "--", color="k", lw=1.1, zorder=6)
+    ax.plot(x, v_ref, "-", color=style.RED, lw=1.6, zorder=7, label="Reference")
     style.freq_axis(ax, freqs)
+    axn.set_xlabel(ax.get_xlabel())
     ax.set_xlabel("")
     good = v[ok]
     if good.size:
@@ -149,12 +169,17 @@ def curves(v, ok, freqs, v_ref, label, out, dpi):
         pad = 0.1 * (hi - lo)
         ax.set_ylim(lo - pad, hi + pad)
     ax.set_ylabel(label)
-    ax.legend(loc="upper right", fontsize=11, frameon=True, framealpha=0.85, edgecolor="none")
-    axn.fill_between(freqs, n, step="mid", color="0.75", lw=0)
-    axn.step(freqs, n, where="mid", color="0.3", lw=1.0)
+    ax.legend(
+        loc="upper left" if style.by_period(freqs[-1]) else "upper right",
+        fontsize=11,
+        frameon=True,
+        framealpha=0.85,
+        edgecolor="none",
+    )
+    axn.fill_between(x, n, step="mid", color="0.75", lw=0)
+    axn.step(x, n, where="mid", color="0.3", lw=1.0)
     axn.set_ylim(0, max(1, n.max()) * 1.12)
     axn.set_ylabel("Pairs")
-    axn.set_xlabel("Frequency (Hz)")
     style.save(fig, out, dpi)
 
 
@@ -162,9 +187,9 @@ def rejections(m, ok, ok_u, f, out, dpi):
     """Shares of the accepted values and of the values rejected (first reason of each), per frequency, stacked."""
     with_data = ~(m["reason"] == D.REASONS["no_data"]).all(axis=1)
     names = [r for r in D.REASONS if r != "no_data"]
-    colours = dict(zip(names, plt.get_cmap("tab10").colors))
+    colours = dict(zip(names, REASON_COLOURS, strict=True))
     fig, axs = plt.subplots(1, 2, figsize=(13.0, 5.0), sharey=True, gridspec_kw={"wspace": 0.06})
-    shown = {"accepted": "0.15"}
+    shown = {"accepted": "0.3"}
     for ax, key, good, title in (
         (axs[0], "reason", ok, "(a) Phase velocity"),
         (axs[1], "reason_u", ok_u, "(b) Group velocity"),
@@ -179,14 +204,14 @@ def rejections(m, ok, ok_u, f, out, dpi):
                 layers.append((name, first.sum(axis=0)))
                 shown[name] = colours[name]
         share = 100 * np.array([n for _, n in layers]) / max(1, with_data.sum())
-        ax.stackplot(f, share, colors=[shown[n] for n, _ in layers], lw=0)
+        ax.stackplot(style.abscissa(f), share, colors=[shown[n] for n, _ in layers], ec="white", lw=0.6)
         style.freq_axis(ax, f)
         ax.set_ylim(0, 100)
         ax.set_title(title, loc="left", fontsize=14, pad=8)
     handles = [plt.Rectangle((0, 0), 1, 1, color=c) for c in shown.values()]
     fig.legend(
         handles,
-        [n.replace("_", " ") for n in shown],
+        [REASON_NAMES.get(n, n.replace("_", " ").capitalize()) for n in shown],
         loc="lower center",
         ncol=5,
         fontsize=11,
@@ -204,12 +229,16 @@ def pair(cfg, step, q, name, dist, freqs, ref, m, ok, ok_u, vrange, dpi):
     pos, neg = branches(x[None, :], fs, maxlag)
     side = int(m["side"][q])
     sym = disp_pairs.one_sided(pos, neg, side)
+    up = max(1, int(np.ceil(20 * freqs[-1] / fs)))  # 20 samples per period: the images are sampled linearly in time
+    dense = resample(sym, up * sym.shape[-1], axis=-1)
+    rel = float(np.median(grid_step(freqs) / freqs))
     v = np.linspace(0.8 * vrange[0], 1.1 * vrange[1], 300)
     fine = image_freqs(freqs, dist, v[0])
     t = np.broadcast_to(dist / v, (len(fine), len(v)))
-    # phase image as EGFAnalysisTimeFreq draws it: band-pass as wide as the step of the measurement frequencies there
-    narrow = np.vstack([analytic_bank(sym, fs, [f], np.log(2) / (grid_step(f) / (2 * f)) ** 2)[0] for f in fine])
-    a = sample_at_times(narrow, fs, np.ascontiguousarray(t))
+    # phase image as EGFAnalysisTimeFreq draws it: band-pass as wide as the step of the measurement frequencies, here
+    # their median relative step, one width for the whole image
+    narrow = analytic_bank(dense, up * fs, fine, np.log(2) / (rel / 2) ** 2)[0]
+    a = sample_at_times(narrow, up * fs, np.ascontiguousarray(t))
     cimg = np.real(a * np.exp(-1j * ftan.PHI0)) / (np.abs(narrow).max(axis=1, keepdims=True) + 1e-30)
     # Group image shows the first-pass envelopes on the original branch, before time isolation.
     c_ref_pair = ref.get("pair_c", ref["c"][None])[q if "pair_c" in ref else 0]
@@ -219,7 +248,7 @@ def pair(cfg, step, q, name, dist, freqs, ref, m, ok, ok_u, vrange, dpi):
         alphas_fine = ftan.alpha_for_freqs(dist, fine, c_ref_fine, cfg["disp"]["alpha_mode"])
     else:
         alphas_fine = ftan.alpha_of(dist)
-    env = np.abs(sample_at_times(analytic_bank(sym, fs, fine, alphas_fine)[0], fs, np.ascontiguousarray(t)))
+    env = np.abs(sample_at_times(analytic_bank(dense, up * fs, fine, alphas_fine)[0], up * fs, np.ascontiguousarray(t)))
     gimg = (env / (env.max(axis=1, keepdims=True) + 1e-30)) ** 2
 
     band = (freqs[0], min(freqs[-1], 0.45 * fs))
@@ -246,7 +275,12 @@ def pair(cfg, step, q, name, dist, freqs, ref, m, ok, ok_u, vrange, dpi):
     ax.set_ylabel("Amplitude")
     ax.legend(loc="upper right", ncol=2, fontsize=12)
     what = {0: "symmetric component", 1: "positive lags", -1: "negative lags"}[side]
-    title = "%s, %.2f km: %s, %.3g-%.3g Hz" % (name.replace("_", " - "), dist, what, *band)
+    title = "(a) %s, %.2f km: %s, %s" % (
+        name.replace("_", "\u2013"),
+        dist,
+        what,
+        style.band_text(*band, style.by_period(freqs[-1])),
+    )
     ax.set_title(title, loc="left", fontsize=13)
     # group velocity on the left, phase velocity on the right, both in the energy colours (as EGFAnalysisTimeFreq
     # shows them side by side); the phase image is the real part, -1 to 1
@@ -272,20 +306,25 @@ def pair(cfg, step, q, name, dist, freqs, ref, m, ok, ok_u, vrange, dpi):
             style.ENERGY,
         ),
     )
+    x = style.abscissa(freqs)
     for k, (img, key, sigma, good, r, label, lim, cmap) in enumerate(panels):
         ax = fig.add_subplot(gs[1, k])
-        pm = ax.pcolormesh(fine, v, img.T, shading="gouraud", cmap=cmap, vmin=lim[0], vmax=lim[1], rasterized=True)
-        ax.plot(freqs, r, "--", color="0.2", lw=1.2, label="Reference")
+        pm = ax.pcolormesh(
+            style.abscissa(fine), v, img.T, shading="gouraud", cmap=cmap, vmin=lim[0], vmax=lim[1], rasterized=True
+        )
+        ax.plot(x, r, "--", color="0.2", lw=1.2, label="Reference")
         val = m[key][q]
         bad = ~good & np.isfinite(val)
-        ax.plot(freqs[bad], val[bad], "x", color="0.4", ms=5, mew=1.0, label="Rejected")
+        ax.plot(x[bad], val[bad], "x", color="0.4", ms=5, mew=1.0, label="Rejected")
         err = np.nan_to_num(m[sigma][q][good])
-        ax.errorbar(freqs[good], val[good], yerr=err, fmt="o", ms=4.5, color="k", capsize=0, label="Accepted")
-        style.log_axis(ax.xaxis)
-        ax.set_xlim(freqs[0], freqs[-1])
+        ax.errorbar(
+            x[good], val[good], yerr=err, fmt="o", ms=5, color="k", mec="white", mew=0.5, capsize=0, label="Accepted"
+        )
+        style.freq_axis(ax, freqs, top=False)
+        ax.set_xlim(x.min(), x.max())
         ax.set_ylim(v[0], v[-1])
-        ax.set_xlabel("Frequency (Hz)")
         ax.set_ylabel(label)
+        ax.set_title("(%s)" % "bc"[k], loc="left", fontsize=13)
         if k == 0:
             ax.legend(loc="upper right", fontsize=11, frameon=True, framealpha=0.85, edgecolor="none")
         cb = fig.colorbar(pm, ax=ax, pad=0.02, ticks=[lim[0], 0, lim[1]] if lim[0] < 0 else [0, 0.5, 1])

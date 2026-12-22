@@ -127,7 +127,7 @@ init 选择台站日数最多的一段连续 UTC 日期，逐日计数的分母�
 | `fj_method` | `mfj` | F-J 变换核函数：`mfj`（改进 F-J，采用第一类零阶汉克尔函数 H₀⁽¹⁾，Xi et al. 2021，抑制交错假脊）或 `fj`（经典 J₀ 变换，Wang et al. 2019） |
 | `alpha_mode` | `wavelength` | 高斯滤波器宽度 α：`wavelength`（先按路径波长数的平方根缩放，隔离后按波长数线性缩放，范围 5–50）或 `distance`（EGFAnalysisTimeFreq 台距插值表） |
 | `phase_match_isolate` | `true` | 两遍法 AFTAN 相位匹配时域隔离：在测量 U 和 c 前先做一次相位均衡与时域加窗，隔离基阶面波（Levshin & Ritzwoller 2001） |
-| `branch` | `symmetric` | 测哪一侧的时延：`symmetric`，正时延与反转后的负时延的平均（Bensen et al. 2007）；`stronger`，每个台对用信噪比较高的一支（Yang & Ritzwoller 2008），只作为噪声极端来自一侧、剩下台对很少时的备选（看 `2_cc/figures/noise_direction.png`）。它消除不了噪声与路径成 θ 角入射造成的 1/cos θ 偏快 |
+| `branch` | `symmetric` | 测哪一侧的时延：`symmetric`，正时延与反转后的负时延的平均（Bensen et al. 2007）；`stronger`，每个台对用信噪比较高的一支（Yang & Ritzwoller 2008），只作为噪声极端来自一侧、剩下台对很少时的备选（看 `2_cc/figures/noise_direction.png` 和日志的 `branches` 行）。它消除不了噪声与路径成 θ 角入射造成的 1/cos θ 偏快 |
 | `group_window` | 0.3 | 设 w 为该值，主脊搜索范围为 max(0.5, 1−2w) 到 1+w 倍参考群速度（默认 0.5–1.3 倍）；超出 ±w 有罚项，定整周数处须在 ±w 内。刀切群到时用以全叠加到时为中心的对称窗。 |
 | `snr_min` | 10 | 到时的最低信噪比（Bensen et al. 2007；Lin et al. 2008；EGFAnalysisTimeFreq（Yao et al. 2006）用 5）。用局部参考的测线可试 5 |
 | `min_wavelengths` | 2 | 相速度 c 的最短路径（波长数，先按参考 c 检查，再按实测 c）（EGFAnalysisTimeFreq 的默认值，其手册按远场表达式给 2–3；Bensen et al. 2007：3；Luo et al. 2015：1–2） |
@@ -212,10 +212,12 @@ with h5py.File("output/3_disp/data/measurements.h5", "r") as h:
 
 ## plots、cores
 
+图中显示的最高频率不超过 1 Hz（周期都在 1 s 以上）时，坐标轴、标题和标注改用周期，与区域面波研究的习惯一致；频散曲线图的上轴给出对应的频率。配置文件和日志仍用 Hz。
+
 | 键 | 默认 | 含义 |
 |---|---|---|
-| `plots.relief` | `auto` | 地图底下的地形：`auto` 优先使用环境变量 `LANT_RELIEF`，未设置时用 GMT 的 `@earth_relief_03s`（需要联网；取不到时画不带地形的图）、地形网格文件，或 `null` |
-| `plots.sections` | `true` | 面状台阵：是否画两条主方向自动剖面（`sections.png`）并在 `slices.png` 上叠画剖面线（`false` 跳过；线状台阵始终沿测线画剖面） |
+| `plots.relief` | `auto` | 地图底下的地形：`auto` 优先使用环境变量 `LANT_RELIEF`，未设置时用 GMT 的 `@earth_relief`，精度随图的范围选取，局部台阵为 3 角秒（需要联网；取不到时画不带地形的图）、地形网格文件，或 `null` |
+| `plots.sections` | `true` | 面状台阵：是否画两条主方向自动剖面（`section_A.png`、`section_B.png`）并在 `slices.png` 上叠画剖面线（`false` 跳过；线状台阵始终沿测线画剖面） |
 | `plots.vs_range_kms` | `null` | 剖面的 Vs 色标范围（`null`：台站下方模型的 2–98 % 分位）；每张切片有各自的色标 |
 | `plots.slice_depths_km` | `null` | 平面切片的深度（`null`：反演的每个深度节点，最多 12 个） |
 | `plots.dpi` | 300 | PNG 图的分辨率 |

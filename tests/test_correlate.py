@@ -44,6 +44,19 @@ def test_linear_detrend_matches_least_squares():
         np.testing.assert_allclose(K.detrend_linear(x), detrend(x.astype(np.float64), axis=1), atol=5e-12)
 
 
+def test_spectral_line_in_a_long_period_band():
+    from lant.spectral_lines import detect_spectral_lines
+
+    rng = np.random.default_rng(0)
+    t = np.arange(-1500, 1501)
+    f = np.fft.rfftfreq(t.size, 1.0)
+    shape = np.where((f > 0.015) & (f < 0.3), (0.07 / np.maximum(f, 0.01)) ** 2, 0)  # amplitudes falling with frequency
+    x = np.fft.irfft(shape * np.exp(2j * np.pi * rng.random((40, f.size))), n=t.size)
+    assert detect_spectral_lines(x, 1.0, 0.015, 0.3) == []
+    line = np.cos(2 * np.pi * 0.1 * t) * np.abs(np.fft.rfft(x)).max() / t.size
+    assert [round(fc, 2) for fc, _, _ in detect_spectral_lines(x + line, 1.0, 0.015, 0.3)] == [0.1]
+
+
 def test_detect_spectral_lines_and_zero_phase_notch():
     from lant.spectral_lines import apply_notches, detect_spectral_lines
 
@@ -202,44 +215,65 @@ def test_rejected_segments_per_station_over_the_days(tmp_path):
     assert np.isclose(rej["A"], 0.1) and np.isclose(rej["B"], 0.75)
 
 
-def test_noise_direction_names_the_bands_it_leaves_out():
-    from lant.plotting.cc_figures import noise_direction
+class _Log:
+    def __init__(self, folder=None):
+        self.said, self.folder = [], folder
 
-    class Log:
-        def __init__(self):
-            self.said = []
+    def say(self, text):
+        self.said.append(text)
 
-        def say(self, text):
-            self.said.append(text)
-
-    log = Log()
-    noise_direction(log, {(0.3, 0.5): [np.zeros(0), np.zeros(0), np.zeros(0)]}, {(0.3, 0.5): (20.7, 18.0)}, 100)
-    assert len(log.said) == 1 and "0.3-0.5 Hz: not drawn, no pair 20.7-18 km long" in log.said[0]
+    def fig(self, name):
+        return str(self.folder / name)
 
 
-def test_noise_direction_logs_branch_snr_pass_fractions(tmp_path):
-    from lant.plotting.cc_figures import noise_direction
+def test_branch_log_names_the_bands_without_pairs():
+    from lant.plotting.cc_figures import branch_log
 
-    class Log:
-        def __init__(self):
-            self.said = []
+    log = _Log()
+    branch_log(log, {(0.3, 0.5): [np.zeros(0), np.zeros(0)]}, {(0.3, 0.5): (20.7, 18.0)}, 10.0)
+    assert len(log.said) == 1 and "0.3-0.5 Hz: no pair 20.7-18 km long" in log.said[0]
 
-        def say(self, text):
-            self.said.append(text)
 
-        def fig(self, name):
-            return str(tmp_path / name)
+def test_branch_log_gives_the_fractions_passing_the_snr():
+    from lant.plotting.cc_figures import branch_log
 
-    log = Log()
-    az = np.array([0.0, 90.0, 180.0, 270.0])
+    log = _Log()
     sp = np.array([12.0, 15.0, 5.0, 8.0])  # pairs passing both: 0; one: 1, 2; neither: 3
     sn = np.array([11.0, 4.0, 10.0, 9.9])
-    noise_direction(log, {(1.0, 2.0): [az, sp, sn]}, {(1.0, 2.0): (1.0, 10.0)}, 50, snr_min=10.0)
+    branch_log(log, {(1.0, 2.0): [sp, sn]}, {(1.0, 2.0): (1.0, 10.0)}, 10.0)
+    assert "both branches 1/4 (25.0 %), one branch 2/4 (50.0 %)" in log.said[0]
+
+
+def test_beam_power_finds_the_azimuth_and_slowness_of_a_plane_wave(tmp_path):
+    """Correlations with the peak at the lag of a wave from azimuth 60 deg at 2.5 km/s (it reaches the station nearer to
+    its source first): the beam peaks there, and the figure is drawn."""
+    import h5py
+
+    from lant import beam
+    from lant.plotting.cc_figures import noise_direction
+
+    rng = np.random.default_rng(1)
+    n, fs = 25, 20.0
+    lon, lat = 100 + rng.uniform(0, 0.1, n), 30 + rng.uniform(0, 0.1, n)
+    i, j = np.triu_indices(n, 1)
+    xy = beam.offsets_km(lon, lat)
+    source = np.array([np.sin(np.radians(60)), np.cos(np.radians(60))])
+    delay = -(xy[j] - xy[i]) @ source / 2.5
+    t = np.arange(-200, 201) / fs
+    u = (np.pi * 1.0 * (t - delay[:, None])) ** 2
+    path = tmp_path / "stack.h5"
+    with h5py.File(path, "w") as h:
+        h.attrs["fs"] = fs
+        h["ccf"] = ((1 - 2 * u) * np.exp(-u)).astype(np.float32)
+        for k, q in (("1", i), ("2", j)):
+            h["sta" + k] = np.array([b"S%02d" % m for m in q])
+            h["lon" + k], h["lat" + k] = lon[q], lat[q]
+    out = beam.bands_power(path, np.arange(i.size), [(0.5, 1.0), (1.0, 2.0)], 1.0)
+    for slowness, power in out.values():
+        a, b = np.unravel_index(np.argmax(power), power.shape)
+        assert abs(slowness[a] - 0.4) <= 0.02 and abs(beam.AZIMUTHS[b] - 60) <= 2
+    noise_direction(_Log(tmp_path), out, 50)
     assert (tmp_path / "noise_direction.png").is_file()
-    assert any(
-        "noise direction 1-2 Hz: SNR >= 10 (disp.snr_min): both branches 1/4 (25.0 %), one branch 2/4 (50.0 %)" in line
-        for line in log.said
-    )
 
 
 def _cc_workers_for(names, pairs, out_dir, opt):
@@ -293,7 +327,7 @@ def test_record_sections_with_a_band_without_pairs(tmp_path):
     edges = np.linspace(0, 2, 5)
     full = [np.random.default_rng(0).standard_normal((4, lag.size)), np.ones(4), np.ones(4)]
     empty = [np.zeros((4, lag.size)), np.zeros(4), np.zeros(4)]
-    sections([(full, edges, 2.0, lag, (1.0, 2.0)), (empty, edges, 2.0, lag, (2.0, 4.0))], (3.0, 1.0),
+    sections([(full, edges, 2.0, lag, (1.0, 2.0)), (empty, edges, 2.0, lag, (2.0, 4.0))], (3.0, 1.0), False,
              str(tmp_path / "s"), 50)  # fmt: skip
     assert (tmp_path / "s.png").exists()
 
@@ -589,7 +623,7 @@ def test_ccf_time_figure_signal_and_noise_windows(tmp_path, monkeypatch):
     step = SimpleNamespace(path=lambda name: str(tmp_path / name), fig=lambda name: str(tmp_path / name))
     with h5py.File(step.path("stack.h5"), "w") as h:
         h.attrs["notches_hz"] = "[]"
-    monkeypatch.setattr(cc_figures, "_pair_rows", lambda *args: (x, np.ones(2), ["day 1", "day 2"]))
+    monkeypatch.setattr(cc_figures, "_pair_rows", lambda *args: (x, np.ones(2), np.array([20000.0, 20002.0]), 1.0))
     spans = []
     axvspan = Axes.axvspan
 
@@ -599,7 +633,7 @@ def test_ccf_time_figure_signal_and_noise_windows(tmp_path, monkeypatch):
 
     monkeypatch.setattr(Axes, "axvspan", span)
     cc_figures.sub_stacks(
-        step, 0, "A_B", 4.0, np.array([[100.0, 30.0], [100.04, 30.0]]), fs, maxlag, (1.0, 2.0), (4.0, 2.0), 50
+        step, 0, "A_B", 4.0, np.array([[100.0, 30.0], [100.04, 30.0]]), fs, maxlag, (1.0, 2.0), (4.0, 2.0), False, 50
     )
     assert spans == [(-1, -2, "0.8"), (-4, -6, "#cfe3f5"), (1, 2, "0.8"), (4, 6, "#cfe3f5")]
     assert (tmp_path / "ccf_time_A_B.png").exists()

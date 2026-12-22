@@ -1,6 +1,6 @@
 """GMT through PyGMT for the map figures: theme, relief, placing panels, saving.
 
-Relief (plots.relief): auto uses GMT's remote @earth_relief_03s (downloaded and cached by GMT; needs internet), a file
+Relief (plots.relief): auto uses GMT's remote @earth_relief at the resolution the map needs, 3 arc seconds for a local array (downloaded and cached by GMT; needs internet), a file
 name uses that grid, null draws no relief.  When the relief cannot be had the map is drawn without it and the log
 says so.
 """
@@ -93,10 +93,20 @@ class Canvas:
 RELIEF_SAMPLES = 1000  # nodes across the relief of a map, at least (resampled for display)
 
 
-def relief_source(setting):
+# spacing (degrees) of GMT's remote relief grids, finest first; a regional map at 3 arc seconds is gigabytes of tiles
+REMOTE_RELIEF = {"03s": 3 / 3600, "15s": 15 / 3600, "30s": 30 / 3600, "01m": 1 / 60, "02m": 2 / 60, "05m": 5 / 60}
+
+
+def relief_source(setting, region):
+    """The relief grid of a map of region (W, E, S, N); auto: the coarsest with RELIEF_SAMPLES nodes across, or 03s."""
     if setting in (None, False, "none", "null"):
         return None
-    return (os.environ.get("LANT_RELIEF") or "@earth_relief_03s") if setting == "auto" else str(setting)
+    if setting != "auto":
+        return str(setting)
+    if os.environ.get("LANT_RELIEF"):
+        return os.environ["LANT_RELIEF"]
+    enough = [name for name, step in REMOTE_RELIEF.items() if (region[1] - region[0]) / step >= RELIEF_SAMPLES]
+    return "@earth_relief_" + (enough or ["03s"])[-1]
 
 
 def relief(canvas, src, region, palette="pale"):
@@ -131,7 +141,7 @@ def draw(cfg, make, out, log=print, region=None, palette="pale"):
 
     if not available():
         raise RuntimeError("PyGMT is not installed (conda install -c conda-forge pygmt): map not drawn")
-    src = relief_source(cfg["plots"]["relief"]) if region else None
+    src = relief_source(cfg["plots"]["relief"], region) if region else None
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     for attempt in [src, None] if src else [None]:
         with tempfile.TemporaryDirectory(prefix="lant_gmt_") as tmp:
@@ -189,5 +199,5 @@ def scale_km(W, E, S, N):
 
 def geo_format(*steps):
     """GMT settings for decimal-degree annotations with as many decimals as the steps need."""
-    nd = max([2] + [len(("%.6f" % s).rstrip("0").split(".")[1]) for s in steps])
+    nd = max(len(("%.6f" % s).rstrip("0").split(".")[1]) for s in steps)
     return dict(FORMAT_GEO_MAP="DF", FORMAT_FLOAT_OUT="%%.%df" % nd, FORMAT_FLOAT_MAP="%%.%df" % nd)
