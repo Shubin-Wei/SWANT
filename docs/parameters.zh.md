@@ -104,13 +104,14 @@ init 默认取 0.15–3.2 km/s（参考 D 类 Vs30 下限与结晶上地壳约 3
 | `fj_band_hz` | `null` | F-J 拾取的频段（`null`：全部测量频率；有引导点时先在全频带追踪再截取）；用 F-J 作参考时也限制可测频率。收窄低频端会影响整周数锚定条件（方法第 5 节） |
 | `fj_max_distance_km` | `null` | 用于 F-J 谱的台距上限（km，`null`：所有有数据的台对）；需至少两个不同台距。两台法仍对全部有数据的台对测量。积分和混叠见[方法第 4 节](methods.zh.md#4-参考曲线lant-disp-前半) |
 | `fj_points` | `null` | 基阶脊引导点，格式为 `[[频率_Hz, 相速度_km/s], ...]`，单点也用双层列表。所有点共同约束一条脊，脊连续时可只用一点；吸附日志说明见下文 |
+| `fj_window_wavelengths` | 4 | 仅测线：窗口长为这么多个波长、沿测线移动，由窗内 F-J 谱得到每个台对自己的参考；不小于 1，`null` 为全台阵一条曲线。见 [方法第 4 节](methods.zh.md#测线的局部参考) |
 | `fj_smoothness` | 10 | 自动拾取时每个相邻速度差平方的惩罚系数（速度用 km/s）。0 恢复逐频率最大值。`fj_points` 优先 |
 | `fj_method` | `mfj` | F-J 变换核函数：`mfj`（改进 F-J，采用第一类零阶汉克尔函数 H₀⁽¹⁾，Xi et al. 2021，抑制交错假脊）或 `fj`（经典 J₀ 变换，Wang et al. 2019） |
 | `alpha_mode` | `wavelength` | 高斯滤波器宽度 α：`wavelength`（先按路径波长数的平方根缩放，隔离后按波长数线性缩放，范围 5–50）或 `distance`（EGFAnalysisTimeFreq 台距插值表） |
 | `phase_match_isolate` | `true` | 两遍法 AFTAN 相位匹配时域隔离：在测量 U 和 c 前先做一次相位均衡与时域加窗，隔离基阶面波（Levshin & Ritzwoller 2001） |
 | `branch` | `symmetric` | 测哪一侧的时延：`symmetric`，正时延与反转后的负时延的平均（Bensen et al. 2007）；`stronger`，每个台对用信噪比较高的一支（Yang & Ritzwoller 2008），只作为噪声极端来自一侧、剩下台对很少时的备选（看 `2_cc/figures/noise_direction.png`）。它消除不了噪声与路径成 θ 角入射造成的 1/cos θ 偏快 |
 | `group_window` | 0.3 | 设 w 为该值，主脊搜索范围为 max(0.5, 1−2w) 到 1+w 倍参考群速度（默认 0.5–1.3 倍）；超出 ±w 有罚项，定整周数处须在 ±w 内。刀切群到时用以全叠加到时为中心的对称窗。 |
-| `snr_min` | 10 | 到时的最低信噪比（Bensen et al. 2007；Lin et al. 2008；EGFAnalysisTimeFreq（Yao et al. 2006）用 5） |
+| `snr_min` | 10 | 到时的最低信噪比（Bensen et al. 2007；Lin et al. 2008；EGFAnalysisTimeFreq（Yao et al. 2006）用 5）。用局部参考的测线可试 5 |
 | `min_wavelengths` | 2 | 相速度 c 的最短路径（波长数，先按参考 c 检查，再按实测 c）（EGFAnalysisTimeFreq 的默认值，其手册按远场表达式给 2–3；Bensen et al. 2007：3；Luo et al. 2015：1–2） |
 | `group_min_wavelengths` | 3 | 群速度 U 的最短路径（按参考相速度计算波长）（Bensen et al. 2007 第 5 节） |
 | `max_jackknife_rel` | 0.02 | 刀切标准差与 c 之比的上限，群速度为与 U 之比，用于检验时间重复性（约定；`null` 为不用） |

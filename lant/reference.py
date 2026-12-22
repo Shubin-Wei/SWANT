@@ -25,7 +25,7 @@ import os
 
 import numpy as np
 
-from . import fj
+from . import fj, local_reference
 from .config import ConfigError
 from .inversion import project as P
 
@@ -192,8 +192,15 @@ def _log_guides(guides, c_step, log):
         )
 
 
-def build(cfg, X, dist, freqs, log=print, coords=None, n_cores=1, fj_image=None):
-    """-> dict(freqs, c, u, fj_image, fj_c, fj_picks, fj_ridge, fj_points, fj_guides, source); with a 3-D model also
+def local_windows(cfg):
+    """True when each pair of a line gets its own reference from local F-J spectra (disp.fj_window_wavelengths)."""
+    d = cfg["disp"]
+    return cfg["data"]["array"] == "line" and d["reference"] == "fj" and d["fj_window_wavelengths"] is not None
+
+
+def build(cfg, X, dist, freqs, log=print, coords=None, n_cores=1, fj_image=None, use=None):
+    """-> dict(freqs, c, u, fj_image, fj_c, fj_picks, fj_ridge, fj_points, fj_guides, source); with a 3-D model, or the
+    local spectra of a line (lant.local_reference; X and the indices use of the pairs with data are needed), also
     pair_c, pair_u [pairs of the stack, nf] (c, u: their medians over the pairs).  X: the spectra of the pairs with
     data (fj.stack_spectra), at distances dist; not needed with fj_image (the image of fj.h5)."""
     d = cfg["disp"]
@@ -260,6 +267,14 @@ def build(cfg, X, dist, freqs, log=print, coords=None, n_cores=1, fj_image=None)
         fj_guides=guides if (d["reference"] == "fj" and points) else None,
         source=source,
     )
+    if local_windows(cfg):
+        pair_c = local_reference.pair_curves(
+            X, dist, coords, use, freqs, c, out["u"], c_scan, float(d["fj_window_wavelengths"]), log
+        )
+        pair_u = np.array([group_velocity(freqs, row) for row in pair_c])
+        c = np.median(pair_c, axis=0)
+        out.update(c=c, u=group_velocity(freqs, c), source=source + ", local along the line")
+        out.update(pair_c=pair_c, pair_u=pair_u)
     if d["reference"] == "model" and is_3d(d["reference_file"]):
         out.update(pair_c=pair_c, pair_u=pair_u)
     return out

@@ -34,7 +34,7 @@ class ConfigError(ValueError):
 # must hold one as well, and the elements of these lists are numbers
 NUMBERS = [
     "clean.fs_hz", "cc.fmin_hz", "cc.fmax_hz", "cc.maxlag_s", "cc.segment_s", "cc.max_distance_km", "disp.fmin_hz",
-    "disp.fmax_hz", "disp.fj_max_distance_km", "disp.max_jackknife_rel", "inv.grid_km", "inv.vs_min_kms",
+    "disp.fmax_hz", "disp.fj_max_distance_km", "disp.fj_window_wavelengths", "disp.max_jackknife_rel", "inv.grid_km", "inv.vs_min_kms",
     "inv.vs_max_kms", "inv.vp_vs_ratio",
 ]  # fmt: skip
 NUMBER_LISTS = [
@@ -316,6 +316,8 @@ def check_disp(cfg):
         check_vp_vs(cfg)
     if d["fj_smoothness"] < 0:
         raise ConfigError("disp.fj_smoothness must be non-negative")
+    if d["fj_window_wavelengths"] is not None and d["fj_window_wavelengths"] < 1:
+        raise ConfigError("disp.fj_window_wavelengths must be at least 1 (or null: one curve for the whole line)")
     band = d["fj_band_hz"]
     if band is not None and not (
         isinstance(band, (list, tuple))

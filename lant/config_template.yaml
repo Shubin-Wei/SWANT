@@ -63,6 +63,7 @@ disp:
   fj_points: null               # guides on fundamental ridge: [[frequency_Hz, phase_velocity_km/s], ...]
 
   # ADVANCED — reference picking and waveform processing
+  fj_window_wavelengths: 4.0    # line: each pair's own reference from F-J windows this long (wavelengths); null: one curve
   fj_smoothness: 10.0           # penalty per squared velocity step (km/s)^2; 0: independent peaks; guides override
   fj_method: mfj                # mfj: modified Hankel F-J; fj: classic J0
   alpha_mode: wavelength        # wavelength: adapt Gaussian width to path length; distance: distance table

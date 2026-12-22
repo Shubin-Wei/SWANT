@@ -133,8 +133,9 @@ def run(cfg):
         fj_method = cfg["disp"]["fj_method"]
         c_scan = reference.scan_velocities(cfg["data"]["velocity_range_kms"])
         cached_fj = _reusable_fj(fj_path, stack, freqs, c_scan, cfg["disp"]["fj_max_distance_km"], fj_method)
-        X = fj.stack_spectra(stack, use, freqs, analytic=(fj_method == "mfj")) if cached_fj is None else None
-        ref = reference.build(cfg, X, dist, freqs, step.say, coords, n_cores, fj_image=cached_fj)
+        need_spectra = cached_fj is None or reference.local_windows(cfg)
+        X = fj.stack_spectra(stack, use, freqs, analytic=(fj_method == "mfj")) if need_spectra else None
+        ref = reference.build(cfg, X, dist, freqs, step.say, coords, n_cores, fj_image=cached_fj, use=use)
         reference.write_csv(step.path("reference.csv"), ref)
         st = os.stat(stack)
         md = cfg["disp"]["fj_max_distance_km"]
