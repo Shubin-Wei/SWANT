@@ -614,6 +614,16 @@ def test_init_without_velocities_takes_the_default_range_and_says_so(tmp_path, m
     assert "data.velocity_range_kms = [0.15, 3.2]   (not given" in capsys.readouterr().out
 
 
+def test_init_takes_the_velocities_of_the_whole_crust_for_a_regional_array(tmp_path, monkeypatch):
+    table = tmp_path / "stations.csv"
+    table.write_text("network,station,longitude,latitude\nXX,A,100,30\nXX,B,106,30\n")
+    monkeypatch.setattr(records, "build_index", lambda *a, **k: ([_row("XX", s, end=4 * 3600.0) for s in "AB"], []))
+    path = tmp_path / "c.yaml"
+    init.run(str(path), str(tmp_path), str(table), str(tmp_path / "out"), n_cores=1)
+    cfg = config.load(str(path))
+    assert cfg["data"]["velocity_range_kms"] == list(init.REGIONAL_VELOCITY) and cfg["cc"]["maxlag_s"] < 2000
+
+
 def test_init_refuses_an_existing_file_and_a_wrong_velocity_range_before_reading(tmp_path):
     table = tmp_path / "stations.txt"
     table.write_text("XX.A 100 30\nXX.B 100.1 30\n")

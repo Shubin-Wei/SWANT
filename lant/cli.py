@@ -75,7 +75,7 @@ def main(argv=None):
         type=float,
         metavar=("SLOW", "FAST"),
         help="slowest and fastest Rayleigh phase velocity expected (km/s); default 0.15 3.2, from stiff soil to "
-        "crystalline upper crust (docs/parameters.md); refine after examining CC and dispersion results",
+        "crystalline upper crust, or 2.5 4.5 when the longest pair exceeds 100 km (docs/parameters.md); refine after examining CC and dispersion results",
     )
     i.add_argument("--channel", default="*Z", help="channel codes of the vertical component (default *Z)")
     i.add_argument(

@@ -58,7 +58,7 @@ lant check
 lant init -o my.yaml --raw raw --stations stations.txt --out output
 ```
 
-测线加 `--array line`；相速度范围默认 0.15–3.2 km/s，已有工区速度资料时可加 `--velocity SLOW FAST`（km/s）。核对生成的 my.yaml 后，按[教程](docs/tutorial.zh.md)逐步运行并检查结果。
+测线加 `--array line`；相速度范围默认 0.15–3.2 km/s（最远台对超过 100 km 时为 2.5–4.5 km/s），已有工区速度资料时可加 `--velocity SLOW FAST`（km/s）。核对生成的 my.yaml 后，按[教程](docs/tutorial.zh.md)逐步运行并检查结果。
 
 ```bash
 lant clean -c my.yaml

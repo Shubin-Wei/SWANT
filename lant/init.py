@@ -248,14 +248,22 @@ def _yaml(v):
 # 450, 2003) to 0.9 x the Vs of crystalline upper crust (about 3.5 km/s; Brocher 2005), the Rayleigh / shear ratio of a
 # half-space being about 0.9.
 DEFAULT_VELOCITY = (0.15, 3.2)
+# A longest pair above 100 km measures waves of 50 km and more, which sense the whole crust: Rayleigh phase velocities at
+# 5-40 s, from deep basins to a fast upper mantle.  The local slow bound would give correlation lags of hours.
+REGIONAL_VELOCITY, REGIONAL_KM = (2.5, 4.5), 100.0
+
+
+def longest_pair_km(table):
+    lon, lat = np.array([[s["lon"], s["lat"]] for s in table.values()]).T
+    iu, ju = np.triu_indices(len(lon), 1)
+    return float(np.max(geo.geodesic_km(lon[iu], lat[iu], lon[ju], lat[ju])[0]))
 
 
 def run(path, raw_dir, station_file, out_dir, vrange=None, channel="*Z", n_cores=None, array="areal", response=None):
     given = vrange is not None
-    vrange = vrange if given else DEFAULT_VELOCITY
     if array not in ("areal", "line"):
         raise ValueError("array must be areal or line")
-    if not 0 < vrange[0] < vrange[1]:
+    if given and not 0 < vrange[0] < vrange[1]:
         raise ValueError("--velocity SLOW FAST: 0 < SLOW < FAST (km/s)")
     if os.path.exists(path):  # an edited configuration, or an input given as -o by mistake
         raise ValueError("%s exists: lant init writes a new file; give another name or remove it" % path)
@@ -293,12 +301,20 @@ def run(path, raw_dir, station_file, out_dir, vrange=None, channel="*Z", n_cores
     for d in range(first, last + 1):
         print("  %s: %d / %d stations" % (R.day_name(d * R.DAY), per_day[d], len(names)))
     rates = sorted({r[0]["fs"] for r in recs.values()})
+    regional = not given and longest_pair_km({n: table[n] for n in recs}) > REGIONAL_KM
+    if not given:
+        vrange = REGIONAL_VELOCITY if regional else DEFAULT_VELOCITY
     sug, geom = suggest({n: table[n] for n in recs}, rates, vrange)
     if not given:
         sug["data.velocity_range_kms"] = (
-            list(DEFAULT_VELOCITY),
-            "not given: stiff soil (0.9 x the lowest Vs30 of NEHRP class D) to crystalline upper crust (0.9 x Vs "
-            "3.5 km/s); refine the range after inspecting 2_cc/figures/ccf_sections.png and dispersion results; "
+            list(vrange),
+            (
+                "not given: Rayleigh waves of 5-40 s in the crust and upper mantle, the longest pair being over 100 km; "
+                if regional
+                else "not given: stiff soil (0.9 x the lowest Vs30 of NEHRP class D) to crystalline upper crust (0.9 x Vs "
+                "3.5 km/s); "
+            )
+            + "refine the range after inspecting 2_cc/figures/ccf_sections.png and dispersion results; "
             "review cc.maxlag_s and cc.segment_s before shortening the window (docs/tutorial.md, sections 2-3; "
             "basis in docs/parameters.md)",
         )

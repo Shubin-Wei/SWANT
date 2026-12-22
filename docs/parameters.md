@@ -63,7 +63,9 @@ Use a geological map to estimate the softest site class within the array. The cl
 
 For the fast bound, use the shear velocity in crystalline upper crust a few kilometres deep, about 3.3–3.6 km/s, times 0.9 (about 3.0–3.2 km/s). For example, [Brocher (2005), table 1 and eq. 6](https://doi.org/10.1785/0120050077) give Vs = 3.27, 3.40 and 3.53 km/s for Vp = 6.00, 6.25 and 6.50 km/s. His [USGS OFR 2005-1317, eq. 22](https://pubs.usgs.gov/of/2005/1317/of2005-1317.pdf#page=22) uses Vp = 6.20 km/s at 4 km depth in granite. Choose a wider bound if the mapped geology suggests it.
 
-Init defaults to 0.15–3.2 km/s (using approximate bounds from the class D Vs30 lower limit and crystalline upper-crust Vs of about 3.5 km/s, each multiplied by 0.9). The slow end can increase the first correlation lag, segment length and storage. Refine the range after the first dispersion pass using `ccf_sections.png`, `fj_reference.png` and representative group wave packets, retaining slow group arrivals and the late-lag noise window.
+For a longest pair above 100 km init takes 2.5–4.5 km/s instead: such arrays measure waves of 50 km and more, which sense the whole crust and the upper mantle, and a slow end of 0.15 km/s would give correlation lags of hours. The 100 km is a convention.
+
+Init otherwise defaults to 0.15–3.2 km/s (using approximate bounds from the class D Vs30 lower limit and crystalline upper-crust Vs of about 3.5 km/s, each multiplied by 0.9). The slow end can increase the first correlation lag, segment length and storage. Refine the range after the first dispersion pass using `ccf_sections.png`, `fj_reference.png` and representative group wave packets, retaining slow group arrivals and the late-lag noise window.
 
 ## clean (step 1)
 

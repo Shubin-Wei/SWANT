@@ -58,7 +58,7 @@ Read [tutorial section 0](docs/tutorial.md#0-prepare-inputs-and-configuration), 
 lant init -o my.yaml --raw raw --stations stations.txt --out output
 ```
 
-For a line add `--array line`. The default phase velocity range is 0.15–3.2 km/s; if local velocities are known, add `--velocity SLOW FAST` (km/s). Review the generated my.yaml, then run one step at a time, following the [tutorial](docs/tutorial.md) for result checks.
+For a line add `--array line`. The default phase velocity range is 0.15–3.2 km/s (2.5–4.5 km/s when the longest pair exceeds 100 km); if local velocities are known, add `--velocity SLOW FAST` (km/s). Review the generated my.yaml, then run one step at a time, following the [tutorial](docs/tutorial.md) for result checks.
 
 ```bash
 lant clean -c my.yaml

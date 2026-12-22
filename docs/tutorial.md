@@ -21,7 +21,7 @@ Longitude and latitude are in degrees, and elevation is in metres (optional). Ne
 lant init -o my.yaml --raw raw --stations stations.txt --out output
 ```
 
-Replace the three input/output paths with your own. Use the default layout for an areal array, or add `--array line` for a linear array. Without prior Rayleigh-wave phase-velocity information, init uses 0.15–3.2 km/s (stiff soil to crystalline upper crust). If local velocity information is available, give the range with `--velocity SLOW FAST` (km/s). For particularly soft sediments or velocities outside the default range, adjust it using local information. A wide velocity range increases correlation lag, segment length and storage. Refine the range after the first pass using the arrivals and dispersion results in sections 2 and 3.
+Replace the three input/output paths with your own. Use the default layout for an areal array, or add `--array line` for a linear array. Without prior Rayleigh-wave phase-velocity information, init uses 0.15–3.2 km/s (2.5–4.5 km/s when the longest pair exceeds 100 km) (stiff soil to crystalline upper crust). If local velocity information is available, give the range with `--velocity SLOW FAST` (km/s). For particularly soft sediments or velocities outside the default range, adjust it using local information. A wide velocity range increases correlation lag, segment length and storage. Refine the range after the first pass using the arrivals and dispersion results in sections 2 and 3.
 
 Init reads record headers, with `headers read` progress, elapsed time and estimated time remaining in the terminal. It reports the selected UTC dates, daily station counts, suggested settings and storage estimates, and writes `my.yaml`. Coverage estimates are based on headers. Check unmatched-station warnings before reading daily counts, whose denominator is the number of matched stations in the selected deployment. Check the actual valid recording times after cleaning.
 
@@ -51,7 +51,7 @@ lant init -o my.yaml --raw ci/waveforms --stations ci/stations.csv --response ci
 
 - Repeating the command requests only what is missing, and another period can be added to the same folder. `stations.csv` gives the time from the first to the last downloaded day of each station. Use a new folder for another choice of channels.
 - A centre may list stations whose records another centre holds. In this example EarthScope has the records of three stations and SCEDC those of the other three. Centres are tried in the order given; see [Parameters](parameters.md#downloading-records-lant-download).
-- The default velocity range is for dense local arrays; give `--velocity` for a regional network. Check `clean.fs_hz` as well: init suggests the highest rate, while long periods need far less.
+- Check `clean.fs_hz`: init suggests the highest rate, while long periods need far less.
 
 ## 1. Clean the recordings
 

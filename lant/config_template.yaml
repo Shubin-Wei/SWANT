@@ -18,7 +18,7 @@ data:
   station_file: null
 
   # REVIEW — expected velocities, geometry, vertical component and deployment
-  velocity_range_kms: null      # expected phase velocities (km/s); init defaults to [0.15, 3.2] unless supplied
+  velocity_range_kms: null      # expected phase velocities (km/s); init: [0.15, 3.2], or [2.5, 4.5] over 100 km
   array: areal                  # areal: 2-D array; line: section and checkerboard along the line
   channel: "*Z"                 # vertical channel pattern, e.g. "*Z", "DPZ", "*3"
   response: null                # response file/folder; supply for mixed instruments (StationXML, RESP, dataless SEED)
