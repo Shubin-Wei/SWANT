@@ -426,7 +426,14 @@ def test_correlations_to_a_model_and_a_checkerboard(correlations):
     data = tmp / "out" / "4_inv" / "data"
     a = np.loadtxt(data / "vs_model.csv", delimiter=",", skiprows=1)
     assert np.unique(a[:, 2]).tolist() == [0.0, 0.5, 1.0, 2.0] and (a[:, 5] > 0).any()
-    from lant.inversion import lcurve
+    from lant.inversion import lcurve, resolution
+
+    resolution.run(cfg, 40)
+    res = np.genfromtxt(tmp / "out" / "5_resolution" / "data" / "resolution.csv", delimiter=",", names=True)
+    assert set(res["depth_km"]) == {0.0, 0.5, 1.0} and 3 <= res.size <= 40  # every inverted depth
+    layers = np.loadtxt(tmp / "out" / "5_resolution" / "data" / "depth_kernels.csv", delimiter=",", skiprows=1)
+    assert layers.shape == (3, 4)  # the depth and the share of each layer
+    assert (tmp / "out" / "5_resolution" / "figures" / "resolution.png").exists()
 
     lcurve.run(cfg, [0.1, 0.5, 2.0])
     lc = np.loadtxt(tmp / "out" / "5_lcurve" / "data" / "lcurve.csv", delimiter=",", skiprows=1)

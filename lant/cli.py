@@ -1,4 +1,4 @@
-"""Command line: lant download | init | clean | cc | disp | inv | lcurve | checker | export-sac | check.
+"""Command line: lant download | init | clean | cc | disp | inv | lcurve | resolution | checker | export-sac | check.
 
 Run the steps one at a time and look at each step's log and figures before the next one (docs/tutorial.md).
 """
@@ -17,8 +17,9 @@ STEPS = """steps (inspect each step's log and figures; see docs/tutorial.md):
   lant disp -c CONFIG                phase and group velocities            -> OUT/3_disp
   lant inv -c CONFIG                 starting model and 3-D inversion      -> OUT/4_inv
   lant lcurve -c CONFIG              optional smoothing-weight sweep       -> OUT/5_lcurve
+  lant resolution -c CONFIG          averaging kernels of the final model   -> OUT/5_resolution
   lant checker -c CONFIG --size KM   checkerboard resolution test          -> OUT/5_checker_*
-Set inv.weight after lcurve and rerun inv before checker.
+Set inv.weight after lcurve and rerun inv before resolution and checker.
 Choose a checkerboard cell size at least twice the inversion grid spacing.
 """
 
@@ -104,6 +105,10 @@ def main(argv=None):
         "--flip-depth", type=float, default=None, help="reverse the pattern sign at and below this depth (km)"
     )
     k.add_argument("--cores", type=int, default=None, help="override cores from the configuration")
+    r = sub.add_parser("resolution", help="spatial resolution (averaging kernels) of the final model")
+    r.add_argument("-c", "--config", required=True, help="configuration file (lant init writes one)")
+    r.add_argument("--nodes", type=int, default=500, help="model nodes evaluated at most (default 500)")
+    r.add_argument("--cores", type=int, default=None, help="override cores from the configuration")
     w = sub.add_parser("lcurve", help="L-curve of the smoothing weight inv.weight")
     w.add_argument("-c", "--config", required=True, help="configuration file (lant init writes one)")
     w.add_argument(
@@ -189,6 +194,10 @@ def _run(a):
         from .inversion import checker
 
         checker.run(cfg, a.size, a.flip_depth)
+    elif a.cmd == "resolution":
+        from .inversion import resolution
+
+        resolution.run(cfg, a.nodes)
     elif a.cmd == "lcurve":
         from .inversion import lcurve
 

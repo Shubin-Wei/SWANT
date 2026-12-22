@@ -34,6 +34,9 @@ _SEIS = [
     (0, 22.5, 219.06),
 ]
 SEIS = LinearSegmentedColormap.from_list("seis", [tuple(v / 255 for v in c) for c in _SEIS])
+SHARE = LinearSegmentedColormap.from_list(  # contributions: orange negative, white 0, blue positive
+    "share", ["#a63603", "#fd8d3c", "#ffffff", "#6baed6", "#08306b"]
+)
 PERTURBATION = LinearSegmentedColormap.from_list("vs_anomaly", ["#c50000", "#ffffff", "#0032cc"], N=257)
 
 
