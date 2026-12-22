@@ -5,7 +5,7 @@ import numpy as np
 from scipy.signal import find_peaks
 from scipy.special import hankel2
 
-from .signal import analytic_bank, runs_of, taper_samples
+from .signal import analytic_bank, runs_of, taper_end, taper_samples
 
 # Width of the Gaussian filters against pair distance, EGFAnalysisTimeFreq.m line 1090 (Yao et al. 2006): distance
 # (km) and alpha, linear in between; 5 for the paths of a dense array, narrower filters on longer paths, where the
@@ -83,19 +83,28 @@ def group_curve(freqs, tg, u_ref):
     return freqs[use], out[use]
 
 
+def _spectrum(sigs, fs, f_lo):
+    """Zero-padded spectra of one-sided signals sigs [n, nt] -> (spectra [n, nf], frequencies [nf], FFT length)."""
+    tapered, nfft = taper_end(sigs, fs, f_lo)
+    return np.fft.rfft(tapered, n=nfft, axis=-1), np.fft.rfftfreq(nfft, 1 / fs), nfft
+
+
+def _delay(f, curve):
+    """Group times at the frequencies f (from 0) of a group-time curve (group_curve), interpolated in ln f."""
+    return np.interp(np.log(np.maximum(f, f[1])), np.log(curve[0]), curve[1])
+
+
+def _phase_of_delay(f, tg):
+    """Psi(w) = integral of t_g dw from f = 0."""
+    return 2 * np.pi * np.concatenate([[0.0], np.cumsum(0.5 * (tg[1:] + tg[:-1]) * np.diff(f))])
+
+
 def matched_phase(sig, fs, ffine, curve, alpha, phi0=PHI0):
     """Phase travel times (cycle count 0) at ffine of the one-sided signals sig [n, nt] (t = 0 first), with the
     phase-matched filter of the group-time curve (group_curve) -> [n, nf].  alpha may be scalar or [len(ffine)]."""
     sig = np.atleast_2d(sig)
-    nt = sig.shape[-1]
-    w = np.ones(nt)
-    ntap = taper_samples(nt, fs, np.min(ffine))
-    w[-ntap:] = 0.5 + 0.5 * np.cos(np.pi * np.arange(ntap) / ntap)
-    nfft = int(2 ** np.ceil(np.log2(max(4 * nt, 4096))))
-    X = np.fft.rfft(sig * w, n=nfft, axis=-1)
-    f = np.fft.rfftfreq(nfft, 1 / fs)
-    tg = np.interp(np.log(np.maximum(f, f[1])), np.log(curve[0]), curve[1])
-    psi = 2 * np.pi * np.concatenate([[0.0], np.cumsum(0.5 * (tg[1:] + tg[:-1]) * np.diff(f))])
+    X, f, _ = _spectrum(sig, fs, np.min(ffine))
+    psi = _phase_of_delay(f, _delay(f, curve))
     psi_c = np.interp(ffine, f, psi)
     tp = np.full((len(sig), len(ffine)), np.nan)
     alphas = np.broadcast_to(np.asarray(alpha, float), (len(ffine),))
@@ -122,18 +131,11 @@ def phase_match_isolate(sigs, fs, f_lo, f_hi, curve, alpha_lo, alpha_hi, fsnr=0.
     """
     sigs = np.atleast_2d(sigs)
     nt = sigs.shape[-1]
-    w = np.ones(nt)
-    ntap = taper_samples(nt, fs, f_lo)
-    w[-ntap:] = 0.5 + 0.5 * np.cos(np.pi * np.arange(ntap) / ntap)
-    nfft = int(2 ** np.ceil(np.log2(max(4 * nt, 4096))))
-    X = np.fft.rfft(sigs * w, n=nfft, axis=-1)
-    f = np.fft.rfftfreq(nfft, 1 / fs)
+    X, f, nfft = _spectrum(sigs, fs, f_lo)
     df = f[1]
     f0 = np.sqrt(f_lo * f_hi)
-    tg_f = np.interp(np.log(np.maximum(f, df)), np.log(curve[0]), curve[1])
     tg0 = float(np.interp(np.log(f0), np.log(curve[0]), curve[1]))
-    d_tg = tg_f - tg0
-    psi = 2 * np.pi * np.concatenate([[0.0], np.cumsum(0.5 * (d_tg[1:] + d_tg[:-1]) * np.diff(f))])
+    psi = _phase_of_delay(f, _delay(f, curve) - tg0)
     psi -= float(np.interp(f0, f, psi))
 
     margin_lo = f_lo * np.sqrt(0.5 / alpha_lo)

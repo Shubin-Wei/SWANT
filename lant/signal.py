@@ -47,6 +47,16 @@ def taper_samples(nt, fs, f_lo):
     return max(1, min(nt // 2, int(max(1.0, 1.0 / f_lo) * fs)))
 
 
+def taper_end(x, fs, f_lo):
+    """One-sided signals x [..., nt] with the cosine taper (taper_samples) at their end, and the zero-padded length of
+    their Fourier transform."""
+    nt = x.shape[-1]
+    w = np.ones(nt)
+    ntap = taper_samples(nt, fs, f_lo)
+    w[-ntap:] = 0.5 + 0.5 * np.cos(np.pi * np.arange(ntap) / ntap)
+    return x * w, int(2 ** np.ceil(np.log2(max(4 * nt, 4096))))
+
+
 def analytic_bank(x, fs, freqs, alpha):
     """Narrow-band analytic signals with a Gaussian filter of constant relative width.
 
@@ -57,11 +67,8 @@ def analytic_bank(x, fs, freqs, alpha):
     """
     npair, nt = x.shape
     nf = len(freqs)
-    w = np.ones(nt)
-    ntap = taper_samples(nt, fs, np.min(freqs))
-    w[-ntap:] = 0.5 + 0.5 * np.cos(np.pi * np.arange(ntap) / ntap)
-    nfft = int(2 ** np.ceil(np.log2(max(4 * nt, 4096))))
-    X = np.fft.fft(x * w, n=nfft, axis=1)
+    tapered, nfft = taper_end(x, fs, np.min(freqs))
+    X = np.fft.fft(tapered, n=nfft, axis=1)
     f = np.fft.fftfreq(nfft, 1 / fs)
     pos = f > 0
     alpha_arr = np.asarray(alpha, float)

@@ -124,9 +124,8 @@ def test_a_group_velocity_whose_own_arrival_failed_stays_rejected():
     tg = np.array([4.0, 3.8, np.nan, 3.4, 3.2])
     f_inst = np.array([2.0, 2.45, np.nan, 2.6, 2.8])
     p = settings(group_min_wavelengths=0.0, min_points=2)
-    tgu = D._group(
-        out, np.zeros(100), [], 6.0, FS, freqs, np.full(5, 2.0), np.full(5, 1.8), p, tg, f_inst, out["reason"] == 0
-    )
+    pair = D._Pair(6.0, FS, freqs, np.full(5, 2.0), np.full(5, 1.8), p, None)
+    tgu = D._group(out, pair, [], tg, f_inst, out["reason"] == 0, np.full(5, 5.0), {})
     assert np.isnan(tgu[2]) and np.isnan(out["u"][2]) and out["reason_u"][2] & D.REASONS["snr"]
 
 

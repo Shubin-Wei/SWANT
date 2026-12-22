@@ -47,6 +47,8 @@ For each pair of the stack, at the measurement frequencies f (the 1-2-5 grid of 
 Every rejected value keeps its reasons (REASONS, a bit mask): reason for c, reason_u for U.
 """
 
+from typing import NamedTuple
+
 import numpy as np
 
 from .ftan import (
@@ -112,140 +114,158 @@ def jackknife_sigma(values, estimate, shares=None):
     return np.sqrt(np.mean(dev**2 / h1, axis=0))
 
 
+class _Pair(NamedTuple):
+    """What the steps of one measurement share (arguments of measure_pair)."""
+
+    dist: float
+    fs: float
+    freqs: np.ndarray
+    c_ref: np.ndarray
+    u_ref: np.ndarray
+    p: dict
+    shares: np.ndarray | None
+
+
 def measure_pair(sym, subsets, dist, fs, freqs, c_ref, u_ref, p, shares=None):
     """One pair.  sym: one-sided signal of the stack (symmetric component or one branch, one_sided); subsets: those
     of the delete-one-group stacks [g, nt]; shares: the fraction of the stack's weight in each left-out group (None:
     equal, jackknife_sigma); p: the disp settings.  -> dict of arrays over freqs: c, sigma, reason (phase), u, u_sigma, reason_u
     (group), snr."""
-    nf = len(freqs)
-    out = empty_result(nf)
+    pair = _Pair(dist, fs, freqs, c_ref, u_ref, p, shares)
+    out = empty_result(len(freqs))
+    sigs = np.vstack([sym[None, :], subsets]) if len(subsets) else sym[None, :]
+    alphas = alpha_for_freqs(dist, freqs, c_ref, p.get("alpha_mode", "wavelength"))
+    tg, f_inst = _stack_arrivals(out, pair, sym, alphas)
+    usable = out["reason"] == 0
+    isolated = {}
+    if p.get("phase_match_isolate", True):
+        tg, f_inst, alphas, isolated = _isolate(pair, sigs, usable, tg, f_inst, alphas)
+    tgu = _group(out, pair, subsets, tg, f_inst, usable, alphas, isolated)
+    for k0, k1 in runs_of(usable):
+        _phase(out, pair, isolated.get((k0, k1), sigs), k0, k1, tg, tgu, alphas)
+    _phase_quality(out, pair)
+    return out
+
+
+def _stack_arrivals(out, pair, sym, alphas):
+    """Steps 2 and 3: the group arrivals of the stack and their signal-to-noise ratio, into out["snr"] and
+    out["reason"] -> (group times, instantaneous frequencies)."""
+    dist, fs, freqs, c_ref, u_ref, p, _ = pair
     R = REASONS
     have_ref = np.isfinite(c_ref) & np.isfinite(u_ref)
     out["reason"][~have_ref] |= R["no_reference"]
     short = dist < p["min_wavelengths"] * c_ref / freqs
     out["reason"][have_ref & short] |= R["path_short"]
-    alphas = alpha_for_freqs(dist, freqs, c_ref, p.get("alpha_mode", "wavelength"))
+    measurable = have_ref & ~short
     an = analytic_bank(sym[None, :], fs, freqs, alphas)[0]
-    env = np.abs(an)
-    nt = sym.size
-    tg, f_inst, j_arr = dp_group_arrivals(an, fs, dist, freqs, alphas, u_ref, have_ref & ~short, p["group_window"])
-    for k in np.where(have_ref & ~short)[0]:
+    tg, f_inst, j_arr = dp_group_arrivals(an, fs, dist, freqs, alphas, u_ref, measurable, p["group_window"])
+    for k in np.where(measurable)[0]:
         j = j_arr[k]
         if j < 0:
             out["reason"][k] |= R["no_arrival"]
             continue
         t_end = max(dist / ((1 - p["group_window"]) * u_ref[k]), tg[k]) + 2.0 / freqs[k]
-        noise = np.sqrt(np.mean(np.real(an[k, noise_window(nt, fs, t_end, np.min(freqs))]) ** 2)) + 1e-30
-        out["snr"][k] = env[k, j] / noise
+        noise = np.sqrt(np.mean(np.real(an[k, noise_window(sym.size, fs, t_end, np.min(freqs))]) ** 2)) + 1e-30
+        out["snr"][k] = np.abs(an[k, j]) / noise
         if out["snr"][k] < p["snr_min"]:
             out["reason"][k] |= R["snr"]
-    usable = out["reason"] == 0
-    all_sigs = np.vstack([sym[None, :], subsets]) if len(subsets) else sym[None, :]
-    tg2, fi2 = tg.copy(), f_inst.copy()
-    iso_runs = {}
-    final_alphas = alphas
-    if p.get("phase_match_isolate", True):
-        final_alphas = alpha_for_freqs(dist, freqs, c_ref, p.get("alpha_mode", "wavelength"), isolated=True)
-        tgu1 = group_times(freqs, np.where(usable, f_inst, np.nan), np.where(usable, tg, np.nan))
-        for k0, k1 in runs_of(usable):
-            if k1 - k0 < 2:
-                continue
-            tg_run = np.full(nf, np.nan)
-            tg_run[k0:k1] = (tgu1 if np.isfinite(tgu1[k0:k1]).sum() >= 2 else tg)[k0:k1]
-            measured = freqs[np.isfinite(tg_run)]
-            if len(measured) < 2:
-                continue
-            curve = group_curve(freqs, tg_run, u_ref)
-            iso = phase_match_isolate(all_sigs, fs, measured[0], measured[-1], curve, alphas[k0], alphas[k1 - 1])
-            iso_runs[(k0, k1)] = iso
-            # A narrower second bank resolves variation with frequency after time isolation.
-            a2 = final_alphas[k0:k1]
-            an2 = analytic_bank(iso[0:1], fs, freqs[k0:k1], a2)[0]
-            t2, f2, _ = dp_group_arrivals(
-                an2, fs, dist, freqs[k0:k1], a2, u_ref[k0:k1], np.ones(k1 - k0, dtype=bool), p["group_window"]
-            )
-            valid = np.isfinite(t2)
-            tg2[k0:k1][valid] = t2[valid]
-            fi2[k0:k1][valid] = f2[valid]
-    tgu = _group(
-        out,
-        sym,
-        subsets,
-        dist,
-        fs,
-        freqs,
-        c_ref,
-        u_ref,
-        p,
-        tg2,
-        fi2,
-        usable,
-        alphas=final_alphas,
-        iso_runs=iso_runs,
-        tg_center=tg2,
-        shares=shares,
-    )
+    return tg, f_inst
+
+
+def _isolate(pair, sigs, usable, tg, f_inst, alphas):
+    """Each run of usable frequencies isolated in time (phase_match_isolate) and its arrivals measured again ->
+    (group times, instantaneous frequencies, filter widths of the second pass, {run: isolated signals})."""
+    dist, fs, freqs, c_ref, u_ref, p, _ = pair
+    tg2, fi2, isolated = tg.copy(), f_inst.copy(), {}
+    # A narrower second bank resolves variation with frequency after time isolation.
+    alphas2 = alpha_for_freqs(dist, freqs, c_ref, p.get("alpha_mode", "wavelength"), isolated=True)
+    tgu = group_times(freqs, np.where(usable, f_inst, np.nan), np.where(usable, tg, np.nan))
     for k0, k1 in runs_of(usable):
-        if k1 - k0 < p["min_points"]:
-            out["reason"][k0:k1] |= R["short_run"]
+        if k1 - k0 < 2:
             continue
-        cov = np.isfinite(tgu[k0:k1])
-        if cov.sum() < 2:
-            out["reason"][k0:k1] |= R["no_arrival"]
+        run = slice(k0, k1)
+        tg_run = np.full(len(freqs), np.nan)
+        tg_run[run] = (tgu if np.isfinite(tgu[run]).sum() >= 2 else tg)[run]
+        measured = freqs[np.isfinite(tg_run)]
+        if len(measured) < 2:
             continue
-        idx_c = np.where(cov)[0]
-        ek0 = k0 + max(0, int(idx_c[0]) - 1)
-        ek1 = k0 + min(k1 - k0, int(idx_c[-1]) + 2)
-        if ek0 > k0:
-            out["reason"][k0:ek0] |= R["no_arrival"]
-        if ek1 < k1:
-            out["reason"][ek1:k1] |= R["no_arrival"]
-        if ek1 - ek0 < p["min_points"]:
-            out["reason"][ek0:ek1] |= R["short_run"]
-            continue
-        tg_anchor = tgu[ek0] if np.isfinite(tgu[ek0]) else tg2[ek0]
-        u_dev = abs((dist / tg_anchor) / u_ref[ek0] - 1.0) if (np.isfinite(tg_anchor) and tg_anchor > 0) else np.inf
-        if u_dev > p["group_window"] or dist * freqs[ek0] / c_ref[ek0] > 1.0 / (2.0 * p["reference_error"]):
-            out["reason"][ek0:ek1] |= R["cycle_ambiguous"]
-            continue
-        n = ek1 - ek0  # FINE - 1 frequencies, evenly in ln f, between neighbouring measurement frequencies
-        ffine = np.exp(np.interp(np.arange((n - 1) * FINE + 1) / FINE, np.arange(n), np.log(freqs[ek0:ek1])))
-        tg_run = np.full(nf, np.nan)
-        tg_run[ek0:ek1] = tgu[ek0:ek1]  # the group times of step 3
         curve = group_curve(freqs, tg_run, u_ref)
-        tgf = np.interp(np.log(ffine), np.log(curve[0]), curve[1])
-        afine = np.interp(np.log(ffine), np.log(freqs[ek0:ek1]), final_alphas[ek0:ek1])
-        sig_set = iso_runs.get((k0, k1), all_sigs)
-        tp0 = matched_phase(sig_set, fs, ffine, curve, afine)
-        tp = track(tp0[0], ffine, tgf, dist, c_ref[ek0], p["slip_cycles"])
-        at = np.arange(ek1 - ek0) * FINE  # the measurement frequencies on the fine grid
-        c = hankel_correct(dist / tp[at], freqs[ek0:ek1], dist)
-        out["reason"][ek0:ek1][~np.isfinite(c)] |= R["phase_slip"]
-        out["c"][ek0:ek1] = c
-        if len(subsets) >= 3:
-            T = 1.0 / ffine[at]
-            tj = tp0[1:, at]
-            tj = tj + np.round((tp[at][None, :] - tj) / T) * T  # each delete-one-group value on the stack's cycle
-            cj = hankel_correct(dist / tj, freqs[ek0:ek1][None, :], dist)
-            out["sigma"][ek0:ek1] = jackknife_sigma(cj, c, shares)
-    ok = np.isfinite(out["c"]) & (out["reason"] == 0)
+        iso = phase_match_isolate(sigs, fs, measured[0], measured[-1], curve, alphas[k0], alphas[k1 - 1])
+        isolated[(k0, k1)] = iso
+        an = analytic_bank(iso[0:1], fs, freqs[run], alphas2[run])[0]
+        t, f, _ = dp_group_arrivals(
+            an, fs, dist, freqs[run], alphas2[run], u_ref[run], np.ones(k1 - k0, dtype=bool), p["group_window"]
+        )
+        valid = np.isfinite(t)
+        tg2[run][valid] = t[valid]
+        fi2[run][valid] = f[valid]
+    return tg2, fi2, alphas2, isolated
+
+
+def _phase(out, pair, sigs, k0, k1, tg, tgu, alphas):
+    """Steps 4 to 6 for the run k0:k1 of usable frequencies: phase velocity and its jackknife error, into out["c"],
+    out["sigma"] and out["reason"].  sigs: the signals of the run (stack first); tg: the group times at the filter
+    centres; tgu: those of step 3."""
+    dist, fs, freqs, c_ref, u_ref, p, shares = pair
+    R, reason = REASONS, out["reason"]
+    if k1 - k0 < p["min_points"]:
+        reason[k0:k1] |= R["short_run"]
+        return
+    covered = np.flatnonzero(np.isfinite(tgu[k0:k1]))
+    if covered.size < 2:
+        reason[k0:k1] |= R["no_arrival"]
+        return
+    e0 = k0 + max(0, int(covered[0]) - 1)
+    e1 = k0 + min(k1 - k0, int(covered[-1]) + 2)
+    reason[k0:e0] |= R["no_arrival"]
+    reason[e1:k1] |= R["no_arrival"]
+    n = e1 - e0
+    if n < p["min_points"]:
+        reason[e0:e1] |= R["short_run"]
+        return
+    tg_anchor = tgu[e0] if np.isfinite(tgu[e0]) else tg[e0]
+    u_dev = abs((dist / tg_anchor) / u_ref[e0] - 1.0) if (np.isfinite(tg_anchor) and tg_anchor > 0) else np.inf
+    if u_dev > p["group_window"] or dist * freqs[e0] / c_ref[e0] > 1.0 / (2.0 * p["reference_error"]):
+        reason[e0:e1] |= R["cycle_ambiguous"]
+        return
+    # FINE - 1 frequencies, evenly in ln f, between neighbouring measurement frequencies
+    ffine = np.exp(np.interp(np.arange((n - 1) * FINE + 1) / FINE, np.arange(n), np.log(freqs[e0:e1])))
+    tg_run = np.full(len(freqs), np.nan)
+    tg_run[e0:e1] = tgu[e0:e1]
+    curve = group_curve(freqs, tg_run, u_ref)
+    tgf = np.interp(np.log(ffine), np.log(curve[0]), curve[1])
+    afine = np.interp(np.log(ffine), np.log(freqs[e0:e1]), alphas[e0:e1])
+    tp0 = matched_phase(sigs, fs, ffine, curve, afine)
+    tp = track(tp0[0], ffine, tgf, dist, c_ref[e0], p["slip_cycles"])
+    at = np.arange(n) * FINE  # the measurement frequencies on the fine grid
+    c = hankel_correct(dist / tp[at], freqs[e0:e1], dist)
+    reason[e0:e1][~np.isfinite(c)] |= R["phase_slip"]
+    out["c"][e0:e1] = c
+    if len(sigs) > 3:
+        T = 1.0 / ffine[at]
+        tj = tp0[1:, at]
+        tj = tj + np.round((tp[at][None, :] - tj) / T) * T  # each delete-one-group value on the stack's cycle
+        cj = hankel_correct(dist / tj, freqs[e0:e1][None, :], dist)
+        out["sigma"][e0:e1] = jackknife_sigma(cj, c, shares)
+
+
+def _phase_quality(out, pair):
+    """Step 7 for c, into out["reason"]."""
+    freqs, p, R, reason = pair.freqs, pair.p, REASONS, out["reason"]
+    ok = accepted(reason, out["c"])
     with np.errstate(invalid="ignore"):
-        lam_short = ok & (dist < p["min_wavelengths"] * out["c"] / freqs)
-        out["reason"][lam_short] |= R["path_short"]
+        reason[ok & (pair.dist < p["min_wavelengths"] * out["c"] / freqs)] |= R["path_short"]
     implied_u_check(out, freqs)
     if p["max_jackknife_rel"] is not None:
-        ok = np.isfinite(out["c"]) & (out["reason"] == 0)
+        ok = accepted(reason, out["c"])
         with np.errstate(invalid="ignore"):
-            bad = ok & ~(out["sigma"] <= p["max_jackknife_rel"] * out["c"])
-            out["reason"][bad] |= R["jackknife"]
+            reason[ok & ~(out["sigma"] <= p["max_jackknife_rel"] * out["c"])] |= R["jackknife"]
         # Do not carry the tracked cycle count across a jackknife-unstable frequency.
         for k0, k1 in runs_of(np.isfinite(out["c"])):
-            jk = (out["reason"][k0:k1] & R["jackknife"]) > 0
+            jk = (reason[k0:k1] & R["jackknife"]) > 0
             if jk.any():
-                out["reason"][k0 + int(np.argmax(jk)) : k1] |= R["jackknife"]
-    ok = np.isfinite(out["c"]) & (out["reason"] == 0)
-    one_run(ok, out["snr"], p["min_points"], out["reason"])
-    return out
+                reason[k0 + int(np.argmax(jk)) : k1] |= R["jackknife"]
+    one_run(accepted(reason, out["c"]), out["snr"], p["min_points"], reason)
 
 
 def implied_u_check(out, freqs):
@@ -278,29 +298,11 @@ def empty_result(nf, reason=0):
     )
 
 
-def _group(
-    out,
-    sym,
-    subsets,
-    dist,
-    fs,
-    freqs,
-    c_ref,
-    u_ref,
-    p,
-    tg,
-    f_inst,
-    usable,
-    alphas=None,
-    iso_runs=None,
-    tg_center=None,
-    shares=None,
-):
+def _group(out, pair, subsets, tg, f_inst, usable, alphas, isolated):
     """Group velocity U and its quality control (step 3 and 7 for U), into out["u"], out["u_sigma"],
     out["reason_u"] -> the group times at freqs (from the instantaneous frequencies; NaN where not covered)."""
+    dist, fs, freqs, c_ref, u_ref, p, shares = pair
     R = REASONS
-    if alphas is None:
-        alphas = alpha_for_freqs(dist, freqs, c_ref, p.get("alpha_mode", "wavelength"))
     reason = out["reason"].copy()  # the reasons common to c and U so far
     tgc = np.where(usable, tg, np.nan)
     tgu = group_times(freqs, np.where(usable, f_inst, np.nan), tgc)
@@ -318,30 +320,17 @@ def _group(
         tj_all = np.full((nsub, len(freqs)), np.nan)
         fj_all = np.full((nsub, len(freqs)), np.nan)
         with np.errstate(divide="ignore", invalid="ignore"):
-            u_jk = (
-                np.where(np.isfinite(tg_center) & (tg_center > 0), dist / tg_center, u_ref)
-                if tg_center is not None
-                else u_ref
-            )
-        if iso_runs:
-            for (k0, k1), iso in iso_runs.items():
-                ks_run = np.where(usable[k0:k1])[0]
-                if not ks_run.size:
-                    continue
-                for g0, an in group_banks(iso[1:], fs, freqs[k0:k1], alphas[k0:k1]):
-                    for g, bank in enumerate(an, start=g0):
-                        tj_r, fj_r = arrivals(
-                            bank, fs, dist, u_jk[k0:k1], p["group_window"], ks_run, freqs[k0:k1], alphas[k0:k1]
-                        )
-                        tj_all[g, k0:k1] = tj_r
-                        fj_all[g, k0:k1] = fj_r
-                    del bank, an  # free this batch before the next one is made
-        else:
-            ks = np.where(usable)[0]
-            for g0, an in group_banks(np.asarray(subsets), fs, freqs, alphas):
+            u_jk = np.where(np.isfinite(tg) & (tg > 0), dist / tg, u_ref)
+        runs = {run: sigs[1:] for run, sigs in isolated.items()} or {(0, len(freqs)): subsets}
+        for (k0, k1), sigs in runs.items():
+            run = slice(k0, k1)
+            ks = np.where(usable[run])[0]
+            for g0, an in group_banks(sigs, fs, freqs[run], alphas[run]):
                 for g, bank in enumerate(an, start=g0):
-                    tj_all[g], fj_all[g] = arrivals(bank, fs, dist, u_jk, p["group_window"], ks, freqs, alphas)
-                del bank, an
+                    tj_all[g, run], fj_all[g, run] = arrivals(
+                        bank, fs, dist, u_jk[run], p["group_window"], ks, freqs[run], alphas[run]
+                    )
+                del bank, an  # free this batch before the next one is made
         uj = np.empty((nsub, len(freqs)))
         for g in range(nsub):
             with np.errstate(divide="ignore", invalid="ignore"):
