@@ -23,6 +23,7 @@ def response_files(path):
 def load_responses(path):
     """Inventory of a response file or of every readable file of a folder (StationXML, RESP, dataless SEED ...)."""
     import obspy
+    import obspy.signal.invsim  # noqa: F401  Trace.remove_response imports it: in several threads at once, a deadlock
 
     inv, bad = None, []
     for f in response_files(path):

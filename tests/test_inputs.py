@@ -285,6 +285,20 @@ def test_response_found_on_a_day_the_station_was_installed():
         waveforms.remove_response(tr, inv, (1.0, 10.0))
 
 
+def test_responses_are_loaded_with_the_module_that_threads_would_import_together(tmp_path):
+    import subprocess
+    import sys
+
+    from obspy import read_inventory
+
+    read_inventory().write(str(tmp_path / "r.xml"), format="STATIONXML")
+    code = (
+        "import sys; from lant import waveforms; waveforms.load_responses(sys.argv[1]); "
+        "sys.exit('obspy.signal.invsim' not in sys.modules)"
+    )
+    assert subprocess.run([sys.executable, "-c", code, str(tmp_path / "r.xml")]).returncode == 0
+
+
 def test_moved_station_with_responses_cut_to_its_time_and_its_epochs_first(tmp_path):
     """The record ran from 00:00, the station was installed at 01:00 and its gain changed at 02:00 (the response file
     has one epoch for each).  The response was looked up at the start of the merged record (00:00: no response), and a
