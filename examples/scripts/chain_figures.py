@@ -87,16 +87,26 @@ def fig_setup(kind, out):
     a0.set(xlim=(-1.08 * r3, 1.08 * r3), ylim=(-1.08 * r3, 1.08 * r3), aspect="equal", xlabel="East (km)",
            ylabel="North (km)")  # fmt: skip
     title(a0, "a", "part 1: %d noise sources of the first hour" % len(src))
-    x = np.linspace(-9, 9, 401)
+    x = np.linspace(-10, 10, 401)
     X, Y = np.meshgrid(x, x)
     ax.contourf(x, x, 100 * D.anomaly(X, Y, 0.30), levels=[-35, -24, -10], colors=["#c44e52", "#f0b8b8"], alpha=0.6)
     ax.contour(x, x, 100 * D.anomaly(X, Y, 1.1), levels=[5], colors="#4c72b0", linewidths=1.0)
     ax.plot(*xy.T, "^", ms=4.5 if kind == "areal" else 3, mfc="k", mec="w", mew=0.4)
-    box = dict(boxstyle="round,pad=0.15", fc="w", ec="none", alpha=0.8)
-    ax.text(-3.5, -5.4, "basin, 0–0.6 km (-30 %)", ha="center", va="top", fontsize=7.5, bbox=box)
-    ax.text(4.0, -7.4, "fault zone, 0–1.8 km (-20 %)", ha="center", fontsize=7.5, bbox=box)
-    ax.text(-1.2, 5.2, "buried pluton, 0.6–1.6 km (+15 %)", ha="center", fontsize=7.5, color="#4c72b0", bbox=box)
-    ax.set(xlim=(-9, 9), ylim=(-9, 9), aspect="equal", xlabel="East (km)", ylabel="North (km)")
+    labels = (("basin, 0–0.6 km\n(−30 %)", "k", (-6.5, -8.8), (-3.6, -4.1)),
+              ("fault zone, 0–1.8 km\n(−20 %)", "k", (4.6, -8.8), (-0.8, -6.6)),
+              ("buried pluton, 0.6–1.6 km\n(+15 %)", "#4c72b0", (1.8, 8.8), (-0.3, 4.4)))  # fmt: skip
+    for text, color, at, point in labels:  # in the margin, off the stations
+        ax.annotate(text, point, at, ha="center", va="center", fontsize=7.5, color=color,
+                    arrowprops=dict(arrowstyle="-", color=color, lw=0.6, shrinkA=1, shrinkB=0))  # fmt: skip
+    ax.set(
+        xlim=(-10, 10),
+        ylim=(-10, 10),
+        aspect="equal",
+        xlabel="East (km)",
+        ylabel="North (km)",
+        xticks=range(-10, 11, 5),
+        yticks=range(-10, 11, 5),
+    )
     title(ax, "b", "part 2: %d stations on the structures" % len(names))
     fig.savefig(os.path.join(out, "1_setup.png"), bbox_inches="tight")
     plt.close(fig)
@@ -104,8 +114,8 @@ def fig_setup(kind, out):
 
 def fig_raw(kind, cfg, out):
     xy, names = arrays.stations(kind)
-    if kind == "areal":  # the stations nearest the line y = arrays.LINE_Y, west to east
-        near = np.argsort(np.abs(xy[:, 1] - arrays.LINE_Y))[:10]
+    if kind == "areal":  # the stations nearest the line y = -1.5 km, west to east
+        near = np.argsort(np.abs(xy[:, 1] + 1.5))[:10]
         pick = near[np.argsort(xy[near, 0])][::-1][:8][::-1]
     else:
         pick = np.linspace(0, len(names) - 1, 8).astype(int)
@@ -278,11 +288,19 @@ def model_grid(path, cols, masked=True):
     return x, y, dep, out
 
 
+def undisturbed(V, x, y, dep):
+    """Median of the recovered Vs at each depth over the nodes outside the structures (less than 1 % true anomaly): the
+    velocity the true perturbations are relative to, as the inversion recovers it.  The median of all nodes is lowered
+    by the basin, which would show the ground beside it as fast."""
+    outside = np.abs(D.anomaly(*np.meshgrid(x, y, dep, indexing="ij"))) < 0.01
+    return np.nanmedian(np.where(outside, V, np.nan), axis=(0, 1))
+
+
 def fig_inversion(kind, out_2, out):
-    """Part 2: true and recovered dVs (% of the depth median of the recovered model, of the layered model for the true)
-    and the recovered checkerboard (lant checker; its input outlined), at the nodes with data (DWS > 0)."""
+    """Part 2: true and recovered dVs (% of the velocity outside the structures at the
+    same depth) and the recovered checkerboard (lant checker; its input outlined), at the nodes with data (DWS > 0)."""
     x, y, dep, (V,) = model_grid(os.path.join(out_2, "4_inv", "data", "vs_model.csv"), [3])
-    V = 100 * (V / np.nanmedian(V, axis=(0, 1)) - 1)
+    V = 100 * (V / undisturbed(V, x, y, dep) - 1)
     ck = os.path.join(out_2, "5_checker_%gkm" % CHECKER_SIZE, "data")
     _, _, dep_c, (Cr,) = model_grid(os.path.join(ck, "model.csv"), [4])  # without the fixed half-space of V
     _, _, _, (Ct,) = model_grid(os.path.join(ck, "model.csv"), [3], masked=False)  # input, outlined everywhere
@@ -341,29 +359,33 @@ def fig_inversion(kind, out_2, out):
     else:
         fig = plt.figure(figsize=(8.0, 6.4))
         gs = fig.add_gridspec(3, 2, width_ratios=[1, 0.018], wspace=0.06, hspace=0.46)
-        ky = int(np.argmin(np.abs(y - arrays.LINE_Y)))
         zmax = float(dep_c[-1])
-        xf, zf = np.linspace(x[0], x[-1], 300), np.linspace(0, zmax, 150)
+        sta = (arrays.stations(kind)[0] - arrays.LINE_CENTRE) @ arrays.LINE_ALONG
+        xf, zf = np.linspace(sta.min(), sta.max(), 300), np.linspace(0, zmax, 150)  # km along the line, depth
         Xf, Zf = np.meshgrid(xf, zf)
-        pts = np.c_[Xf.ravel(), Zf.ravel()]
+        xy = arrays.on_line(Xf.ravel())
+        pts = np.c_[xy, Zf.ravel()]
 
-        def sec(A, d=dep):
-            return RegularGridInterpolator((x, d), A[:, ky, :], bounds_error=False)(pts).reshape(Xf.shape)
+        def sec(A, d=dep):  # linear between the nodes with data, where they carry at least half of the weight
+            have = np.isfinite(A)
+            v, w = (RegularGridInterpolator((x, y, d), B, bounds_error=False)(pts)
+                    for B in (np.where(have, A, 0.0), have.astype(float)))  # fmt: skip
+            return np.where(w >= 0.5, v / np.maximum(w, 0.5), np.nan).reshape(Xf.shape)
 
         lant = sec(V)
-        t = np.where(np.isfinite(lant), 100 * D.anomaly(Xf, np.full_like(Xf, arrays.LINE_Y), Zf), np.nan)
+        t = np.where(np.isfinite(lant), 100 * D.anomaly(*xy.T, Zf.ravel()).reshape(Xf.shape), np.nan)
         lim = 5 * np.ceil(np.nanpercentile(np.abs(t), 99) / 5)
         rows = ((t, "true, along the line", lim), (lant, "lant, along the line", lim), (sec(Cr, dep_c), None, clim))
         inv_r = [cc for cc, _ in inv_scores.values() if np.isfinite(cc)]
         inv_s = [sl for _, sl in inv_scores.values() if np.isfinite(sl)]
-        xy_sta, _ = arrays.stations(kind)
         for r, (v, what, vl) in enumerate(rows):
             ax = fig.add_subplot(gs[r, 0])
             im = ax.pcolormesh(xf, zf, v, cmap=PERTURBATION, vmin=-vl, vmax=vl, shading="gouraud", rasterized=True)
-            ax.plot(xy_sta[:, 0], np.zeros(len(xy_sta)), "^", ms=2.2, mfc="k", mec="w", mew=0.3, clip_on=False)
-            ax.set(ylim=(zmax, 0), ylabel="Depth (km)", xlabel="Distance along the line (km)" if r == 2 else "")
+            ax.plot(sta, np.zeros(len(sta)), "^", ms=2.2, mfc="k", mec="w", mew=0.3, clip_on=False)
+            ax.set(ylim=(zmax, 0), ylabel="Depth (km)",
+                   xlabel="Distance from the centre, south to north (km)" if r == 2 else "")  # fmt: skip
             if r == 1:
-                ax.contour(xf, zf, t, levels=[-5], colors="0.25", linestyles="--", linewidths=0.6)
+                ax.contour(xf, zf, t, levels=[-5, 5], colors="0.25", linestyles="--", linewidths=0.6)
                 ax.set_title(
                     "r %.2f–%.2f, slope %.2f–%.2f" % (min(inv_r), max(inv_r), min(inv_s), max(inv_s)),
                     loc="right",
@@ -415,7 +437,7 @@ def fig_workflow(kind, cfg_1, out_1, d1, out_2, out):
     from matplotlib.patches import FancyArrowPatch
     from scipy.ndimage import uniform_filter1d
 
-    from lant import correlate, dispersion, signal
+    from lant import correlate, ftan, signal
 
     k = _pick_pair(out_1, d1)
     with h5py.File(os.path.join(out_1, "2_cc", "data", "stack.h5"), "r") as h:
@@ -499,7 +521,7 @@ def fig_workflow(kind, cfg_1, out_1, d1, out_2, out):
     mid = stack.size // 2
     sym = 0.5 * (stack[mid:] + stack[mid::-1])
     ff = np.exp(np.linspace(np.log(0.3), np.log(6.0), 80))
-    alpha = dispersion.alpha_for_freqs(dist, ff, np.interp(ff, f0, c0))
+    alpha = ftan.alpha_for_freqs(dist, ff, np.interp(ff, f0, c0))
     env = np.abs(signal.analytic_bank(sym[None], fs, ff, alpha)[0])
     t = np.arange(env.shape[1]) / fs
     vel = np.linspace(0.6, 3.4, 200)
@@ -560,7 +582,7 @@ def fig_workflow(kind, cfg_1, out_1, d1, out_2, out):
         m = ax.pcolormesh(x, y, A[:, :, kz].T, cmap=PERTURBATION, vmin=-lim, vmax=lim, shading="gouraud",
                           rasterized=True)  # fmt: skip
         ax.plot(*xy.T, "^", ms=1.6, mfc="none", mec="k", mew=0.3)
-        ax.set(aspect="equal", xlabel="East (km)", ylabel="North (km)")
+        ax.set(aspect="equal", xlabel="East (km)", ylabel="North (km)", xticks=(-5, 0, 5), yticks=(-5, 0, 5))
         ax.text(0.03, 0.03, "%g km" % d[kz], transform=ax.transAxes, fontsize=8, bbox=dict(fc="w", ec="none", pad=1))
         cax = ax.inset_axes([0.1, -0.33, 0.8, 0.045])
         fig.colorbar(m, cax=cax, orientation="horizontal", ticks=[-lim, -lim / 2, 0, lim / 2, lim]).set_label("dVs (%)")

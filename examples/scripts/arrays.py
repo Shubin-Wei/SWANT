@@ -1,14 +1,17 @@
 """Station layouts of the synthetic examples, in km east and north of the array centre (LON0, LAT0).
 
 areal  100 stations: 10 x 10 nodes 1.5 km apart, each moved at random by up to 0.45 km (~14 x 14 km)
-line   81 stations 0.20 km apart along y = -1.5 km from x = -8.0 to 8.0 km, each moved at random by up to 20 m across
-       the line; in the 3-D model it crosses the sedimentary basin and the fault zone (model3d.py)
+line   81 stations 0.20 km apart on a straight line of azimuth 350 degrees through (-1.8, 0) km, each moved at random by
+       up to 20 m across it; from south to north it crosses the fault zone, the sedimentary basin and the buried pluton
+       of the 3-D model (model3d.py)
 """
 
 import numpy as np
 
 LON0, LAT0, KM = 105.0, 35.0, 111.195
-LINE_Y = -1.5
+LINE_CENTRE = np.array([-1.8, 0.0])
+LINE_AZIMUTH = np.radians(350.0)
+LINE_ALONG = np.array([np.sin(LINE_AZIMUTH), np.cos(LINE_AZIMUTH)])
 
 
 def stations(kind):
@@ -20,8 +23,15 @@ def stations(kind):
         xy = np.c_[X.ravel(), Y.ravel()] + rng.uniform(-0.45, 0.45, (100, 2))
         return xy, ["S%03d" % (k + 1) for k in range(len(xy))]
     rng = np.random.default_rng(5)
-    x = (np.arange(81) - 40) * 0.20
-    return np.c_[x, LINE_Y + rng.uniform(-0.02, 0.02, x.size)], ["L%03d" % (k + 1) for k in range(x.size)]
+    s = (np.arange(81) - 40) * 0.20
+    across = rng.uniform(-0.02, 0.02, s.size)
+    return on_line(s, across), ["L%03d" % (k + 1) for k in range(s.size)]
+
+
+def on_line(s, across=0.0):
+    """The points s km along the line from its centre (north positive), across km to its right -> xy [n, 2]."""
+    s, across = np.broadcast_arrays(np.asarray(s, float), across)
+    return LINE_CENTRE + s[:, None] * LINE_ALONG + across[:, None] * np.array([LINE_ALONG[1], -LINE_ALONG[0]])
 
 
 def to_lonlat(xy):
