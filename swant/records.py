@@ -1,10 +1,12 @@
 """Raw records: the index of the files, and which records belong to which station.
 
-Index: every file under data.raw_dir is read once with ObsPy (headers only; any format ObsPy recognises, any folder
+Index: the files under data.raw_dir are read once with ObsPy (headers only; any format ObsPy recognises, any folder
 layout).  The index is the table 1_clean/data/record_index.csv (file, network, station, location, channel, sampling
-rate, start, end); a file whose size and modification time did not change is not read again, unless the stations of
-the table or data.channel changed (records of other stations and channels are kept only as one span per file).  Files ObsPy cannot read are
-listed in the log and skipped.
+rate, start, end); a file whose size and modification time did not change is not read again, also when only the index of
+a run in a neighbouring output folder has it (the runs of the two waves).  Files of stations outside the table are left
+out early: a miniSEED file kept under the code of such a station is not read beyond its first record (_other_station),
+and of the other files only one span per station is kept (column detail 0); they are read again when the station is added
+to the table.  Files ObsPy cannot read are listed in the log and skipped.
 
 Stations: a record belongs to a station of the table when its header network and station codes are the table's
 (NET.STA), or, for a table without a network column, when its station code is.  Only channels matching
@@ -18,8 +20,9 @@ The samples of a station-day are read by swant.waveforms.
 
 import csv
 import fnmatch
-import hashlib
+import glob
 import os
+import re
 from collections import defaultdict
 from concurrent.futures import FIRST_COMPLETED, wait
 from datetime import UTC, datetime
@@ -40,8 +43,8 @@ class DataError(ValueError):
 
 # ----------------------------------------------------------------------------------------------------- the index
 INDEX_COLUMNS = [
-    "file", "size", "mtime", "network", "station", "location", "channel", "fs", "start", "end", "cmpinc", "context",
-    "start_utc", "end_utc"
+    "file", "size", "mtime", "network", "station", "location", "channel", "fs", "start", "end", "cmpinc", "cmpaz",
+    "detail", "start_utc", "end_utc"
 ]  # fmt: skip
 
 
@@ -76,15 +79,21 @@ def _want_codes(table):
     return {(s["network"], s["station"]) if s["network"] else s["station"] for s in table.values()}
 
 
-def _scan_context(want_codes, channel):
-    """Fingerprint of what _scan keeps in detail: the table's station codes and data.channel."""
-    codes = None if want_codes is None else sorted(map(str, want_codes))
-    return hashlib.sha1(repr((codes, channel)).encode()).hexdigest()[:16]
+def _wanted(network, station, want_codes):
+    return want_codes is None or (network, station) in want_codes or station in want_codes
 
 
-def _matches(code, channel):
-    """Whether a channel code fits the pattern, or one of the patterns (the two horizontal channels)."""
-    return any(fnmatch.fnmatch(code, p) for p in ([channel] if isinstance(channel, str) else channel))
+def _other_station(path, folder, want_codes):
+    """The (network, station) of a miniSEED file that is not of the table: by the header of its first record (SEED
+    manual, chapter 8: fixed section of the data header), and only when the station code is also in the name of the file
+    or of its folders below data.raw_dir (a file of several stations is not); otherwise None."""
+    with open(path, "rb") as fh:
+        head = fh.read(20)
+    if len(head) < 20 or head[6:7] not in (b"D", b"R", b"Q", b"M") or not re.fullmatch(rb"[0-9 \0]{6}", head[:6]):
+        return None
+    network, station = (head[k].decode("ascii", "replace").strip() for k in (slice(18, 20), slice(8, 13)))
+    names = re.split(r"[^A-Za-z0-9]+", os.path.relpath(path, folder))
+    return None if _wanted(network, station, want_codes) or station not in names else (network, station)
 
 
 def channels(rows):
@@ -92,8 +101,17 @@ def channels(rows):
     return ", ".join(sorted({r["channel"] or "(blank)" for r in rows})) or "none"
 
 
-def _scan(path, want_codes=None, channel=None):
+def _scan(path, folder, want_codes):
+    """The index rows of a file -> (path, rows, None), or (path, None, why it is not a record)."""
     st = os.stat(path)
+    common = dict(file=path, size=st.st_size, mtime=st.st_mtime_ns)
+    other = _other_station(path, folder, want_codes)
+    if other is not None:
+        return (
+            path,
+            [dict.fromkeys(INDEX_COLUMNS, "") | common | dict(network=other[0], station=other[1], detail=0)],
+            None,
+        )
     try:
         traces = read_quiet(path, headonly=True)
     except Exception as exc:
@@ -111,9 +129,8 @@ def _scan(path, want_codes=None, channel=None):
         )
     rows = []
     for (net, sta, loc, cha, fs), spans in grouped.items():
-        wanted = want_codes is None or (net, sta) in want_codes or sta in want_codes
-        ch_ok = channel is None or _matches(cha, channel)
-        if not wanted or not ch_ok:
+        wanted = _wanted(net, sta, want_codes)
+        if not wanted:
             spans = [(min(x[0] for x in spans), max(x[1] for x in spans), *spans[0][2:])]
         elif len(spans) > 50:
             by_hr = defaultdict(list)
@@ -123,9 +140,7 @@ def _scan(path, want_codes=None, channel=None):
         for a, b, ci, az in spans:
             rows.append(
                 dict(
-                    file=path,
-                    size=st.st_size,
-                    mtime=st.st_mtime_ns,
+                    common,
                     network=net,
                     station=sta,
                     location=loc,
@@ -135,39 +150,63 @@ def _scan(path, want_codes=None, channel=None):
                     end=b,
                     cmpinc=ci,
                     cmpaz=az,
-                    context=_scan_context(want_codes, channel),
+                    detail=int(wanted),
                 )
             )
     return path, rows, None
 
 
-def build_index(raw_dir, index_csv, n_cores=1, log=print, table=None, channel=None):
-    """Scan the headers (reusing index_csv for unchanged files) -> (rows, unreadable [(file, reason)])."""
+def neighbour_indexes(output_dir):
+    """record_index.csv of the runs in the folder that holds output_dir."""
+    return sorted(
+        glob.glob(
+            os.path.join(
+                glob.escape(os.path.dirname(os.path.abspath(output_dir))), "*", "1_clean", "data", "record_index.csv"
+            )
+        )
+    )
+
+
+def _read_index(index_csv, files, want_codes):
+    """{file: its rows} of the files of an index that did not change since and need no new reading: none of their
+    stations kept as one span (detail 0) is in the table now."""
+    old = defaultdict(list)
+    with open(index_csv, newline="") as fh:
+        for r in csv.DictReader(fh):
+            if "detail" in r and r["file"] in files:  # (no such column: an older index)
+                old[r["file"]].append(r)
+    return {
+        f: rows
+        for f, rows in old.items()
+        if (int(rows[0]["size"]), int(rows[0]["mtime"])) == files[f]
+        and all(r["detail"] != "0" or not _wanted(r["network"], r["station"], want_codes) for r in rows)
+    }
+
+
+def build_index(raw_dir, index_csv, n_cores=1, log=print, table=None, others=()):
+    """Scan the headers, reusing index_csv, then the indexes others, for unchanged files -> (rows, unreadable
+    [(file, reason)])."""
     files = find_files(raw_dir)
     if not files:
         raise DataError("no files under %s" % raw_dir)
-    old = defaultdict(list)
-    if os.path.exists(index_csv):
-        with open(index_csv, newline="") as fh:
-            for r in csv.DictReader(fh):
-                old[r["file"]].append(r)
-    columns = INDEX_COLUMNS if channel is None or isinstance(channel, str) else INDEX_COLUMNS + ["cmpaz"]
+    folder = os.path.abspath(raw_dir)
     want = _want_codes(table)
-    context = _scan_context(want, channel)
-    rows, bad_rows, todo, unreadable = [], [], [], []
+    left = {f: (st.st_size, st.st_mtime_ns) for f in files for st in [os.stat(f)]}
+    known = {}
+    for path in [index_csv, *others]:
+        if left and os.path.exists(path):
+            known |= _read_index(path, left, want)
+            left = {f: v for f, v in left.items() if f not in known}
+    rows, bad_rows, unreadable = [], [], []
     for f in files:
-        st = os.stat(f)
-        prev = old.get(f)
-        same = prev and int(prev[0]["size"]) == st.st_size and int(prev[0]["mtime"]) == st.st_mtime_ns
-        if same and prev[0].get("context") == context:
-            valid = [_typed(r) for r in prev if r["network"] != "" or r["station"] != ""]
-            if valid:
-                rows += valid
-            else:
-                bad_rows += prev
-                unreadable.append((f, "not a seismic record (cached)"))
+        if f not in known:
+            continue
+        if known[f][0]["detail"] == "":
+            bad_rows += known[f]
+            unreadable.append((f, "not a seismic record (cached)"))
         else:
-            todo.append(f)
+            rows += [_typed(r) for r in known[f]]
+    todo = [f for f in files if f in left]
     log("  %d files: %d indexed before, %d to read" % (len(files), len(files) - len(todo), len(todo)))
     if todo:
         from . import resources
@@ -185,7 +224,7 @@ def build_index(raw_dir, index_csv, n_cores=1, log=print, table=None, channel=No
         with resources.processes(workers) as ex:
             # Keep a bounded queue and collect completed files in any order. A
             # slow earlier file must not hide progress on the other files.
-            pending = {ex.submit(_scan, f, want, channel) for f in islice(tasks, 8 * workers)}
+            pending = {ex.submit(_scan, f, folder, want) for f in islice(tasks, 8 * workers)}
             while pending:
                 finished, pending = wait(
                     pending, timeout=max(0, INDEX_PROGRESS_S - (monotonic() - last)), return_when=FIRST_COMPLETED
@@ -198,11 +237,11 @@ def build_index(raw_dir, index_csv, n_cores=1, log=print, table=None, channel=No
                         st = os.stat(path)
                         bad_rows.append(
                             dict.fromkeys(INDEX_COLUMNS, "")
-                            | {"file": path, "size": st.st_size, "mtime": st.st_mtime_ns, "context": context}
+                            | {"file": path, "size": st.st_size, "mtime": st.st_mtime_ns}
                         )
                     else:
                         rows += got
-                pending.update(ex.submit(_scan, f, want, channel) for f in islice(tasks, len(finished)))
+                pending.update(ex.submit(_scan, f, folder, want) for f in islice(tasks, len(finished)))
                 completed += len(finished)
                 now = monotonic()
                 tenth = completed - reported >= every and now - last >= 1
@@ -215,14 +254,23 @@ def build_index(raw_dir, index_csv, n_cores=1, log=print, table=None, channel=No
                     )
                     last, reported = now, completed
         unreadable.extend((f, failed[f]) for f in todo if f in failed)
+    skipped = [r for r in rows if r["start"] == ""]  # not read beyond the first record
+    if skipped:
+        codes = sorted({"%s.%s" % (r["network"], r["station"]) for r in skipped})
+        log(
+            "  %d files of %d stations not in the table, by the names of the files and the first record: not read (%s%s)"
+            % (len(skipped), len(codes), ", ".join(codes[:20]), " ..." if len(codes) > 20 else "")
+        )
+    bad_rows += skipped
+    rows = [r for r in rows if r["start"] != ""]
     rows.sort(key=lambda r: (r["file"], r["start"]))
     all_rows = sorted(rows + bad_rows, key=lambda r: (r["file"], str(r["start"])))
     os.makedirs(os.path.dirname(index_csv), exist_ok=True)
     with open(index_csv + ".tmp", "w", newline="") as fh:
-        w = csv.DictWriter(fh, columns)
+        w = csv.DictWriter(fh, INDEX_COLUMNS)
         w.writeheader()
         for r in all_rows:
-            row = {k: r.get(k, "") for k in columns}
+            row = {k: r.get(k, "") for k in INDEX_COLUMNS}
             for k in ("start", "end"):
                 if r[k] != "":
                     row[k + "_utc"] = datetime.fromtimestamp(float(r[k]), UTC).isoformat()
@@ -234,8 +282,9 @@ def build_index(raw_dir, index_csv, n_cores=1, log=print, table=None, channel=No
 def _typed(r):
     out = {k: v for k, v in r.items() if k not in ("start_utc", "end_utc")}
     for k in ("fs", "start", "end"):
-        out[k] = float(r[k])
-    out["size"], out["mtime"] = int(r["size"]), int(r["mtime"])
+        out[k] = float(r[k]) if r[k] != "" else ""
+    for k in ("size", "mtime", "detail"):
+        out[k] = int(r[k])
     for k in ("cmpinc", "cmpaz"):
         out[k] = float(r[k]) if r.get(k) not in ("", None) else ""
     return out

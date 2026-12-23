@@ -234,7 +234,7 @@ def run(cfg):
             n_cores,
             step.say,
             table=table,
-            channel=channel,
+            others=R.neighbour_indexes(cfg["output_dir"]),
         )
         if len(bad) <= 5:
             for f, why in bad:

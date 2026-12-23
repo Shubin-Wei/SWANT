@@ -77,7 +77,7 @@ def test_the_azimuth_of_a_sac_header_is_read(tmp_path):
         tr = obspy.Trace(np.zeros(100, np.float32), dict(network="XX", station="A", channel=code))
         tr.stats.sac = header
         tr.write(str(tmp_path / code), format="SAC")
-    rows = records.build_index(str(tmp_path), str(tmp_path / "index.csv"), table=TABLE, channel=("*1", "*2"))[0]
+    rows = records.build_index(str(tmp_path), str(tmp_path / "index.csv"), table=TABLE)[0]
     assert {r["channel"]: r["cmpaz"] for r in rows} == {"HH1": 80.0, "HH2": ""}
 
 

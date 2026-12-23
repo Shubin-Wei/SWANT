@@ -7,15 +7,19 @@ changed:
   fmin  two-station measurements need the path to be at least disp.min_wavelengths (2) wavelengths long (Bensen
         et al. 2007; Luo et al. 2015): the longest pair r_max measures down to f = 2 v_fast / r_max; the correlation
         band starts lower by the half-gain width of the Gaussian filter, x (1 - sqrt(ln 2 / alpha));
-  fs    the highest whole-number rate reachable from every raw rate by an integer factor (the cleaned days take
-        stations x days x 86400 x fs x 4 bytes: a lower cc.fmax_hz and clean.fs_hz save disk and time);
+  fs    the lowest whole-number rate, reachable from every raw rate by an integer factor, whose band holds the
+        frequency at which also neighbouring stations (the median spacing d) are min_wavelengths apart at v_fast:
+        f = 2 v_fast / d, x (1 + sqrt(ln 2 / alpha)) as for fmin.  Above it no further path joins the measurements,
+        while the cleaned days grow with fs (stations x days x 86400 x fs x 4 bytes); the highest such rate when none
+        reaches it;
   fmax  Nyquist sampling theorem: 0.4 fs (the anti-alias low-pass is at 0.8 x Nyquist); where the measurements
         actually end is set by the data (signal-to-noise ratio, quality control of swant disp);
   maxlag  r_max / (0.6 v_slow) + 4 / fmin: the group velocity of strongly dispersive layers can be well below the
         slowest phase velocity (0.6: an empirical margin), and four periods after the arrival give the noise window;
   segment  max(2.5 maxlag, 10 / fmin): longer than twice the lag window (circular correlation) and ten periods;
-  dates  the run of consecutive UTC days with the most station-days (the deployment): records on other days (a
-        logger clock that was not set, days of installation or retrieval elsewhere) are listed but not used;
+  dates  the run of consecutive UTC days with the most station-days (the deployment), of the days on which at least
+        two stations recorded (one alone gives no correlation): records on other days (a logger clock that was not set,
+        days of installation or retrieval elsewhere) are listed but not used;
   substack_hours  24 h, the daily correlations of Bensen et al. (2007), when the median pair recorded together for
         at least 3 days (the jackknife error of swant disp needs 3 sub-stacks); for shorter deployments the longest
         of 12, 8, 6, 4, 3, 2, 1 h that gives the median pair 3; the hours the two stations of each pair recorded
@@ -77,11 +81,14 @@ def suggest(table, rates, vrange, min_wavelengths=2.0):
             "decimates): leave the records of one rate out of the raw folder, or resample them first"
             % sorted(set(rates))
         )
-    fs = float(round(max(cand))) if cand else float(lo)
+    f_hi = min_wavelengths * v1 / dnn * (1 + HALF)
+    fs = float(round(min((f for f in cand if 0.4 * f >= f_hi), default=max(cand)))) if cand else float(lo)
     out["clean.fs_hz"] = (
         fs,
-        "highest common integer rate reachable from the raw rates %s by integer decimation (or the lowest raw rate "
-        "if none); review the disk estimate and lower the rate if the target band permits" % sorted(set(rates)),
+        "neighbouring stations are %g wavelengths apart at %g x v_fast / median spacing %.3f km x (1 + %.3f) = %.4g Hz: "
+        "the lowest whole rate reachable from the raw rates %s by integer decimation with 0.4 x it at or above that, or "
+        "the highest if none; raise it for shallower targets (depth about v / 3f) if the correlations are coherent there"
+        % (min_wavelengths, min_wavelengths, dnn, HALF, f_hi, sorted(set(rates))),
     )
     fmax = _down3(0.4 * fs)
     out["cc.fmax_hz"] = (
@@ -361,7 +368,7 @@ def run(
         resources.cores(cores)[0],
         log=lambda text: print(text, flush=True),
         table=table,
-        channel=channel,
+        others=R.neighbour_indexes(out_dir),
     )
     if 0 < len(bad) <= 5:
         for f, why in bad:
@@ -382,7 +389,10 @@ def run(
         )
     _, per_day = common_hours(recs, sorted(recs))
     print("records on %s" % day_runs(per_day))
-    first, last = deployment(per_day)
+    shared = {d: n for d, n in per_day.items() if n > 1}
+    if not shared:
+        raise R.DataError("no two stations recorded on the same UTC day")
+    first, last = deployment(shared)
     recs = within(recs, first, last)
     names = sorted(recs)
     common, per_day = common_hours(recs, names)
@@ -410,7 +420,7 @@ def run(
         )
     sug["data.start_date"] = (
         R.day_name(first * R.DAY),
-        "first day of the run of consecutive days with the most station-days",
+        "first day of the run of consecutive days with the most station-days, at least two stations on each",
     )
     sug["data.end_date"] = (R.day_name(last * R.DAY), "its last day: records on other days are not used")
     nlag = (1 + love) * (2 * int(round(sug["cc.maxlag_s"][0] * sug["clean.fs_hz"][0])) + 1)  # TT and RR

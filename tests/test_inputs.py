@@ -1,5 +1,7 @@
 """Station table, record index, station matching, reading a station-day, configuration and swant init."""
 
+import os
+
 import numpy as np
 import pytest
 
@@ -211,28 +213,44 @@ def test_files_off_the_sample_grid_and_with_their_own_offsets_are_aligned_before
         assert np.sqrt(np.mean(err**2)) < 0.01  # on its true times
 
 
-def test_the_index_is_read_again_for_another_table_or_channel(tmp_path):
+def test_the_index_is_read_again_only_for_stations_added_to_the_table(tmp_path):
     import obspy
 
     raw = tmp_path / "raw"
     raw.mkdir()
     fs, t0 = 20.0, 1.7e9 - (1.7e9 % 86400)
     x = np.zeros(int(600 * fs), np.float32)
-    st = obspy.Stream()
-    for a in (t0, t0 + 1200):  # one file, two records with a gap between them
-        st += obspy.Trace(x.copy(), dict(network="XX", station="A", channel="DPZ", sampling_rate=fs, starttime=a))
-    st.write(str(raw / "a.mseed"), format="MSEED")
-    idx = str(tmp_path / "record_index.csv")
-    table_b = {"XX.B": dict(network="XX", station="B")}
-    table_ab = dict(table_b, **{"XX.A": dict(network="XX", station="A")})
-    assert len(records.build_index(str(raw), idx, 1, lambda s: None, table_b, "*Z")[0]) == 1  # one span: not in table
-    msgs = []
-    rows, _ = records.build_index(str(raw), idx, 1, msgs.append, table_ab, "*Z")  # station A added to the table
-    assert "1 to read" in msgs[0] and len(rows) == 2
-    for channel, read in (("*Z", "0 to read"), ("*N", "1 to read")):
+
+    def write(name, *codes):
+        st = obspy.Stream()
+        for station in codes:
+            for a in (t0, t0 + 1200):  # two records with a gap between them
+                head = dict(network="XX", station=station, channel="DPZ", sampling_rate=fs, starttime=a)
+                st += obspy.Trace(x.copy(), head)
+        st.write(str(raw / name), format="MSEED")
+
+    write("day1.mseed", "A1")
+    write("XX.A1.mseed", "A1")
+    write("day2.mseed", "A1", "B1")  # both stations
+    table_b = {"XX.B1": dict(network="XX", station="B1")}
+    table_ab = dict(table_b, **{"XX.A1": dict(network="XX", station="A1")})
+    index = [str(tmp_path / run / "1_clean" / "data" / "record_index.csv") for run in ("one", "two")]
+
+    def build(path, table):
         msgs = []
-        records.build_index(str(raw), idx, 1, msgs.append, table_ab, channel)
-        assert read in msgs[0]
+        others = records.neighbour_indexes(str(tmp_path / "one"))
+        rows, bad = records.build_index(str(raw), path, 1, msgs.append, table, others)
+        assert not bad
+        return sorted(os.path.basename(r["file"]) for r in rows), msgs
+
+    rows, msgs = build(index[0], table_b)
+    assert rows == ["day1.mseed"] + 3 * ["day2.mseed"]  # one span of A1 in each, both records of B1
+    assert any("1 files of 1 stations not in the table" in m and "XX.A1" in m for m in msgs)  # told by its name
+    rows, msgs = build(index[1], table_b)  # another output folder beside the first
+    assert "0 to read" in msgs[0] and len(rows) == 4
+    rows, msgs = build(index[1], table_ab)  # station A1 added to the table
+    assert "3 to read" in msgs[0] and rows == 2 * ["XX.A1.mseed"] + 2 * ["day1.mseed"] + 4 * ["day2.mseed"]
+    assert "0 to read" in build(index[1], table_b)[1][0]  # and taken out again
 
 
 def test_a_sensor_pointing_down_is_flipped_file_by_file_and_by_the_stationxml_dip(tmp_path):
@@ -570,8 +588,12 @@ def test_init_suggestions_and_written_file(tmp_path):
     table = {"S%d" % k: dict(lon=100 + 0.05 * a, lat=30 + 0.05 * b) for k, (a, b) in enumerate(rng.random((30, 2)))}
     sug, geom = init.suggest(table, [100.0, 250.0], (1.0, 3.0))
     v = {k: x for k, (x, _) in sug.items()}
-    assert v["clean.fs_hz"] == 50  # the highest whole rate reachable from 100 and 250 Hz by integer factors
+    # neighbours 2 wavelengths apart: 2 x 3 km/s / 0.44 km x 1.37 = 19 Hz, 0.4 x 50 Hz reaches it, 0.4 x 25 Hz does not
+    assert geom["median_spacing_km"] == pytest.approx(0.44, abs=0.01)
+    assert v["clean.fs_hz"] == 50  # a whole rate reachable from 100 and 250 Hz by integer factors
     assert v["cc.fmax_hz"] == 0.4 * 50  # Nyquist, with the anti-alias low-pass at 0.8 x Nyquist
+    assert init.suggest(table, [200.0], (0.5, 1.5))[0]["clean.fs_hz"][0] == 25  # not the raw rate: 8 times the disk
+    assert init.suggest(table, [200.0], (1.0, 40.0))[0]["clean.fs_hz"][0] == 200  # the highest where none reaches it
     odd = {k: x for k, (x, _) in init.suggest(table, [12.34], (1.0, 3.0))[0].items()}
     assert odd["cc.fmax_hz"] == 4.93  # 0.4 x 12.34 = 4.936 rounded down: within the limit of check_fs
     config.check_fs(odd["clean.fs_hz"], odd["cc.fmax_hz"])
@@ -649,10 +671,10 @@ def test_init_reports_daily_station_counts_for_the_selected_deployment(tmp_path,
     assert [line.strip() for line in output.splitlines() if " / " in line and line.endswith("stations")] == [
         "1970-01-04: 3 / 3 stations",
         "1970-01-05: 2 / 3 stations",
-        "1970-01-06: 1 / 3 stations",
     ]
     cfg = config.load(str(path))
-    assert str(cfg["data"]["start_date"]) == "1970-01-04" and str(cfg["data"]["end_date"]) == "1970-01-06"
+    assert str(cfg["data"]["start_date"]) == "1970-01-04"
+    assert str(cfg["data"]["end_date"]) == "1970-01-05"  # one station alone on the next day
     shallow = 1.0 / (3 * cfg["cc"]["fmax_hz"])
     deep = 3.0 / (3 * cfg["cc"]["fmin_hz"])
     assert (
@@ -670,6 +692,10 @@ def test_init_without_velocities_takes_the_default_range_and_says_so(tmp_path, m
     assert config.load(str(path))["data"]["velocity_range_kms"] == list(init.DEFAULT_VELOCITY)
     assert "# swant init: not given: stiff soil" in path.read_text()
     assert "data.velocity_range_kms = [0.15, 3.2]   (not given" in capsys.readouterr().out
+    alone = [_row("XX", "A", end=4 * 3600.0), _row("XX", "B", start=2 * records.DAY, end=3 * records.DAY)]
+    monkeypatch.setattr(records, "build_index", lambda *a, **k: (alone, []))
+    with pytest.raises(records.DataError, match="no two stations recorded on the same UTC day"):
+        init.run(str(tmp_path / "d.yaml"), str(tmp_path), str(table), str(tmp_path / "out"), n_cores=1)
 
 
 def test_init_takes_the_velocities_of_the_whole_crust_for_a_regional_array(tmp_path, monkeypatch):
@@ -1359,7 +1385,7 @@ def test_fragmented_index_collapse_inversion_freqs_and_period_fmt(tmp_path):
 
     table = {"AA.S1": dict(network="AA", station="S1", lon=100.0, lat=30.0)}
     with patch("swant.records.read_quiet", side_effect=fake_read):
-        rows, _ = records.build_index(str(tmp_path), str(tmp_path / "idx.csv"), table=table, channel="*Z")
+        rows, _ = records.build_index(str(tmp_path), str(tmp_path / "idx.csv"), table=table)
     s1_rows = [r for r in rows if r["station"] == "S1"]
     ex_rows = [r for r in rows if r["station"] == "EXTRA"]
     assert len(s1_rows) == 1 and len(ex_rows) == 1  # collapsed to 1 UTC-hour row and 1 summary row
