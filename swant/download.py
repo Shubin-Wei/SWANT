@@ -16,6 +16,7 @@ import logging
 import os
 import re
 from collections import Counter
+from urllib.parse import quote
 
 DAY = 86400
 # Vertical velocity sensors, the first one a station has: the order of ObsPy's mass downloader for seismometers (H and L
@@ -40,6 +41,7 @@ CHANNELS = (
 )
 HORIZONTAL = tuple(c[:2] + "[NE12]" for c in CHANNELS)  # Love waves: both horizontals of the same instruments
 PROVIDERS = ("https://service.earthscope.org",)  # the address: ObsPy versions name it IRIS or EARTHSCOPE
+STATION_CHARACTERS = 1500  # of --station in one request; EPOS-France refuses addresses over 2083 characters
 BYTES_PER_SAMPLE = 2.0  # compressed miniSEED, roughly; for the size printed before the download only
 
 
@@ -52,19 +54,24 @@ def survey(clients, select, region, start, end, channels):
     box = dict(zip(("minlongitude", "maxlongitude", "minlatitude", "maxlatitude"), region)) if region else {}
     out = {}
     for name, client in clients.items():
-        try:
-            inv = client.get_stations(
-                starttime=start, endtime=end, level="channel", channel=",".join(_request(channels)), **select, **box
-            )
-        except FDSNNoDataException:
+        found = {}
+        for part in _batches(select):
+            try:
+                inv = client.get_stations(
+                    starttime=start, endtime=end, level="channel", channel=",".join(_request(channels)), **part, **box
+                )
+            except FDSNNoDataException:
+                continue
+            batch = {}
+            for net in inv:
+                for sta in net:
+                    wanted = [c for c in sta.channels if any(fnmatch.fnmatch(c.code, p) for p in channels)]
+                    if wanted:
+                        batch.setdefault("%s.%s" % (net.code, sta.code), []).extend(wanted)
+            found.update(batch)  # a station that two batches name counts once
+        if not found:
             print("%s: no matching stations" % name, flush=True)
             continue
-        found = {}
-        for net in inv:
-            for sta in net:
-                wanted = [c for c in sta.channels if any(fnmatch.fnmatch(c.code, p) for p in channels)]
-                if wanted:
-                    found.setdefault("%s.%s" % (net.code, sta.code), []).extend(wanted)
         for code, chans in found.items():
             pattern = next(p for p in channels if any(fnmatch.fnmatch(c.code, p) for c in chans))
             chans = [c for c in chans if fnmatch.fnmatch(c.code, pattern)]
@@ -76,6 +83,18 @@ def survey(clients, select, region, start, end, channels):
             out.setdefault(code, ("+".join(codes), used[0].sample_rate, seconds / DAY / len(codes), name))
         print("%s: %d matching stations" % (name, len(found)))
     return out
+
+
+def _batches(select):
+    """The selection with a long list of station codes cut into several, as data centres limit the length of a request."""
+    if "station" not in select:
+        return [select]
+    lists = [[]]
+    for code in select["station"].split(","):
+        if lists[-1] and len(quote(",".join(lists[-1] + [code]))) > STATION_CHARACTERS:
+            lists.append([])
+        lists[-1].append(code)
+    return [{**select, "station": ",".join(codes)} for codes in lists]
 
 
 def _request(channels):
@@ -186,29 +205,30 @@ def run(
             "swant download: %s to %s, network %s, station %s, region %s, channels %s, data centres %s",
             start_date, end_date, network, station, region, " ".join(channels), " ".join(clients),
         )  # fmt: skip
-        downloader.download(
-            md.RectangularDomain(*[region[i] for i in (2, 3, 0, 1)]) if region else md.GlobalDomain(),
-            md.Restrictions(
-                starttime=start,
-                endtime=end,
-                station_starttime=obspy.UTCDateTime(1900, 1, 1),  # every epoch: the file then also serves another
-                station_endtime=obspy.UTCDateTime(2599, 1, 1),  # period downloaded into the same folder
-                chunklength_in_sec=DAY,
-                channel_priorities=channels,
-                reject_channels_with_gaps=False,
-                minimum_length=0.0,
-                minimum_interstation_distance_in_m=0.0,
-                sanitize=False,  # keep the waveforms when a StationXML request fails: a rerun fetches it
-                **select,
-            ),
-            mseed_storage=os.path.join(
-                out_dir,
-                "waveforms",
-                "{network}.{station}",
-                "{network}.{station}.{location}.{channel}__{starttime}__{endtime}.mseed",
-            ),  # fmt: skip
-            stationxml_storage=os.path.join(out_dir, "responses", "{network}.{station}.xml"),
-        )
+        for part in _batches(select):
+            downloader.download(
+                md.RectangularDomain(*[region[i] for i in (2, 3, 0, 1)]) if region else md.GlobalDomain(),
+                md.Restrictions(
+                    starttime=start,
+                    endtime=end,
+                    station_starttime=obspy.UTCDateTime(1900, 1, 1),  # every epoch: the file then also serves another
+                    station_endtime=obspy.UTCDateTime(2599, 1, 1),  # period downloaded into the same folder
+                    chunklength_in_sec=DAY,
+                    channel_priorities=channels,
+                    reject_channels_with_gaps=False,
+                    minimum_length=0.0,
+                    minimum_interstation_distance_in_m=0.0,
+                    sanitize=False,  # keep the waveforms when a StationXML request fails: a rerun fetches it
+                    **part,
+                ),
+                mseed_storage=os.path.join(
+                    out_dir,
+                    "waveforms",
+                    "{network}.{station}",
+                    "{network}.{station}.{location}.{channel}__{starttime}__{endtime}.mseed",
+                ),  # fmt: skip
+                stationxml_storage=os.path.join(out_dir, "responses", "{network}.{station}.xml"),
+            )
         good, no_xml = write_stations(out_dir)
         if no_xml:
             log.warning("waveforms without StationXML for their time, not in stations.csv: %s", ", ".join(no_xml))

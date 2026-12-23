@@ -22,7 +22,7 @@
 |---|---|---|
 | `-o` | 必填 | 存放波形、响应和台站表的目录 |
 | `--start`、`--end` | 必填 | 首末 UTC 日期，均包含在内 |
-| `--network`、`--station` | 全部 | 代码，逗号分隔，可用通配符 `*`、`?` |
+| `--network`、`--station` | 全部 | 代码，逗号分隔，可用通配符 `*`、`?`。台站很多时分几次请求 |
 | `--region` | 无 | 西 东 南 北（度）。`--network` 和 `--region` 至少给一个 |
 | `--channel` | HHZ, BHZ, MHZ, EHZ, LHZ, HLZ, BLZ, MLZ, ELZ, LLZ, SHZ, DPZ, GPZ, CPZ, EPZ, SPZ | 垂直通道，按优先顺序；每个台取它具有的第一个。地震计代码沿用 ObsPy 批量下载的顺序，另加节点台阵常用的检波器代码（`DPZ` 等） |
 | `--wave` | rayleigh | `love`：下载同一仪器的两个水平通道，不下载垂直通道；这时 `--channel` 用 `HH[NE12]` 这样的通配符（默认为上述仪器，顺序相同） |

@@ -1,9 +1,12 @@
 """swant download: the choice of channels, the station table and what a run leaves on disk (no network)."""
 
+import fnmatch
 import os
+from urllib.parse import quote
 
 import obspy
 import pytest
+from obspy.clients.fdsn.header import FDSNNoDataException
 from obspy.core.inventory import Channel, Inventory, Network, Station
 
 from swant import cli, download, stations
@@ -35,6 +38,29 @@ def test_survey_takes_one_channel_by_preference_and_the_first_centre():
     )
     assert got == {"XX.A": ("BHZ", 20.0, 2.0, "one"), "XX.B": ("LHZ", 1.0, 1.0, "one")}
     assert (a.request["minlongitude"], a.request["maxlatitude"], a.request["network"]) == (9, 2, "XX")
+
+
+def test_long_station_lists_are_asked_in_batches_and_a_station_named_twice_counts_once():
+    codes = ["%05d" % i for i in range(400)]
+
+    class Centre:
+        requests = []
+
+        def get_stations(self, station, **request):
+            self.requests.append(station)
+            asked = [c for c in codes[:-1] if any(fnmatch.fnmatch(c, p) for p in station.split(","))]
+            if not asked:
+                raise FDSNNoDataException("none")
+            return Inventory([Network("XX", [_station(c, [("", "DPZ", 100.0)]) for c in asked])])
+
+    span = (T("2024-01-01"), T("2024-01-03"), ("DPZ",))
+    centre, whole = Centre(), Centre()
+    got = download.survey({"c": centre}, {"station": ",".join(codes + ["0000?"])}, None, *span)
+    assert ",".join(centre.requests).split(",") == codes + ["0000?"]
+    assert len(centre.requests) > 1 and max(len(quote(r)) for r in centre.requests) <= 1500
+    assert got == download.survey({"c": whole}, {"station": "*"}, None, *span) and len(got) == 399
+    assert got["XX.00001"] == ("DPZ", 100.0, 2.0, "c")
+    assert download._batches({"network": "XX"}) == [{"network": "XX"}]
 
 
 def test_station_table_joins_epochs_at_one_place_and_gives_the_downloaded_time(tmp_path):
@@ -71,6 +97,7 @@ def test_command_downloads_whole_days_keeps_gaps_and_close_stations(tmp_path, mo
 
         def download(self, domain, restrictions, mseed_storage, stationxml_storage):
             asked.update(r=restrictions, domain=domain)
+            asked.setdefault("stations", []).append(restrictions.station)
             span = dict(starttime="20240101T000000Z", endtime="20240102T000000Z")
             for path in (mseed_storage, stationxml_storage):
                 path = path.format(network="XX", station="A", location="", channel="DPZ", **span)
@@ -92,6 +119,10 @@ def test_command_downloads_whole_days_keeps_gaps_and_close_stations(tmp_path, mo
     assert (asked["domain"].minlongitude, asked["domain"].maxlatitude) == (-10, 2)
     assert "1 of 2 stations" in capsys.readouterr().out
     assert "listed stations without waveforms: XX.B" in (out / "download.log").read_text()
+    asked["stations"].clear()
+    codes = ["%05d" % i for i in range(400)]
+    assert cli.main(args + ["--station", ",".join(codes)]) == 0
+    assert len(asked["stations"]) > 1 and ",".join(asked["stations"]).split(",") == codes
 
 
 @pytest.mark.parametrize("extra", (["--region", "11", "10", "0", "1"], ["--network", "XX", "--end", "2023-12-31"]))

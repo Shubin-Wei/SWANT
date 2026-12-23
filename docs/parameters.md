@@ -22,7 +22,7 @@ Optional; given on the command line, not in the configuration.
 |---|---|---|
 | `-o` | required | folder for the waveforms, responses and station table |
 | `--start`, `--end` | required | first and last UTC day, both included |
-| `--network`, `--station` | all | codes, comma-separated, wildcards `*` and `?` |
+| `--network`, `--station` | all | codes, comma-separated, wildcards `*` and `?`. A long station list is sent in several requests |
 | `--region` | none | WEST EAST SOUTH NORTH (degrees). `--network` or `--region` must be given |
 | `--channel` | HHZ, BHZ, MHZ, EHZ, LHZ, HLZ, BLZ, MLZ, ELZ, LLZ, SHZ, DPZ, GPZ, CPZ, EPZ, SPZ | vertical channels in order of preference; each station gives the first one it has. The seismometer codes follow the order of ObsPy's mass downloader; the geophone codes of nodal arrays (`DPZ` and others) are added |
 | `--wave` | rayleigh | `love`: both horizontal channels of one instrument instead of the vertical one; `--channel` then takes patterns such as `HH[NE12]` (default: the instruments above, in the same order) |
