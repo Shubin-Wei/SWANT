@@ -52,6 +52,7 @@ class ForwardResult:
     file_rows: np.ndarray  # (rows,) index of the surfdata.dat row behind each predicted row
     seconds: dict = field(default_factory=dict)
     jacobian_gamma: object = None  # the same with respect to Vsh / Vsv, if the kernels have it
+    without_mode: int = 0  # columns without a Love mode at some period (dsurf_kernels.Kernels)
 
 
 def depth_kernels(depths, vs, periods, minthk, workers=1, interior_only=True):
@@ -270,4 +271,4 @@ def forward(project, real=np.float32, workers=1, kernels=None, derivatives=True,
         )
     finally:
         numba.set_num_threads(previous)
-    return ForwardResult(times, jacobian, rows, file_rows, seconds, jacobian_gamma)
+    return ForwardResult(times, jacobian, rows, file_rows, seconds, jacobian_gamma, kernels.without_mode)

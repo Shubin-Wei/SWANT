@@ -37,7 +37,10 @@ def phase_velocity(depths, vs, periods, minthk=MINTHK, igr=0, vp_vs=0.0, wave="r
 
 
 def velocity(depths, vs, periods, group, vp_vs=0.0, wave="rayleigh"):
-    """Phase velocities where group is False, group velocities where it is True (in the order given)."""
+    """Phase velocities where group is False, group velocities where it is True (in the order given); a Love wave
+    without a mode: that of the 3-D inversion (dsurf_disp96.beyond_cutoff)."""
+    from .dsurf_disp96 import beyond_cutoff
+
     group = np.broadcast_to(np.asarray(group, bool), np.shape(periods))
     t = np.asarray(periods, float)
     out = np.empty(t.size)
@@ -45,6 +48,8 @@ def velocity(depths, vs, periods, group, vp_vs=0.0, wave="rayleigh"):
         m = group == bool(igr)
         if m.any():
             out[m] = phase_velocity(depths, vs, t[m], igr=igr, vp_vs=vp_vs, wave=wave)
+    if wave == "love":
+        beyond_cutoff(out, np.asarray(depths, np.float32), np.asarray(vs, np.float32))
     return out
 
 
@@ -123,15 +128,17 @@ START_RULE = {"rayleigh": (3, 1.1), "love": (4, 1.0)}  # wave: divisor, factor
 
 def love_half_space(lam, v, group, depth):
     """Lowest Vs of the half-space at depth for Love waves of the wavelengths lam and velocities v: the power law of
-    START_RULE through the two longest wavelengths (phase velocities where there are any), continued to the depth.
+    START_RULE through all of them (least squares in logarithms; phase velocities where there are any), continued to
+    the depth.
 
-    A Love wave exists only while it is slower than the half-space, which the 3-D inversion keeps; a half-space near
-    the average velocity would stop every update that makes some column faster than the average."""
-    k = np.flatnonzero(~group) if np.any(~group) else np.arange(len(v))
-    k = k[np.argsort(lam[k])][-2:]
-    exponent = np.log(v[k[-1]] / v[k[0]]) / np.log(lam[k[-1]] / lam[k[0]]) if len(k) == 2 else 0.0
+    A Love wave exists only while it is slower than the half-space, which the 3-D inversion keeps: no path gets faster
+    than it.  The longest periods have the fewest pairs; a power law through the last two alone gave a half-space no
+    faster than the average velocity where the last average was a little low."""
+    k = ~group if np.any(~group) else group
     divisor, factor = START_RULE["love"]
-    return factor * v[k[-1]] * max(divisor * depth / lam[k[-1]], 1.0) ** max(exponent, 0.0)
+    x, y = np.log(lam[k]), np.log(factor * v[k])
+    exponent = max(np.polyfit(x, y, 1)[0], 0.0) if len(x) > 1 else 0.0
+    return float(np.exp(y.mean() + exponent * (np.log(max(divisor * depth, lam[k].max())) - x.mean())))
 
 
 def invert1d(T, d, z, log=print, group=False, vp_vs=0.0, wave="rayleigh"):
@@ -197,7 +204,7 @@ def invert1d(T, d, z, log=print, group=False, vp_vs=0.0, wave="rayleigh"):
         dm = np.clip(np.linalg.lstsq(A, b, rcond=None)[0], -MAX_STEP, MAX_STEP)
         dm = np.maximum(dm, lowest - np.log(vs))
         hist.append(float(np.sqrt(np.mean(r**2))))
-        for halving in range(MAX_HALVINGS + 1):  # e.g. a half-space slower than the Love wave: half the step
+        for halving in range(MAX_HALVINGS + 1):  # a period without a velocity: half the step
             step = dm * 0.5**halving
             try:
                 g, G = linearized(vs * np.exp(step))

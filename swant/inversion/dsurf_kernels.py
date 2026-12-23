@@ -38,11 +38,13 @@ F4 = np.float32
 @dataclass
 class Kernels:
     """Phase velocity (periods, ny, nx) and node partials with respect to Vs along the Brocher relation (periods, ny,
-    nx, nz) in double; gamma: the partials with respect to Vsh / Vsv, if the model has it."""
+    nx, nz) in double; gamma: the partials with respect to Vsh / Vsv, if the model has it; without_mode: how many interior
+    columns have no Love mode at some period."""
 
     phase: np.ndarray
     vs: np.ndarray
     gamma: np.ndarray = None
+    without_mode: int = 0
 
 
 def _inputs(depths, vs, periods, minthk, workers):
@@ -72,7 +74,7 @@ def _columns(vs, gamma):
 
 
 class NoVelocity(RuntimeError):
-    """A column of the model has no fundamental mode at some period, or its root was not found."""
+    """A column of the model has no Rayleigh mode at some period, or its root was not found."""
 
 
 def _checked(cg, periods):
@@ -101,11 +103,13 @@ def _roots(z, col, mt, t, nrc, vp_vs=0.0, wave="rayleigh"):
     ]
 
 
-def _velocity(roots, n):
-    """The velocities [n periods] of _roots."""
+def _velocity(z, col, roots, n, wave):
+    """The velocities [n periods] of _roots; a Love wave without a mode: dsurf_disp96.beyond_cutoff."""
     out = np.empty(n)
     for _, sl, r in roots:
         out[sl] = r[0]
+    if wave == "love":
+        D.beyond_cutoff(out, z, *_split(z, col))
     return out
 
 
@@ -113,15 +117,18 @@ def _kernel(z, col, mt, t, nrc, nodes, s, roots=None, vp_vs=0.0, wave="rayleigh"
     """Velocities and node partials (into s [periods, nz]; with gamma [2, periods, nz], its own second) of one column:
     depthkernel with igr 0, then 1; roots: its _roots when already computed (the dispersion roots are then not searched
     again)."""
-    out = np.empty(t.size)
     vs, gamma = _split(z, col)
     love = wave == "love"
-    for igr, sl, r in _roots(z, col, mt, t, nrc, vp_vs, wave) if roots is None else roots:
+    roots = _roots(z, col, mt, t, nrc, vp_vs, wave) if roots is None else roots
+    for igr, sl, r in roots:
+        if love:  # partials 0 where there is no mode: the last periods (dsurf_disp96)
+            n = np.count_nonzero(r[0])
+            sl, r = slice(sl.start, sl.start + n), [q[:n] for q in r]
         if gamma is None:
-            out[sl] = D.column_kernel(z, vs, mt, t[sl], nodes, s[sl], igr, r, vp_vs, love)
+            D.column_kernel(z, vs, mt, t[sl], nodes, s[sl], igr, r, vp_vs, love)
         else:
-            out[sl] = D.column_kernel(z, vs, mt, t[sl], nodes, s[0, sl], igr, r, vp_vs, love, gamma, s[1, sl])
-    return out
+            D.column_kernel(z, vs, mt, t[sl], nodes, s[0, sl], igr, r, vp_vs, love, gamma, s[1, sl])
+    return _velocity(z, col, roots, t.size, wave)
 
 
 def _map(job, n, workers):
@@ -157,7 +164,7 @@ def depth_kernels(depths, vs, periods, minthk, workers=1, interior_only=True, nr
         if unique[i, -1]:
             s = np.zeros((len(t), nz))
             return _checked(_kernel(z, col, mt, t, nrc, nodes, s, vp_vs=vp_vs, wave=wave), t), s
-        return _checked(_velocity(_roots(z, col, mt, t, nrc, vp_vs, wave), t.size), t), None
+        return _checked(_velocity(z, col, _roots(z, col, mt, t, nrc, vp_vs, wave), t.size, wave), t), None
 
     results = _map(job, len(unique), workers)
     phase = np.empty((len(unique), len(t)))
@@ -190,6 +197,9 @@ class LazyKernels(Kernels):
         self._vp_vs, self._wave = vp_vs, wave
         phase, self._roots = _phase_and_roots(depths, vs, periods, minthk, workers, self._nrc, vp_vs, wave, gamma)
         self._columns = _columns(self._vs, gamma)
+        lost = {key for key, blocks in self._roots.items() if not all(r[0].all() for _, _, r in blocks)}
+        inner = self._columns[:, 1:-1, 1:-1].reshape(len(self._columns), -1).T
+        self.without_mode = sum(c.tobytes() in lost for c in inner) if lost else 0
         shape = (len(self._t), ny, nx, nz)
         super().__init__(phase, np.zeros(shape), None if gamma is None else np.zeros(shape))
         self.done = np.zeros((ny, nx), bool)
@@ -242,7 +252,7 @@ def _phase_and_roots(depths, vs, periods, minthk, workers=1, nrc=None, vp_vs=0.0
     inverse = np.asarray(inverse).ravel()
     cols = [np.ascontiguousarray(columns[i]) for i in first_of]
     roots = _map(lambda i: _roots(z, cols[i], mt, t, nrc, vp_vs, wave), len(cols), workers)
-    phase = np.array([_checked(_velocity(r, t.size), t) for r in roots])
+    phase = np.array([_checked(_velocity(z, col, r, t.size, wave), t) for col, r in zip(cols, roots)])
     return phase[inverse].T.reshape(len(t), ny, nx), {c.tobytes(): r for c, r in zip(cols, roots)}
 
 

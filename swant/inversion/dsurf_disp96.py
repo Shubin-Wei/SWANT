@@ -24,7 +24,11 @@ local to the call (the value of a serial run).
 Love waves faster than the half-space (SWANT): the root search of surfdisp96 goes up to the largest Vs of the model.  A
 Love mode is trapped only while it is slower than the half-space; beyond it dltar1 has zeros that are no modes
 (2.16 km/s over a half-space of 2.0 km/s with 2.5 km/s above it).  The search therefore ends at the Vs of the
-half-space, and the period is returned as 0.
+half-space, and the period is returned as 0.  The inversions continue the velocity there (``beyond_cutoff``): towards
+the cutoff the decay in the half-space goes to zero, so that all of the energy is in the half-space, c goes to its Vs
+and the derivatives with respect to the nodes above it to zero (Aki & Richards 2002, chapter 7).  With c the Vs of the
+half-space and these derivatives zero beyond the cutoff, both stay continuous.  Love waves have U <= c, so c grows
+with the period and every period after the first one without a mode has none.
 
 Radial anisotropy (SWANT): gamma = Vsh / Vsv of every node.  Love waves of layers with a vertical symmetry axis obey
 
@@ -678,6 +682,23 @@ def column_roots(dep, vs, minthk, t, igr=0, vp_vs=0.0, love=False, gamma=None):
 
 
 @njit(cache=True, nogil=True)
+def half_space(dep, vs, gamma=None):
+    """Vs (Vsh) of the half-space of a column in the flattened earth: the upper limit of its Love waves."""
+    top = _AR - F8(dep[-1])
+    v = F8(vs[-1]) * (_AR + _AR) / (top + top - 1.0)
+    return v if gamma is None else v * F8(gamma[-1])
+
+
+@njit(cache=True, nogil=True)
+def beyond_cutoff(velocity, dep, vs, gamma=None):
+    """Gives the periods of a column without a Love mode (velocity 0) the velocity half_space (module text)."""
+    limit = half_space(dep, vs, gamma)
+    for k in range(velocity.size):
+        if velocity[k] == 0.0:
+            velocity[k] = limit
+
+
+@njit(cache=True, nogil=True)
 def column_phase(dep, vs, minthk, t, igr=0, vp_vs=0.0, love=False, gamma=None):
     """caldespersion for one column: phase (igr = 0) or group (igr = 1) velocities at t of the REAL node model."""
     return column_roots(dep, vs, minthk, t, igr, vp_vs, love, gamma)[0]
@@ -738,6 +759,8 @@ def _kernel_with_step(
             vsm[i], vpm[i], rhom[i] = one[0], p[0], r[0]
             rmax, rthk, rvp, rvs, rrho = refine(minthk, dep, vpm, vsm, rhom)
             surfdisp96(rthk, rvp, rvs, rrho, rmax, t, cg1 if sign == 0 else cg2, igr, ddc, love, rgamma)
+            if love and ddc == _DC_FINER:  # no root with the smaller step either: no mode
+                beyond_cutoff(cg1 if sign == 0 else cg2, dep, vsm, gamma)
         ok = ok and np.all(cg1 > 0) and np.all(cg2 > 0)
         vsm[i], vpm[i], rhom[i] = vsz[i], vpz[i], rhoz[i]
         den = F8(_0P01 * vsz[i])
@@ -751,6 +774,8 @@ def _kernel_with_step(
                 gm[i] = gamma[i] - hv * gamma[i] if sign == 0 else gamma[i] + hv * gamma[i]
                 rgamma = layer_gamma(minthk, dep, gm)
                 surfdisp96(rthk, rvp, rvs, rrho, rmax, t, cg1 if sign == 0 else cg2, igr, ddc, love, rgamma)
+                if ddc == _DC_FINER:
+                    beyond_cutoff(cg1 if sign == 0 else cg2, dep, vsz, gm)
             ok = ok and np.all(cg1 > 0) and np.all(cg2 > 0)
             den = F8(_0P01 * gamma[i])
             for nn in range(t.size):

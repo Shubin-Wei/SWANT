@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 
 from swant.inversion import dsurf_disp96 as D
-from swant.inversion import dsurf_input, dsurf_kernels, dsurf_main, project
+from swant.inversion import dsurf_input, dsurf_kernels, dsurf_main, project, start_model
 from swant.inversion.dsurf_sregn import column_kernel_analytical
 from swant.inversion.start_model import depth_nodes, invert1d, phase_velocity
 
@@ -87,8 +87,31 @@ def test_no_velocity_without_a_trapped_mode():
     fast_above = np.array([1.0, 1.5, 2.0, 2.5, 2.5, 2.5, 2.5, 2.5, 2.0])
     c = phase_velocity(3 * Z, fast_above, [0.05, 0.1, 3.0], wave="love")
     assert np.all(c[:2] > 0) and c[2] == 0
-    with pytest.raises(dsurf_kernels.NoVelocity):
-        dsurf_kernels.phase_velocities(3 * Z, fast_above[:, None, None], [3.0], 3, wave="love")
+    # the inversion: the velocity of the half-space there (flattened as 0.5 km below its top), no partials
+    k = dsurf_kernels.depth_kernels(3 * Z, fast_above[:, None, None], [0.05, 0.1, 3.0], 3, 1, False, wave="love")
+    np.testing.assert_array_equal(k.phase[:2, 0, 0], c[:2])
+    np.testing.assert_allclose(k.phase[2, 0, 0], 2.0 * (1 + 1.4 / 6370), rtol=1e-6)
+    assert np.abs(k.vs[:2, 0, 0, :-1]).max(axis=1).min() > 0.1 and not k.vs[2, 0, 0].any()
+
+
+def test_velocity_and_partials_are_continuous_at_the_cutoff():
+    """Faster upper nodes: the velocity stops at the half-space, the partials fall to zero before it and equal the differences."""
+    z = 5 * Z
+    t, vs = np.array([1.0]), np.r_[np.linspace(1.8, 1.95, 8), 2.0]
+
+    def kernels(x):
+        v = vs * np.r_[np.full(8, x), 1]
+        k = dsurf_kernels.depth_kernels(z, v[:, None, None], t, 3, 1, False, wave="love")
+        return k.phase[0, 0, 0], k.vs[0, 0, 0, :8] @ vs[:8]
+
+    x = np.linspace(1.0, 1.08, 81)
+    c, slope = np.array([kernels(q) for q in x]).T
+    beyond = np.flatnonzero(slope == 0)
+    assert 20 < beyond[0] < 80 and np.array_equal(beyond, np.arange(beyond[0], 81))
+    assert slope[0] > 1 and slope[beyond[0] - 1] < 0.35 * slope[0] and (np.diff(slope) <= 0).all()
+    assert np.ptp(c[beyond]) == 0 and 0 <= c[beyond[0]] - c[beyond[0] - 1] < 5e-4
+    middle = beyond[0] // 2
+    np.testing.assert_allclose(slope[middle], (c[middle + 1] - c[middle - 1]) / (x[2] - x[0]), rtol=0.01)
 
 
 def test_a_one_dimensional_inversion_recovers_the_model():
@@ -154,22 +177,42 @@ def test_an_update_without_a_love_mode_is_halved(tmp_path, monkeypatch):
     assert " Love wave phase velocity depth kernel" in screen.getvalue() and timings[0]["step"] < 1
 
 
+def test_paths_faster_than_the_half_space_do_not_stop_the_inversion(tmp_path):
+    """Some columns have to become faster than the half-space, where they have no Love mode: they stay at its velocity,
+    and the whole update is made (it was halved twice for their sake, for a residual of 6.8 instead of 5.5 %)."""
+    folder = love_project(tmp_path / "p")
+    z, _ = (folder / "MOD").read_text().split("\n", 1)
+    rows = [" ".join(["%.4f" % v] * 7) for v in (1.9, 1.95, 2.0, 2.05) for _ in range(8)]
+    (folder / "MOD").write_text("\n".join([z, *rows]) + "\n")
+    timings = dsurf_main.run(folder, "DSurfTomo.in", screen=io.StringIO())
+    assert timings[0]["step"] == 1
+    first, last = (np.loadtxt(folder / name) for name in ("residualFirst.dat", "residualLast.dat"))
+    rms = [np.sqrt(np.mean((r[:, 1] / r[:, 2] - 1) ** 2)) for r in (first, last)]
+    assert rms[1] < 0.7 * rms[0]
+
+
 def test_the_1d_inversion_keeps_the_half_space_faster_than_the_love_waves():
     # medians over paths that cross a slow basin: no 1-D model has this curve, and a free half-space sinks to 1.99
     t = np.array([0.1, 0.133333, 0.2, 0.25, 0.333333, 0.5, 0.666667])
     c = np.array([0.9625, 1.0089, 1.1170, 1.2032, 1.2832, 1.6653, 1.9951])
     z = depth_nodes(np.c_[t, c, c])
     vs, pred, _ = invert1d(t, c, z, log=lambda text: None, wave="love")
-    law = 1.9951 * (4 * z[-1] / (1.9951 * t[-1])) ** (
-        np.log(1.9951 / 1.6653) / np.log(1.9951 * t[-1] / (1.6653 * t[-2]))
-    )
-    assert vs[-1] >= law * (1 - 1e-6) and law > 1.3 * c.max()
+    exponent, at_1 = np.polyfit(np.log(c * t), np.log(c), 1)
+    law = np.exp(at_1) * (4 * z[-1]) ** exponent
+    assert vs[-1] >= law * (1 - 1e-6) and law > 1.15 * c.max()
     assert np.sqrt(np.mean((pred / c - 1) ** 2)) < 0.015
 
 
-def test_a_1d_step_to_a_model_without_a_love_mode_is_halved(monkeypatch):
-    from swant.inversion import start_model
+def test_a_low_average_at_the_longest_period_does_not_lower_the_half_space():
+    lam, v = np.array([0.6, 0.8, 1.2, 1.6, 2.2]), np.array([2.0, 2.1, 2.25, 2.4, 2.39])
+    none = np.zeros(5, bool)
+    level = start_model.love_half_space(lam, v, none, 2.0)
+    assert level > 1.1 * v.max()
+    np.testing.assert_allclose(start_model.love_half_space(lam, 2 * lam**0.2, none, 2.0), 2 * 8**0.2)
+    assert start_model.love_half_space(lam[:1], v[:1], none[:1], 2.0) == pytest.approx(2.0)
 
+
+def test_a_1d_step_to_a_model_without_velocities_is_halved(monkeypatch):
     t = np.array([0.1, 0.2, 0.4])
     c = phase_velocity(Z, VS, t, wave="love")
     full = start_model.velocity
@@ -177,7 +220,7 @@ def test_a_1d_step_to_a_model_without_a_love_mode_is_halved(monkeypatch):
 
     def velocity(z, vs, *args):
         seen.append(vs)
-        return np.zeros(t.size) if len(seen) == len(Z) + 2 else full(z, vs, *args)  # the first update has no mode
+        return np.zeros(t.size) if len(seen) == len(Z) + 2 else full(z, vs, *args)  # none for the first update
 
     monkeypatch.setattr(start_model, "velocity", velocity)
     invert1d(t, c, Z, log=lambda text: None, wave="love")
