@@ -111,7 +111,8 @@ def test_command_downloads_whole_days_keeps_gaps_and_close_stations(tmp_path, mo
     assert cli.main(args) == 1 and "--network" in capsys.readouterr().err
     args += ["--region", "-10", "11", "-2", "2"]
     assert cli.main(args + ["--list"]) == 0 and not out.exists()
-    assert "0.0691 GB" in capsys.readouterr().out  # 2 stations x 2 days x 100 Hz x 2 bytes
+    listed = capsys.readouterr().out
+    assert "0.0691 GB" in listed and "2-4 times" in listed  # 2 stations x 2 days x 100 Hz x 2 bytes, compressed
     assert cli.main(args) == 0
     r = asked["r"]
     assert (r.starttime, r.endtime, r.chunklength) == (T("2024-01-01"), T("2024-01-03"), 86400)

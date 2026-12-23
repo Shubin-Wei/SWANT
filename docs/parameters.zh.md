@@ -27,7 +27,7 @@
 | `--channel` | HHZ, BHZ, MHZ, EHZ, LHZ, HLZ, BLZ, MLZ, ELZ, LLZ, SHZ, DPZ, GPZ, CPZ, EPZ, SPZ | 垂直通道，按优先顺序；每个台取它具有的第一个。地震计代码沿用 ObsPy 批量下载的顺序，另加节点台阵常用的检波器代码（`DPZ` 等） |
 | `--wave` | rayleigh | `love`：下载同一仪器的两个水平通道，不下载垂直通道；这时 `--channel` 用 `HH[NE12]` 这样的通配符（默认为上述仪器，顺序相同） |
 | `--provider` | EarthScope | 数据中心的 [ObsPy 名称](https://docs.obspy.org/packages/obspy.clients.fdsn.html)或网址，优先的在前 |
-| `--list` | 关 | 只列出台站和估计的数据量（按每个采样 2 字节、台站一直有记录计） |
+| `--list` | 关 | 只列出台站和估计的数据量（按台站一直有记录、压缩数据每个采样 2 字节计；不压缩的数据每个采样 4 或 8 字节，是估计值的 2–4 倍，台站信息里查不到数据中心存的是哪一种） |
 
 保留有间断的记录，也保留相距不到 1 km 的台站（ObsPy 默认会舍去）。响应文件包含该通道的全部时期。
 

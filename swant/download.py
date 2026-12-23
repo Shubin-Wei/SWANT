@@ -42,7 +42,7 @@ CHANNELS = (
 HORIZONTAL = tuple(c[:2] + "[NE12]" for c in CHANNELS)  # Love waves: both horizontals of the same instruments
 PROVIDERS = ("https://service.earthscope.org",)  # the address: ObsPy versions name it IRIS or EARTHSCOPE
 STATION_CHARACTERS = 1500  # of --station in one request; EPOS-France refuses addresses over 2083 characters
-BYTES_PER_SAMPLE = 2.0  # compressed miniSEED, roughly; for the size printed before the download only
+BYTES_PER_SAMPLE = 2.0  # compressed miniSEED, roughly; uncompressed 4 or 8.  For the size printed before the download
 
 
 def survey(clients, select, region, start, end, channels):
@@ -185,8 +185,9 @@ def run(
         print("  %-4s %6g Hz  %4d stations  %s" % (cha, fs, n, centre))
     size = sum(fs * days * DAY * BYTES_PER_SAMPLE * len(cha.split("+")) for cha, fs, days, _ in listed.values())
     print(
-        "%d stations, %d days: about %.3g GB if every station recorded all the time"
-        % (len(listed), round((end - start) / DAY), size / 1e9),
+        "%d stations, %d days: about %.3g GB if every station recorded all the time (compressed records, %g bytes per"
+        " sample; 2-4 times as much where a data centre stores them uncompressed)"
+        % (len(listed), round((end - start) / DAY), size / 1e9, BYTES_PER_SAMPLE),
         flush=True,
     )
     if list_only:
