@@ -37,8 +37,8 @@ Each example has two parts: noise records are computed for a layered model, and 
 
 The scripts initialize with prior phase velocities of 0.8–3.4 km/s. Other settings overriding init suggestions
 are in each array’s `settings.yaml` (both set `plots.relief: null`). Areal: `inv.weight: 1.0` at the
-corner of `swant lcurve`, `disp.fj_points` left at `null`; line: `disp.snr_min: 5`,
-`inv.grid_km: 0.4` (twice the station spacing) and `inv.weight: 0.5`, also at the corner.
+sharpest bend of `swant lcurve` (159°, too blunt to be marked as a corner), `disp.fj_points` left at `null`; line: `disp.snr_min: 5`,
+`inv.grid_km: 0.4` (twice the station spacing) and `inv.weight: 0.5`, at the corner of `swant lcurve`.
 
 ## The five figures (`figures/`, written by `scripts/chain_figures.py`)
 

@@ -262,7 +262,7 @@ r = t_obs − t_pred 为走时残差，t_obs 为观测走时，G 为走时导数
 
 - 平滑和阻尼作用于模型本身（Occam 的 "jumping" 形式；Constable et al. 1987），约束的是最终模型，不随迭代累加；但结果仍随迭代次数变化，因为每轮都重新追踪射线、重新更新 Huber 权重、更新量限制在 0.5 km/s 以内、Vs 限制在上下限之间。限制更新量时整步按同一比例缩小，同 SimPEG（Cockett et al. 2015）；DSurfTomo 逐节点截断，会改变更新方向；
 - 更新量先检查再接受（带 Armijo 条件的回退线搜索；Nocedal & Wright 2006 第 3.1 节；同 SimPEG，Cockett et al. 2015）：拟合差与模型项之和没有下降时步长减半，最多四次；仍不下降，或预计的下降（梯度与更新量之积的一半，即牛顿减量；Boyd & Vandenberghe 2004 第 9.5.1 节）不到目标函数的 0.1 %，就结束迭代；最多 `inv.iterations` 轮（20；合成台阵多数用了 7–18 轮）。日志写明怎样结束（`end of the iterations`）：已收敛、没有可接受的更新，或用满次数而目标函数仍在下降（并给出最后一次的降幅）。DSurfTomo 总是走满步，在有强异常的测线上会越过极小点，使拟合重新变差；
-- 数据项和模型项均为无量纲均值，默认 w = 0.15、d = 0.03（即相对走时残差均方根与按三分之一中位波长尺度归一的相对速度变化均方根之比）；仍可用 `swant lcurve`（L 曲线，Hansen 1992；拐角取对数坐标下曲率最大处，Hansen & O'Leary 1993）检查残差与粗糙度的折中；残差和粗糙度都大于另一权重的点不参与找拐角（正则化解此消彼长，这样的反演多在小权重时出现，没有收敛到正则化解）；
+- 数据项和模型项均为无量纲均值，默认 w = 0.15、d = 0.03（即相对走时残差均方根与按三分之一中位波长尺度归一的相对速度变化均方根之比）；仍可用 `swant lcurve`（L 曲线，Hansen 1992；Hansen & O'Leary 1993）检查残差与粗糙度的折中。拐角用适合少数几个点的三角形法找（Castellanos et al. 2002）：在对数坐标下，每个点取它与前面某点、最后一点所成的最尖夹角，小于 7π/8（157.5°）才算拐角；没有这样的弯折就不推荐权重，各点夹角写在 `lcurve.csv` 里；残差和粗糙度都大于另一权重的点不参与找拐角（正则化解此消彼长，这样的反演多在小权重时出现，没有收敛到正则化解）；
 - 台站几何、快速行进和射线采用双精度，减小密集网格上的舍入误差；
 - 每轮最小二乘采用双精度 LSMR 及列归一化（Fong & Saunders 2011；Paige & Saunders 1982），容差 10⁻⁶，条件数上限 10⁸，迭代上限 min(m,n)，提前停止时写入日志；
 - 群速度走时的射线和导数 −ds/U² 与走时本身一样在群速度图里计算，使 G 正是所算走时的导数；DSurfTomo 在相速度图里取射线和导数。
@@ -393,7 +393,7 @@ MSE 是一种波相对残差的稳健加权均方，除以各自的数据个数�
 
 - **Love 波（`data.wave: love`）**：按第 5 节的理论计算层状模型的互相关（Love 波和 Rayleigh 波功率相同，噪声为振幅的 10 %，速度真值来自独立程序 disba），再运行 `swant disp`。c 的误差（中位 / P95）：面阵 50 台 0.11 / 0.80 %（同样设置和噪声下由 ZZ 测 Rayleigh 波为 0.13 / 0.62 %），测线 0.14 / 0.55 %（0.18 / 0.73 %）；U：0.80 / 1.76 % 和 0.89 / 1.86 %（0.91 / 2.51 % 和 1.10 / 2.87 %）。没有错半周以上的值。24 台的模拟记录（三分之一的台站水平通道转过方向）走完全部步骤：c 为 0.28 / 0.72 %，TT 叠加与理论波形的相关系数中位数为 0.995。
 
-- **第二部分的反演（`swant inv`）与棋盘（`swant checker`）**（面阵 `inv.weight: 1.0`、测线 `inv.weight: 0.5`，均取各自 `swant lcurve` 的拐角；在有数据的节点上）：面阵恢复的 Vs 扰动与真值的相关在 0–0.2 km 为 0.87–0.91，0.3–0.5 km 为 0.65–0.82，0.75–1.0 km 为 0.71–0.74，1.5 km 为 0.63。测线只计距台站半个水平网格间距以内的节点（测线旁的节点只有平滑带出的值），0–0.4 km 为 0.85–0.97，0.5–1.5 km 为 0.60–0.68：盆地和断裂带得到恢复，隐伏岩体没有恢复（第 8 节）。在相同台对和频率上把测量值换成真实相速度，0.5–1.5 km 为 0.67–0.82（1.0–1.5 km 为 0.77–0.81，用测量值为 0.60–0.61），因此深部的损失约一半来自测量（第一高阶混入），一半来自单条测线的覆盖和平滑。2.5 km 棋盘的恢复相关为 0.60–0.98（面阵）和 0.87–0.99（测线，4 个相位的均值），振幅恢复 11–83 % 和 37–108 %。
+- **第二部分的反演（`swant inv`）与棋盘（`swant checker`）**（面阵 `inv.weight: 1.0`、测线 `inv.weight: 0.5`，测线取 `swant lcurve` 的拐角，面阵取弯折最尖、但不够拐角标准的一点；在有数据的节点上）：面阵恢复的 Vs 扰动与真值的相关在 0–0.2 km 为 0.87–0.91，0.3–0.5 km 为 0.65–0.82，0.75–1.0 km 为 0.71–0.74，1.5 km 为 0.63。测线只计距台站半个水平网格间距以内的节点（测线旁的节点只有平滑带出的值），0–0.4 km 为 0.85–0.97，0.5–1.5 km 为 0.60–0.68：盆地和断裂带得到恢复，隐伏岩体没有恢复（第 8 节）。在相同台对和频率上把测量值换成真实相速度，0.5–1.5 km 为 0.67–0.82（1.0–1.5 km 为 0.77–0.81，用测量值为 0.60–0.61），因此深部的损失约一半来自测量（第一高阶混入），一半来自单条测线的覆盖和平滑。2.5 km 棋盘的恢复相关为 0.60–0.98（面阵）和 0.87–0.99（测线，4 个相位的均值），振幅恢复 11–83 % 和 37–108 %。
 
 ## 参考文献
 
@@ -408,6 +408,7 @@ MSE 是一种波相对残差的稳健加权均方，除以各自的数据个数�
 - Brocher, T. M. (2005). Empirical relations between elastic wavespeeds and density in the Earth's crust. *BSSA*, 95, 2081–2092. [doi:10.1785/0120050077](https://doi.org/10.1785/0120050077)
 - Busing, F. M. T. A., Meijer, E., & van der Leeden, R. (1999). Delete-m jackknife for unequal m. *Stat. Comput.*, 9, 3–8. [doi:10.1023/A:1008800423698](https://doi.org/10.1023/A:1008800423698)
 - Cara, M. (1973). Filtering of dispersed wavetrains. *Geophys. J. R. Astron. Soc.*, 33, 65–80. [doi:10.1111/j.1365-246X.1973.tb03415.x](https://doi.org/10.1111/j.1365-246X.1973.tb03415.x)
+- Castellanos, J. L., Gómez, S., & Guerra, V. (2002). The triangle method for finding the corner of the L-curve. *Applied Numerical Mathematics*, 43, 359–373. [doi:10.1016/S0168-9274(01)00179-9](https://doi.org/10.1016/S0168-9274(01)00179-9)
 - Charbonnier, P., Blanc-Féraud, L., Aubert, G., & Barlaud, M. (1997). Deterministic edge-preserving regularization in computed imaging. *IEEE Transactions on Image Processing*, 6, 298–311. [doi:10.1109/83.551699](https://doi.org/10.1109/83.551699)
 - Cleveland, W. S. (1979). Robust locally weighted regression and smoothing scatterplots. *J. Am. Stat. Assoc.*, 74, 829–836. [doi:10.1080/01621459.1979.10481038](https://doi.org/10.1080/01621459.1979.10481038)
 - Cockett, R., Kang, S., Heagy, L. J., Pidlisecky, A., & Oldenburg, D. W. (2015). SimPEG: an open source framework for simulation and gradient based parameter estimation in geophysical applications. *Computers & Geosciences*, 85, 142–154. [doi:10.1016/j.cageo.2015.09.015](https://doi.org/10.1016/j.cageo.2015.09.015)

@@ -437,7 +437,7 @@ def test_correlations_to_a_model_and_a_checkerboard(correlations):
 
     lcurve.run(cfg, [0.1, 0.5, 2.0])
     lc = np.loadtxt(tmp / "out" / "5_lcurve" / "data" / "lcurve.csv", delimiter=",", skiprows=1)
-    assert lc.shape == (3, 4) and lc[0, 2] > lc[-1, 2]  # smoother with a larger weight
+    assert lc.shape == (3, 5) and lc[0, 2] > lc[-1, 2]  # smoother with a larger weight; the last column: angles
     assert (tmp / "out" / "5_lcurve" / "figures" / "lcurve.png").exists()
     assert "travel times kept by every weight" in (tmp / "out" / "5_lcurve" / "log.txt").read_text()
     with pytest.raises(config.ConfigError, match="three different positive weights"):  # the corner divided by zero

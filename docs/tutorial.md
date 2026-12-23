@@ -208,7 +208,7 @@ If the model needs a smoothing-weight assessment, run:
 swant lcurve -c my.yaml
 ```
 
-This runs inversions at seven weights by default, reporting each `weight` in the log. Inspect `output/5_lcurve/figures/lcurve.png` and `data/lcurve.csv`: increasing weight produces smoother models at the expense of fit. A red circle, if present, identifies a candidate trade-off weight. Grey points are worse in both residual and roughness than another weight. If no corner is found, review the trial range (see [parameters](parameters.md#inv-step-4)). Set `inv.weight`, rerun `swant inv -c my.yaml`, and proceed to resolution tests.
+This runs inversions at seven weights by default, reporting each `weight` in the log. Inspect `output/5_lcurve/figures/lcurve.png` and `data/lcurve.csv`: increasing weight produces smoother models at the expense of fit. A red circle, if present, identifies a candidate trade-off weight; a curve without a sharp bend has none and recommends no weight. Grey points are worse in both residual and roughness than another weight. If no corner is found, review the trial range (see [parameters](parameters.md#inv-step-4)). Set `inv.weight`, rerun `swant inv -c my.yaml`, and proceed to resolution tests.
 
 ## 5. Test spatial resolution and interpret the model
 

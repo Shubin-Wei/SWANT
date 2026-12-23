@@ -22,7 +22,7 @@ bash examples/line/run.sh  /path/to/work_line  8
 - **第一部分，层状模型**（速度只随深度变，`scripts/models.txt`，深至 3.2 km）：点源在台阵半径 3 倍的圆盘内均匀分布，模拟 48 小时垂向噪声记录（`scripts/make_waveforms.py`，另加局部噪声、毛刺、缺数和一个无记录的台），然后 `swant init`、`clean`、`cc`、`disp`。展示从原始记录到频散曲线的各步，并与真实曲线对比。
 - **第二部分，带构造的模型**（`scripts/model3d.py`：深至 0.6 km、慢 30 % 的盆地，深至 1.8 km、慢 20 % 的倾斜断裂带，0.6–1.6 km 深、快 15 % 的隐伏岩体）：穿过它的记录需要三维波场模拟，因此按理论直接算出同样台对的互相关（`scripts/make_ccfs.py`，噪声来自各个方向），然后 `swant disp`、`inv`、`checker --size 2.5`。展示反演结果与真实模型的对比。
 
-脚本初始化时指定 0.8–3.4 km/s 的先验相速度范围。其他与 init 建议值不同的设置在各自的 `settings.yaml` 中（均设 `plots.relief: null`）。面阵：`inv.weight: 1.0` 取 `swant lcurve` 的拐角，`disp.fj_points` 保持 `null`；测线：`disp.snr_min: 5`，`inv.grid_km: 0.4`（台间距的两倍），`inv.weight: 0.5` 同样取拐角。
+脚本初始化时指定 0.8–3.4 km/s 的先验相速度范围。其他与 init 建议值不同的设置在各自的 `settings.yaml` 中（均设 `plots.relief: null`）。面阵：`inv.weight: 1.0` 取 `swant lcurve` 弯折最尖处（159°，不够拐角标准，图上不标），`disp.fj_points` 保持 `null`；测线：`disp.snr_min: 5`，`inv.grid_km: 0.4`（台间距的两倍），`inv.weight: 0.5` 取 `swant lcurve` 的拐角。
 
 ## 五张图（`figures/`，由 `scripts/chain_figures.py` 画）
 

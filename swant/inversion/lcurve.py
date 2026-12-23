@@ -4,15 +4,16 @@ The inversion of swant inv (its starting model, grid, data and every setting but
 weight given; for each final model the rms relative travel-time residual, (obs - pred) / obs, and the rms roughness
 of its relative perturbation from the starting model, |D (m - m0) / m0| / sqrt(n) (D the same smoothing operator used
 in the inversion), are written and drawn on logarithmic axes. The residual uses all travel times. A weight too small
-fits the noise with a rough model, one too large smooths away what the data require; the corner of the curve between the two branches is the
-usual choice (Hansen & O'Leary 1993, SIAM J. Sci. Comput. 14, 1487-1503: the point of largest curvature, here of
-the polyline through the weights given, leaving out a weight whose residual and roughness are both larger than
-another's: it did not reach its regularized solution).  Both terms are relative, so the weight does not depend on the size of
-the array, but the noise of the data still sets it.
+fits the noise with a rough model, one too large smooths away what the data require; the corner of the curve between
+the two branches is the usual choice (Hansen & O'Leary 1993, SIAM J. Sci. Comput. 14, 1487-1503).  It is looked for
+with the triangle method, made for a few points (Castellanos, Gomez & Guerra 2002, Appl. Numer. Math. 43, 359-373),
+which finds none on a curve without a sharp bend; no weight is then recommended.  A weight whose residual and roughness
+are both larger than another's is left out: it did not reach its regularized solution.  Both terms are relative, so the
+weight does not depend on the size of the array, but the noise of the data still sets it.
 
 Results in OUTPUT/5_lcurve/data (the figure in its figures/):
   lcurve.csv    weight, rms relative residual of the final model over the travel times every weight kept, rms
-                relative roughness, travel times this weight kept
+                relative roughness, travel times this weight kept, angle of the bend (degrees; corner_angles)
 """
 
 import os
@@ -29,6 +30,7 @@ from .run import DIR as INV_DIR
 from .run import PROJECT
 
 FOLDER = "5_lcurve"
+LARGEST_ANGLE = 157.5  # degrees, 7 pi / 8: a blunter bend is no corner (Castellanos et al. 2002)
 WEIGHTS = (0.02, 0.05, 0.1, 0.2, 0.5, 1.0, 2.0)  # a factor of 2-2.5 apart over two decades around the default 0.15
 
 
@@ -61,20 +63,25 @@ def dominated(x, y):
     return np.array([np.any((x < x[i]) & (y < y[i])) for i in range(len(x))])
 
 
-def corner(x, y):
-    """Index of the largest curvature of the polyline (log x, log y) through the points that are not dominated: the
-    curvature of the circle through each point and its neighbours, its sign that of an L's corner (Hansen & O'Leary
-    1993)."""
+def corner_angles(x, y):
+    """Triangle method: at every point A of the curve (log x, log y) the smallest angle (degrees) between a point before
+    it and the last point, of the triangles that turn like the corner of an L; NaN at the ends, at dominated points
+    and where no triangle does."""
     on = np.flatnonzero(~dominated(x, y))
     p = np.c_[np.log10(x[on]), np.log10(y[on])]
-    best, kappa = None, -np.inf
+    out = np.full(len(x), np.nan)
     for i in range(1, len(p) - 1):
-        a, b, c = p[i - 1], p[i], p[i + 1]
-        cross = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])
-        k = 2 * cross / (np.linalg.norm(b - a) * np.linalg.norm(c - b) * np.linalg.norm(c - a))
-        if k > kappa:
-            best, kappa = i, k
-    return None if best is None else int(on[best])
+        before, after = p[:i] - p[i], p[-1] - p[i]
+        turn = before[:, 1] * after[0] - before[:, 0] * after[1]
+        cosine = before @ after / (np.hypot(*before.T) * np.hypot(*after))
+        if (turn > 0).any():
+            out[on[i]] = np.degrees(np.arccos(np.clip(cosine[turn > 0].max(), -1, 1)))
+    return out
+
+
+def corner(angles):
+    """Index of the sharpest of corner_angles, None if it is not below LARGEST_ANGLE."""
+    return int(np.nanargmin(angles)) if (angles < LARGEST_ANGLE).any() else None
 
 
 def run(cfg, weights=WEIGHTS):
@@ -121,15 +128,16 @@ def run(cfg, weights=WEIGHTS):
         common = np.logical_and.reduce([r[2] for r in rows])
         step.say("travel times kept by every weight: %d of %d" % (common.sum(), common.size))
         a = np.array([(w, np.sqrt(np.mean(res[common] ** 2)), rough, kept.sum()) for w, res, kept, rough in rows])
+        angles = corner_angles(a[:, 1], a[:, 2])  # x the misfit, y the roughness, the weights increasing
         np.savetxt(
             step.path("lcurve.csv"),
-            a,
-            fmt=("%g", "%.6g", "%.6g", "%d"),
+            np.c_[a, angles],
+            fmt=("%g", "%.6g", "%.6g", "%d", "%.1f"),
             delimiter=",",
-            header="weight,rms_relative_residual,rms_relative_roughness,kept",
+            header="weight,rms_relative_residual,rms_relative_roughness,kept,angle_degrees",
             comments="",
         )
-        k = corner(a[:, 1], a[:, 2])  # x the misfit, y the roughness, the weights increasing: an L turning left
+        k = corner(angles)
         off = dominated(a[:, 1], a[:, 2])
         if off.any():
             step.say(
@@ -137,8 +145,14 @@ def run(cfg, weights=WEIGHTS):
                 "to its regularized solution): weight %s" % ", ".join("%g" % w for w in a[off, 0])
             )
         if k is not None:
-            step.say("corner of the L-curve (largest curvature): weight %g" % a[k, 0])
+            step.say("corner of the L-curve: weight %g (angle %.0f degrees)" % (a[k, 0], angles[k]))
             step.number("weight at the corner", float(a[k, 0]))
+        else:
+            step.say(
+                "no corner: no bend of the L-curve is sharper than %g degrees (angle_degrees in lcurve.csv), so it does not"
+                " recommend a weight" % LARGEST_ANGLE
+            )
+            step.number("weight at the corner", "none")
         from ..plotting import inv_figures
 
         inv_figures.lcurve(a, k, off, step.fig("lcurve"), int(cfg["plots"]["dpi"]))
