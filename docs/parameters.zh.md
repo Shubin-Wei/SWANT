@@ -210,6 +210,18 @@ with h5py.File("output/3_disp/data/measurements.h5", "r") as h:
 
 `swant resolution` 读取已完成的 `4_inv`，只有一个选项 `--nodes`（默认 500），即最多计算的节点数：各深度都保留，台阵下方的节点在水平方向均匀抽稀；增加节点对各深度的中位数和耗时影响很小。要求 `inv.damping` > 0，内存中存放一个（走时个数）² × 8 字节的矩阵，21 800 个走时为 3.8 GB。两个示例用 10 核分别耗时 40 秒（11 000 个走时）和 7 分钟（21 800 个走时、81 000 个节点）。原理见[方法第 7 节](methods.zh.md#平均核swant-resolution)。
 
+## joint（`swant joint`）
+
+写在瑞雷波的配置里；两种波都要先跑完 `swant inv`，`inv.data` 为 `phase`，`data.array` 和 `inv.vp_vs_ratio` 相同。网格、深度节点、起始模型、Vs 的平滑、阻尼、上下限和迭代次数都用瑞雷波的 `inv`。见[方法第 6 节](methods.zh.md#瑞雷波与-love-波联合反演swant-joint)。
+
+| 键 | 默认 | 含义与依据 |
+|---|---|---|
+| `love_config` | `null` | 同一台阵 Love 波的配置文件（`data.wave: love`，另用一个 `output_dir`）；相对路径从本文件所在的文件夹算起。只有 `swant joint` 需要 |
+| `gamma_weight` | 0.15 | Vsh/Vsv 的无量纲平滑权重，含义同 Vs 的 `inv.weight`。在两套合成台阵上，取 0.05–0.3 时 Vsh/Vsv 误差中位数相差不到 0.5 个百分点 |
+| `gamma_damping` | 0.03 | 把 Vsh/Vsv 拉向 1 的阻尼。一维算例中真实各向异性为 10 %，最深节点在阻尼 0.03 时保留 9 %，0.1 时 4 %，0.3 时 1.5 % |
+
+结果在 `5_joint/data`：`vs_model.csv`（一个 Vs）；`anisotropic_model.csv`（Vsv、Vsh、Vsh/Vsv、Voigt 平均 √((2 Vsv² + Vsh²)/3)、以百分数表示的各向异性 2 (Vsh − Vsv)/(Vsh + Vsv)），两个文件都带每种波的 DWS（`dws_*`，0 表示该波在此节点没有数据）；`fit.csv`（按波、按周期：相对走时残差（预测 − 观测）的均方根 `rms_*` 和平均值 `mean_*`，单位 %；`ratio_*` 为加权均方与该波单独反演之比）。
+
 ## checker
 
 | 键 | 默认 | 含义与依据 |

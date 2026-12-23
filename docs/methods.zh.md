@@ -222,7 +222,7 @@ Vp 和密度由 Vs 按 Brocher（2005）换算，或 Vp = `inv.vp_vs_ratio` × V
 
 ### Love 波
 
-`data.wave: love` 时，同一套反演改用 Love 波走时，未知量是 Vsh，即水平偏振横波的速度（文件里的列名仍是 `vs_kms`）。瑞雷波和 Love 波分开反演，各用一个 `output_dir`；不含联合反演和各向异性反演。与瑞雷波不同的地方：
+`data.wave: love` 时，同一套反演改用 Love 波走时，未知量是 Vsh，即水平偏振横波的速度（文件里的列名仍是 `vs_kms`）。瑞雷波和 Love 波分开反演，各用一个 `output_dir`；两者的联合反演见下文 `swant joint`。各向异性介质里的 Love 波也与 Vsv 有关，所以有各向异性的地方，单独反演 Love 波得到的是 Vsh 与 Vsv 的混合，不是真正的 Vsh。与瑞雷波不同的地方：
 
 - 频散方程用 surfdisp96 的 Love 分支（`dltar1`，Haskell–Thomson），地球展平后的密度为 ρ (a/r)⁻⁵（瑞雷波为 ρ (a/r)^−2.275；均同 surfdisp96）；已与 Fortran 逐位对照测试；
 - 偏导数用 `slegn96`（Herrmann 2013；`swant/inversion/dsurf_slegn.py`）：每层 ∂c/∂Vs = c ρ Vs ∫(u² + u′²/k²) dz / I₁，∂c/∂ρ = (c/2) ∫(Vs²(u² + u′²/k²) − c² u²) dz / I₁，u 为位移，k 为波数，I₁ = ∫ρ Vs² u² dz。与 Vp 无关（`inv.vp_vs_ratio` 不起作用）；密度随 Vs 按 Brocher（2005）变化。群速度、映射到节点的方式，以及 D > 7.5 时改用有限差分，都与上文相同；
@@ -254,6 +254,43 @@ r = t_obs − t_pred 为走时残差，t_obs 为观测走时，G 为走时导数
 相对残差偏离本周期中位数超过 `inv.outlier_mad` × 1.4826 MAD 的走时按 Huber IRLS 赋权 √(k × scale / |r − med|) 而非置 0（Rousseeuw & Croux 1993；k = 3 为"非常保守"，Leys et al. 2013），在压制离群值的同时允许真实局部异常随迭代收敛。按周期和速度类型分别计算；不足 20 条残差的周期与同类相邻周期合并，直到有足够残差，MAD 为零时权重保持 1。
 
 `4_inv/data/dsurftomo/` 里的工程是 DSurfTomo 的文件格式，原版程序可以直接运行（需重新设置原版自己的正则化权重；常 Vp/Vs 设置也需在原版正演中另行实现）。
+
+### 瑞雷波与 Love 波联合反演（`swant joint`）
+
+两种波各自跑完 `swant inv` 后，`swant joint` 用两者的相速度走时求两个模型；网格、深度节点、起始模型、Vs 的平滑和迭代次数都用瑞雷波那次反演的：
+
+1. **一个 Vs**：两种波共用一个各向同性的 Vs；
+2. **Vsv 和 γ = Vsh/Vsv**：从上一个模型出发，每个节点的两个未知数都放开（径向各向异性）。先各向同性、再放开各向异性的做法同 Moschetti et al.（2010）；未知数取 γ 而不取 Vsh，可以直接对它平滑，不必拿两个分辨率不同的模型相除（Hu, Yao & Huang 2020）。
+
+**正演。** 在竖直对称轴的水平层状介质里，瑞雷波只与 Vsv 有关，与 Vsh 无关；Vp 和密度由 Vsv 换算（Brocher 2005 或 `inv.vp_vs_ratio`），取 Vph = Vpv、η = 1（同 Moschetti et al. 2010），所以瑞雷波的计算与 `swant inv` 相同。Love 波与 Vsh **和** Vsv 都有关，位移 u 满足
+
+  ω² ∫ρ u² dz = k² ∫ρ Vsh² u² dz + ∫ρ Vsv² u′² dz。
+
+每层取厚度 h′ = γh、密度 ρ′ = ρ/γ、速度 Vsh，代入各向同性的 Love 波计算，得到的正是这个速度（ρh、ρVs²h、剪应力和各积分都不变）；与独立的有限元解相比，c 最多差 0.008 %。偏导数也同样拆开：含 u² 的一项属于 Vsh，含 u′² 的一项属于 Vsv，于是 ∂T/∂Vsv = γ G_h + G_v，∂T/∂γ = Vsv G_h，G_h、G_v 分别是对 Vsh 和 Vsv 的导数。Hu, Yao & Huang（2020）略去 G_v，是一种近似：在 Vs 随深度增加较快的地方，10 % 的各向异性只得到 6–7 %（近地表合成模型）；用该文的地壳尺度走时（5–40 s）时，各向异性的幅度只小 2–3 %（相对值）。
+
+**目标函数。** 每轮迭代与上文的三维直接反演相同，求
+
+  min (s²/2) (MSE_R/σ_R² + MSE_L/σ_L²) + Vsv 的平滑和阻尼 + γ 的平滑和阻尼，  1/s² = (1/σ_R² + 1/σ_L²)/2。
+
+MSE 是一种波相对残差的稳健加权均方，除以各自的数据个数，数据多的一种波不会左右结果（Julià et al. 2000，两类数据影响相等）；σ 是该波单独反演（`4_inv`）后的同一残差，即按各自能拟合到的程度定权重。γ 的平滑和阻尼与 Vsv 的形式相同，以 1 代替起始模型，权重为 `joint.gamma_weight` 和 `joint.gamma_damping`。半空间的 γ 固定为 1。γ 的阻尼取大时，最深的节点被拉向 1，那里真实的各向异性就看不到了。
+
+**需不需要各向异性：怎样看 `fit.csv` 和 `fit.png`。** 其中按波、按周期列出三种反演的相对走时残差：各自单独反演、一个 Vs、Vsv 加 γ。
+
+- 一个 Vs 对两种波的拟合与各自单独反演相近（`ratio_one_vs` 接近 1）：数据不需要各向异性，不论 `anisotropy.png` 上画出了什么。
+- 一个 Vs 明显拟合得差，而且两种波残差的平均值（预测走时 − 观测走时）符号相反：瑞雷波为负（模型对它偏快）、Love 波为正（偏慢），是 Vsh > Vsv 的样子；反过来是 Vsh < Vsv。放开 γ 后，两者的残差应降到与单独反演相近。
+- 放开 γ 后某一种波仍拟合不好，或只在最长的几个周期不好：先怀疑这种波的测量（高阶混入、整周数、水平分量的方位），再考虑地下构造。
+
+没有公认的界限。可参考两套加了噪声的合成台阵：真模型各向同性时，一个 Vs 的残差均方根为 0.3–0.6 %；真模型两半的 γ 分别为 1.10 和 0.90 时为 1.0–2.3 %，放开 γ 后为 0.2–0.5 %。网格模型不可能完全拟合，未知数增加后残差也总会降低一些，所以一个 Vs 的残差稍大并不说明有各向异性。
+
+**哪些不要解释。**
+
+- γ 与 1 相差 3 % 以内（`anisotropy.png` 里的灰色等值线）。仅深度节点之间的速度台阶，在各向同性介质里就能造出最多 2.3 %。
+- 浅部低速盆地的顶部：在各向同性的合成模型里，这里出现过 −5 % 到 −8 % 的假值。
+- 只有一种波经过的节点（看 `anisotropic_model.csv` 的 `dws_rayleigh`、`dws_love`，图中为虚线边界或下面两幅），以及最深的几个节点：Love 波在那里敏感度很低（见上文），γ 会退回 1 附近，10 % 只恢复到约 6 %。
+- 水平分量的方位填错，会把瑞雷波混进 Love 波（两台都偏 δ 时，混入的能量约为 sin²δ：10° 为 3 %，20° 为 12 %；两个水平分量接反，等于把瑞雷波当成 Love 波）；噪声有方向性时，两种波的偏差不同，其中一种波的速度偏 1 %，γ 约偏 1 %。这两种情况从拟合上都看不出来。应核对方位；面状台阵的瑞雷波可用 `disp.direction_correction` 改正，Love 波没有这项改正。
+- 速度不同的薄互层对长波来说本来就是各向异性的（两种层各半，速度差 20 % 时为 1.7 %，差 50 % 时为 8 %；Backus 1962），因此单凭 γ 不能断定是矿物或裂隙的定向排列。对称轴倾斜时，得到的是偏小的表观值。
+
+不使用群速度：两份配置的 `inv.data` 都须为 `phase`。不考虑方位各向异性。
 
 ## 7. 分辨率检验（`swant checker`）
 
@@ -330,6 +367,7 @@ r = t_obs − t_pred 为走时残差，t_obs 为观测走时，G 为走时导数
 - Aster, R. C., Borchers, B., & Thurber, C. H. (2013). *Parameter Estimation and Inverse Problems* (2nd ed.). Academic Press.
 - Backus, G., & Gilbert, F. (1968). The resolving power of gross Earth data. *Geophysical Journal International*, 16, 169–205. [doi:10.1111/j.1365-246X.1968.tb00216.x](https://doi.org/10.1111/j.1365-246X.1968.tb00216.x)
 - Backus, G., & Gilbert, F. (1970). Uniqueness in the inversion of inaccurate gross Earth data. *Philosophical Transactions of the Royal Society A*, 266, 123–192. [doi:10.1098/rsta.1970.0005](https://doi.org/10.1098/rsta.1970.0005)
+- Backus, G. E. (1962). Long-wave elastic anisotropy produced by horizontal layering. *Journal of Geophysical Research*, 67, 4427–4440. [doi:10.1029/JZ067i011p04427](https://doi.org/10.1029/JZ067i011p04427)
 - Bensen, G. D., et al. (2007). Processing seismic ambient noise data to obtain reliable broad-band surface wave dispersion measurements. *GJI*, 169, 1239–1260. [doi:10.1111/j.1365-246X.2007.03374.x](https://doi.org/10.1111/j.1365-246X.2007.03374.x)
 - Bensen, G. D., Ritzwoller, M. H., & Shapiro, N. M. (2008). Broadband ambient noise surface wave tomography across the United States. *JGR*, 113, B05306. [doi:10.1029/2007JB005248](https://doi.org/10.1029/2007JB005248)
 - Boyd, S., & Vandenberghe, L. (2004). *Convex Optimization*. Cambridge University Press.
@@ -357,9 +395,11 @@ r = t_obs − t_pred 为走时残差，t_obs 为观测走时，G 为走时导数
 - Herrin, E., & Goforth, T. (1977). Phase-matched filters: application to the study of Rayleigh waves. *BSSA*, 67, 1259–1275.
 - Herrmann, R. B. (2013). Computer programs in seismology: an evolving tool for instruction and research. *SRL*, 84, 1081–1088. [doi:10.1785/0220110096](https://doi.org/10.1785/0220110096)
 - Hu, S., Luo, S., & Yao, H. (2020). The frequency-Bessel spectrograms of multicomponent cross-correlation functions from seismic ambient noise. *JGR Solid Earth*, 125, e2020JB019630. [doi:10.1029/2020JB019630](https://doi.org/10.1029/2020JB019630)
+- Hu, S., Yao, H., & Huang, H. (2020). Direct surface wave radial anisotropy tomography in the crust of the eastern Himalayan syntaxis. *JGR: Solid Earth*, 125, e2019JB018257. [doi:10.1029/2019JB018257](https://doi.org/10.1029/2019JB018257)
 - Huber, P. J. (1981). *Robust Statistics*. Wiley, New York.
 - Inston, H. H., Marshall, P. D., & Blamey, C. (1971). Optimization of filter bandwidth in spectral analysis of wavetrains. *Geophys. J. R. Astron. Soc.*, 23, 243–250. [doi:10.1111/j.1365-246X.1971.tb01815.x](https://doi.org/10.1111/j.1365-246X.1971.tb01815.x)
 - Jiang, C., & Denolle, M. A. (2020). NoisePy: a new high-performance Python tool for ambient-noise seismology. *SRL*, 91, 1853–1866. [doi:10.1785/0220190364](https://doi.org/10.1785/0220190364)
+- Julià, J., Ammon, C. J., Herrmann, R. B., & Correig, A. M. (2000). Joint inversion of receiver function and surface wave dispersion observations. *GJI*, 143, 99–112. [doi:10.1046/j.1365-246x.2000.00217.x](https://doi.org/10.1046/j.1365-246x.2000.00217.x)
 - Levshin, A. L., & Ritzwoller, M. H. (2001). Automated detection, extraction, and measurement of regional surface waves. *PAGEOPH*, 158, 1531–1545.
 - Levshin, A. L., Barmin, M. P., Ritzwoller, M. H., & Trampert, J. (2005). Minor-arc and major-arc global surface wave diffraction tomography. *Physics of the Earth and Planetary Interiors*, 149, 205–223. [doi:10.1016/j.pepi.2004.10.006](https://doi.org/10.1016/j.pepi.2004.10.006)
 - Levshin, A. L., Pisarenko, V. F., & Pogrebinsky, G. A. (1972). On a frequency-time analysis of oscillations. *Annales de Géophysique*, 28, 211–218.
@@ -369,6 +409,7 @@ r = t_obs − t_pred 为走时残差，t_obs 为观测走时，G 为走时导数
 - Luo, S., Hu, S., Zhou, G., & Yao, H. (2022). Improvement of frequency–Bessel phase-velocity spectra of multicomponent cross-correlation functions from seismic ambient noise. *BSSA*, 112, 2257–2279. [doi:10.1785/0120220027](https://doi.org/10.1785/0120220027)
 - Luo, Y., Yang, Y., Xu, Y., Xu, H., Zhao, K., & Wang, K. (2015). On the limitations of interstation distances in ambient noise tomography. *GJI*, 201, 652–661. [doi:10.1093/gji/ggv043](https://doi.org/10.1093/gji/ggv043)
 - Moschetti, M. P., Ritzwoller, M. H., & Shapiro, N. M. (2007). Surface wave tomography of the western United States from ambient seismic noise: Rayleigh wave group velocity maps. *G3*, 8, Q08010. [doi:10.1029/2007GC001655](https://doi.org/10.1029/2007GC001655)
+- Moschetti, M. P., Ritzwoller, M. H., Lin, F.-C., & Yang, Y. (2010). Seismic evidence for widespread western-US deep-crustal deformation caused by extension. *Nature*, 464, 885–889. [doi:10.1038/nature08951](https://doi.org/10.1038/nature08951)
 - Lévêque, J.-J., Rivera, L., & Wittlinger, G. (1993). On the use of the checker-board test to assess the resolution of tomographic inversions. *GJI*, 115, 313–318.
 - Muir, J. B., Clayton, R. W., Tsai, V. C., & Brissaud, Q. (2022). Parsimonious velocity inversion applied to the Los Angeles Basin, CA. *JGR Solid Earth*, 127, e2021JB023103. [doi:10.1029/2021JB023103](https://doi.org/10.1029/2021JB023103)
 - Nocedal, J., & Wright, S. J. (2006). *Numerical Optimization* (2nd ed.). Springer.

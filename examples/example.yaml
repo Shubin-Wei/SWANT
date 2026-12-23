@@ -125,6 +125,15 @@ inv:
   vs_min_kms: null              # lower Vs bound (km/s); null: 0.6 x slowest starting Vs, rounded down
   vs_max_kms: null              # upper Vs bound (km/s); null: 1.4 x fastest starting Vs, rounded up
 
+# Optional — joint inversion of Rayleigh and Love waves for Vsv and Vsh/Vsv (swant joint), after swant inv of both
+joint:
+  # REVIEW — set in the configuration of the Rayleigh waves; grid, depths and Vs smoothing are those of its inv section
+  love_config: null             # configuration file of the Love waves (data.wave: love); required by swant joint
+  gamma_weight: 0.15            # dimensionless smoothing weight of Vsh/Vsv
+
+  # ADVANCED — a larger damping hides the anisotropy of the deepest nodes
+  gamma_damping: 0.03           # dimensionless damping of Vsh/Vsv towards 1
+
 # Step 5 — checkerboard resolution test
 checker:
   # ADVANCED — noise and amplitude; choose cell size >= twice the inversion grid spacing

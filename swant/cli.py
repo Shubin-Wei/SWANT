@@ -1,4 +1,4 @@
-"""Command line: swant download | init | clean | cc | disp | inv | lcurve | resolution | checker | export-sac | check.
+"""Command line: swant download | init | clean | cc | disp | inv | lcurve | resolution | checker | joint | export-sac | check.
 
 Run the steps one at a time and look at each step's log and figures before the next one (docs/tutorial.md).
 """
@@ -19,6 +19,7 @@ STEPS = """steps (inspect each step's log and figures; see docs/tutorial.md):
   swant lcurve -c CONFIG              optional smoothing-weight sweep       -> OUT/5_lcurve
   swant resolution -c CONFIG          averaging kernels of the final model   -> OUT/5_resolution
   swant checker -c CONFIG --size KM   checkerboard resolution test          -> OUT/5_checker_*
+  swant joint -c RAYLEIGH_CONFIG      Rayleigh + Love waves: Vsv, Vsh/Vsv   -> OUT/5_joint
 Set inv.weight after lcurve and rerun inv before resolution and checker.
 Choose a checkerboard cell size at least twice the inversion grid spacing.
 """
@@ -128,6 +129,11 @@ def main(argv=None):
     r.add_argument("-c", "--config", required=True, help="configuration file (swant init writes one)")
     r.add_argument("--nodes", type=int, default=500, help="model nodes evaluated at most (default 500)")
     r.add_argument("--cores", type=int, default=None, help="override cores from the configuration")
+    j = sub.add_parser("joint", help="joint inversion of Rayleigh and Love waves for Vsv and Vsh/Vsv")
+    j.add_argument(
+        "-c", "--config", required=True, help="configuration of the Rayleigh waves; joint.love_config names the other"
+    )
+    j.add_argument("--cores", type=int, default=None, help="override cores from the configuration")
     w = sub.add_parser("lcurve", help="L-curve of the smoothing weight inv.weight")
     w.add_argument("-c", "--config", required=True, help="configuration file (swant init writes one)")
     w.add_argument(
@@ -228,6 +234,10 @@ def _run(a):
         from .inversion import resolution
 
         resolution.run(cfg, a.nodes)
+    elif a.cmd == "joint":
+        from .inversion import joint_run
+
+        joint_run.run(cfg)
     elif a.cmd == "lcurve":
         from .inversion import lcurve
 

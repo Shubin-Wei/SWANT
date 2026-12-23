@@ -23,6 +23,7 @@ PATH_KEYS = [
     ("data", "response"),
     ("disp", "reference_file"),
     ("inv", "start_model_file"),
+    ("joint", "love_config"),
 ]
 
 
@@ -393,6 +394,41 @@ def check_inv(cfg):
     check_vp_vs(cfg)
     if not isinstance(cfg["plots"]["sections"], bool):
         raise ConfigError("plots.sections must be true or false")
+
+
+def check_joint(cfg):
+    """The settings of swant joint, and that the two runs fit together -> the configuration of the Love waves."""
+    if cfg["data"]["wave"] != "rayleigh":
+        raise ConfigError(
+            "swant joint is started with the configuration of the Rayleigh waves; %s has data.wave: %s (name it in"
+            " joint.love_config of the other one)" % (cfg["_file"], cfg["data"]["wave"])
+        )
+    j = cfg["joint"]
+    if j["love_config"] is None:
+        raise ConfigError(
+            "%s: fill in joint.love_config, the configuration file of the Love waves of the same array (data.wave: love,"
+            " an output_dir of its own, run up to `swant inv`)" % cfg["_file"]
+        )
+    if float(j["gamma_weight"]) < 0 or float(j["gamma_damping"]) < 0:
+        raise ConfigError("joint.gamma_weight and joint.gamma_damping must be >= 0")
+    love = load(j["love_config"])
+    if love["data"]["wave"] != "love":
+        raise ConfigError("joint.love_config: %s has data.wave: %s, not love" % (love["_file"], love["data"]["wave"]))
+    for c in (cfg, love):
+        check_inv(c)
+        if c["inv"]["data"] != "phase":
+            raise ConfigError(
+                "swant joint takes phase velocities only; %s has inv.data: %s. Set inv.data: phase there and run"
+                " `swant inv` again" % (c["_file"], c["inv"]["data"])
+            )
+    for section, key in (("data", "array"), ("inv", "vp_vs_ratio")):
+        a, b = cfg[section][key], love[section][key]
+        if a != b:
+            raise ConfigError(
+                "%s.%s is %s for the Rayleigh waves and %s for the Love waves (%s): swant joint needs the same in both;"
+                " change one and run its `swant inv` again" % (section, key, a, b, love["_file"])
+            )
+    return love
 
 
 def check_checker(cfg, size, flip=None):

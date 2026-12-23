@@ -127,7 +127,7 @@ def _nice_range(lo, hi):
     return float("%.6g" % (s * np.floor(lo / s + 1e-9))), float("%.6g" % (s * np.ceil(hi / s - 1e-9)))
 
 
-def slices(cfg, step, lon, lat, dep, V, inside, sta, lines):
+def slices(cfg, step, lon, lat, dep, V, inside, sta, lines, name="slices"):
     """Vs at the slice depths, each with its own colour range (2-98 % of the nodes under the stations), as depth
     slices are usually drawn when Vs changes much more with depth than laterally (e.g. Fang et al. 2015)."""
     LO, LA = np.meshgrid(lon, lat, indexing="ij")
@@ -145,7 +145,7 @@ def slices(cfg, step, lon, lat, dep, V, inside, sta, lines):
         layers,
         labels,
         sta,
-        step.fig("slices"),
+        step.fig(name),
         "seis",
         ranges,
         annots,

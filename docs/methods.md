@@ -222,7 +222,7 @@ For the analytical kernels, define the decay above the deepest layer slower than
 
 ### Love waves
 
-With `data.wave: love` the same inversion takes Love-wave travel times and the unknown is Vsh, the velocity of horizontally polarized shear waves (the files keep the name `vs_kms`). Rayleigh and Love waves are inverted separately, one `output_dir` each; a joint or anisotropic inversion is not included. What differs from Rayleigh waves:
+With `data.wave: love` the same inversion takes Love-wave travel times and the unknown is Vsh, the velocity of horizontally polarized shear waves (the files keep the name `vs_kms`). Rayleigh and Love waves are inverted separately, one `output_dir` each; `swant joint` (below) combines them. In an anisotropic medium Love waves depend on Vsv as well, so where Vsh and Vsv differ this inversion of Love waves alone gives a mixture of the two, not Vsh itself. What differs from Rayleigh waves:
 
 - the period equation is the Love branch of surfdisp96 (`dltar1`, Haskell–Thomson), with the density of the flattened Earth ρ (a/r)⁻⁵ (Rayleigh ρ (a/r)^−2.275; both as in surfdisp96); it is tested bit for bit against the Fortran;
 - the partials are those of `slegn96` (Herrmann 2013; `swant/inversion/dsurf_slegn.py`): for each layer ∂c/∂Vs = c ρ Vs ∫(u² + u′²/k²) dz / I₁ and ∂c/∂ρ = (c/2) ∫(Vs²(u² + u′²/k²) − c² u²) dz / I₁, u the displacement, k the wavenumber, I₁ = ∫ρ Vs² u² dz. Vp does not enter (`inv.vp_vs_ratio` has no effect); the density follows Vs by Brocher (2005). Group velocity, mapping to the nodes and the finite-difference fallback for D > 7.5 are those above;
@@ -254,6 +254,43 @@ The first two differences define the units of `inv.weight` and `inv.damping` in 
 relative residuals further than `inv.outlier_mad` × 1.4826 MAD from the median of their period receive Huber IRLS weight √(k × scale / |r − med|) instead of 0 (Rousseeuw & Croux 1993; k = 3 is "very conservative", Leys et al. 2013), bounding outlier influence while letting coherent anomalies converge. Computed per period and velocity kind; periods with fewer than 20 rows pool neighbouring periods of the same kind until enough rows are available, and a zero MAD leaves the weights at one.
 
 The project in `4_inv/data/dsurftomo/` is in DSurfTomo's file format and runs with the original program (after setting DSurfTomo's own regularization weights; a constant Vp/Vs would also require implementing that material relation in its forward solver).
+
+### Joint inversion of Rayleigh and Love waves (`swant joint`)
+
+After `swant inv` of each wave, `swant joint` finds two models from the phase travel times of both, on the grid, depth nodes, starting model, Vs smoothing and iterations of the Rayleigh-wave inversion:
+
+1. **one Vs**: one isotropic Vs for both waves;
+2. **Vsv and γ = Vsh/Vsv**: from that model both unknowns are free at every node (radial anisotropy). Releasing the anisotropy in a second step follows Moschetti et al. (2010); γ itself is the unknown, and not Vsh, so that it can be smoothed directly instead of dividing two models of different resolution (Hu, Yao & Huang 2020).
+
+**Forward calculation.** In a layered medium with a vertical axis of symmetry Rayleigh waves depend on Vsv and not on Vsh; Vp and density follow Vsv (Brocher 2005 or `inv.vp_vs_ratio`), Vph = Vpv and η = 1 (as Moschetti et al. 2010), so their calculation is that of `swant inv`. Love waves depend on Vsh **and** Vsv: in a layer of thickness h the displacement u obeys
+
+  ω² ∫ρ u² dz = k² ∫ρ Vsh² u² dz + ∫ρ Vsv² u′² dz.
+
+With h′ = γh, ρ′ = ρ/γ and velocity Vsh in every layer, the isotropic Love calculation gives exactly this velocity (the products ρh, ρVs²h, the shear stress and the integrals are unchanged). Against independent finite-element solutions it is within 0.008 % for c. The partials split in the same way: the term in u² belongs to Vsh, the one in u′² to Vsv, and ∂T/∂Vsv = γ G_h + G_v, ∂T/∂γ = Vsv G_h, with G_h and G_v the derivatives with respect to Vsh and Vsv. Leaving G_v out, as Hu, Yao & Huang (2020) do, is an approximation: where Vs increases fast with depth it returned 10 % of anisotropy as 6–7 % in our near-surface synthetic models; with the crustal travel times of that paper (5–40 s) it made the anisotropy only 2–3 % (of its value) smaller.
+
+**Misfit.** Each iteration is that of the direct 3-D inversion above, for
+
+  min (s²/2) (MSE_R/σ_R² + MSE_L/σ_L²) + smoothing and damping of Vsv + smoothing and damping of γ,  1/s² = (1/σ_R² + 1/σ_L²)/2.
+
+MSE is the robustly weighted mean square of the relative residuals of one wave, so the wave with more data does not decide the model (Julià et al. 2000, equal influence of the two data sets), and σ that of the wave inverted alone (`4_inv`): a wave counts by how well it can be fitted. The terms of γ are those of Vsv with 1 in place of the starting model, their weights `joint.gamma_weight` and `joint.gamma_damping`. γ of the half-space stays 1. With a large γ damping the deepest nodes are drawn to 1 and real anisotropy there disappears.
+
+**Is anisotropy needed? Reading `fit.csv` and `fit.png`.** They give the relative travel-time residuals per wave and period of each wave inverted alone, of one Vs, and of Vsv with γ.
+
+- One Vs fits both waves nearly as well as each wave is fitted alone (`ratio_one_vs` near 1): the data do not ask for anisotropy, whatever `anisotropy.png` shows.
+- One Vs fits clearly worse, and the means (predicted − observed travel time) of the two waves have opposite signs: negative for Rayleigh waves (the model is too fast for them) and positive for Love waves (too slow) is the pattern of Vsh > Vsv, the reverse that of Vsh < Vsv. With γ free both residuals should fall to about those of the waves alone.
+- One wave still fits badly with γ free, or only at its longest periods: suspect the measurements of that wave (higher modes, cycle counts, the azimuths of the horizontal components) before the ground.
+
+There is no accepted threshold; as a measure, two synthetic arrays with noise gave for one Vs, rms: 0.3–0.6 % where the true model is isotropic, 1.0–2.3 % where γ is 1.10 and 0.90 in its two halves (0.2–0.5 % with γ free). A gridded model never fits exactly: some extra misfit of one Vs, and some gain from the additional unknowns, is always there.
+
+**What not to interpret.**
+
+- γ within 3 % of 1 (grey contours in `anisotropy.png`). Velocity steps between the depth nodes alone give up to 2.3 % in an isotropic medium.
+- The top of shallow slow basins: −5 to −8 % appeared there in an isotropic synthetic model.
+- Nodes that only one of the waves samples (`dws_rayleigh`, `dws_love` in `anisotropic_model.csv`; dashed boundary or lower panels in the figure), and the deepest nodes, where Love waves see little (above) and γ goes back towards 1: 10 % came back as about 6 % there.
+- Wrong azimuths of the horizontal components mix Rayleigh into Love waves (two stations both off by δ: about sin²δ of the power, 3 % at 10°, 12 % at 20°; swapped components measure Rayleigh waves for Love waves), and directional noise biases the two waves differently: 1 % in one wave's velocities is about 1 % in γ. Neither can be seen in the fit. Check the azimuths, and correct the Rayleigh waves of an areal array with `disp.direction_correction`; Love waves have no such correction.
+- Thin layers of different velocity are truly anisotropic for long waves (two kinds in equal parts, velocities 20 % apart: 1.7 %; 50 %: 8 %; Backus 1962), so γ by itself does not tell the orientation of minerals or cracks. A tilted axis of symmetry gives a smaller, apparent value.
+
+Group velocities are not used: `inv.data` must be `phase` in both configurations. Azimuthal anisotropy is not considered.
 
 ## 7. Resolution test (`swant checker`)
 
@@ -352,6 +389,7 @@ against their known answers by `examples/scripts/score.py`:
 - Aster, R. C., Borchers, B., & Thurber, C. H. (2013). *Parameter Estimation and Inverse Problems* (2nd ed.). Academic Press.
 - Backus, G., & Gilbert, F. (1968). The resolving power of gross Earth data. *Geophysical Journal International*, 16, 169–205. [doi:10.1111/j.1365-246X.1968.tb00216.x](https://doi.org/10.1111/j.1365-246X.1968.tb00216.x)
 - Backus, G., & Gilbert, F. (1970). Uniqueness in the inversion of inaccurate gross Earth data. *Philosophical Transactions of the Royal Society A*, 266, 123–192. [doi:10.1098/rsta.1970.0005](https://doi.org/10.1098/rsta.1970.0005)
+- Backus, G. E. (1962). Long-wave elastic anisotropy produced by horizontal layering. *Journal of Geophysical Research*, 67, 4427–4440. [doi:10.1029/JZ067i011p04427](https://doi.org/10.1029/JZ067i011p04427)
 - Bensen, G. D., et al. (2007). Processing seismic ambient noise data to obtain reliable broad-band surface wave dispersion measurements. *GJI*, 169, 1239–1260. [doi:10.1111/j.1365-246X.2007.03374.x](https://doi.org/10.1111/j.1365-246X.2007.03374.x)
 - Bensen, G. D., Ritzwoller, M. H., & Shapiro, N. M. (2008). Broadband ambient noise surface wave tomography across the United States. *JGR*, 113, B05306. [doi:10.1029/2007JB005248](https://doi.org/10.1029/2007JB005248)
 - Boyd, S., & Vandenberghe, L. (2004). *Convex Optimization*. Cambridge University Press.
@@ -379,9 +417,11 @@ against their known answers by `examples/scripts/score.py`:
 - Herrin, E., & Goforth, T. (1977). Phase-matched filters: application to the study of Rayleigh waves. *BSSA*, 67, 1259–1275.
 - Herrmann, R. B. (2013). Computer programs in seismology: an evolving tool for instruction and research. *SRL*, 84, 1081–1088. [doi:10.1785/0220110096](https://doi.org/10.1785/0220110096)
 - Hu, S., Luo, S., & Yao, H. (2020). The frequency-Bessel spectrograms of multicomponent cross-correlation functions from seismic ambient noise. *JGR Solid Earth*, 125, e2020JB019630. [doi:10.1029/2020JB019630](https://doi.org/10.1029/2020JB019630)
+- Hu, S., Yao, H., & Huang, H. (2020). Direct surface wave radial anisotropy tomography in the crust of the eastern Himalayan syntaxis. *JGR: Solid Earth*, 125, e2019JB018257. [doi:10.1029/2019JB018257](https://doi.org/10.1029/2019JB018257)
 - Huber, P. J. (1981). *Robust Statistics*. Wiley, New York.
 - Inston, H. H., Marshall, P. D., & Blamey, C. (1971). Optimization of filter bandwidth in spectral analysis of wavetrains. *Geophys. J. R. Astron. Soc.*, 23, 243–250. [doi:10.1111/j.1365-246X.1971.tb01815.x](https://doi.org/10.1111/j.1365-246X.1971.tb01815.x)
 - Jiang, C., & Denolle, M. A. (2020). NoisePy: a new high-performance Python tool for ambient-noise seismology. *SRL*, 91, 1853–1866. [doi:10.1785/0220190364](https://doi.org/10.1785/0220190364)
+- Julià, J., Ammon, C. J., Herrmann, R. B., & Correig, A. M. (2000). Joint inversion of receiver function and surface wave dispersion observations. *GJI*, 143, 99–112. [doi:10.1046/j.1365-246x.2000.00217.x](https://doi.org/10.1046/j.1365-246x.2000.00217.x)
 - Levshin, A. L., & Ritzwoller, M. H. (2001). Automated detection, extraction, and measurement of regional surface waves. *PAGEOPH*, 158, 1531–1545.
 - Levshin, A. L., Barmin, M. P., Ritzwoller, M. H., & Trampert, J. (2005). Minor-arc and major-arc global surface wave diffraction tomography. *Physics of the Earth and Planetary Interiors*, 149, 205–223. [doi:10.1016/j.pepi.2004.10.006](https://doi.org/10.1016/j.pepi.2004.10.006)
 - Levshin, A. L., Pisarenko, V. F., & Pogrebinsky, G. A. (1972). On a frequency-time analysis of oscillations. *Annales de Géophysique*, 28, 211–218.
@@ -391,6 +431,7 @@ against their known answers by `examples/scripts/score.py`:
 - Luo, S., Hu, S., Zhou, G., & Yao, H. (2022). Improvement of frequency–Bessel phase-velocity spectra of multicomponent cross-correlation functions from seismic ambient noise. *BSSA*, 112, 2257–2279. [doi:10.1785/0120220027](https://doi.org/10.1785/0120220027)
 - Luo, Y., Yang, Y., Xu, Y., Xu, H., Zhao, K., & Wang, K. (2015). On the limitations of interstation distances in ambient noise tomography. *GJI*, 201, 652–661. [doi:10.1093/gji/ggv043](https://doi.org/10.1093/gji/ggv043)
 - Moschetti, M. P., Ritzwoller, M. H., & Shapiro, N. M. (2007). Surface wave tomography of the western United States from ambient seismic noise: Rayleigh wave group velocity maps. *G3*, 8, Q08010. [doi:10.1029/2007GC001655](https://doi.org/10.1029/2007GC001655)
+- Moschetti, M. P., Ritzwoller, M. H., Lin, F.-C., & Yang, Y. (2010). Seismic evidence for widespread western-US deep-crustal deformation caused by extension. *Nature*, 464, 885–889. [doi:10.1038/nature08951](https://doi.org/10.1038/nature08951)
 - Lévêque, J.-J., Rivera, L., & Wittlinger, G. (1993). On the use of the checker-board test to assess the resolution of tomographic inversions. *GJI*, 115, 313–318.
 - Muir, J. B., Clayton, R. W., Tsai, V. C., & Brissaud, Q. (2022). Parsimonious velocity inversion applied to the Los Angeles Basin, CA. *JGR Solid Earth*, 127, e2021JB023103. [doi:10.1029/2021JB023103](https://doi.org/10.1029/2021JB023103)
 - Nocedal, J., & Wright, S. J. (2006). *Numerical Optimization* (2nd ed.). Springer.

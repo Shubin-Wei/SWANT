@@ -210,6 +210,18 @@ Grid dimensions in the log (latitude × longitude) include the fixed outer ring.
 
 `swant resolution` reads the finished `4_inv` and has one option, `--nodes` (default 500): the most nodes evaluated. Every depth is kept and the nodes under the array are thinned evenly in the horizontal; more nodes hardly change the medians per depth or the time. It needs `inv.damping` > 0 and holds a matrix of (number of travel times)² × 8 bytes, 3.8 GB for 21 800. The two examples took 40 s (11 000 travel times) and 7 min (21 800, 81 000 nodes) on 10 cores. See [methods, section 7](methods.md#averaging-kernels-swant-resolution).
 
+## joint (`swant joint`)
+
+Set in the configuration of the Rayleigh waves; needs a finished `swant inv` of both waves with `inv.data: phase` and the same `data.array` and `inv.vp_vs_ratio`. Grid, depth nodes, starting model, Vs smoothing, damping and bounds and the number of iterations are those of the Rayleigh waves' `inv`. See [methods, section 6](methods.md#joint-inversion-of-rayleigh-and-love-waves-swant-joint).
+
+| Key | Default | Meaning and basis |
+|---|---|---|
+| `love_config` | `null` | the configuration file of the Love waves of the same array (`data.wave: love`, an `output_dir` of its own); relative paths start from this file's folder. Required by `swant joint` only |
+| `gamma_weight` | 0.15 | dimensionless smoothing weight of Vsh/Vsv, as `inv.weight` for Vs. On two synthetic arrays 0.05–0.3 changed the median error of Vsh/Vsv by less than 0.5 percentage points |
+| `gamma_damping` | 0.03 | damping of Vsh/Vsv towards 1. In one-dimensional tests with 10 % of anisotropy the deepest node kept 9 % with 0.03, 4 % with 0.1 and 1.5 % with 0.3 |
+
+Results in `5_joint/data`: `vs_model.csv` (one Vs), `anisotropic_model.csv` (Vsv, Vsh, Vsh/Vsv, the Voigt mean √((2 Vsv² + Vsh²)/3) and the anisotropy 2 (Vsh − Vsv)/(Vsh + Vsv) in percent), both with the DWS of each wave (`dws_*`, 0: the wave has no data at the node), and `fit.csv` (per wave and period: `rms_*` and `mean_*` of the relative travel-time residuals, predicted − observed, in percent, `ratio_*` their weighted mean square relative to the wave inverted alone).
+
 ## checker
 
 | Key | Default | Meaning and basis |
