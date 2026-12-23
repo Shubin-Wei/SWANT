@@ -1,0 +1,112 @@
+# Input and output files
+
+[中文](files.zh.md) | English
+
+## Input files
+
+### Station table
+
+Required columns are `station longitude latitude` (degrees); `network` and `elevation` (metres) are optional. When network is omitted, the station code must occur in only one network in the recordings. For relocated instruments add `start` and `end` columns (UTC date or ISO date-time), one row per location with nonoverlapping epochs. Leave open ends empty; use CSV or tab-separated rows to preserve empty fields. Repeated codes become `NET.STA@1`, `@2`, etc. in time order.
+
+### Azimuths without responses
+
+Measured azimuths of the horizontal channels go into a StationXML file named in `data.response`, the format that also ObsPy and MSNoise take them from. It needs no response: SWANT then uses the directions and leaves the records as they are. The file must hold every channel used, with its location code. Azimuths are degrees clockwise from true north: add the magnetic declination (east positive) to compass readings. From a table (set the channel codes and the location code `""` to those of the records):
+
+```python
+import csv
+from obspy.core.inventory import Channel, Inventory, Network, Station
+
+stations = []
+for r in csv.DictReader(open("azimuths.csv")):  # network,station,longitude,latitude,azimuth (of the N channel)
+    place = dict(latitude=float(r["latitude"]), longitude=float(r["longitude"]), elevation=0.0)
+    channels = [
+        Channel(code, "", depth=0.0, azimuth=(float(r["azimuth"]) + turn) % 360, dip=0.0, **place)
+        for code, turn in (("DPN", 0), ("DPE", 90))
+    ]
+    stations.append((r["network"], Station(r["station"], channels=channels, **place)))
+networks = [Network(n, [s for m, s in stations if m == n]) for n in sorted({n for n, _ in stations})]
+Inventory(networks).write("azimuths.xml", format="STATIONXML")
+```
+
+### Correlations computed elsewhere
+
+Only for [correlations read from files](tutorial/existing_correlations.md) (`correlations.folder`). What the files need:
+
+- One file per pair and one component per folder. Copies of a pair count once; two different correlations of one pair stop the step.
+- `evla evlo stla stlo`: a station is recognised by its position in `data.station_file`, within a tenth of the distance to its nearest neighbour; names in the header are not used. Files of stations not in the table are left out and counted in the log.
+- `b`: the lag of the first sample (counted from `o` when that is set), with a sample at lag 0. `b` < 0: two-sided; `b` = 0: one-sided or folded, used for both branches.
+- One sampling rate. The shortest file limits `cc.maxlag_s`.
+
+NoisePy and ANCC files have this header. MSNoise exports have neither positions nor names in the header: set the four positions and `b` first, e.g. with ObsPy's `SACTrace`.
+
+### Reference files for `swant disp`
+
+- 1-D model (`disp.reference: model`): two columns, depth km and Vs km/s; depths start at zero and increase strictly, and Vs is positive. Comma or whitespace separated, with an optional header.
+- 3-D model: a copy of swant inv's `vs_model.csv`; each pair uses the inverse of the mean phase slowness along its straight path (Levshin & Ritzwoller 2001). Both model forward calculations use `inv.vp_vs_ratio` ([methods section 4](methods/4_reference.md)).
+- Curve (`disp.reference: file`): two whitespace-separated columns, frequency Hz and phase velocity km/s, at least two rows, distinct positive frequencies and positive velocities; use `#` for comments. Interpolation is linear in ln f and ln c between endpoints without extrapolation. Manual F-J picks can be saved in this format.
+
+With guides, `fj_reference.png` marks the inputs with red crosses, the snapped peaks with filled circles and their shift with a line. Each log line reports the snapped row, peak velocity, velocity shift and number of candidates. The last guide in a row takes precedence; the log marks overridden guides or those outside the pick band. For example, the original line guide at [0.45, 2.6] snaps to 2.88 km/s (+0.28 km/s) in the 0.46 Hz row, nearest of five peaks.
+
+## Output files
+
+Every step writes one folder with the same four parts:
+
+```text
+output/<step>/figures/     diagnostic figures
+output/<step>/params.yaml  settings, derived values and their rules
+output/<step>/log.txt      progress, warnings and summaries
+output/<step>/data/        results:
+  1_clean   days/*.h5, stations_used.csv, availability.csv, record_index.csv
+  2_cc      stack.h5, days/*.h5
+  3_disp    dispersion.csv, measurements.h5, reference.csv, median_vs_reference.csv, fj.h5
+  4_inv     vs_model.csv, start_model.csv, start_fit.csv, residuals.csv, dsurftomo/
+  5_lcurve  lcurve.csv
+  5_resolution  resolution.csv, depth_kernels.csv, centre_kernels.h5
+  5_checker_<size>km  model.csv, recovery.csv
+```
+
+With a model/file reference, `3_disp/data/reference_input_*` stores a copy of the input. With `--flip-depth`, the checkerboard folder gains a `_flip<depth>km` suffix. Main arrays are HDF5 and tables are CSV; `swant export-sac` exports the stacked correlations. `4_inv/data/dsurftomo/` is a DSurfTomo-format project.
+
+### `1_clean`
+
+`record_index.csv` lists the records found. Its columns `start` and `end` are Unix seconds; further columns give the same times as UTC strings. `availability.csv` gives the hours of valid data per station and day.
+
+### `4_inv`
+
+Grid dimensions in the log (latitude × longitude) include the fixed outer ring. `vs_model.csv` contains interior horizontal nodes at each depth (a logged 38 × 38 grid yields 36 × 36 rows per depth); the last depth is the fixed half-space.
+
+### `5_joint`
+
+Results in `5_joint/data`: `vs_model.csv` (one Vs), `anisotropic_model.csv` (Vsv, Vsh, Vsh/Vsv, the Voigt mean √((2 Vsv² + Vsh²)/3) and the anisotropy 2 (Vsh − Vsv)/(Vsh + Vsv) in percent), both with the DWS of each wave (`dws_*`, 0: the wave has no data at the node), and `fit.csv` (per wave and period: `rms_*` and `mean_*` of the relative travel-time residuals, predicted − observed, in percent, `ratio_*` their weighted mean square relative to the wave inverted alone).
+
+### Why a value was rejected
+
+`rejections.png` assigns each pair with correlation data, at each frequency and velocity kind, to accepted or its first flagged reason in the fixed display order; shares sum to 100%. The log counts every applicable flag, so a value can occur in several categories.
+
+| Reason | Meaning |
+|---|---|
+| `no_data` | The pair has no correlation |
+| `no_reference` | No reference curve at this frequency (e.g. outside `disp.fj_band_hz`) |
+| `path_short` | The path is shorter than `disp.min_wavelengths` (c) or `disp.group_min_wavelengths` (U) wavelengths (reference and measured c for phase; reference c for group) |
+| `no_arrival` | No arrival in the group-velocity window, or an instantaneous frequency too far from the filter centre |
+| `snr` | SNR below `disp.snr_min` |
+| `cycle_ambiguous` | At the frequency where the cycle count is set, the path exceeds 1/(2 `disp.reference_error`) wavelengths or the group velocity departs from the reference by more than `disp.group_window` |
+| `phase_slip` | The phase tracking departs from the prediction by more than `disp.slip_cycles` cycles, or the group velocity implied by the phase velocities disagrees with the measured one |
+| `jackknife` | Relative jackknife standard deviation above `disp.max_jackknife_rel`, or unavailable uncertainty |
+| `short_run` | The contiguous run is shorter than `disp.min_points` frequencies |
+| `not_longest_run` | The pair has a longer accepted run (one run per pair and velocity kind) |
+| `tomographic_residual` | Phase travel time inconsistent with a smooth coarse-grid slowness map ([methods section 5](methods/5_dispersion.md)) |
+| `source_direction` | Bias by the noise direction undetermined on this path (`disp.direction_correction`; [methods section 5](methods/5_dispersion.md)) |
+
+`measurements.h5` stores measurements of all pairs and frequencies, with bit masks `reason` (phase) and `reason_u` (group). `reason_names` converts each mask to names; acceptance requires a zero mask and finite velocity. Rejected values are retained, with NaN where a value could not be measured. For a pair-wise query, substitute actual station names and order from the HDF5 `sta1` and `sta2` arrays:
+
+```python
+import h5py
+from swant.dispersion import reason_names
+
+with h5py.File("output/3_disp/data/measurements.h5", "r") as h:
+    pairs = list(zip(h["sta1"][:].astype(str), h["sta2"][:].astype(str)))
+    q = pairs.index(("SY.S001", "SY.S012"))
+    for f, c, r, u, ru in zip(h["freqs"][:], h["c"][q], h["reason"][q], h["u"][q], h["reason_u"][q]):
+        print("%5.2f Hz  c %.3f %-24s U %.3f %s" % (f, c, " ".join(reason_names(r)), u, " ".join(reason_names(ru))))
+```

@@ -1,0 +1,6 @@
+# The website, in both languages: see docs/conf.py
+sphinx>=9.2,<10
+myst-parser>=5.2,<6
+furo>=2025.12
+sphinx-copybutton>=0.5
+jieba>=0.42  # words of the Chinese search index

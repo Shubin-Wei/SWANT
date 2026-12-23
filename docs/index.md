@@ -1,0 +1,107 @@
+# SWANT documentation
+
+[中文](index.zh.md) | English
+
+SWANT (*Surface-Wave Ambient Noise Tomography*) turns continuous seismic records of an array into a 3-D shear-wave velocity (Vs) model. It is a command-line program for areal and line arrays, from local dense (nodal) arrays to regional networks: it correlates the ambient noise of station pairs, measures the phase and group velocities of the Rayleigh or Love waves in the correlations, and inverts their travel times. Every step writes its settings, log, results and figures, to be inspected before the next step.
+
+![SWANT workflow](figures/workflow.png)
+
+*Workflow for the synthetic areal array. Top: one pair from recordings to dispersion curves (red lines are true curves). Bottom: array dispersion, 3-D model and a 2.5 km checkerboard (1 km depth, part 2). c and U denote phase and group velocity, FTAN is frequency–time analysis, and dVs is the relative Vs perturbation.*
+
+## Where to go
+
+| You want to | Read |
+|---|---|
+| install the program | [Installation](installation.md) |
+| see it run within minutes, without data of your own | [Quick start](quickstart.md) |
+| process your own array, step by step | [Tutorial](tutorial.md) |
+| look up a setting, or see why it has its default value | [Parameters](parameters.md) |
+| prepare the input files, or read the results | [Input and output files](files.md) |
+| understand what a step computes, and how far to trust it | [Methods](methods.md) |
+| see results next to the true answer | [Gallery](gallery.md) |
+
+## The commands
+
+| Command | Purpose | Result directory |
+|---|---|---|
+| `swant download` (optional) | Fetch continuous records, responses and a station table from open data centres | chosen with `-o` |
+| `swant clean` | Match stations, clean daily records and decimate | `1_clean` |
+| `swant cc` | Cross-correlate and stack station pairs | `2_cc` |
+| `swant disp` | Measure and quality-check dispersion (wave speed versus frequency) | `3_disp` |
+| `swant inv` | Invert travel times for a 3-D Vs model | `4_inv` |
+| `swant lcurve` (optional) | Inspect the trade-off between fit and smoothing | `5_lcurve` |
+| `swant resolution` (optional) | Averaging kernels: over which width and depth range the model is an average | `5_resolution` |
+| `swant checker` | Test recovery of structures at different scales | `5_checker_<size>km` |
+
+`swant joint`, optional, inverts Rayleigh and Love waves together (`5_joint`), and `swant export-sac` writes the stacked correlations as SAC files.
+
+```{toctree}
+:hidden:
+:caption: Getting started
+
+installation
+quickstart
+```
+
+```{toctree}
+:hidden:
+:caption: Tutorial
+
+Overview <tutorial>
+tutorial/0_prepare
+tutorial/1_clean
+tutorial/2_correlate
+tutorial/3_dispersion
+tutorial/4_inversion
+tutorial/5_resolution
+tutorial/6_reruns
+```
+
+```{toctree}
+:hidden:
+:caption: Optional topics
+
+Open data centres <tutorial/download>
+Existing correlations <tutorial/existing_correlations>
+Uneven noise sources <tutorial/noise_direction>
+Updating the reference <tutorial/reference_update>
+Smoothing weight <tutorial/smoothing_weight>
+Love waves <tutorial/love_waves>
+Joint inversion <tutorial/joint_inversion>
+```
+
+```{toctree}
+:hidden:
+:caption: Reference
+
+parameters
+init_rules
+files
+```
+
+```{toctree}
+:hidden:
+:caption: Methods
+
+Overview <methods>
+1. Noise correlations <methods/1_principle>
+2. Cleaning <methods/2_cleaning>
+3. Correlation and stack <methods/3_correlation>
+4. Reference curve <methods/4_reference>
+5. Phase and group velocities <methods/5_dispersion>
+5b. Love waves <methods/5b_love_waves>
+6. 3-D inversion <methods/6_inversion>
+6b. Joint inversion <methods/6b_joint_inversion>
+7. Resolution <methods/7_resolution>
+8. Limits <methods/8_limits>
+9. Accuracy <methods/9_accuracy>
+10. What has been tested <methods/10_tests>
+references
+```
+
+```{toctree}
+:hidden:
+:caption: Examples
+
+gallery
+```

@@ -1,0 +1,36 @@
+# 5b. Love waves (`data.wave: love`)
+
+[中文](5b_love_waves.zh.md) | English
+
+**What it does.** Two horizontal channels are turned to the direction transverse to each path, where Love waves move the ground, and measured like the vertical component. The turning needs the true azimuth of every channel.
+
+**How to tell a good result.** The checks are those of Rayleigh waves, on the Love figures. Two things do not show in them: a wrong azimuth, and Rayleigh waves left in the transverse component on short paths. Compare the azimuths in `1_clean/data/stations_used.csv` with the field notes.
+
+## What differs from Rayleigh waves
+
+Love waves move the ground horizontally across their direction of travel, so they are measured on the transverse components of two horizontal channels. All steps not named here are those of [section 2](2_cleaning.md) to [section 5](5_dispersion.md). One run measures one wave type; each has its own configuration and `output_dir`.
+
+1. **North and east** (`swant clean`; `swant/horizontals.py`). The two channels of a station (`data.horizontal_channels`) must share location, sampling rate and channel code except its last letter. The azimuth of each channel comes from the first source that has it: the response files (`data.response`, StationXML, epoch by epoch), the SAC header `cmpaz`, or a code ending in `N` (0°) or `E` (90°). Codes ending in 1 and 2 give no direction, and clean stops, naming the stations, if no source does. `stations_used.csv` lists the azimuths of each station and their source, and the log warns of stations whose channel code is the only one: such instruments may not have been set to true north, and a compass gives magnetic north, off by the declination. North and east are solved from the two records, r = N cos a + E sin a for each azimuth a, so the channels need not be at right angles (they must be at least 30° apart). A sample counts only where both channels have data. An azimuth error of δ at one station multiplies the Love part of TT by about cos δ and adds Rayleigh energy.
+2. **Whitening and correlation** (`swant cc`). Both components are divided by one spectrum: that of [section 3](3_correlation.md) with √(|N|² + |E|²) in place of |F|. The ratio of N and E carries the direction of motion, and whitening each alone would destroy it. Lin et al. (2008) divide both by the smoothed spectrum of the east component; √(|N|² + |E|²) does not change when the axes are turned, so neither does the result. Segment rejection is common to both components. NN, NE, EN and EE of every sub-stack are then rotated (Lin et al. 2008, eq. 1) to transverse–transverse (TT) and radial–radial (RR), with the azimuth of the geodesic at each station. One set of robust weights, from TT and RR together, applies to both. `stack.h5` holds TT as `ccf` and RR as `ccf_rr`; the figures of `2_cc` show TT.
+3. **What the correlations contain.** For isotropic noise with power P_L of Love and P_R of Rayleigh waves (Aki 1957; Haney et al. 2012; Takagi & Nishida 2022)
+
+```math
+\begin{aligned}
+\mathrm{TT} &\propto P_L\,[J_0-J_2](k_L r) + P_R\,[J_0+J_2](k_R r) \\
+\mathrm{RR} &\propto P_R\,[J_0-J_2](k_R r) + P_L\,[J_0+J_2](k_L r)
+\end{aligned}
+```
+
+   J₀ + J₂ = 2 J₁(x)/x decays faster than J₀ − J₂ = 2 J₁′(x) by a factor of 1/x. The Rayleigh part of TT is thus about 8 % of the Love part at 2 wavelengths and 4 % at 4 (equal powers), and not zero.
+4. **F-J spectrum.** By the orthogonality of the Bessel functions of each order, the combination
+
+```math
+I(\omega,c) = \int\left[\mathrm{TT}\,J_1'(kr) + \mathrm{RR}\,\frac{J_1(kr)}{kr}\right] r\,\mathrm{d}r \propto P_L\,\frac{\delta(k-k_L)}{k}, \qquad k=\omega/c
+```
+
+   contains the Love waves only; the Rayleigh parts of TT and RR cancel (multicomponent F-J: Hu et al. 2020). TT alone keeps a broad Rayleigh contribution at velocities above the Rayleigh curve. On synthetic correlations of 50 stations the highest peak was off the true Love velocity by more than 5 % at none of the frequencies with TT and RR, and with TT alone at 0, 12 and 60 % of them for Rayleigh waves of 1, 4 and 16 times the power of the Love waves. With `mfj` the imaginary part of the causal spectra is added with the same combinations of Y₀ and Y₂ (Luo et al. 2022). The local references of a line use the same integral. `disp.reference: model` predicts Love waves of the model. It, or a curve, is required when TT correlations are read from files without RR ([section 3](3_correlation.md)).
+5. **Two-station measurement**, on TT. The far-field phase of J₀ − J₂ is that of J₀, so π/4 in [step 5](5_dispersion.md#step-5-phase-travel-time) stays, but the next term is +7/(8kr) instead of −1/(8kr). The finite-distance correction therefore uses H₀⁽²⁾ − H₂⁽²⁾ = 2 H₁⁽²⁾′ in place of H₀⁽²⁾. Without it c would be low by 0.55 % at 2 wavelengths and 0.25 % at 3; Xie et al. (2023) describe this bias of horizontal components. The Rayleigh part of TT is not removed here: at 2 wavelengths it can shift c by up to about 0.6 % for equal powers, more where Rayleigh waves are stronger (synthetic correlations with 4 times the power of the Love waves: median error of c 0.8 % at 2–2.5 wavelengths, 0.6 % at 3–4, 0.24 % at 4–6). Raise `disp.min_wavelengths` to 4 where that matters.
+
+## Not available for Love waves
+
+`disp.direction_correction` is refused: with uneven noise the energy of Rayleigh waves crossing the path at an angle also enters TT, and TT alone cannot separate the two. `noise_direction.png` is not drawn: the transverse direction differs from pair to pair, and the TT correlations of an array do not form one beam.
