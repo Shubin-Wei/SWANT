@@ -213,7 +213,7 @@ with h5py.File("output/3_disp/data/measurements.h5", "r") as h:
 | `vp_vs_ratio` | `null` | 正演用的 Vp / Vs（起始模型、反演、棋盘测试、`swant disp` 的模型参考）；`null`：Brocher（2005），Vs 为 0.25–0.4 km/s 时 Vp/Vs 约为 4.2–5.7，相当于含水沉积；浅部是干的时设定（例如 1.8）；该比值至少为 √2（泊松比非负），用于整个模型；密度仍按 Brocher（方法，局限） |
 | `grid_km` | `null` | 水平节点间距；`null`：反演频带内全部实测相速度波长（仅群速度反演时用群速度）中位数 / 3，向下取到 1、1.5、2、3、4、5、7.5 × 10^k（横向分辨率约一个波长，至少用三个节点采样） |
 | `depths_km` | `null` | 深度节点；`null`：用反演所选周期的中位速度算波长（相速度优先，仅群速度反演时用群速度）；从 0 起步长 max(最短波长/4, 深度/4)，到超过最长波长一半为止（Foti et al. 2018 第 4.2.3 节），取整齐的深度（见方法说明）；最后一个节点是固定半空间 |
-| `start_model_file` | `null` | `depth_km Vs_km/s`，从 0 起深度严格递增、Vs 为正，覆盖最深反演节点；`null`：对所用数据的中位数曲线做一维反演。指定文件时 `start_fit.csv` 的起始预测速度列为空 |
+| `start_model_file` | `null` | `depth_km Vs_km/s`，从 0 起深度严格递增、Vs 为正，覆盖最深反演节点；`null`：对所用数据的中位数曲线做一维反演。指定文件时 `start_fit.csv` 的起始预测速度列为空。Love 波宜用同一台阵瑞雷波的起始模型，并把其中的深度填到 `depths_km`（方法第 6 节） |
 | `weight` | 0.15 | 无量纲平滑权重，按三分之一中位波长归一化、与网格间距无关；越大越平滑。通过 `swant lcurve` 和分辨率检验选择；与 DSurfTomo 原版权重的关系及公式见方法第 6 节 |
 | `iterations` | 20 | 三维反演最多迭代次数；收敛后提前结束（日志写明怎样结束，见方法第 6 节） |
 | `damping` | 0.03 | 相对速度扰动向起始模型的阻尼（与 `weight` 同为无量纲），使没有射线的节点留在起始模型附近。约定 |
@@ -237,7 +237,7 @@ with h5py.File("output/3_disp/data/measurements.h5", "r") as h:
 | 键 | 默认 | 含义与依据 |
 |---|---|---|
 | `love_config` | `null` | 同一台阵 Love 波的配置文件（`data.wave: love`，另用一个 `output_dir`）；相对路径从本文件所在的文件夹算起。只有 `swant joint` 需要 |
-| `gamma_weight` | 0.15 | Vsh/Vsv 的无量纲平滑权重，含义同 Vs 的 `inv.weight`。在两套合成台阵上，取 0.05–0.3 时 Vsh/Vsv 误差中位数相差不到 0.5 个百分点 |
+| `gamma_weight` | 0.15 | Vsh/Vsv 的无量纲平滑权重，含义同 Vs 的 `inv.weight`。在两套误差很小的合成台阵上，取 0.05–0.3 时 Vsh/Vsv 误差中位数相差不到 0.5 个百分点；两种波互相矛盾时，它与 `inv.weight` 之比决定异常的强弱，两个权重都要换几个值看（方法第 6 节） |
 | `gamma_damping` | 0.03 | 把 Vsh/Vsv 拉向 1 的阻尼。一维算例中真实各向异性为 10 %，最深节点在阻尼 0.03 时保留 9 %，0.1 时 4 %，0.3 时 1.5 % |
 
 结果在 `5_joint/data`：`vs_model.csv`（一个 Vs）；`anisotropic_model.csv`（Vsv、Vsh、Vsh/Vsv、Voigt 平均 √((2 Vsv² + Vsh²)/3)、以百分数表示的各向异性 2 (Vsh − Vsv)/(Vsh + Vsv)），两个文件都带每种波的 DWS（`dws_*`，0 表示该波在此节点没有数据）；`fit.csv`（按波、按周期：相对走时残差（预测 − 观测）的均方根 `rms_*` 和平均值 `mean_*`，单位 %；`ratio_*` 为加权均方与该波单独反演之比）。
