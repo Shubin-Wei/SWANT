@@ -6,6 +6,7 @@ surfdisp96.f with iwave = 1 (the driver and compiler flags of test_surfdisp96_gr
 import io
 import math
 import os
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -13,6 +14,7 @@ import pytest
 from swant.inversion import dsurf_disp96 as D
 from swant.inversion import dsurf_input, dsurf_kernels, dsurf_main, project, start_model
 from swant.inversion.dsurf_sregn import column_kernel_analytical
+from swant.inversion.run import note_faster_than_half_space
 from swant.inversion.start_model import depth_nodes, invert1d, phase_velocity
 
 from .test_dsurf_forward import write_project
@@ -210,6 +212,15 @@ def test_a_low_average_at_the_longest_period_does_not_lower_the_half_space():
     assert level > 1.1 * v.max()
     np.testing.assert_allclose(start_model.love_half_space(lam, 2 * lam**0.2, none, 2.0), 2 * 8**0.2)
     assert start_model.love_half_space(lam[:1], v[:1], none[:1], 2.0) == pytest.approx(2.0)
+
+
+def test_velocities_no_model_over_the_half_space_can_fit_are_reported():
+    said, numbers = [], {}
+    step = SimpleNamespace(say=said.append, number=numbers.__setitem__)
+    note_faster_than_half_space(step, np.array([2.0, 2.4, 2.6, 3.0]), 2.5)
+    assert numbers == {"measured velocities faster than the half-space (%)": 50.0} and "50.0 %" in said[0]
+    note_faster_than_half_space(step, np.array([2.0, 2.4]), 2.5)
+    assert len(said) == 1
 
 
 def test_a_1d_step_to_a_model_without_velocities_is_halved(monkeypatch):

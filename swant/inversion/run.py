@@ -217,6 +217,9 @@ def run(cfg):
         n_inner = (g["nx"] - 2) * (g["ny"] - 2) * (len(z) - 1)
         if inv["grid_km"] is None and n_inner > 25000:
             step.say("  large automatic grid (%d nodes): set inv.grid_km explicitly if finer than needed" % n_inner)
+        if wave == "love" and "phase" in all_kinds:
+            c = [v for r in recs for (kind, _), v in r["values"].items() if kind == "phase"]
+            note_faster_than_half_space(step, np.array(c), float(vs[-1]))
         solve(pdir, n_cores, step, P.vp_vs(cfg))
         results(pdir, step.data, z, vs, step)
         from ..plotting import inv_figures
@@ -294,6 +297,18 @@ def solve(pdir, n_cores, step, vp_vs=0.0):
     from .dsurf_main import LSMR_NOT_CONVERGED
 
     step.number("iterations whose LSMR did not converge", sum(t["lsmr_istop"] in LSMR_NOT_CONVERGED for t in timings))
+
+
+def note_faster_than_half_space(step, c, half_space):
+    """How many of the measured Love-wave velocities c no model over this half-space can fit."""
+    share = 100 * float(np.mean(c > half_space))
+    step.number("measured velocities faster than the half-space (%)", round(share, 1))
+    if share > 0:
+        step.say(
+            "  note: %.1f %% of the measured velocities are faster than the half-space (%.3f km/s), which no model above it"
+            " can fit; a deeper and faster half-space, e.g. the depth nodes and the starting model of the Rayleigh waves of"
+            " the array (inv.depths_km, inv.start_model_file), would let it" % (share, half_space)
+        )
 
 
 def note_without_mode(step, columns):
