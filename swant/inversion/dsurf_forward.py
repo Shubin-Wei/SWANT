@@ -51,6 +51,7 @@ class ForwardResult:
     rows: np.ndarray  # (rows, 3): 1-based period block, 0-based source, receiver
     file_rows: np.ndarray  # (rows,) index of the surfdata.dat row behind each predicted row
     seconds: dict = field(default_factory=dict)
+    jacobian_gamma: object = None  # the same with respect to Vsh / Vsv, if the kernels have it
 
 
 def depth_kernels(depths, vs, periods, minthk, workers=1, interior_only=True):
@@ -213,7 +214,7 @@ def forward(project, real=np.float32, workers=1, kernels=None, derivatives=True,
     rx, rz = rx.astype(real), rz.astype(real)
     row_bytes = (nvz + 2) * (nvx + 2) * np.dtype(real).itemsize
     blocks = source_blocks(count, row_bytes) if derivatives else [(0, len(first))]
-    pieces = []
+    pieces, pieces_gamma = [], []
     seconds["fields_and_rays"] = seconds["rows"] = 0.0
     previous = numba.get_num_threads()
     numba.set_num_threads(min(workers, numba.config.NUMBA_NUM_THREADS))
@@ -258,13 +259,15 @@ def forward(project, real=np.float32, workers=1, kernels=None, derivatives=True,
                     kernels.ensure((np.abs(fdm) >= real(FTOL)).any(axis=0))
                 start = time.perf_counter()
                 pieces.append(assemble(fdm, kk[r0:r1], kernels.vs, real))
+                if kernels.gamma is not None:
+                    pieces_gamma.append(assemble(fdm, kk[r0:r1], kernels.gamma, real))
                 seconds["rows"] += time.perf_counter() - start
             del fdm
             start = time.perf_counter()
-        jacobian = None
-        if derivatives:
-            ncols = nvz * nvx * (len(project.depths) - 1)
-            jacobian = pieces[0] if len(pieces) == 1 else _stack_rows(pieces, ncols)
+        ncols = nvz * nvx * (len(project.depths) - 1)
+        jacobian, jacobian_gamma = (
+            None if not p else p[0] if len(p) == 1 else _stack_rows(p, ncols) for p in (pieces, pieces_gamma)
+        )
     finally:
         numba.set_num_threads(previous)
-    return ForwardResult(times, jacobian, rows, file_rows, seconds)
+    return ForwardResult(times, jacobian, rows, file_rows, seconds, jacobian_gamma)

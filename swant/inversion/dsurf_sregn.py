@@ -544,17 +544,18 @@ def _sregn96_flat(n, zd, za, zb, zrho, vtp, rtp, rhof, rho2f, bb2f, t, c, dcda, 
 
 
 @njit(cache=True, nogil=True)
-def _layer_partials(love, n, zd, za, zb, zrho, vtp, rtp, rhof, rho2f, bb2f, t, c, dcda, dcdb, dcdr):
+def _layer_partials(love, n, zd, za, zb, zrho, vtp, rtp, rhof, rho2f, bb2f, t, c, dcda, dcdb, dcdr, dcdh):
     if love:
         dcda[:] = 0.0
-        slegn96_flat(n, zd, zb, zrho, vtp, rtp, t, c, dcdb, dcdr)
+        slegn96_flat(n, zd, zb, zrho, vtp, rtp, t, c, dcdb, dcdr, dcdh)
     else:
         _sregn96_flat(n, zd, za, zb, zrho, vtp, rtp, rhof, rho2f, bb2f, t, c, dcda, dcdb, dcdr)
 
 
 @njit(cache=True, nogil=True)
-def _prepare_flat_model(rmax, rthk, rvp, rvs, rrho, love=False):
-    """Spherical-to-flat earth transform matching dsurf_disp96.surfdisp96 exactly."""
+def _prepare_flat_model(rmax, rthk, rvp, rvs, rrho, love=False, rgamma=None):
+    """Spherical-to-flat earth transform matching dsurf_disp96.surfdisp96 exactly; rgamma: Vsh / Vsv of the layers,
+    whose isotropic equivalent (gamma h, rho / gamma, Vsh) is returned (Love; dsurf_disp96)."""
     zd = np.empty(rmax, F8)
     za = np.empty(rmax, F8)
     zb = np.empty(rmax, F8)
@@ -587,7 +588,11 @@ def _prepare_flat_model(rmax, rthk, rvp, rvs, rrho, love=False):
         za[i] = F8(af)
         zb[i] = F8(bf)
         zrho[i] = F8(rf)
-        zd[i] = F8(F4(z1 - z0))
+        df = F4(z1 - z0)
+        if rgamma is not None:
+            df, bf, rf = df * rgamma[i], bf * rgamma[i], rf / rgamma[i]
+            zb[i], zrho[i] = F8(bf), F8(rf)
+        zd[i] = F8(df)
         rhof[i] = F8(rf)
         rho2f[i] = F8(rf * rf)
         bb2f[i] = F8(F4(2.0) * bf * bf)
@@ -621,15 +626,19 @@ def _param_convert(dep, minthk0, rmax, rdcdm, dcdm, nodes):
 
 
 @njit(cache=True, nogil=True)
-def column_kernel_analytical(dep, vsz, minthk, t, nodes, sen_vs, igr=0, vp_vs=0.0, love=False):
+def column_kernel_analytical(
+    dep, vsz, minthk, t, nodes, sen_vs, igr=0, vp_vs=0.0, love=False, gamma=None, sen_gamma=None
+):
     """Phase (igr=0) or group (igr=1) velocities and analytical Brocher-chain derivatives sen_vs[period, node].
 
     Returns velocities (cg) and True on success, False if any dispersion root failed or derivative is non-finite.
     """
-    cg, c_phase, cb_phase = D.column_roots(dep, vsz, minthk, t, igr, vp_vs, love)  # solve dispersion once
+    cg, c_phase, cb_phase = D.column_roots(dep, vsz, minthk, t, igr, vp_vs, love, gamma)  # solve dispersion once
     if not np.all(cg > 0):
         return cg, False
-    return cg, kernels_from_roots(dep, vsz, minthk, t, nodes, sen_vs, igr, cg, c_phase, cb_phase, vp_vs, love)
+    return cg, kernels_from_roots(
+        dep, vsz, minthk, t, nodes, sen_vs, igr, cg, c_phase, cb_phase, vp_vs, love, gamma, sen_gamma
+    )
 
 
 CHANNEL_DECAY = 7.5  # largest exp-decay of the eigenfunctions above a low-velocity channel for analytical partials
@@ -653,15 +662,25 @@ def _channel_decay(zd, zb, n, t, c):
 
 
 @njit(cache=True, nogil=True)
-def kernels_from_roots(dep, vsz, minthk, t, nodes, sen_vs, igr, cg, c_phase, cb_phase, vp_vs=0.0, love=False):
+def kernels_from_roots(
+    dep, vsz, minthk, t, nodes, sen_vs, igr, cg, c_phase, cb_phase, vp_vs=0.0, love=False, gamma=None, sen_gamma=None
+):
     """The analytical partials sen_vs[period, node] of column_kernel_analytical from the roots (cg, c_phase,
     cb_phase) of dsurf_disp96.column_roots -> False if a derivative is not finite or a period is guided in a
-    low-velocity channel (_channel_decay above CHANNEL_DECAY)."""
+    low-velocity channel (_channel_decay above CHANNEL_DECAY), or for group velocities with gamma.
+
+    gamma (Love; dsurf_disp96): slegn96 works on the isotropic equivalent h' = gamma h, rho' = rho / gamma, Vsh.  Its
+    u^2 term dcdh is the partial with respect to Vsh, gamma times its u'^2 term the one with respect to Vsv, and
+    dc/drho = dcdr / gamma.  With Vsh = gamma Vsv the partials of a layer are therefore gamma dcdb with respect to Vsv
+    at constant gamma and Vsv dcdh with respect to gamma at constant Vsv."""
+    if igr != 0 and gamma is not None:
+        return False
     vpb, _ = D.brocher(vsz)  # the density follows Brocher's Vp of the node also with vp_vs
     vpz, rhoz = D.materials(vsz, vp_vs)
     rmax, rthk, rvp, rvs, rrho = D.refine(minthk, dep, vpz, vsz, rhoz)
     kmax = t.size
-    zd, za, zb, zrho, vtp, rtp, rhof, rho2f, bb2f = _prepare_flat_model(rmax, rthk, rvp, rvs, rrho, love)
+    rgamma = D.layer_gamma(minthk, dep, gamma)
+    zd, za, zb, zrho, vtp, rtp, rhof, rho2f, bb2f = _prepare_flat_model(rmax, rthk, rvp, rvs, rrho, love, rgamma)
 
     # Precompute Brocher chain derivatives at the nodes
     dvp_dvs = np.empty(nodes, F8)
@@ -680,6 +699,7 @@ def kernels_from_roots(dep, vsz, minthk, t, nodes, sen_vs, igr, cg, c_phase, cb_
     dcda1 = np.empty(rmax, F8)
     dcdb1 = np.empty(rmax, F8)
     dcdr1 = np.empty(rmax, F8)
+    dcdh = np.empty(rmax, F8)
 
     ga = np.empty(nodes, F8)
     gb = np.empty(nodes, F8)
@@ -687,6 +707,7 @@ def kernels_from_roots(dep, vsz, minthk, t, nodes, sen_vs, igr, cg, c_phase, cb_
     ga1 = np.empty(nodes, F8)
     gb1 = np.empty(nodes, F8)
     gr1 = np.empty(nodes, F8)
+    gh = np.empty(nodes, F8)
 
     for k in range(kmax):
         decay = _channel_decay(zd, zb, rmax, t[k], c_phase[k])
@@ -696,8 +717,18 @@ def kernels_from_roots(dep, vsz, minthk, t, nodes, sen_vs, igr, cg, c_phase, cb_
             return False  # the finite differences of dsurf_disp96.column_kernel instead
         if igr == 0:
             _layer_partials(
-                love, rmax, zd, za, zb, zrho, vtp, rtp, rhof, rho2f, bb2f, t[k], c_phase[k], dcda, dcdb, dcdr
+                love, rmax, zd, za, zb, zrho, vtp, rtp, rhof, rho2f, bb2f, t[k], c_phase[k], dcda, dcdb, dcdr, dcdh
             )
+            if gamma is not None:
+                for i in range(rmax):
+                    dcdb[i] *= rgamma[i]
+                    dcdr[i] /= rgamma[i]
+                    dcdh[i] *= rvs[i]
+                _param_convert(dep, minthk, rmax, dcdh, gh, nodes)
+                for i in range(nodes):
+                    if not math.isfinite(gh[i]):
+                        return False
+                    sen_gamma[k, i] = gh[i]
             _param_convert(dep, minthk, rmax, dcda, ga, nodes)
             _param_convert(dep, minthk, rmax, dcdb, gb, nodes)
             _param_convert(dep, minthk, rmax, dcdr, gr, nodes)
@@ -711,8 +742,10 @@ def kernels_from_roots(dep, vsz, minthk, t, nodes, sen_vs, igr, cg, c_phase, cb_
             t1b = F8(F4(t[k] / F8(D._ONE - D._H)))
             c0 = c_phase[k]
             c1 = cb_phase[k]
-            _layer_partials(love, rmax, zd, za, zb, zrho, vtp, rtp, rhof, rho2f, bb2f, t1a, c0, dcda, dcdb, dcdr)
-            _layer_partials(love, rmax, zd, za, zb, zrho, vtp, rtp, rhof, rho2f, bb2f, t1b, c1, dcda1, dcdb1, dcdr1)
+            _layer_partials(love, rmax, zd, za, zb, zrho, vtp, rtp, rhof, rho2f, bb2f, t1a, c0, dcda, dcdb, dcdr, dcdh)
+            _layer_partials(
+                love, rmax, zd, za, zb, zrho, vtp, rtp, rhof, rho2f, bb2f, t1b, c1, dcda1, dcdb1, dcdr1, dcdh
+            )
             _param_convert(dep, minthk, rmax, dcda, ga, nodes)
             _param_convert(dep, minthk, rmax, dcdb, gb, nodes)
             _param_convert(dep, minthk, rmax, dcdr, gr, nodes)

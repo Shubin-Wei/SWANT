@@ -26,6 +26,17 @@ Love mode is trapped only while it is slower than the half-space; beyond it dlta
 (2.16 km/s over a half-space of 2.0 km/s with 2.5 km/s above it).  The search therefore ends at the Vs of the
 half-space, and the period is returned as 0.
 
+Radial anisotropy (SWANT): gamma = Vsh / Vsv of every node.  Love waves of layers with a vertical symmetry axis obey
+
+    d/dz (L dv/dz) + (rho w^2 - k^2 N) v = 0,    L = rho Vsv^2, N = rho Vsh^2, v and L dv/dz continuous,
+
+which in z' = gamma z (within each layer) is the isotropic equation of the thickness gamma h, the density rho / gamma
+and the velocity Vsh: rho' h' = rho h, N' h' = N h and the stress are unchanged.  The model is flattened first (the
+flattening multiplies Vsv and Vsh alike and leaves gamma), then the three quantities are replaced; the dispersion
+function is the isotropic one.  Between nodes gamma is linear like Vs; Vp and density follow Vsv.  Rayleigh waves do
+not depend on Vsh (with Vph = Vpv and eta = 1 they are those of the isotropic medium of Vsv) and take no gamma.
+gamma = None is the isotropic code, and gamma = 1 gives the same numbers bit for bit.
+
 Root-search step (SWANT): surfdisp96 brackets each root in steps of dc, starting from the root of the previous
 period; DSurfTomo takes dc = 0.005 km/s.  Where two modes come closer than dc (osculation: under a low-velocity layer,
 or under a steep increase of Vs with depth, e.g. 0.47 to 2.98 km/s in the upper 0.74 km, where at 0.25 s the
@@ -506,8 +517,9 @@ def flat_density(rho, btp, love):
 
 
 @njit(cache=True, nogil=True)
-def _surfdisp96_with_phase(thkm, vpm, vsm, rhom, nlayer, t, cg, c, cb, igr=0, ddc=_DC, love=False):
-    """surfdisp96 that also writes flat-earth phase velocities c (and cb for igr > 0) for analytical kernels."""
+def _surfdisp96_with_phase(thkm, vpm, vsm, rhom, nlayer, t, cg, c, cb, igr=0, ddc=_DC, love=False, gamma=None):
+    """surfdisp96 that also writes flat-earth phase velocities c (and cb for igr > 0) for analytical kernels; gamma:
+    Vsh / Vsv of the layers (Love; module text)."""
     mmax = nlayer
     d = np.empty(NL, F4)
     a = np.empty(NL, F4)
@@ -540,6 +552,10 @@ def _surfdisp96_with_phase(thkm, vpm, vsm, rhom, nlayer, t, cg, c, cb, igr=0, dd
         b[i] = F4(F8(b[i]) * tmp)
         btp[i] = F4(tmp)
         r0 = r1
+    if gamma is not None:
+        for i in range(mmax):
+            d[i] = d[i] * gamma[i]
+            b[i] = b[i] * gamma[i]
     dhalf = d[mmax - 1]
     d[mmax - 1] = F4(0.0)
     betmx = F4(-1.0e20)
@@ -563,6 +579,9 @@ def _surfdisp96_with_phase(thkm, vpm, vsm, rhom, nlayer, t, cg, c, cb, igr=0, dd
     d[mmax - 1] = dhalf
     for i in range(mmax):
         rho[i] = flat_density(rtp[i], btp[i], love)
+    if gamma is not None:
+        for i in range(mmax):
+            rho[i] = rho[i] / gamma[i]
     d[mmax - 1] = F4(0.0)
     if jsol == 0:
         cc1 = betmn
@@ -625,67 +644,85 @@ def _surfdisp96_with_phase(thkm, vpm, vsm, rhom, nlayer, t, cg, c, cb, igr=0, dd
 
 
 @njit(cache=True, nogil=True)
-def surfdisp96(thkm, vpm, vsm, rhom, nlayer, t, cg, igr=0, ddc=_DC, love=False):
+def surfdisp96(thkm, vpm, vsm, rhom, nlayer, t, cg, igr=0, ddc=_DC, love=False, gamma=None):
     """Rayleigh (love: Love) phase (igr = 0) or group (igr = 1) velocities cg (double, REAL-rounded) of the layer
-    model at the periods t; 0 after a failure.  surfdisp96(thkm, vpm, vsm, rhom, nlayer, iflsph=1, iwave=2 or 1,
-    mode=1, igr, kmax, t, cg)."""
+    model at the periods t; 0 after a failure; gamma: Vsh / Vsv of the layers (Love).  surfdisp96(thkm, vpm, vsm,
+    rhom, nlayer, iflsph=1, iwave=2 or 1, mode=1, igr, kmax, t, cg)."""
     kmax = t.size
     c = np.zeros(kmax, F8)
     cb = np.zeros(kmax, F8)
-    _surfdisp96_with_phase(thkm, vpm, vsm, rhom, nlayer, t, cg, c, cb, igr, ddc, love)
+    _surfdisp96_with_phase(thkm, vpm, vsm, rhom, nlayer, t, cg, c, cb, igr, ddc, love, gamma)
 
 
 @njit(cache=True, nogil=True)
-def column_roots(dep, vs, minthk, t, igr=0, vp_vs=0.0, love=False):
+def layer_gamma(minthk, dep, gamma):
+    """Vsh / Vsv of the layers of refine from that of the nodes (None: None)."""
+    return None if gamma is None else refine(minthk, dep, gamma, gamma, gamma)[3]
+
+
+@njit(cache=True, nogil=True)
+def column_roots(dep, vs, minthk, t, igr=0, vp_vs=0.0, love=False, gamma=None):
     """caldespersion for one column -> (cg, c, cb): the phase (igr = 0) or group (igr = 1) velocities at t of the REAL
     node model, and the flat-earth phase velocities the analytical partials start from (cb: at the second period of
-    the group-velocity difference); vp_vs: materials."""
+    the group-velocity difference); vp_vs: materials; gamma: Vsh / Vsv of the nodes (REAL; Love, module text)."""
     vp, rho = materials(vs, vp_vs)
     rmax, rthk, rvp, rvs, rrho = refine(minthk, dep, vp, vs, rho)
     cg = np.zeros(t.size, F8)
     c = np.zeros(t.size, F8)
     cb = np.zeros(t.size, F8)
-    _surfdisp96_with_phase(rthk, rvp, rvs, rrho, rmax, t, cg, c, cb, igr, _DC_FINE, love)
+    rgamma = layer_gamma(minthk, dep, gamma)
+    _surfdisp96_with_phase(rthk, rvp, rvs, rrho, rmax, t, cg, c, cb, igr, _DC_FINE, love, rgamma)
     if not np.all(cg > 0):  # a root stepped over: a smaller step (module text)
-        _surfdisp96_with_phase(rthk, rvp, rvs, rrho, rmax, t, cg, c, cb, igr, _DC_FINER, love)
+        _surfdisp96_with_phase(rthk, rvp, rvs, rrho, rmax, t, cg, c, cb, igr, _DC_FINER, love, rgamma)
     return cg, c, cb
 
 
 @njit(cache=True, nogil=True)
-def column_phase(dep, vs, minthk, t, igr=0, vp_vs=0.0, love=False):
+def column_phase(dep, vs, minthk, t, igr=0, vp_vs=0.0, love=False, gamma=None):
     """caldespersion for one column: phase (igr = 0) or group (igr = 1) velocities at t of the REAL node model."""
-    return column_roots(dep, vs, minthk, t, igr, vp_vs, love)[0]
+    return column_roots(dep, vs, minthk, t, igr, vp_vs, love, gamma)[0]
 
 
-def column_kernel(dep, vsz, minthk, t, nodes, sen_vs, igr=0, roots=None, vp_vs=0.0, love=False):
+def column_kernel(
+    dep, vsz, minthk, t, nodes, sen_vs, igr=0, roots=None, vp_vs=0.0, love=False, gamma=None, sen_gamma=None
+):
     """Phase (igr = 0) or group (igr = 1) velocities (returned) of one column and their derivatives with respect to
     the Vs of its first `nodes` nodes, written into sen_vs[period, node] (double).
 
     Uses analytical eigenfunction kernels (sregn96, Love: slegn96; Rodi 1975) from a single dispersion root search (roots:
     column_roots of this column, already computed for the velocities: not searched again), falling back to
-    finite-difference _kernel_with_step if any root or kernel fails."""
+    finite-difference _kernel_with_step if any root or kernel fails.
+
+    gamma: Vsh / Vsv of the nodes (Love, module text).  vsz is then Vsv, sen_vs the derivative at constant gamma, and
+    the derivative with respect to gamma at constant Vsv is written into sen_gamma[period, node]."""
     from .dsurf_sregn import column_kernel_analytical, kernels_from_roots
 
     if roots is None:
-        cg, ok = column_kernel_analytical(dep, vsz, minthk, t, nodes, sen_vs, igr, vp_vs, love)
+        cg, ok = column_kernel_analytical(dep, vsz, minthk, t, nodes, sen_vs, igr, vp_vs, love, gamma, sen_gamma)
     else:
         cg = roots[0]
-        ok = np.all(cg > 0) and kernels_from_roots(dep, vsz, minthk, t, nodes, sen_vs, igr, *roots, vp_vs, love)
+        ok = np.all(cg > 0) and kernels_from_roots(
+            dep, vsz, minthk, t, nodes, sen_vs, igr, *roots, vp_vs, love, gamma, sen_gamma
+        )
     if ok:
         return cg
     vpz, rhoz = materials(vsz, vp_vs)
     cg = np.zeros(t.size, F8)
     # one step for the column and its perturbed copies; a root stepped over: a smaller step for all (module text)
-    if not _kernel_with_step(dep, vsz, vpz, rhoz, minthk, t, nodes, sen_vs, igr, _DC_FINE, cg, vp_vs, love):
-        _kernel_with_step(dep, vsz, vpz, rhoz, minthk, t, nodes, sen_vs, igr, _DC_FINER, cg, vp_vs, love)
+    args = (dep, vsz, vpz, rhoz, minthk, t, nodes, sen_vs, igr)
+    if not _kernel_with_step(*args, _DC_FINE, cg, vp_vs, love, gamma, sen_gamma):
+        _kernel_with_step(*args, _DC_FINER, cg, vp_vs, love, gamma, sen_gamma)
     return cg
 
 
 @njit(cache=True, nogil=True)
-def _kernel_with_step(dep, vsz, vpz, rhoz, minthk, t, nodes, sen_vs, igr, ddc, cg, vp_vs=0.0, love=False):
+def _kernel_with_step(
+    dep, vsz, vpz, rhoz, minthk, t, nodes, sen_vs, igr, ddc, cg, vp_vs=0.0, love=False, gamma=None, sen_gamma=None
+):
     """column_kernel with root-search step ddc; False if some velocity was not found (0)."""
     rmax, rthk, rvp, rvs, rrho = refine(minthk, dep, vpz, vsz, rhoz)
-    surfdisp96(rthk, rvp, rvs, rrho, rmax, t, cg, igr, ddc, love)
+    rgamma = layer_gamma(minthk, dep, gamma)
+    surfdisp96(rthk, rvp, rvs, rrho, rmax, t, cg, igr, ddc, love, rgamma)
     ok = np.all(cg > 0)
     vsm = vsz.copy()
     vpm = vpz.copy()
@@ -700,10 +737,22 @@ def _kernel_with_step(dep, vsz, vpz, rhoz, minthk, t, nodes, sen_vs, igr, ddc, c
             p, r = materials(one, vp_vs)
             vsm[i], vpm[i], rhom[i] = one[0], p[0], r[0]
             rmax, rthk, rvp, rvs, rrho = refine(minthk, dep, vpm, vsm, rhom)
-            surfdisp96(rthk, rvp, rvs, rrho, rmax, t, cg1 if sign == 0 else cg2, igr, ddc, love)
+            surfdisp96(rthk, rvp, rvs, rrho, rmax, t, cg1 if sign == 0 else cg2, igr, ddc, love, rgamma)
         ok = ok and np.all(cg1 > 0) and np.all(cg2 > 0)
         vsm[i], vpm[i], rhom[i] = vsz[i], vpz[i], rhoz[i]
         den = F8(_0P01 * vsz[i])
         for nn in range(t.size):
             sen_vs[nn, i] = (cg2[nn] - cg1[nn]) / den
+    if gamma is not None:
+        rmax, rthk, rvp, rvs, rrho = refine(minthk, dep, vpz, vsz, rhoz)
+        for i in range(nodes):
+            for sign in range(2):
+                gm = gamma.copy()
+                gm[i] = gamma[i] - hv * gamma[i] if sign == 0 else gamma[i] + hv * gamma[i]
+                rgamma = layer_gamma(minthk, dep, gm)
+                surfdisp96(rthk, rvp, rvs, rrho, rmax, t, cg1 if sign == 0 else cg2, igr, ddc, love, rgamma)
+            ok = ok and np.all(cg1 > 0) and np.all(cg2 > 0)
+            den = F8(_0P01 * gamma[i])
+            for nn in range(t.size):
+                sen_gamma[nn, i] = (cg2[nn] - cg1[nn]) / den
     return ok

@@ -7,7 +7,8 @@ from the half-space to the surface, and the energy integrals I0 = sum rho int u^
     dc/dVs  = c rho Vs int(u^2 + u'^2 / k^2) / I1
     dc/drho = c / 2 int((Vs^2 - c^2) u^2 + Vs^2 u'^2 / k^2) / I1
 
-of each layer (Takeuchi & Saito 1972; Aki & Richards 2002, sect. 7.3).  Love waves do not depend on Vp.
+of each layer (Takeuchi & Saito 1972; Aki & Richards 2002, sect. 7.3).  Love waves do not depend on Vp.  The u^2 term
+of dc/dVs belongs to Vsh and the u'^2 term to Vsv; it is returned apart (dcdh) for radial anisotropy.
 """
 
 import math
@@ -70,9 +71,10 @@ def _layer_integrals(h, k, mu, nu, oscillating, u0, s0, u1, s1):
 
 
 @njit(cache=True, nogil=True)
-def slegn96_flat(n, zd, zb, zrho, vtp, rtp, t, c, dcdb, dcdr):
-    """dc/dVs and dc/drho of the flattened layers (thickness zd, the last a half-space; Vs zb, density zrho) at period
-    t and flat-earth phase velocity c, with respect to the spherical ones (vtp, rtp: flattened / spherical)."""
+def slegn96_flat(n, zd, zb, zrho, vtp, rtp, t, c, dcdb, dcdr, dcdh):
+    """dc/dVs, dc/drho and dc/dVsh (the u^2 term of dc/dVs) of the flattened layers (thickness zd, the last a
+    half-space; Vs zb, density zrho) at period t and flat-earth phase velocity c, with respect to the spherical ones
+    (vtp, rtp: flattened / spherical)."""
     omega = _TWOPI / t
     k = omega / c
     mu, nu = np.empty(n, F8), np.empty(n, F8)
@@ -93,7 +95,9 @@ def slegn96_flat(n, zd, zb, zrho, vtp, rtp, t, c, dcdb, dcdr):
         energy += mu[m] * uu
         dudu /= k * k
         dcdb[m] = c * zrho[m] * zb[m] * (uu + dudu) * vtp[m]
+        dcdh[m] = c * zrho[m] * zb[m] * uu * vtp[m]
         dcdr[m] = 0.5 * c * (zb[m] * zb[m] * (uu + dudu) - c * c * uu) * rtp[m]
     for m in range(n):
         dcdb[m] /= energy
         dcdr[m] /= energy
+        dcdh[m] /= energy
