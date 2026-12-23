@@ -58,8 +58,8 @@ periods), except where SWANT 2.0.1 changes the method on purpose: steps 4, 6, 7a
    h. mean, std and rms of the weighted residuals of this iteration's
       starting model, screen and log (491-516), min/max of dv (513-516);
    i. SWANT: the update of i is halved while it does not lower the objective, and the iterations end when it
-      would lower it by less than ``CONVERGED`` (``_iteration``);
-      dv clipped to +/-0.5 km/s, added to the interior Vs above the last
+      would lower it by less than ``CONVERGED`` (``_iteration``; why they ended: ``ending``);
+      dv scaled to at most 0.5 km/s (``limited``), added to the interior Vs above the last
       depth, Vs clipped to [Minvel, Maxvel] (518-532);
    j. ``<input>Measure.dat.iterNNN`` (534-543).
 8. Final model (550-592): ``<input>Measure.dat``, or for ifsyn = 1
@@ -98,7 +98,7 @@ from .least_squares import solve
 from .model_regularization import Regularization, smoothing_scale
 
 F = np.float32
-# main.f90 lines 521-526: largest velocity change per iteration, km/s.
+# main.f90 lines 521-526: largest velocity change per iteration, km/s; SWANT: the whole update is scaled to it (limited).
 MAX_STEP = F(0.5)
 # SWANT: backtracking line search of the update, as in SimPEG (Cockett et al. 2015; simpeg/optimization.py): the step is
 # halved until the objective falls by this fraction of what its slope promises (Armijo's condition).
@@ -358,6 +358,11 @@ def run(
             seconds = following
             if not accepted:
                 break
+        updates = sum(t["step"] > 0 for t in timings)
+        timings[-1]["without_mode"] = seconds.get("without_mode", timings[-1]["without_mode"])  # of the final model
+        timings[-1]["end"] = ending(updates, c.maxiter, timings[-1]["promised"], timings[-1]["gained"])
+        out.say(" end of the iterations: " + timings[-1]["end"])
+        out.write("end of the iterations: " + timings[-1]["end"])
         _final_residuals(out, directory, project, obst, maxvp, state, dws_file)
         _finish(out, directory, inputfile, project, true_vs)
     finally:
@@ -377,6 +382,26 @@ LSMR_NOT_CONVERGED = {  # scipy.sparse.linalg.lsmr istop (Fong & Saunders 2011);
 }
 
 
+def limited(update, moves):
+    """The factor that scales the whole update so that its largest value at the nodes that move is MAX_STEP, as
+    SimPEG does (maxStep, scaleSearchDirection; Numerical Recipes, lnsrch: stpmax).  Clipping every node apart, as
+    DSurfTomo does, changes the direction: what is left need not lower the objective.  moves: False where a node
+    already lies at the velocity bound the update points to."""
+    return min(1.0, float(MAX_STEP) / max(np.abs(update[moves]).max(initial=0.0), 1e-30))
+
+
+def ending(updates, limit, promised, gained):
+    """Why the iterations ended, for the log.  promised: the decrease the last update should bring, gained: what it
+    brought (fractions of the objective; None: it was not made)."""
+    if promised < CONVERGED:
+        return "converged after %d updates" % updates
+    if gained is None:
+        why = "after %d updates none lowers the objective" % updates if updates else "no update lowers the objective"
+        kept = "; the model is the one it started from" if updates == 0 else ""
+        return "NOT CONVERGED: %s, though the next one promised %.2g %%%s" % (why, 100 * promised, kept)
+    return "NOT CONVERGED: all %d iterations used, the last lowered the objective by %.2g %%" % (limit, 100 * gained)
+
+
 def _predict(project, obst, workers, kernels, seconds):
     """Travel times of the present model, the residuals kept by the rejection and the weighted sensitivities ->
     (dsyn, weight, residuals with the rejected ones 0, rows, cols, values)."""
@@ -386,6 +411,7 @@ def _predict(project, obst, workers, kernels, seconds):
     seconds["senk"] = time.perf_counter() - start
     result = forward(project, REAL_FORWARD, workers, k)
     seconds["senk"] += getattr(k, "seconds", 0.0)
+    seconds["without_mode"] = result.without_mode
     seconds["traveltime"] = result.seconds["fields_and_rays"] + result.seconds["rows"]
     dsyn = np.zeros(len(obst), F)  # rows CalSurfG does not visit (a repeated period block) stay 0
     dsyn[: len(result.times)] = result.times
@@ -472,12 +498,15 @@ def _iteration(out, directory, inputfile, project, obst, maxvp, it, predict, sta
     out.write(fmt.integer(it, 2) + "th iteration...", "mean,std_devs and rms of residual: " + numbers)
     out.say(" min and max velocity variation " + variation)
     out.write("min and max velocity variation " + variation)
-    step = np.clip(dv, -MAX_STEP, MAX_STEP).reshape(old.shape)
+    step = dv.reshape(old.shape)
+    step = step * F(limited(step, np.clip(old + step, F(c.minvel), F(c.maxvel)) != old))
     before = _objective(obst, dsyn, weight, reg, old)
     for halving in range(MAX_HALVINGS + 1):
         inner = np.minimum(np.maximum(old + step * F(0.5**halving), F(c.minvel)), F(c.maxvel))
         change = (inner - old).ravel().astype(np.float64)
         slope = -2.0 * float(rhs[a_rows].astype(np.float64) @ (a_values * change[a_cols]))  # gradient x change
+        if halving == 0:
+            seconds["promised"], seconds["gained"] = abs(slope) / 2 / before, None
         if halving == 0 and abs(slope) / 2 < CONVERGED * before:
             out.say(" converged: the next update would lower the objective by %.2g %%" % (50 * abs(slope) / before))
             seconds["step"] = 0.0
@@ -491,8 +520,10 @@ def _iteration(out, directory, inputfile, project, obst, maxvp, it, predict, sta
             out.say(" update x %g does not lower the objective: %s" % (0.5**halving, exc))
             accepted = False
             continue
-        accepted = _objective(obst, state[0], weight, reg, inner) <= before + SUFFICIENT_DECREASE * slope and slope < 0
+        after = _objective(obst, state[0], weight, reg, inner)
+        accepted = after <= before + SUFFICIENT_DECREASE * slope and slope < 0
         if accepted:
+            seconds["gained"] = 1 - after / before
             break
         out.say(" update x %g does not lower the objective" % 0.5**halving)
     seconds["step"] = 0.5**halving if accepted else 0.0

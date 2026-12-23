@@ -254,7 +254,11 @@ def constants(step, wave):
             % {"rayleigh": "Foti et al. 2018", "love": "Love waves: Haney & Tsai 2020"}[wave],
         ),
         ("sublayers per node interval", S.MINTHK, "depth kernels; DSurfTomo's manual default (range 2-5)"),
-        ("largest Vs change per iteration (km/s)", float(dsurf_main.MAX_STEP), "DSurfTomo main.f90 lines 521-526"),
+        (
+            "largest Vs change per iteration (km/s)",
+            float(dsurf_main.MAX_STEP),
+            "DSurfTomo main.f90 lines 521-526; one factor for the whole update (SimPEG)",
+        ),
         ("grid margin (cells)", P.MARGIN_CELLS, "inner nodes beyond the stations on each side (project.MARGIN_CELLS)"),
     ):
         step.constant(key, value, basis)
@@ -274,6 +278,8 @@ def solve(pdir, n_cores, step, vp_vs=0.0):
         vp_vs=vp_vs,
     )
     step.number("iterations", len(timings))
+    step.number("end of the iterations", timings[-1]["end"])
+    note_without_mode(step, timings[-1]["without_mode"])
     step.number("travel times downweighted in the last iteration", timings[-1]["downweighted"])
     step.number(
         "time per iteration, median (s)",
@@ -288,6 +294,17 @@ def solve(pdir, n_cores, step, vp_vs=0.0):
     from .dsurf_main import LSMR_NOT_CONVERGED
 
     step.number("iterations whose LSMR did not converge", sum(t["lsmr_istop"] in LSMR_NOT_CONVERGED for t in timings))
+
+
+def note_without_mode(step, columns):
+    """What the Love waves of the final model say where they are not slower than the half-space."""
+    if columns:
+        step.number("columns without a Love mode at some period", columns)
+        step.say(
+            "  note: %d columns of the model are too fast for a Love mode at some of the periods: these periods get the velocity"
+            " of the half-space there and say nothing about the column; a faster or deeper half-space"
+            " (inv.start_model_file, inv.depths_km) would let them" % columns
+        )
 
 
 class Progress:
@@ -308,6 +325,8 @@ class Progress:
                 self.say("  iteration %d: solving the linear system (LSMR)" % self.it)
             elif "does not lower the objective" in line or line.startswith(" converged:"):
                 self.say("  iteration %d:%s" % (self.it, line))
+            elif line.startswith(" end of the iterations:"):
+                self.say(" " + line)
             elif line.startswith(" final model:"):
                 mean, std = line.split(":")[2].split()[:2]
                 self.say("  final model: residuals after weighting, mean %s, standard deviation %s" % (mean, std))

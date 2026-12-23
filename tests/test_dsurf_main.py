@@ -249,3 +249,29 @@ def test_the_help_of_the_program_is_printed(capsys):
     with pytest.raises(SystemExit) as stopped:
         dsurf_main.main(["--help"])
     assert stopped.value.code == 0 and "80 % of the idle cores" in " ".join(capsys.readouterr().out.split())
+
+
+def test_a_large_update_is_scaled_as_a_whole():
+    """Nodes that cannot move, at a bound the update points beyond, do not count."""
+    update, moves = np.array([1.0, -0.2, 4.0]), np.array([True, True, False])
+    assert dsurf_main.limited(update, moves) == 0.5 and dsurf_main.limited(0.1 * update, moves) == 1
+    assert dsurf_main.limited(update, np.zeros(3, bool)) == 1
+
+
+def test_the_log_tells_how_the_iterations_ended(tmp_path, monkeypatch):
+    from swant.inversion.run import Progress
+
+    ending = dsurf_main.ending
+    assert ending(4, 6, 1e-4, None) == "converged after 4 updates"
+    assert "the model is the one it started from" in ending(0, 6, 0.2, None)
+    assert ending(3, 6, 0.2, None) == (
+        "NOT CONVERGED: after 3 updates none lowers the objective, though the next one promised 20 %"
+    )
+    folder = project(tmp_path, iterations=1)
+    screen = io.StringIO()
+    timings = dsurf_main.run(folder, "DSurfTomo.in", kernels=fake_kernels(folder), screen=screen)
+    assert timings[-1]["end"].startswith("NOT CONVERGED: all 1 iterations used, the last lowered the objective by")
+    said = []
+    p = Progress(said.append)
+    p.write(screen.getvalue())
+    assert "  end of the iterations: " + timings[-1]["end"] in said

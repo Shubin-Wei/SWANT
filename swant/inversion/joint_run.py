@@ -31,7 +31,7 @@ from . import project as P
 from . import start_model as S
 from .joint import INNER, JointInversion, relative_rms
 from .run import DIR as INV_DIR
-from .run import PROJECT, read_table
+from .run import PROJECT, at_limits, note_without_mode, read_table
 
 FOLDER = "5_joint"
 WAVES = ("rayleigh", "love")
@@ -142,11 +142,16 @@ def run(cfg):
         step.say("one Vs for both waves")
         vs, _, state, n = j.invert(j.start)
         step.number("iterations, one Vs", n)
+        step.number("end of the iterations, one Vs", j.end)
         fits["one_vs"], models["one_vs"] = _fit(state, j.observed), (vs, np.ones_like(vs), dws(state))
         step.say("Vsv and Vsh / Vsv, from that model")
         vsv, gamma, state, n = j.release(vs, *gamma_terms(cfg))
         step.number("iterations, Vsv and Vsh/Vsv", n)
+        step.number("end of the iterations, Vsv and Vsh/Vsv", j.end)
+        if n == 0:
+            step.say("  WARNING: no update was made, Vsh/Vsv = 1 is the starting value and not a result")
         fits["anisotropic"], models["anisotropic"] = _fit(state, j.observed), (vsv, gamma, dws(state))
+        note_without_mode(step, state[1].without_mode)
         write_models(step, projects[0], models)
         table = fit_table(projects, fits, sigma)
         write_fit(step, table)
@@ -158,6 +163,15 @@ def run(cfg):
             )
         for name, m in (("Vsv (km/s)", vsv), ("Vsh/Vsv", gamma)):
             step.number("%s range" % name, [round(float(q), 3) for q in (m[INNER].min(), m[INNER].max())])
+        for name, m in (("Vsv", vsv), ("Vsh", vsv * gamma)):
+            _, at = at_limits(os.path.join(data[0], PROJECT), m[INNER])
+            step.number("inverted nodes at the %s limits (lower, upper)" % name, at)
+            if any(at):
+                step.say(
+                    "  note: %d of %d inverted nodes at the lower %s limit %g km/s, %d at the upper %g km/s: the model is"
+                    " clipped there (inv.vs_min_kms, inv.vs_max_kms)"
+                    % (at[0], m[INNER].size, name, c.minvel, at[1], c.maxvel)
+                )
         joint_figures.make(cfg, step, os.path.join(data[0], PROJECT), table)
 
 

@@ -68,7 +68,7 @@ def test_vsh_over_vsv_comes_back_and_only_the_second_model_fits_both_waves(tmp_p
     vsv, gamma, after, _ = j.invert(one, np.ones_like(one), j.smooth_gamma(0.05, 0.001))
     m = seen(after)
     assert m.sum() > 20
-    assert abs(np.median(gamma[INNER][m]) - 1.1) < 0.01 and np.percentile(abs(gamma[INNER][m] / 1.1 - 1), 90) < 0.03
+    assert abs(np.median(gamma[INNER][m]) - 1.1) < 0.01 and np.percentile(abs(gamma[INNER][m] / 1.1 - 1), 90) < 0.05
     assert np.median(abs(vsv / true - 1)[INNER][m]) < 0.02
     one_vs, two = (np.sqrt(j.mean_squares(s, [q.weights for q in s])) for s in (before, after))
     assert (one_vs > 0.01).any() and (two < 0.004).all()
@@ -245,3 +245,19 @@ def test_a_period_without_a_residual_gets_no_noise(monkeypatch):
     monkeypatch.setattr(checker, "residual_table", lambda pdir: (rows, None, None))
     assert checker.noise_sd(dict(checker=dict(noise="auto")), "")[1].tolist() == [0.01, 0]
     assert checker.noise_sd(dict(checker=dict(noise=0.02)), "")[1].tolist() == [0.02, 0.02]
+
+
+def test_vsh_stays_within_the_bounds_of_vs_and_the_update_is_scaled_as_a_whole(tmp_path):
+    paths, _ = folders(tmp_path)
+    j = JointInversion(read(paths), (1, 1), 2, **QUIET)
+    c, vsv, one = j.control, j.start, np.ones_like(j.start)
+    big = [np.full(j.shape, 0.25), np.full(j.shape, 1.0)]
+    vsv2, gamma2 = j.updated(vsv, one, big)
+    vsh = (vsv2 * gamma2)[INNER]
+    assert vsh.max() == np.float32(c.maxvel) and vsh.min() < c.maxvel and (vsv2[-1] == vsv[-1]).all()
+    low = j.updated(vsv, one, [np.zeros(j.shape), np.full(j.shape, -0.9)])
+    np.testing.assert_allclose((low[0] * low[1])[INNER].min(), c.minvel, rtol=1e-6)
+    factor = j.step_factor(big, vsv, one)
+    change = np.abs(big[0] + vsv[INNER] * big[1]).max()  # of Vsh, the larger one
+    np.testing.assert_allclose(factor * change, dsurf_main.MAX_STEP, rtol=1e-6)
+    assert j.step_factor([0.01 * q for q in big], vsv, one) == 1

@@ -16,7 +16,8 @@ inverted alone.  Dividing each wave by its own number of data keeps the larger d
 et al. 2000 with p = 0.5); with equal sigmas the data term is the mean of the two mean squares, so that the smoothing
 weights mean the same as in swant inv.  Regularization: model_regularization, for Vsv as in swant inv, for gamma with 1 as
 its starting model.  Every iteration is that of dsurf_main: rays of each wave in its own velocity maps, a Gauss-Newton
-update, halved until it lowers the objective.
+update, limited to 0.5 km/s of either velocity and halved until it lowers the objective, with Vsv and Vsh within the
+bounds of swant inv.
 """
 
 from dataclasses import dataclass
@@ -35,11 +36,12 @@ INNER = (slice(None, -1), slice(1, -1), slice(1, -1))  # the inverted nodes of a
 @dataclass
 class Prediction:
     """The travel times of one wave in a model, their Huber weights and the weighted derivatives of their logarithms
-    with respect to Vsv and (when it is free) gamma."""
+    with respect to Vsv and (when it is free) gamma; the columns without a Love mode at some period."""
 
     times: np.ndarray
     weights: np.ndarray
     matrices: list
+    without_mode: int
 
 
 def wave_shares(sigma):
@@ -115,7 +117,7 @@ class JointInversion:
                 for g in (f.jacobian, f.jacobian_gamma)
                 if g is not None
             ]
-            out.append(Prediction(times.astype(float), w, matrices))
+            out.append(Prediction(times.astype(float), w, matrices, f.without_mode))
         return out
 
     def mean_squares(self, state, weights):
@@ -146,9 +148,27 @@ class JointInversion:
             blocks[3].insert(0, None)
         return bmat(blocks, format="csr"), np.concatenate(rhs)
 
+    def updated(self, vsv, gamma, update):
+        """The model after the update [of Vsv, of gamma]: Vsv and Vsh = gamma Vsv within the Vs bounds."""
+        c = self.control
+        vsv2, gamma2 = vsv.copy(), None
+        vsv2[INNER] = np.clip(vsv[INNER] + update[0], c.minvel, c.maxvel)
+        if gamma is not None:
+            gamma2 = gamma.copy()
+            gamma2[INNER] = np.clip(gamma[INNER] + update[1], c.minvel / vsv2[INNER], c.maxvel / vsv2[INNER])
+        return vsv2, gamma2
+
+    def step_factor(self, update, vsv, gamma):
+        """dsurf_main.limited for the larger change of Vsv and Vsh: one factor for both unknowns."""
+        c = self.control
+        changes = [(vsv[INNER], update[0])]
+        if gamma is not None:
+            changes.append(((gamma * vsv)[INNER], gamma[INNER] * update[0] + vsv[INNER] * update[1]))
+        return min(dsurf_main.limited(d, np.clip(v + d, c.minvel, c.maxvel) != v) for v, d in changes)
+
     def invert(self, vsv, gamma=None, smooth_gamma=None):
         """At most control.maxiter updates from the model vsv, and gamma when it is given (free, with its
-        Regularization) -> (vsv, gamma, predictions, number of updates)."""
+        Regularization) -> (vsv, gamma, predictions, number of updates).  self.end: why it ended (dsurf_main.ending)."""
         c, say, n = self.control, self.say, self.size
         state = self.predict(vsv, gamma)
         for it in range(1, c.maxiter + 1):
@@ -159,23 +179,22 @@ class JointInversion:
             solution = solve(rows, matrix.indices, matrix.data, *matrix.shape, rhs)
             if solution.istop in dsurf_main.LSMR_NOT_CONVERGED:
                 say("  LSMR stopped before converging: %s" % dsurf_main.LSMR_NOT_CONVERGED[solution.istop])
-            step = np.clip(solution.x[:n], -dsurf_main.MAX_STEP, dsurf_main.MAX_STEP).reshape(self.shape)
+            update = [q.reshape(self.shape) for q in np.split(solution.x, solution.x.size // n)]
+            factor = self.step_factor(update, vsv, gamma)
             before = self.objective(state, weights, vsv, gamma, smooth_gamma)
             for halving in range(dsurf_main.MAX_HALVINGS + 1):
                 following = "half of it is tried" if halving < dsurf_main.MAX_HALVINGS else "the model is kept"
-                vsv2, gamma2 = vsv.copy(), None
-                vsv2[INNER] = np.clip(vsv[INNER] + step * 0.5**halving, c.minvel, c.maxvel)
+                vsv2, gamma2 = self.updated(vsv, gamma, [q * (factor * 0.5**halving) for q in update])
                 change = (vsv2 - vsv)[INNER].ravel()
                 if gamma is not None:
-                    gamma2 = gamma.copy()
-                    gamma2[INNER] = gamma[INNER] + solution.x[n:].reshape(self.shape) * 0.5**halving
                     change = np.r_[change, (gamma2 - gamma)[INNER].ravel()]
                 slope = -2 * float(rhs @ (matrix @ change.astype(float)))
-                if halving == 0 and abs(slope) / 2 < dsurf_main.CONVERGED * before:
-                    say(
-                        "  converged: the next update would lower the objective by %.2g %%" % (50 * abs(slope) / before)
-                    )
-                    return vsv, gamma, state, it - 1
+                if halving == 0:
+                    promised = abs(slope) / 2 / before
+                    if promised < dsurf_main.CONVERGED:
+                        say("  converged: the next update would lower the objective by %.2g %%" % (100 * promised))
+                        self.end = dsurf_main.ending(it - 1, c.maxiter, promised, None)
+                        return vsv, gamma, state, it - 1
                 try:
                     new = self.predict(vsv2, gamma2)
                 except dsurf_kernels.NoVelocity as exc:  # an infinite objective
@@ -186,10 +205,12 @@ class JointInversion:
                     break
                 say("  update x %g does not lower the objective: %s" % (0.5**halving, following))
             else:  # a minimum within the accuracy of the forward calculation: the model is kept
+                self.end = dsurf_main.ending(it - 1, c.maxiter, promised, None)
                 return vsv, gamma, state, it - 1
-            vsv, gamma, state = vsv2, gamma2, new
+            vsv, gamma, state, gained = vsv2, gamma2, new, 1 - after / before
             rms = [100 * relative_rms(s.times, o) for s, o in zip(state, self.observed)]
             say("  iteration %d: relative residuals (rms) Rayleigh %.3g %%, Love %.3g %%" % (it, *rms))
+        self.end = dsurf_main.ending(c.maxiter, c.maxiter, promised, gained)
         return vsv, gamma, state, c.maxiter
 
     def release(self, vs, weight, damping):

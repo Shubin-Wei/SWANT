@@ -107,7 +107,7 @@ inv:
   weight: 0.15                  # dimensionless smoothing weight (independent of the grid spacing); inspect misfit and use a smoothing-weight sweep
 
   # ADVANCED — solver and model bounds
-  iterations: 6                 # number of 3-D inversion iterations
+  iterations: 20                # at most this many 3-D iterations; they end earlier once converged
   damping: 0.03                 # dimensionless damping towards the starting model
   outlier_mad: 3.0              # Huber threshold: this x 1.4826 MAD of relative residuals per period and kind
   vs_min_kms: null              # lower Vs bound (km/s); null: 0.6 x slowest starting Vs, rounded down
