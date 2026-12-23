@@ -116,3 +116,16 @@ def test_a_ray_that_does_not_reach_the_source_is_an_error():
     status = ray_weights(30.0, 40.0, field=lambda t: -t)[0]
     assert status == rays.NOT_REACHED
     assert ray_weights(30.0, 40.0)[0] == 0
+
+
+@pytest.mark.parametrize("receiver, axis, push", [((5.5, 50.1), 1, 0.06), ((41.3, 5.5), 0, 0.054)])
+def test_a_ray_along_the_north_or_west_edge_stays_in_the_grid(receiver, axis, push):
+    """A time field that pushes the ray over the edge.  A point less than one cell outside used to be left there, where
+    the interpolated velocity passes through 0: the weights grew more than tenfold."""
+
+    def field(t):
+        return t + F(push) * np.arange(t.shape[axis], dtype=F).reshape((1, -1) if axis else (-1, 1))
+
+    status, fdm, d, dpl = ray_weights(*receiver, field=field)
+    assert status == 0
+    assert d < -float(fdm.sum()) * VELOCITY**2 < 2 * d

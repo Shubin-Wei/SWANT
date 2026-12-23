@@ -5,7 +5,7 @@ Numba kernel mirroring DSurfTomo a651faf (MIT), CalSurfG.f90 subroutine
 traveltime gradient (refined-grid gradient while all four refined nodes are
 alive) with step dpl = half the smallest coarse node spacing.  Kept from the Fortran:
 the step rule, the trapezoidal 1/v^2 weights and the clamping of end points
-that leave the model to its edge.  Three defects of the Fortran are corrected
+that leave the model to its edge.  These defects of the Fortran are corrected
 (SWANT), so that each row is the derivative of the time along the whole ray:
 
 * the ray stops within 2*dpl of the source or in the refined source cell; the
@@ -13,7 +13,11 @@ that leave the model to its edge.  Three defects of the Fortran are corrected
   and gives a zero row when the receiver itself is that close);
 * a step split at B-spline cell faces (vrat/chp): each sub-segment takes the
   basis values of both its ends in its own cell (the Fortran adds the previous
-  point's values, computed in the old cell, to the new cell's vertices).
+  point's values, computed in the old cell, to the new cell's vertices);
+* a point less than one cell beyond the north or west edge is moved to it like
+  any other point outside (the Fortran tests a cell index that int() rounds
+  towards 0 and leaves it there, where the interpolated velocity passes
+  through 0 and the weights grow without bound).
 
 ``fdm`` is (nvz + 2, nvx + 2), indices 0..nvz+1 as in the Fortran.
 """
@@ -160,13 +164,13 @@ def rpaths(
             sw = 1
         if sw == 0 and igref == 1 and ipxr == isx and ipzr == isz:
             sw = 1
-        if ipx < 1:
+        if nx_ < gox:
             nx_ = gox
             ipx = 1
         if ipx >= nnx:
             nx_ = gox + F(nnx - 1) * dnx
             ipx = nnx - 1
-        if ipz < 1:
+        if nz_ < goz:
             nz_ = goz
             ipz = 1
         if ipz >= nnz:
