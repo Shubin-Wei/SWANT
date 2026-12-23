@@ -316,9 +316,9 @@ def run(cfg):
                 else "not removed (data.response is empty: the same instrument is assumed everywhere)"
             )
         )
-        raw_fs = max(r[0]["fs"] for r in recs.values())  # the cleaned day (4 + 1 bytes) and, per reading thread,
-        day_bytes = len(names) * R.DAY * opt["fs"] * (9 if love else 5)
-        day_bytes += READ_THREADS * R.DAY * raw_fs * 24  # raw float64 copies
+        raw_fs = max(r[0]["fs"] for r in recs.values())
+        day_bytes = len(names) * R.DAY * opt["fs"] * (9 if love else 5)  # the cleaned day (4 + 1 bytes per sample)
+        day_bytes += READ_THREADS * waveforms.read_bytes(raw_fs, inv is not None)
         nproc = resources.parallel(len(days), n_cores, day_bytes * 1.5)
         threads = min(READ_THREADS, max(1, n_cores // nproc))  # stations read at once in a day
         step.say(

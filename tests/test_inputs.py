@@ -285,6 +285,27 @@ def test_response_found_on_a_day_the_station_was_installed():
         waveforms.remove_response(tr, inv, (1.0, 10.0))
 
 
+def test_the_memory_estimate_counts_the_response_removal():
+    """swant clean counted only the copies of the record: 1.8 GB for a day that took 9."""
+    import tracemalloc
+
+    import obspy
+    from obspy.core.inventory import Channel, Inventory, Network, Response, Station
+
+    resp = Response.from_paz([0j, 0j], [-4.44 + 4.44j, -4.44 - 4.44j], 1000.0, input_units="M/S", output_units="COUNTS")
+    cha = Channel("DPZ", "", 30.0, 100.0, 0.0, 0.0, sample_rate=100.0, response=resp)
+    inv = Inventory([Network("XX", [Station("A1", 30.0, 100.0, 0.0, channels=[cha])])])
+    n = 1 << 20
+    tr = obspy.Trace(np.random.default_rng(0).normal(size=n), dict(network="XX", station="A1", channel="DPZ"))
+    tr.stats.sampling_rate = 100.0
+    tracemalloc.start()
+    waveforms.remove_response(tr, inv, (1.0, 10.0))
+    peak = tracemalloc.get_traced_memory()[1] / n
+    tracemalloc.stop()
+    assert 0.5 * waveforms.RESPONSE_BYTES < peak <= waveforms.RESPONSE_BYTES
+    assert waveforms.read_bytes(100.0, True) - waveforms.read_bytes(100.0, False) == 8640000 * waveforms.RESPONSE_BYTES
+
+
 def test_responses_are_loaded_with_the_module_that_threads_would_import_together(tmp_path):
     import subprocess
     import sys

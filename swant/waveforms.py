@@ -90,6 +90,15 @@ def remove_response(tr, inv, band):
 
 
 # ----------------------------------------------------------------------------------------------- one station-day
+READ_BYTES = 24  # per raw sample: the float64 copies of a station-day while it is read and decimated
+RESPONSE_BYTES = 96  # per sample beside its record: Trace.remove_response (FFT of twice the length, response spectrum)
+
+
+def read_bytes(raw_fs, response):
+    """Memory (bytes) of reading one station-day: read_day."""
+    return DAY * raw_fs * (READ_BYTES + (RESPONSE_BYTES if response else 0))
+
+
 def _decimate(d, q, sos, pad, r0):
     """Zero-phase low-pass of one gap-free piece in blocks (memory independent of its length) and its samples
     r0, r0 + q, r0 + 2q, ..."""
