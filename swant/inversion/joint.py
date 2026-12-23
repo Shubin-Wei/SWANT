@@ -141,6 +141,7 @@ class JointInversion:
             step = np.clip(solution.x[:n], -dsurf_main.MAX_STEP, dsurf_main.MAX_STEP).reshape(self.shape)
             before = self.objective(state, weights, vsv, gamma, smooth_gamma)
             for halving in range(dsurf_main.MAX_HALVINGS + 1):
+                following = "half of it is tried" if halving < dsurf_main.MAX_HALVINGS else "the model is kept"
                 vsv2, gamma2 = vsv.copy(), None
                 vsv2[INNER] = np.clip(vsv[INNER] + step * 0.5**halving, c.minvel, c.maxvel)
                 change = (vsv2 - vsv)[INNER].ravel()
@@ -157,12 +158,12 @@ class JointInversion:
                 try:
                     new = self.predict(vsv2, gamma2)
                 except dsurf_kernels.NoVelocity as exc:  # an infinite objective
-                    say("  update x %g does not lower the objective: %s" % (0.5**halving, exc))
+                    say("  update x %g does not lower the objective: %s; %s" % (0.5**halving, exc, following))
                     continue
                 after = self.objective(new, weights, vsv2, gamma2, smooth_gamma)
                 if after <= before + dsurf_main.SUFFICIENT_DECREASE * slope and slope < 0:
                     break
-                say("  update x %g does not lower the objective" % 0.5**halving)
+                say("  update x %g does not lower the objective: %s" % (0.5**halving, following))
             else:  # a minimum within the accuracy of the forward calculation: the model is kept
                 return vsv, gamma, state, it - 1
             vsv, gamma, state = vsv2, gamma2, new

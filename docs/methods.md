@@ -268,7 +268,7 @@ After `swant inv` of each wave, `swant joint` finds two models from the phase tr
 
 With h′ = γh, ρ′ = ρ/γ and velocity Vsh in every layer, the isotropic Love calculation gives exactly this velocity (the products ρh, ρVs²h, the shear stress and the integrals are unchanged). Against independent finite-element solutions it is within 0.008 % for c. The partials split in the same way: the term in u² belongs to Vsh, the one in u′² to Vsv, and ∂T/∂Vsv = γ G_h + G_v, ∂T/∂γ = Vsv G_h, with G_h and G_v the derivatives with respect to Vsh and Vsv. Leaving G_v out, as Hu, Yao & Huang (2020) do, is an approximation: where Vs increases fast with depth it returned 10 % of anisotropy as 6–7 % in our near-surface synthetic models; with the crustal travel times of that paper (5–40 s) it made the anisotropy only 2–3 % (of its value) smaller.
 
-**Misfit.** Each iteration is that of the direct 3-D inversion above, for
+**Misfit.** Each iteration is that of the direct 3-D inversion above (a full update can overshoot, because the travel times are not linear in the model; the log then says `update x 1 does not lower the objective: half of it is tried`, which is part of the search and not an error), for
 
   min (s²/2) (MSE_R/σ_R² + MSE_L/σ_L²) + smoothing and damping of Vsv + smoothing and damping of γ,  1/s² = (1/σ_R² + 1/σ_L²)/2.
 
