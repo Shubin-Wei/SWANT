@@ -2,7 +2,7 @@
 
 The records of the station table are found (swant.records: index and matching), and every station-day is read and
 cleaned (swant.waveforms.read_day): the samples of the UTC day 00:00-24:00, gaps kept as gaps, median removed,
-instrument response removed when data.response is given, anti-alias low-pass and decimation to clean.fs_hz.
+anti-alias low-pass and decimation to clean.fs_hz, instrument response removed when data.response is given.
 Nothing is discarded here for its amplitude: swant cc leaves out the segments with gaps or large amplitudes.
 
 Results in OUTPUT/1_clean/data (the figures in OUTPUT/1_clean/figures):
@@ -36,7 +36,7 @@ from . import records as R
 from .step import Step, files_sha1
 
 READ_THREADS = 4
-DAY_FORMAT = 5  # the cleaned days of an older SWANT are cleaned again (5: each file put on the sample grid before merging, each gap-free piece its own median)
+DAY_FORMAT = 6  # the cleaned days of an older SWANT are cleaned again (6: decimated in two stages, the response removed between them)
 SETTINGS = ("fs", "response", "prefilter_hz", "response_sha1", "format")
 
 
@@ -318,7 +318,7 @@ def run(cfg):
         )
         raw_fs = max(r[0]["fs"] for r in recs.values())
         day_bytes = len(names) * R.DAY * opt["fs"] * (9 if love else 5)  # the cleaned day (4 + 1 bytes per sample)
-        day_bytes += READ_THREADS * waveforms.read_bytes(raw_fs, inv is not None)
+        day_bytes += READ_THREADS * waveforms.read_bytes(raw_fs, opt["fs"], inv is not None)
         nproc = resources.parallel(len(days), n_cores, day_bytes * 1.5)
         threads = min(READ_THREADS, max(1, n_cores // nproc))  # stations read at once in a day
         step.say(

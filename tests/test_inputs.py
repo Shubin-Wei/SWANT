@@ -303,7 +303,38 @@ def test_the_memory_estimate_counts_the_response_removal():
     peak = tracemalloc.get_traced_memory()[1] / n
     tracemalloc.stop()
     assert 0.5 * waveforms.RESPONSE_BYTES < peak <= waveforms.RESPONSE_BYTES
-    assert waveforms.read_bytes(100.0, True) - waveforms.read_bytes(100.0, False) == 8640000 * waveforms.RESPONSE_BYTES
+    plain, with_response = (waveforms.read_bytes(200.0, 25.0, given) for given in (False, True))
+    assert with_response - plain == 86400 * 50 * waveforms.RESPONSE_BYTES  # removed at 50 Hz, the first stage
+
+
+def test_the_response_removed_between_the_decimations_is_that_of_the_raw_rate(tmp_path):
+    """Up to the top of the band, 0.4 x clean.fs_hz, where white noise folds in when the record goes to clean.fs_hz at
+    once, and where a second low-pass designed at the lower rate would have another gain."""
+    import obspy
+    from obspy.core.inventory import Channel, Inventory, Network, Response, Station
+    from scipy.signal import butter, sosfiltfilt
+
+    assert [waveforms.first_stage(q) for q in (1, 2, 3, 4, 8, 20)] == [1, 1, 1, 2, 4, 10]
+    raw_fs, fs, band = 80.0, 10.0, (0.5, 4.0)
+    resp = Response.from_paz([0j, 0j], [-4.44 + 4.44j, -4.44 - 4.44j], 1000.0, input_units="M/S", output_units="COUNTS")
+    cha = Channel("DPZ", "", 30.0, 100.0, 0.0, 0.0, sample_rate=raw_fs, response=resp)
+    inv = Inventory([Network("XX", [Station("A1", 30.0, 100.0, 0.0, channels=[cha])])])
+    n = int(3600 * raw_fs)
+    head = dict(network="XX", station="A1", channel="DPZ", sampling_rate=raw_fs, starttime=obspy.UTCDateTime(3600))
+    tr = obspy.Trace(np.random.default_rng(0).normal(size=n), head)
+    tr.write(str(tmp_path / "a.mseed"), format="MSEED")
+    rows, _ = records.build_index(str(tmp_path), str(tmp_path / "index.csv"), 1, log=lambda s: None)
+    new, ok = waveforms.read_day(rows, 0.0, fs, inv, band)
+    waveforms.remove_response(tr, inv, band)
+    old = sosfiltfilt(butter(8, 4.0, fs=raw_fs, output="sos"), tr.data)[::8]
+    new, old, ok = (x[36000:72000] if x.size > 36000 else x for x in (new, old, ok))
+    assert ok.sum() > 0.98 * ok.size
+    k = np.flatnonzero(ok)
+    new, old = (np.fft.rfft((x * np.hanning(k.size))) for x in (new[k], old[k]))
+    f = np.fft.rfftfreq(k.size, 1 / fs)
+    for lo, hi in ((0.5, 1.0), (1.0, 2.0), (2.0, 4.0)):
+        s = (f >= lo) & (f <= hi)
+        assert np.linalg.norm(new[s] - old[s]) < 1e-5 * np.linalg.norm(old[s])
 
 
 def test_responses_are_loaded_with_the_module_that_threads_would_import_together(tmp_path):

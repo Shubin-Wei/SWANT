@@ -1,10 +1,11 @@
 """Waveforms of one station-day (swant clean): the instrument response, the sample grid, gaps and decimation (read_day).
 
 A UTC day 00:00-24:00, on the exact sample grid of the raw rate; gaps stay gaps (no interpolation, no zero filling);
-each file resampled onto the grid before they are merged; the median of each gap-free piece is removed; the response
-is removed when data.response is given (to ground velocity, ObsPy's remove_response, pre-filter flat in the correlation
-band; Bensen et al. 2007 sect. 2.1); zero-phase 8th-order Butterworth low-pass at 0.8 x the new Nyquist frequency and
-decimation by a whole factor.
+each file resampled onto the grid before they are merged; the median of each gap-free piece is removed; zero-phase
+8th-order Butterworth low-pass at 0.8 x the new Nyquist frequency and decimation by a whole factor.  When data.response
+is given, the response is removed after the low-pass and a first decimation (first_stage), as MSNoise, NoisePy and
+SeisMIC do: to ground velocity, ObsPy's remove_response, pre-filter flat in the correlation band (Bensen et al. 2007
+sect. 2.1).
 """
 
 import os
@@ -94,9 +95,10 @@ READ_BYTES = 24  # per raw sample: the float64 copies of a station-day while it 
 RESPONSE_BYTES = 96  # per sample beside its record: Trace.remove_response (FFT of twice the length, response spectrum)
 
 
-def read_bytes(raw_fs, response):
+def read_bytes(raw_fs, fs, response):
     """Memory (bytes) of reading one station-day: read_day."""
-    return DAY * raw_fs * (READ_BYTES + (RESPONSE_BYTES if response else 0))
+    rate = raw_fs / first_stage(decimation(raw_fs, fs)) if response else 0  # of the record its response is removed from
+    return DAY * (raw_fs * READ_BYTES + rate * RESPONSE_BYTES)
 
 
 def _decimate(d, q, sos, pad, r0):
@@ -105,7 +107,7 @@ def _decimate(d, q, sos, pad, r0):
     from scipy.signal import sosfiltfilt
 
     idx = np.arange(r0, d.size, q)
-    out = np.empty(idx.size, np.float32)
+    out = np.empty(idx.size)
     block = max(q * 4096, (1 << 22) // q * q)
     for a in range(0, d.size, block):
         b = min(d.size, a + block)
@@ -114,6 +116,24 @@ def _decimate(d, q, sos, pad, r0):
         k0, k1 = int(np.searchsorted(idx, a)), int(np.searchsorted(idx, b))
         out[k0:k1] = y[idx[k0:k1] - lo]
     return out
+
+
+def _median(d):
+    """Of one gap-free piece (each its own: offsets change across gaps), from about 100000 of its samples."""
+    return float(np.median(d[:: max(1, d.size // 100000)]))
+
+
+def _first_decimation(tr, k0, q, sos, pad, t0):
+    """A gap-free trace that starts at raw sample k0 of the day low-passed and decimated by q in place, on the raw
+    samples 0, q, 2q ... of the day -> its first sample on that grid."""
+    import obspy
+
+    raw_fs = tr.stats.sampling_rate
+    k1 = -(-k0 // q)
+    tr.data = _decimate(tr.data - _median(tr.data), q, sos, pad, k1 * q - k0)
+    tr.stats.sampling_rate = raw_fs / q
+    tr.stats.starttime = obspy.UTCDateTime(t0 + k1 * q / raw_fs)
+    return k1
 
 
 def points_down(tr, cmpinc, inv):
@@ -127,6 +147,13 @@ def points_down(tr, cmpinc, inv):
         if dip is not None:
             return dip > 0
     return cmpinc not in ("", None) and abs(abs(float(cmpinc)) - 180) < 1
+
+
+def first_stage(q):
+    """The factor of the decimation before the response is removed: the largest divisor of q that leaves at least twice
+    clean.fs_hz.  What the low-pass leaves between the new Nyquist frequency and clean.fs_hz is then still there for the
+    pre-filter to take out, and does not fold into the top of the band."""
+    return max(k for k in range(1, q + 1) if q % k == 0 and (k == 1 or q >= 2 * k))
 
 
 def read_margin(raw_fs, fs, band=None):
@@ -243,16 +270,22 @@ def read_day(rows, t0, fs, inv=None, band=None, rejected=None):
                             rejected.add("records too short")
                         else:
                             st.append(aligned)
+    sos = butter(8, 0.8 * fs / 2, btype="low", fs=raw_fs, output="sos")
+    q1 = first_stage(q)
     pieces = []
     for tr in merge_on_grid(st, t0, raw_fs, rejected) if len(st) else []:
         for p in [tr] if inv is None else response_epochs(tr, inv):
             if p.stats.npts <= 2 * guard + 1:
                 rejected.add("records too short")
                 continue
-            if inv is not None:
-                remove_response(p, inv, band)
             k0 = int(round((p.stats.starttime.timestamp - t0) * raw_fs))
+            if inv is not None:
+                k0 = _first_decimation(p, k0, q1, sos, pad, t0)
+                remove_response(p, inv, band)
             pieces.append((k0, np.asarray(p.data, np.float64)))
+    if inv is not None:  # from here on, the records at the rate of the first stage
+        raw_fs, q = raw_fs / q1, q // q1
+        pad, guard, _ = read_margin(raw_fs, fs, band)
     lo = np.ceil((on - t0) * raw_fs)  # the raw samples within the station's time at this place, [lo, hi)
     hi = np.ceil((off - t0) * raw_fs)
     cut = [(int(max(a, lo)), int(min(a + d.size, hi))) for a, d in pieces]
@@ -264,7 +297,6 @@ def read_day(rows, t0, fs, inv=None, band=None, rejected=None):
         if not rejected:
             rejected.add("all gaps")
         return None, None
-    sos = butter(8, 0.8 * fs / 2, btype="low", fs=raw_fs, output="sos")
     y = np.zeros(nout, np.float32)
     ok = np.zeros(nout, bool)
     for a, d in sorted(pieces, key=lambda t: t[0]):
@@ -272,11 +304,11 @@ def read_day(rows, t0, fs, inv=None, band=None, rejected=None):
         j1 = min(nout, (a + d.size - 1) // q + 1)
         if j1 <= j0:
             continue
-        med = float(np.median(d[:: max(1, d.size // 100000)]))  # each piece its own: offsets change across gaps
         r0 = j0 * q - a
         lo = max(0, r0 - pad - guard)
         hi = min(d.size, (j1 - 1) * q - a + 1 + pad + guard)
-        z = _decimate(d[lo:hi] - med, q, sos, pad, r0 - lo)
+        x = d[lo:hi] - _median(d)
+        z = _decimate(x, q, sos, pad, r0 - lo) if inv is None else x[r0 - lo :: q]  # low-passed before the response
         y[j0 : j0 + min(z.size, j1 - j0)] = z[: j1 - j0]
         g0 = max(j0, -(-(a + guard) // q))
         g1 = min(j1, (a + d.size - 1 - guard) // q + 1)
