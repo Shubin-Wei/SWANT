@@ -50,7 +50,7 @@
 | `wave` | `rayleigh` | `rayleigh`：用垂直通道测 Rayleigh 波；`love`：用两个水平通道合成的横向分量测 Love 波（方法第 5 节）。一次运行测一种波，各用一个 `output_dir`；init 的 `--wave` |
 | `channel` | `"*Z"` | （`wave: rayleigh`）垂直分量通道代码（通配符）；同一台站有多组位置码、通道或采样率时，选总记录时长最多的一组，日志列出其余组 |
 | `horizontal_channels` | `["*[N1]", "*[E2]"]` | （`wave: love`）第一、第二个水平通道的通配符；两者的位置码、采样率和通道代码（最后一个字母除外）须相同。方位角依次取自 `response`（StationXML）、SAC 头段 `cmpaz`、以 N 或 E 结尾的代码；以 1、2 结尾的代码必须有前两者之一（SEED 没有规定它们的方向）。init 的 `--horizontal FIRST SECOND` |
-| `response` | `null` | 响应文件（StationXML、RESP、dataless SEED；文件或文件夹）：去响应到速度，预滤波在 `cc.fmin_hz`–`cc.fmax_hz` 内平坦（因此这时 `swant clean` 也要用到频带）。仪器不全相同时需要；即使台站表已经是 StationXML，也须显式指定含响应的文件；相同仪器相位响应在互谱中相消，谱白化减弱振幅差异（方法第 2 节） |
+| `response` | `null` | 响应文件（StationXML、RESP、dataless SEED；文件或文件夹）：去响应到速度，预滤波在 `cc.fmin_hz`–`cc.fmax_hz` 内平坦（因此这时 `swant clean` 也要用到频带）。仪器不全相同时需要；即使台站表已经是 StationXML，也须显式指定含响应的文件；相同仪器相位响应在互谱中相消，谱白化减弱振幅差异（方法第 2 节）。StationXML 里没有响应时只取方位角（见下文） |
 | `start_date`、`end_date` | `null` | 第一及最后一个 UTC 日，均包含在内；用来选择连续时间区间。清洗后缩小选择范围可直接重跑 CC |
 | `exclude_stations` | `[]` | 不用的台站，清洗和 CC 均使用。填台站结果表的完整名称，如 `["SY.S001", "SY.S012@2"]`，无台网的数字名加引号（`["001"]`） |
 
@@ -58,7 +58,27 @@
 
 必填列为 `station longitude latitude`（经纬度为度），`network`、`elevation`（米）可选。省略台网时，记录中同名台站只能来自一个台网。仪器搬迁时添加 `start`、`end` 两列（UTC 日期或 ISO 日期时间），每一位置一行，时间段不得重叠。开放端留空，使用 CSV 或制表符分隔可保留空字段。同一代码重复出现的台站按时间顺序命名为 `NET.STA@1`、`@2` 等。
 
-init 选择台站日数最多的一段连续 UTC 日期，逐日计数的分母为该布设中匹配记录的台站数。记录头估计包含部分日记录，清洗后再查实际有效小时数。读取记录头的剩余时间按已完成文件的总字节数估计；`record_index.csv` 的 `start`、`end` 为 Unix 秒，另有 UTC 字符串列。若需选 N 天，改上述两个日期，结束日为开始日之后 N−1 天（如 2026-01-10 至 2026-01-14 为五天）；仅能选择连续范围。
+init 选择台站日数最多的一段连续 UTC 日期，只计至少有两台记录的日子；首尾几天的台站可能很少，见逐日台数。逐日计数的分母为该布设中匹配记录的台站数。记录头估计包含部分日记录，清洗后再查实际有效小时数。读取记录头的剩余时间按已完成文件的总字节数估计；`record_index.csv` 的 `start`、`end` 为 Unix 秒，另有 UTC 字符串列。若需选 N 天，改上述两个日期，结束日为开始日之后 N−1 天（如 2026-01-10 至 2026-01-14 为五天）；仅能选择连续范围。
+
+### 只有方位角、没有响应
+
+实测的水平通道方位角写进 StationXML，由 `data.response` 指定；ObsPy 和 MSNoise 也从这种文件取方位。文件里不需要响应：这时 SWANT 只用方向，记录按原样使用。用到的每个通道（含位置码）都要在文件里。方位角从真北起顺时针计；罗盘读数要加上磁偏角（东偏为正）。由表格生成（通道代码和位置码 `""` 改成与记录一致）：
+
+```python
+import csv
+from obspy.core.inventory import Channel, Inventory, Network, Station
+
+stations = []
+for r in csv.DictReader(open("azimuths.csv")):  # network,station,longitude,latitude,azimuth （N 通道的方位角）
+    place = dict(latitude=float(r["latitude"]), longitude=float(r["longitude"]), elevation=0.0)
+    channels = [
+        Channel(code, "", depth=0.0, azimuth=(float(r["azimuth"]) + turn) % 360, dip=0.0, **place)
+        for code, turn in (("DPN", 0), ("DPE", 90))
+    ]
+    stations.append((r["network"], Station(r["station"], channels=channels, **place)))
+networks = [Network(n, [s for m, s in stations if m == n]) for n in sorted({n for n, _ in stations})]
+Inventory(networks).write("azimuths.xml", format="STATIONXML")
+```
 
 ### 初始速度范围的依据
 
@@ -98,7 +118,7 @@ NoisePy 和 ANCC 的文件符合这些要求。MSNoise 导出的文件头里没�
 |---|---|---|
 | `fs_hz` | init | 清洗后的采样率（Hz），所有原始采样率须能整数倍抽取到该值；降低采样率可节省磁盘和时间，同时保证 `cc.fmax_hz` ≤ 0.4 fs |
 
-建议采样率取每个原始采样率均能整数倍抽取到的最高整数采样率；找不到时，若每个原始采样率均为最低采样率的整数倍则取后者，否则 init 停止（先整理或重采样输入）。清洗在读任何一天之前报告不满足整数抽取的台站。估计清洗数组大小为台站日数 × 86400 × fs × 4 字节。
+建议采样率取每个原始采样率均能整数倍抽取到的整数采样率中，0.4 倍不低于 2 v_fast /（最近台距的中位数）×（1 + √(ln 2 / 5)）的最低一个：在这个频率上，速度取快端时相邻台站也相距两个波长（与由最长台距定 `cc.fmin_hz` 是同一个条件），频率再高不会有新的台对加入测量。都达不到时取其中最高的；目标更浅、且高频互相关仍相干时可以调高。没有共同的整数采样率时，若每个原始采样率均为最低采样率的整数倍则取后者，否则 init 停止（先整理或重采样输入）。清洗在读任何一天之前报告不满足整数抽取的台站。估计清洗数组大小为台站日数 × 86400 × fs × 4 字节。
 
 ## cc（第 2 步）
 

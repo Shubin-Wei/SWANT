@@ -51,7 +51,7 @@ swant init -o my.yaml --raw ci/waveforms --stations ci/stations.csv --response c
 
 - Repeating the command requests only what is missing, and another period can be added to the same folder. `stations.csv` gives the time from the first to the last downloaded day of each station. Use a new folder for another choice of channels.
 - A centre may list stations whose records another centre holds. In this example EarthScope has the records of three stations and SCEDC those of the other three. Centres are tried in the order given; see [Parameters](parameters.md#downloading-records-swant-download).
-- Check `clean.fs_hz`: init suggests the highest rate, while long periods need far less.
+- Check `clean.fs_hz`: init suggests a rate from the station spacing; long periods alone need far less, and high frequencies between widely spaced stations need more.
 
 ### Love waves (optional)
 

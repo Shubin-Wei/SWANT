@@ -50,7 +50,7 @@ Supply a new configuration filename and the following three paths to `swant init
 | `wave` | `rayleigh` | `rayleigh`: Rayleigh waves on the vertical channel; `love`: Love waves on the transverse component of two horizontal channels (methods section 5). One wave per run, each with its own `output_dir`; init `--wave` |
 | `channel` | `"*Z"` | (`wave: rayleigh`) vertical-component channel codes (shell pattern); if several location/channel/rate combinations match one station, the combination with the longest recording duration is selected, with the others reported in the log |
 | `horizontal_channels` | `["*[N1]", "*[E2]"]` | (`wave: love`) patterns of the first and the second horizontal channel; both must share location, sampling rate and code except the last letter. The azimuths come from `response` (StationXML), else the SAC header `cmpaz`, else a code ending in N or E; codes ending in 1 and 2 need one of the first two (SEED does not define their direction). Init `--horizontal FIRST SECOND` |
-| `response` | `null` | response files (StationXML, RESP, dataless SEED; file or folder): responses are removed to velocity, pre-filter flat over `cc.fmin_hz`–`cc.fmax_hz` (so `swant clean` needs the band then). Needed when the instruments differ; set it explicitly even if the station table is StationXML; identical instrument phase responses cancel and whitening reduces amplitude differences (methods §2) |
+| `response` | `null` | response files (StationXML, RESP, dataless SEED; file or folder): responses are removed to velocity, pre-filter flat over `cc.fmin_hz`–`cc.fmax_hz` (so `swant clean` needs the band then). Needed when the instruments differ; set it explicitly even if the station table is StationXML; identical instrument phase responses cancel and whitening reduces amplitude differences (methods §2). A StationXML file without any response gives the azimuths only (below) |
 | `start_date`, `end_date` | `null` | first and last UTC days used, both inclusive; select a continuous interval. A narrower selection of already cleaned days can be used by rerunning CC |
 | `exclude_stations` | `[]` | station names omitted by clean and CC. Use full names from the station results table (e.g. `["SY.S001", "SY.S012@2"]`); quote numeric names without a network (e.g. `["001"]`) |
 
@@ -58,7 +58,27 @@ Supply a new configuration filename and the following three paths to `swant init
 
 Required columns are `station longitude latitude` (degrees); `network` and `elevation` (metres) are optional. When network is omitted, the station code must occur in only one network in the recordings. For relocated instruments add `start` and `end` columns (UTC date or ISO date-time), one row per location with nonoverlapping epochs. Leave open ends empty; use CSV or tab-separated rows to preserve empty fields. Repeated codes become `NET.STA@1`, `@2`, etc. in time order.
 
-Init selects the run of consecutive UTC dates with the most station-days. The daily counts use the matched stations in that deployment as the denominator and include partial days, estimated from record headers. Check actual valid hours after cleaning. The header-scan remaining time is estimated from the total bytes of scanned files. In `record_index.csv`, `start` and `end` are Unix seconds, with additional UTC string columns. To select N days, edit the dates above; the end is N−1 days after the start (e.g. 2026-01-10 through 2026-01-14 is five days). The selection is a continuous interval.
+Init selects the run of consecutive UTC dates with the most station-days, counting only days on which at least two stations recorded. The run may begin and end with days of few stations: see the daily counts. The daily counts use the matched stations in that deployment as the denominator and include partial days, estimated from record headers. Check actual valid hours after cleaning. The header-scan remaining time is estimated from the total bytes of scanned files. In `record_index.csv`, `start` and `end` are Unix seconds, with additional UTC string columns. To select N days, edit the dates above; the end is N−1 days after the start (e.g. 2026-01-10 through 2026-01-14 is five days). The selection is a continuous interval.
+
+### Azimuths without responses
+
+Measured azimuths of the horizontal channels go into a StationXML file named in `data.response`, the format that also ObsPy and MSNoise take them from. It needs no response: SWANT then uses the directions and leaves the records as they are. The file must hold every channel used, with its location code. Azimuths are degrees clockwise from true north: add the magnetic declination (east positive) to compass readings. From a table (set the channel codes and the location code `""` to those of the records):
+
+```python
+import csv
+from obspy.core.inventory import Channel, Inventory, Network, Station
+
+stations = []
+for r in csv.DictReader(open("azimuths.csv")):  # network,station,longitude,latitude,azimuth (of the N channel)
+    place = dict(latitude=float(r["latitude"]), longitude=float(r["longitude"]), elevation=0.0)
+    channels = [
+        Channel(code, "", depth=0.0, azimuth=(float(r["azimuth"]) + turn) % 360, dip=0.0, **place)
+        for code, turn in (("DPN", 0), ("DPE", 90))
+    ]
+    stations.append((r["network"], Station(r["station"], channels=channels, **place)))
+networks = [Network(n, [s for m, s in stations if m == n]) for n in sorted({n for n, _ in stations})]
+Inventory(networks).write("azimuths.xml", format="STATIONXML")
+```
 
 ### Basis of the initial velocity range
 
@@ -98,7 +118,7 @@ NoisePy and ANCC files have this header. MSNoise exports have neither positions 
 |---|---|---|
 | `fs_hz` | init | cleaned sampling rate (Hz), reachable from every raw rate by integer decimation. A lower rate saves storage and time, with `cc.fmax_hz` ≤ 0.4 fs |
 
-The suggested sampling rate is the highest whole-number rate reachable from each raw rate by integer decimation. If none exists, init uses the lowest raw rate if every rate is a whole multiple of it; otherwise init stops (organize or resample the input first). Clean reports incompatible station rates before reading any day. Estimated cleaned-array size is station-days × 86400 × fs × 4 bytes.
+The suggested sampling rate is the lowest whole-number rate, reachable from each raw rate by integer decimation, with 0.4 × it at or above 2 v_fast / (median spacing) × (1 + √(ln 2 / 5)): the frequency at which neighbouring stations are two wavelengths apart even at the fastest velocity, the condition that also gives `cc.fmin_hz` from the longest pair. Above it no further pair joins the measurements. It is the highest such rate when none reaches that frequency. Raise it for shallower targets if the correlations stay coherent there. If none exists, init uses the lowest raw rate if every rate is a whole multiple of it; otherwise init stops (organize or resample the input first). Clean reports incompatible station rates before reading any day. Estimated cleaned-array size is station-days × 86400 × fs × 4 bytes.
 
 ## cc (step 2)
 

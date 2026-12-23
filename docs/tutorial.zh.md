@@ -51,7 +51,7 @@ swant init -o my.yaml --raw ci/waveforms --stations ci/stations.csv --response c
 
 - 重复同一命令只请求缺少的部分；也可把另一时段下载到同一目录。`stations.csv` 给出每个台从首个到最后一个下载日的时间。换通道时使用新目录。
 - 数据中心列出的台站，波形可能存在另一个中心。本例中三个台的记录在 EarthScope，另外三个在 SCEDC。各中心按给出的顺序尝试，见[参数](parameters.zh.md#下载记录swant-download)。
-- 核对 `clean.fs_hz`：init 建议的是最高采样率，长周期所需的低得多。
+- 核对 `clean.fs_hz`：init 按台站间距给出建议；只用长周期时可以低得多，台站稀又要测高频时应调高。
 
 ### Love 波（选做）
 
