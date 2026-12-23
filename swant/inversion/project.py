@@ -220,3 +220,14 @@ def read_inverted(path, depths):
     """DSurfTomo's model output (lon lat depth Vs of the updated nodes) -> rows [lon, lat, depth, vs]."""
     a = np.loadtxt(path, ndmin=2)
     return a[:, :4]
+
+
+def grid_model(rows):
+    """rows lon lat depth value -> (lon, lat, depth, V [nlon, nlat, nz])."""
+    lon, lat, dep = (np.unique(np.round(rows[:, k], 6)) for k in range(3))
+    V = np.full((len(lon), len(lat), len(dep)), np.nan)
+    i = np.searchsorted(lon, np.round(rows[:, 0], 6))
+    j = np.searchsorted(lat, np.round(rows[:, 1], 6))
+    k = np.searchsorted(dep, np.round(rows[:, 2], 6))
+    V[i, j, k] = rows[:, 3]
+    return lon, lat, dep, V

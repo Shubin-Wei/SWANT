@@ -228,42 +228,14 @@ def _run(a):
     cfg = config.load(a.config)
     if getattr(a, "cores", None) is not None:
         cfg["cores"] = a.cores
-    if a.cmd == "clean":
-        from . import clean
-
-        clean.run(cfg)
-    elif a.cmd == "cc":
-        from . import correlate
-
-        correlate.run(cfg)
-    elif a.cmd == "disp":
-        from . import disp_run
-
-        disp_run.run(cfg)
-    elif a.cmd == "inv":
-        from .inversion import run
-
-        run.run(cfg)
-    elif a.cmd == "checker":
-        from .inversion import checker, joint_checker
-
-        (joint_checker if a.joint else checker).run(cfg, a.size, a.flip_depth)
-    elif a.cmd == "resolution":
-        from .inversion import resolution
-
-        resolution.run(cfg, a.nodes)
-    elif a.cmd == "joint":
-        from .inversion import joint_run
-
-        joint_run.run(cfg)
-    elif a.cmd == "lcurve":
-        from .inversion import lcurve
-
-        lcurve.run(cfg, a.weights or lcurve.WEIGHTS)
-    elif a.cmd == "export-sac":
+    if a.cmd == "export-sac":
         from . import export
 
         export.run(cfg, a.out)
+    else:
+        from . import api
+
+        api.run(a.cmd, cfg, **{k: v for k, v in vars(a).items() if k not in ("cmd", "config", "cores")})
     return 0
 
 

@@ -24,21 +24,9 @@ import os
 import numpy as np
 
 from .. import geo
-from ..inversion.project import VS
+from ..inversion.project import VS, grid_model
 from . import maps, style
 from .style import plt
-
-
-def grid_model(rows):
-    """rows lon lat depth value -> (lon, lat, depth, V [nlon, nlat, nz])."""
-    lon, lat, dep = (np.unique(np.round(rows[:, k], 6)) for k in range(3))
-    V = np.full((len(lon), len(lat), len(dep)), np.nan)
-    i = np.searchsorted(lon, np.round(rows[:, 0], 6))
-    j = np.searchsorted(lat, np.round(rows[:, 1], 6))
-    k = np.searchsorted(dep, np.round(rows[:, 2], 6))
-    V[i, j, k] = rows[:, 3]
-    return lon, lat, dep, V
-
 
 MAX_SLICES = 12  # depth slices drawn at most (three rows of four): every inverted node up to that
 
