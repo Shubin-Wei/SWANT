@@ -5,7 +5,7 @@ import math
 import numpy as np
 import pytest
 
-from lant.inversion import dsurf_input as di
+from swant.inversion import dsurf_input as di
 
 CONTROL = """c
 c INPUT PARAMETERS
@@ -38,7 +38,7 @@ def test_control_reads_list_directed_records(tmp_path):
     assert (c.nx, c.ny, c.nz, c.nsrc, c.kmax) == (5, 6, 3, 3, 3)
     # Periods may continue on the next line, as a Fortran list-directed READ does.
     assert c.periods_rc.tolist() == [0.2, 0.5, 1.0]
-    assert c.goxd.dtype == np.float64 and c.goxd == 30.02  # lant: positions in double precision
+    assert c.goxd.dtype == np.float64 and c.goxd == 30.02  # SWANT: positions in double precision
 
 
 def test_measurements_follow_main_grouping_and_overwrite(tmp_path):

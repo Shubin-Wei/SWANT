@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 pytest.importorskip("numba")
-from lant.inversion import dsurf_kernels as K  # noqa: E402
+from swant.inversion import dsurf_kernels as K  # noqa: E402
 
 REF = np.load(Path(__file__).parent / "data" / "native_depthkernel.npz")
 
@@ -23,7 +23,7 @@ def _native_total():
 
 
 def test_native_phase_and_its_kernel_combination():
-    """Phase velocities as native depthkernel (root-search step 0.005 km/s) to the precision of that step (lant's step
+    """Phase velocities as native depthkernel (root-search step 0.005 km/s) to the precision of that step (SWANT's step
     is 0.0005, surfdisp96 bit for bit with it in test_surfdisp96_group); the derivative along the Brocher relation
     equals the native combination of the three partials to the finite-difference error (at most 0.1 % of the largest
     value of each period; measured 0.008-0.03 %)."""
@@ -56,8 +56,8 @@ def test_identical_columns_are_solved_once_with_the_same_numbers():
 def test_analytical_kernels_match_finite_difference(igr, tol, vp_vs):
     """Analytical sregn96 / Rodi kernels match finite-difference _kernel_with_step on smooth, layered, and LVZ
     profiles for both phase (igr=0) and group (igr=1) velocities."""
-    from lant.inversion import dsurf_disp96 as D
-    from lant.inversion.dsurf_sregn import column_kernel_analytical
+    from swant.inversion import dsurf_disp96 as D
+    from swant.inversion.dsurf_sregn import column_kernel_analytical
 
     z = np.array([0.0, 0.02, 0.04, 0.06, 0.08, 0.10, 0.15, 0.20, 0.30], np.float32)
     t = np.array([0.1, 1.0 / 7.5, 0.2, 0.25, 1.0 / 3.0], np.float64)
@@ -80,7 +80,7 @@ def test_analytical_kernels_match_finite_difference(igr, tol, vp_vs):
 
 
 def test_a_constant_vp_vs_changes_vp_only():
-    from lant.inversion import dsurf_disp96 as D
+    from swant.inversion import dsurf_disp96 as D
 
     vs = np.array([0.35, 0.8, 2.0], np.float32)
     vp_b, rho_b = D.brocher(vs)
@@ -99,7 +99,7 @@ def test_partials_of_a_wave_guided_in_a_strong_low_velocity_channel(igr):
     """At 0.05-0.067 s the fundamental mode of this model travels in the 0.6 km/s channel under 1.8 km/s; the
     analytical partials came out wrong there (finite, so they were used): column_kernel must match the finite
     differences, which agree with perturbing a node and solving again."""
-    from lant.inversion import dsurf_disp96 as D
+    from swant.inversion import dsurf_disp96 as D
 
     z = np.array([0, 0.02, 0.05, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.7, 1.0], np.float32)
     vs = np.array([1.2, 1.5, 1.8, 0.6, 0.6, 0.6, 2.0, 2.3, 2.5, 2.7, 2.9], np.float32)

@@ -2,7 +2,7 @@
 
 [中文](parameters.zh.md) | English
 
-Every setting of the configuration file, its default and its basis. The template with the same comments is `lant/config_template.yaml` (`lant init` writes a filled-in copy). "Convention" marks a value that is a choice, not a result of theory or a literature value; change it when you have a reason.
+Every setting of the configuration file, its default and its basis. The template with the same comments is `swant/config_template.yaml` (`swant init` writes a filled-in copy). "Convention" marks a value that is a choice, not a result of theory or a literature value; change it when you have a reason.
 
 ## Reading the configuration
 
@@ -14,7 +14,7 @@ The template follows the processing steps, with data-dependent settings first in
 | REVIEW | Before first run and when checking each step | Phase velocity range (init defaults to 0.15–3.2 km/s; refine after the first dispersion run), geometry, channel, response, dates, sampling rate, band, lag, segment and sub-stack lengths; F-J reference and distance; inversion band, Vp/Vs, grid and smoothing; computing resources |
 | ADVANCED | When results or a physical model justify changes | Correlation stacking, dispersion processing and quality thresholds, inversion damping and bounds, figures |
 
-## Downloading records (`lant download`)
+## Downloading records (`swant download`)
 
 Optional; given on the command line, not in the configuration.
 
@@ -33,7 +33,7 @@ Gaps are kept, and so are stations less than 1 km apart, which ObsPy drops by de
 
 ## Required inputs
 
-Supply a new configuration filename and the following three paths to `lant init`. A manually written configuration must supply the settings required by each processing step (such as `clean.fs_hz`, the correlation band, lag and segment length). The entries initialized from `null` are indicated below; relative paths are resolved from the configuration file’s directory.
+Supply a new configuration filename and the following three paths to `swant init`. A manually written configuration must supply the settings required by each processing step (such as `clean.fs_hz`, the correlation band, lag and segment length). The entries initialized from `null` are indicated below; relative paths are resolved from the configuration file’s directory.
 
 | Key | Meaning |
 |---|---|
@@ -50,7 +50,7 @@ Supply a new configuration filename and the following three paths to `lant init`
 | `wave` | `rayleigh` | `rayleigh`: Rayleigh waves on the vertical channel; `love`: Love waves on the transverse component of two horizontal channels (methods section 5). One wave per run, each with its own `output_dir`; init `--wave` |
 | `channel` | `"*Z"` | (`wave: rayleigh`) vertical-component channel codes (shell pattern); if several location/channel/rate combinations match one station, the combination with the longest recording duration is selected, with the others reported in the log |
 | `horizontal_channels` | `["*[N1]", "*[E2]"]` | (`wave: love`) patterns of the first and the second horizontal channel; both must share location, sampling rate and code except the last letter. The azimuths come from `response` (StationXML), else the SAC header `cmpaz`, else a code ending in N or E; codes ending in 1 and 2 need one of the first two (SEED does not define their direction). Init `--horizontal FIRST SECOND` |
-| `response` | `null` | response files (StationXML, RESP, dataless SEED; file or folder): responses are removed to velocity, pre-filter flat over `cc.fmin_hz`–`cc.fmax_hz` (so `lant clean` needs the band then). Needed when the instruments differ; set it explicitly even if the station table is StationXML; identical instrument phase responses cancel and whitening reduces amplitude differences (methods §2) |
+| `response` | `null` | response files (StationXML, RESP, dataless SEED; file or folder): responses are removed to velocity, pre-filter flat over `cc.fmin_hz`–`cc.fmax_hz` (so `swant clean` needs the band then). Needed when the instruments differ; set it explicitly even if the station table is StationXML; identical instrument phase responses cancel and whitening reduces amplitude differences (methods §2) |
 | `start_date`, `end_date` | `null` | first and last UTC days used, both inclusive; select a continuous interval. A narrower selection of already cleaned days can be used by rerunning CC |
 | `exclude_stations` | `[]` | station names omitted by clean and CC. Use full names from the station results table (e.g. `["SY.S001", "SY.S012@2"]`); quote numeric names without a network (e.g. `["001"]`) |
 
@@ -90,12 +90,12 @@ The suggested sampling rate is the highest whole-number rate reachable from each
 | `segment_s` | init | segment length (s), greater than twice the lag (also after rounding to samples), at least two periods at the low band edge, and containing at least three FFT bins within the band |
 | `substack_hours` | 24 | sub-stack length (h), divisor of 24. Default jackknife QC requires at least three usable groups per pair; init can suggest a shorter length |
 | `max_distance_km` | `null` | correlate only pairs up to this distance. Each day reads only stations of selected pairs and skips days without a selected pair |
-| `notch_hz` | `null` | narrowband spectral lines to notch out of the stacked correlations, zero-phase, `[[f_Hz, half_width_Hz], ...]`; `null`: none. Use the suggested centres and half-widths in the `lant cc` log and check `figures/ccf_spectrum.png`. Select the lines to remove yourself. |
+| `notch_hz` | `null` | narrowband spectral lines to notch out of the stacked correlations, zero-phase, `[[f_Hz, half_width_Hz], ...]`; `null`: none. Use the suggested centres and half-widths in the `swant cc` log and check `figures/ccf_spectrum.png`. Select the lines to remove yourself. |
 | `overlap` | 0.5 | overlap of segments (Welch averaging; Seats et al. 2012) |
 | `max_over_std` | 20 | reject a segment if its detrended absolute peak exceeds this × the station-day median RMS of detrended windows with nonzero residuals (NoisePy, Jiang & Denolle 2020). 0 disables the peak criterion. Gaps and zero residuals after detrending are always excluded. The log gives the share of gap-free segments not used per station |
 | `stack_method` | `robust` | stack over the sub-stacks: `robust` (a Huber weight per sub-stack, Huber 1981; Pavlis & Vernon 2010: a disturbed day or hour counts less, the waveform is not altered; equal to `linear` when no sub-stack is downweighted) or `linear` (the mean of all segments, Bensen et al. 2007). See methods section 3 |
 
-See [methods, section 3](methods.md#3-cross-correlation-and-stack-lant-cc) for whitening and spectral-line detection.
+See [methods, section 3](methods.md#3-cross-correlation-and-stack-swant-cc) for whitening and spectral-line detection.
 
 ### Initialization rules
 
@@ -121,11 +121,11 @@ With default jackknife QC, dispersion stops if the total number of sub-stacks is
 
 | Key | Default | Meaning and basis |
 |---|---|---|
-| `fmin_hz`, `fmax_hz` | `null` | measurement band (Hz); by default the correlation band narrowed to keep the half-gain points of the edge filters inside it. See [methods, sections 5–6](methods.md#5-two-station-phase-and-group-velocities-lant-disp-part-2) for the 1-2-5 grid and inversion frequency selection |
-| `reference` | `fj` | `fj` (array F-J spectrum), `model` (1-D or 3-D Vs model), `file` (phase velocity curve); all modes plot F-J, see [methods, section 4](methods.md#4-reference-curve-lant-disp-part-1) |
+| `fmin_hz`, `fmax_hz` | `null` | measurement band (Hz); by default the correlation band narrowed to keep the half-gain points of the edge filters inside it. See [methods, sections 5–6](methods.md#5-two-station-phase-and-group-velocities-swant-disp-part-2) for the 1-2-5 grid and inversion frequency selection |
+| `reference` | `fj` | `fj` (array F-J spectrum), `model` (1-D or 3-D Vs model), `file` (phase velocity curve); all modes plot F-J, see [methods, section 4](methods.md#4-reference-curve-swant-disp-part-1) |
 | `reference_file` | `null` | input file for model/file, formats below. Must be outside `output_dir`; rerun disp after changing it or the `inv.vp_vs_ratio` used by a model reference |
 | `fj_band_hz` | `null` | band of F-J picks (`null`: all measurement frequencies; with guides trace the full band before clipping). With an F-J reference this also limits measurable frequencies. Raising the lower edge affects cycle anchoring (methods section 5) |
-| `fj_max_distance_km` | `null` | distance cap (km) for the F-J spectrum (`null`: all pairs with data); at least two distinct distances are required. Two-station measurements still use all pairs with data. See [methods, section 4](methods.md#4-reference-curve-lant-disp-part-1) for integration and aliasing |
+| `fj_max_distance_km` | `null` | distance cap (km) for the F-J spectrum (`null`: all pairs with data); at least two distinct distances are required. Two-station measurements still use all pairs with data. See [methods, section 4](methods.md#4-reference-curve-swant-disp-part-1) for integration and aliasing |
 | `fj_points` | `null` | fundamental-ridge guide points `[[frequency_Hz, velocity_kms], ...]` (one point also uses a nested list). All constrain one ridge, one can suffice if continuous; see snap diagnostics below |
 | `fj_window_wavelengths` | 4 | line only: every pair gets its own reference from F-J spectra in windows this many wavelengths long, moved along the line; at least 1, or `null` for one curve. See [methods, section 4](methods.md#local-reference-along-a-line) |
 | `fj_smoothness` | 10 | Penalty per squared speed step in automatic ridge picking, with speed in km/s. Use 0 for independent maxima. Guide points take precedence. |
@@ -147,7 +147,7 @@ With default jackknife QC, dispersion stops if the total number of sub-stacks is
 ### Reference files
 
 - 1-D model (`disp.reference: model`): two columns, depth km and Vs km/s; depths start at zero and increase strictly, and Vs is positive. Comma or whitespace separated, with an optional header.
-- 3-D model: a copy of lant inv's `vs_model.csv`; each pair uses the inverse of the mean phase slowness along its straight path (Levshin & Ritzwoller 2001). Both model forward calculations use `inv.vp_vs_ratio` (methods section 4).
+- 3-D model: a copy of swant inv's `vs_model.csv`; each pair uses the inverse of the mean phase slowness along its straight path (Levshin & Ritzwoller 2001). Both model forward calculations use `inv.vp_vs_ratio` (methods section 4).
 - Curve (`disp.reference: file`): two whitespace-separated columns, frequency Hz and phase velocity km/s, at least two rows, distinct positive frequencies and positive velocities; use `#` for comments. Interpolation is linear in ln f and ln c between endpoints without extrapolation. Manual F-J picks can be saved in this format.
 
 With guides, `fj_reference.png` marks the inputs with red crosses, the snapped peaks with filled circles and their shift with a line. Each log line reports the snapped row, peak velocity, velocity shift and number of candidates. The last guide in a row takes precedence; the log marks overridden guides or those outside the pick band. For example, the original line guide at [0.45, 2.6] snaps to 2.88 km/s (+0.28 km/s) in the 0.46 Hz row, nearest of five peaks.
@@ -175,7 +175,7 @@ With guides, `fj_reference.png` marks the inputs with red crosses, the snapped p
 
 ```python
 import h5py
-from lant.dispersion import reason_names
+from swant.dispersion import reason_names
 
 with h5py.File("output/3_disp/data/measurements.h5", "r") as h:
     pairs = list(zip(h["sta1"][:].astype(str), h["sta2"][:].astype(str)))
@@ -190,11 +190,11 @@ with h5py.File("output/3_disp/data/measurements.h5", "r") as h:
 |---|---|---|
 | `data` | `phase` | travel times inverted: `phase`, `group` or `both` (phase and/or group velocities of `3_disp/data/dispersion.csv`, of the wave of `data.wave`; Love waves give Vsh, methods §6) |
 | `band_hz` | `null` | `[lo, hi]` Hz: only the measurements of `3_disp/data/dispersion.csv` in this band are inverted, e.g. to leave out frequencies with few pairs whose periods would set the depth nodes deeper than the data resolve (check the pairs per period in `4_inv/data/start_fit.csv` and the checkerboard); `null`: all |
-| `vp_vs_ratio` | `null` | Vp / Vs of the forward calculation (starting model, inversion, checkerboard, and a model reference of `lant disp`); `null`: Brocher (2005), which gives Vp/Vs about 4.2–5.7 at Vs 0.25–0.4 km/s as in water-saturated sediment; set it (e.g. 1.8) where the near surface is dry; the ratio must be at least √2 (nonnegative Poisson ratio) and applies throughout the model; density stays Brocher's (methods, Limits) |
+| `vp_vs_ratio` | `null` | Vp / Vs of the forward calculation (starting model, inversion, checkerboard, and a model reference of `swant disp`); `null`: Brocher (2005), which gives Vp/Vs about 4.2–5.7 at Vs 0.25–0.4 km/s as in water-saturated sediment; set it (e.g. 1.8) where the near surface is dry; the ratio must be at least √2 (nonnegative Poisson ratio) and applies throughout the model; density stays Brocher's (methods, Limits) |
 | `grid_km` | `null` | horizontal node spacing; `null`: median wavelength of all phase measurements in the inversion band (group wavelengths for group-only inversion) / 3 rounded down to 1, 1.5, 2, 3, 4, 5, 7.5 × 10^k (lateral resolution ≈ one wavelength, at least three nodes sample it) |
 | `depths_km` | `null` | depth nodes; `null`: wavelengths from median velocities over the inversion periods (phase if used, otherwise group); from 0 in steps of max(shortest λ/4, depth/4) to past half the longest λ (Foti et al. 2018 §4.2.3), at round depths (methods §6); the last node is a fixed half-space |
 | `start_model_file` | `null` | `depth_km Vs_km/s`, increasing depths from 0, positive Vs, reaching the deepest inversion node; `null`: 1-D inversion of the median curves. A supplied model leaves the start prediction column of `start_fit.csv` blank |
-| `weight` | 0.15 | dimensionless smoothing weight, scaled to one third of the median wavelength and independent of grid spacing. Larger values yield smoother models. Choose using `lant lcurve` and resolution tests. See methods section 6 for the formula and relation to the original DSurfTomo weight |
+| `weight` | 0.15 | dimensionless smoothing weight, scaled to one third of the median wavelength and independent of grid spacing. Larger values yield smoother models. Choose using `swant lcurve` and resolution tests. See methods section 6 for the formula and relation to the original DSurfTomo weight |
 | `iterations` | 6 | iterations of the 3-D inversion |
 | `damping` | 0.03 | damping of relative velocity perturbation towards the starting model (same dimensionless units as `weight`); keeps nodes without rays near the starting model. Convention |
 | `outlier_mad` | 3 | Huber IRLS threshold k × 1.4826 MAD on the relative residuals of a period, phase and group apart (Leys et al. 2013: 3 "very conservative"; pool nearby periods of the same kind when fewer than 20 rows; weight 1 when MAD is zero) |
@@ -204,11 +204,11 @@ with h5py.File("output/3_disp/data/measurements.h5", "r") as h:
 
 Grid dimensions in the log (latitude × longitude) include the fixed outer ring. `vs_model.csv` contains interior horizontal nodes at each depth (a logged 38 × 38 grid yields 36 × 36 rows per depth); the last depth is the fixed half-space.
 
-`lant lcurve` defaults to scanning seven weights: 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2. A custom `--weights` list must have at least three distinct positive weights. A sweep takes roughly the number of weights × an inversion and requires a completed inversion with matching settings. Compare `5_lcurve/figures/lcurve.png` and `5_lcurve/data/lcurve.csv`; revise the range if no corner is found. See [methods, section 6](methods.md#6-3-d-inversion-lant-inv).
+`swant lcurve` defaults to scanning seven weights: 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2. A custom `--weights` list must have at least three distinct positive weights. A sweep takes roughly the number of weights × an inversion and requires a completed inversion with matching settings. Compare `5_lcurve/figures/lcurve.png` and `5_lcurve/data/lcurve.csv`; revise the range if no corner is found. See [methods, section 6](methods.md#6-3-d-inversion-swant-inv).
 
 ### Averaging kernels
 
-`lant resolution` reads the finished `4_inv` and has one option, `--nodes` (default 500): the most nodes evaluated. Every depth is kept and the nodes under the array are thinned evenly in the horizontal; more nodes hardly change the medians per depth or the time. It needs `inv.damping` > 0 and holds a matrix of (number of travel times)² × 8 bytes, 3.8 GB for 21 800. The two examples took 40 s (11 000 travel times) and 7 min (21 800, 81 000 nodes) on 10 cores. See [methods, section 7](methods.md#averaging-kernels-lant-resolution).
+`swant resolution` reads the finished `4_inv` and has one option, `--nodes` (default 500): the most nodes evaluated. Every depth is kept and the nodes under the array are thinned evenly in the horizontal; more nodes hardly change the medians per depth or the time. It needs `inv.damping` > 0 and holds a matrix of (number of travel times)² × 8 bytes, 3.8 GB for 21 800. The two examples took 40 s (11 000 travel times) and 7 min (21 800, 81 000 nodes) on 10 cores. See [methods, section 7](methods.md#averaging-kernels-swant-resolution).
 
 ## checker
 
@@ -223,9 +223,9 @@ Figures drawn against frequency switch to period, in axes, titles and labels, wh
 
 | Key | Default | Meaning |
 |---|---|---|
-| `plots.relief` | `auto` | relief under the maps: `auto` uses the `LANT_RELIEF` environment variable if set, otherwise GMT's `@earth_relief` at the resolution the map needs, 3 arc seconds for a local array (needs internet; maps without relief when not available), a grid file, or `null` |
+| `plots.relief` | `auto` | relief under the maps: `auto` uses the `SWANT_RELIEF` environment variable if set, otherwise GMT's `@earth_relief` at the resolution the map needs, 3 arc seconds for a local array (needs internet; maps without relief when not available), a grid file, or `null` |
 | `plots.sections` | `true` | areal array: draw the two automatic principal-axis sections (`section_A.png`, `section_B.png`) and their lines on `slices.png` (`false` skips them; line arrays always draw the section along the line) |
 | `plots.vs_range_kms` | `null` | colour range of Vs in the sections (`null`: 2–98 % of the model under the stations); each slice has its own colour range |
 | `plots.slice_depths_km` | `null` | depths of the map slices (`null`: every inverted depth node, at most 12) |
 | `plots.dpi` | 300 | resolution of the PNG figures |
-| `cores` | `auto` | `auto`: 80 % of the idle CPUs (others can still work on a shared machine); or a positive integer. `lant init --cores N` uses N for indexing and writes it into the configuration for later steps. Omitting `--cores` keeps `auto` |
+| `cores` | `auto` | `auto`: 80 % of the idle CPUs (others can still work on a shared machine); or a positive integer. `swant init --cores N` uses N for indexing and writes it into the configuration for later steps. Omitting `--cores` keeps `auto` |

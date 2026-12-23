@@ -3,9 +3,9 @@
 import numpy as np
 import pytest
 
-from lant import config
-from lant.inversion import project as P
-from lant.plotting import inv_figures, maps, style
+from swant import config
+from swant.inversion import project as P
+from swant.plotting import inv_figures, maps, style
 
 
 def _write_line_project(tmp_path):

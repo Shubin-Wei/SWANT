@@ -1,7 +1,7 @@
-# The environment of lant (Linux): conda env create -f environment.yml && conda activate lant
+# The environment of SWANT (Linux): conda env create -f environment.yml && conda activate swant
 # The lower bounds are those of pyproject.toml (dependencies and the extra "maps").
-# It installs lant itself from this checkout (pip -e .); then check the installation with: lant check
-name: lant
+# It installs SWANT itself from this checkout (pip -e .); then check the installation with: swant check
+name: swant
 channels:
   - conda-forge
 dependencies:
@@ -16,7 +16,7 @@ dependencies:
   - threadpoolctl>=3.0
   - gmt>=6.4          # maps, through PyGMT (optional: without them the maps are not drawn)
   - pygmt>=0.19        # Figure.scalebar
-  - xarray              # the grids of the maps (lant.plotting.maps)
+  - xarray              # the grids of the maps (swant.plotting.maps)
   - ghostscript
   - pytest
   - pip

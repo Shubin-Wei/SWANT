@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 pytest.importorskip("numba")
-from lant.inversion import dsurf_rows as rows  # noqa: E402
+from swant.inversion import dsurf_rows as rows  # noqa: E402
 
 
 def test_cutoffs_order_and_double_products():

@@ -28,16 +28,16 @@ Each example has two parts: noise records are computed for a layered model, and 
 - **Part 1, the layered model** (velocity changing with depth only, `scripts/models.txt`, down to 3.2 km): 48 h of
   vertical noise records from point sources spread uniformly over a disk three times the array radius
   (`scripts/make_waveforms.py`; local noise, glitches, gaps and a station without records added), then
-  `lant init`, `clean`, `cc`, `disp`. It shows the steps from raw records to dispersion curves, against the true
+  `swant init`, `clean`, `cc`, `disp`. It shows the steps from raw records to dispersion curves, against the true
   curves.
 - **Part 2, the model with structures** (`scripts/model3d.py`: a basin 30 % slower down to 0.6 km, a dipping fault
   zone 20 % slower down to 1.8 km, a buried pluton 15 % faster at 0.6–1.6 km): records through it would need a 3-D
   wavefield simulation, so the correlations of the same pairs are computed from theory (`scripts/make_ccfs.py`, noise
-  from all directions), then `lant disp`, `inv`, `checker --size 2.5`. It shows the inversion against the true model.
+  from all directions), then `swant disp`, `inv`, `checker --size 2.5`. It shows the inversion against the true model.
 
 The scripts initialize with prior phase velocities of 0.8–3.4 km/s. Other settings overriding init suggestions
 are in each array’s `settings.yaml` (both set `plots.relief: null`). Areal: `inv.weight: 1.0` at the
-corner of `lant lcurve`, `disp.fj_points` left at `null`; line: `disp.snr_min: 5`,
+corner of `swant lcurve`, `disp.fj_points` left at `null`; line: `disp.snr_min: 5`,
 `inv.grid_km: 0.4` (twice the station spacing) and `inv.weight: 0.5`, also at the corner.
 
 ## The five figures (`figures/`, written by `scripts/chain_figures.py`)
@@ -46,12 +46,12 @@ corner of `lant lcurve`, `disp.fj_points` left at `null`; line: `disp.snr_min: 5
 |---|---|
 | `1_setup.png` | (a) the noise sources of the first hour of part 1 and the disk they come from; (b) the stations on the structures of part 2 |
 | `2_raw_records.png` | part 1: 48 h of a raw record, 30 s of stations along the array, amplitude spectra |
-| `3_correlations.png` | part 1 (`lant cc`) against distance in two bands with the true group arrival, and empirical vs. theoretical waveforms at five distances (Pearson `r`) |
+| `3_correlations.png` | part 1 (`swant cc`) against distance in two bands with the true group arrival, and empirical vs. theoretical waveforms at five distances (Pearson `r`) |
 | `4_dispersion.png` | measured against true: part 1 every pair's `c` and `U` with the true fundamental mode; part 2 the measured against the true value of every pair and frequency |
 | `5_inversion.png` | part 2: true and recovered Vs perturbation (with true anomaly outlines and `r`, slope) and the recovered 2.5 km checkerboard with its input cells outlined; the perturbations are relative to the velocity outside the structures at the same depth, true or recovered |
 | `workflow.png` | areal only: what each step does, one station pair (top) and all pairs (bottom) (the figure of the main README) |
 
-The step folders in the work folder keep lant's own figures and logs (see the [tutorial](../docs/tutorial.md)).
+The step folders in the work folder keep SWANT's own figures and logs (see the [tutorial](../docs/tutorial.md)).
 
 Run times in earlier 8-core trials were about 40 min for the areal array and 20 min for the line; actual times depend on hardware and settings.
 
@@ -59,7 +59,7 @@ Run times in earlier 8-core trials were about 40 min for the areal array and 20 
 
 ![Correlations of the areal example](areal/figures/3_correlations.png)
 
-*Part 1 (`lant cc`): correlations against distance in two bands with the true group arrival, and empirical versus
+*Part 1 (`swant cc`): correlations against distance in two bands with the true group arrival, and empirical versus
 theoretical waveforms at five representative distances (Pearson r).*
 
 ![Measured against true dispersion](areal/figures/4_dispersion.png)
@@ -71,5 +71,5 @@ each pair and frequency with truth (±10% lines).*
 ![True and recovered model](areal/figures/5_inversion.png)
 
 *Part 2: true and recovered Vs perturbation at three depths (true anomaly outlines dashed; r and slope above each
-lant panel) and the recovered 2.5 km checkerboard at the same depths (input cells outlined).
+SWANT panel) and the recovered 2.5 km checkerboard at the same depths (input cells outlined).
 See [Methods §9](../docs/methods.md#9-accuracy-on-synthetic-data) for accuracy statistics.*

@@ -1,5 +1,5 @@
-"""The steps end to end on small inputs (seconds): records -> lant clean -> cc -> export-sac with responses removed,
-a setting changed and a step that stopped; exact correlations -> lant disp -> inv (phase, both, a given starting
+"""The steps end to end on small inputs (seconds): records -> swant clean -> cc -> export-sac with responses removed,
+a setting changed and a step that stopped; exact correlations -> swant disp -> inv (phase, both, a given starting
 model) -> checker with --flip-depth.  They check the orchestration (files, caches, the checks between steps), not
 the accuracy (test_measurement and the benchmark do)."""
 
@@ -10,12 +10,12 @@ import numpy as np
 import pytest
 import yaml
 
-from lant import clean, config, correlate, disp_run, export, spectral_lines
-from lant.correlate import pairs_of
-from lant.inversion import checker
-from lant.inversion import run as inv
-from lant.signal import grid_freqs
-from lant.step import Step, StepError, need
+from swant import clean, config, correlate, disp_run, export, spectral_lines
+from swant.correlate import pairs_of
+from swant.inversion import checker
+from swant.inversion import run as inv
+from swant.signal import grid_freqs
+from swant.step import Step, StepError, need
 from tests.test_measurement import C_TRUE, FS, MAXLAG, j0_correlations
 
 T0 = 1704067200.0  # 2024-01-01 00:00 UTC
@@ -96,7 +96,7 @@ def test_records_to_sac_with_responses_a_changed_setting_and_a_stopped_step(tmp_
         np.testing.assert_allclose(h["spectrum/median_after"][:], spectral_lines.median_spectrum(h["ccf"][:]))
         before = h["spectrum/median_before"][:]
         assert not np.array_equal(before, h["spectrum/median_after"][:])
-    from lant.plotting import cc_figures
+    from swant.plotting import cc_figures
 
     redrawn = tmp_path / "cc_redrawn"
     cc_figures.main(["-c", str(tmp_path / "config.yaml"), "-o", str(redrawn)])
@@ -104,12 +104,12 @@ def test_records_to_sac_with_responses_a_changed_setting_and_a_stopped_step(tmp_
     table = tmp_path / "stations.csv"
     text = table.read_text()
     table.write_text(text.replace("117.000000", "117.020000"))  # a coordinate corrected in place
-    with pytest.raises(StepError, match=r"data.station_file \(its contents\) changed since `lant clean`"):
+    with pytest.raises(StepError, match=r"data.station_file \(its contents\) changed since `swant clean`"):
         export.run(narrow, str(tmp_path / "sac_ab2"))
     table.write_text(text)
 
     cfg = _config(tmp_path, data=data, clean=dict(fs_hz=5), cc=dict(cc, max_distance_km=2.0))
-    with pytest.raises(StepError, match="cc.max_distance_km.* changed since `lant cc` ran"):
+    with pytest.raises(StepError, match="cc.max_distance_km.* changed since `swant cc` ran"):
         export.run(cfg, str(tmp_path / "sac2"))
     correlate.run(cfg)  # the day for the remaining pair: computed again, not reused
     assert "reused" not in (tmp_path / "out" / "2_cc" / "log.txt").read_text().split("=" * 116)[-1]
@@ -126,12 +126,12 @@ def test_records_to_sac_with_responses_a_changed_setting_and_a_stopped_step(tmp_
     monkeypatch.setattr(correlate, "stack_days", stop)
     with pytest.raises(RuntimeError, match="disk full"):
         correlate.run(cfg)
-    with pytest.raises(StepError, match="the last `lant cc` did not finish"):  # the old stack is not exported
+    with pytest.raises(StepError, match="the last `swant cc` did not finish"):  # the old stack is not exported
         export.run(cfg, str(tmp_path / "sac3"))
 
 
 def test_a_narrower_selection_needs_no_new_cleaning():
-    from lant.step import _widened
+    from swant.step import _widened
 
     cleaned = dict(start_date="2026-03-15", end_date=None, exclude_stations=["XX.A"])
     now = dict(cleaned, start_date="2026-03-20", exclude_stations=["XX.A", "XX.B"])
@@ -143,8 +143,8 @@ def test_a_narrower_selection_needs_no_new_cleaning():
 def test_clean_stalled_progress_names_all_active_station_days(tmp_path, monkeypatch):
     from multiprocessing import Barrier, Event
 
-    from lant import records, waveforms
-    from lant.plotting import clean_figures
+    from swant import records, waveforms
+    from swant.plotting import clean_figures
     from tests.test_inputs import _row
 
     (tmp_path / "stations.csv").write_text(
@@ -203,7 +203,7 @@ def test_clean_worker_death_reports_signal_and_station_day(tmp_path, monkeypatch
     import os
     import signal
 
-    from lant import records, waveforms
+    from swant import records, waveforms
     from tests.test_inputs import _row
 
     (tmp_path / "stations.csv").write_text("network,station,longitude,latitude\nXX,A,100,30\nXX,B,100.1,30\n")
@@ -228,8 +228,8 @@ def test_clean_worker_death_reports_signal_and_station_day(tmp_path, monkeypatch
 def test_clean_reports_unused_stations_and_maps_all_table_locations(tmp_path, monkeypatch):
     import obspy
 
-    from lant import stations
-    from lant.plotting import maps
+    from swant import stations
+    from swant.plotting import maps
 
     raw = tmp_path / "raw"
     raw.mkdir()
@@ -320,7 +320,7 @@ def test_clean_reports_unused_stations_and_maps_all_table_locations(tmp_path, mo
     assert plotted[-1] == plotted[0]
 
 
-def test_lant_clean_names_the_stations_it_cannot_decimate_before_reading(tmp_path):
+def test_swant_clean_names_the_stations_it_cannot_decimate_before_reading(tmp_path):
     _records(tmp_path, ["A", "B"], [(0, 0), (1, 0)])
     data = dict(raw_dir="raw", station_file="stations.csv", velocity_range_kms=[1.5, 3.5])
     cc = dict(fmin_hz=0.2, fmax_hz=1.2, maxlag_s=20, segment_s=120)
@@ -338,14 +338,14 @@ def test_a_model_reference_edited_in_place_or_another_vp_vs_makes_the_measuremen
         with Step(cfg, folder, ["data", sec]):
             pass
     need(cfg, "3_disp")
-    with pytest.raises(StepError, match=r"inv.vp_vs_ratio changed since `lant disp`"):
+    with pytest.raises(StepError, match=r"inv.vp_vs_ratio changed since `swant disp`"):
         need(_config(tmp_path, data=data, disp=disp, inv=dict(vp_vs_ratio=1.8)), "3_disp")
     model.write_text("0 1.1\n1 2.0\n")
-    with pytest.raises(StepError, match=r"disp.reference_file \(its contents\) changed since `lant disp`"):
+    with pytest.raises(StepError, match=r"disp.reference_file \(its contents\) changed since `swant disp`"):
         need(cfg, "3_disp")
     inside = tmp_path / "out" / "4_inv" / "data" / "vs_model.csv"
     inside.parent.mkdir(parents=True)
-    inside.write_text("0 1.0\n")  # rewritten by every lant inv: a reference only as a copy
+    inside.write_text("0 1.0\n")  # rewritten by every swant inv: a reference only as a copy
     with pytest.raises(config.ConfigError, match="inside output_dir"):
         config.check_disp(_config(tmp_path, data=data, disp=dict(disp, reference_file=str(inside))))
 
@@ -373,7 +373,7 @@ def test_sac_files_start_at_the_lag_of_their_first_sample(tmp_path):
 
 @pytest.fixture(scope="module")
 def correlations(tmp_path_factory):
-    """Exact correlations of 9 stations (3 sub-stacks with a little noise) in place of lant cc, the steps before it
+    """Exact correlations of 9 stations (3 sub-stacks with a little noise) in place of swant cc, the steps before it
     recorded as finished."""
     tmp = tmp_path_factory.mktemp("chain")
     km = np.array([[0, 0], [6, 1], [2, 7], [9, 8], [4, 3.5], [11, 2], [7, 11], [1, 11], [10, 5]], float)
@@ -426,7 +426,7 @@ def test_correlations_to_a_model_and_a_checkerboard(correlations):
     data = tmp / "out" / "4_inv" / "data"
     a = np.loadtxt(data / "vs_model.csv", delimiter=",", skiprows=1)
     assert np.unique(a[:, 2]).tolist() == [0.0, 0.5, 1.0, 2.0] and (a[:, 5] > 0).any()
-    from lant.inversion import lcurve, resolution
+    from swant.inversion import lcurve, resolution
 
     resolution.run(cfg, 40)
     res = np.genfromtxt(tmp / "out" / "5_resolution" / "data" / "resolution.csv", delimiter=",", names=True)
@@ -476,9 +476,9 @@ def test_pairs_without_data_are_not_measured_nor_counted(correlations, tmp_path)
     """The progress counted the pairs without data (no_data at once) with those measured: 36 / 36 for 31 measured."""
     import shutil
 
-    from lant import disp_pairs
-    from lant import dispersion as D
-    from lant.reference import group_velocity
+    from swant import disp_pairs
+    from swant import dispersion as D
+    from swant.reference import group_velocity
 
     stack = tmp_path / "stack.h5"
     shutil.copy(correlations / "out" / "2_cc" / "data" / "stack.h5", stack)

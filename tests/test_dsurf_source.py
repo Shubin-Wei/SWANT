@@ -4,8 +4,8 @@ import numpy as np
 import pytest
 
 pytest.importorskip("numba")
-from lant.inversion import dsurf_bspline as bs  # noqa: E402
-from lant.inversion import dsurf_source as src  # noqa: E402
+from swant.inversion import dsurf_bspline as bs  # noqa: E402
+from swant.inversion import dsurf_source as src  # noqa: E402
 
 F = np.float32
 EARTH = F(6371)
@@ -61,8 +61,8 @@ def test_receiver_outside_is_reported():
 
 def test_march_stopped_after_the_receivers_reads_the_same_values():
     """With the receivers given, the coarse march stops early; receiver times and ray weights are unchanged."""
-    from lant.inversion import dsurf_bspline as bs
-    from lant.inversion import dsurf_rays as rays
+    from swant.inversion import dsurf_bspline as bs
+    from swant.inversion import dsurf_rays as rays
 
     F = np.float32
     earth = F(6371)

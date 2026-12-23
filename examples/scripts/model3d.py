@@ -7,7 +7,7 @@ south-east, Vs 20 % lower, down to 1.8 km) and a buried pluton (an ellipsoid 4.4
 (-1.2, 2.8, 1.1) km, Vs 15 % higher).
 
 A column is cut into 0.05 km layers down to 2.40 km (a layer boundary of the layered model), the layered model's
-layers below, adjacent equal layers merged; Vp and density from Vs by Brocher (2005), the relations lant inv assumes.
+layers below, adjacent equal layers merged; Vp and density from Vs by Brocher (2005), the relations swant inv assumes.
 Its modes are computed with Computer Programs in Seismology (Herrmann 2013) at FREQS.
 """
 
@@ -56,7 +56,7 @@ def vs(x, y, z):
 
 def column_layers(x, y):
     """Layers [thickness, Vp, Vs, rho] of the column at (x, y) km (last row: the half-space)."""
-    from lant.inversion.dsurf_disp96 import brocher
+    from swant.inversion.dsurf_disp96 import brocher
 
     lay = M.read_models()["layered"]
     tops = np.r_[0, np.cumsum(lay[:-1, 0])]

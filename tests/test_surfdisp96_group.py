@@ -4,14 +4,14 @@ tests/data/native_surfdisp96.npz: 40 random layer models (3-59 layers, some with
 density) and 35 periods of 0.05-3 s, run through DSurfTomo's surfdisp96.f compiled with its Makefile flags
 (gfortran -O -ffixed-line-length-none -ffloat-store -fbounds-check -m64 -mcmodel=medium) by a driver that calls
 surfdisp96(thkm, vpm, vsm, rhom, nlayer, 1, 2, 1, igr, kmax, t, cg): phase, group with its root-search step
-ddc0 = 0.005; phase_fine, group_fine with ddc0 = 0.0005, the step lant takes.
+ddc0 = 0.005; phase_fine, group_fine with ddc0 = 0.0005, the step SWANT takes.
 """
 
 import os
 
 import numpy as np
 
-from lant.inversion import dsurf_disp96 as D
+from swant.inversion import dsurf_disp96 as D
 
 DATA = os.path.join(os.path.dirname(__file__), "data", "native_surfdisp96.npz")
 
@@ -21,7 +21,7 @@ def test_phase_and_group_velocities_equal_the_fortran():
     t = z["periods"]
     for i, n in enumerate(z["nlayer"]):
         vs = z["vs"][i, :n]
-        for step, fine in ((D._DC, ""), (D._DC_FINE, "_fine")):  # DSurfTomo's step and lant's
+        for step, fine in ((D._DC, ""), (D._DC_FINE, "_fine")):  # DSurfTomo's step and SWANT's
             for igr, key in ((0, "phase"), (1, "group")):
                 cg = np.zeros(len(t))
                 D.surfdisp96(z["thk"][i, :n], z["vp"][i, :n], vs, z["rho"][i, :n], int(n), t, cg, igr, step)
@@ -43,7 +43,7 @@ def test_the_fine_step_finds_the_fundamental_mode_under_a_low_velocity_layer():
 def test_a_steep_increase_with_depth_gives_the_fundamental_mode():
     """A column of a synthetic inversion, Vs increasing with depth from 0.47 to 2.98 km/s: at 0.25 s the fundamental
     and the first higher mode are 0.002 km/s apart, and DSurfTomo's step 0.005 lands on the second higher mode,
-    2.37 km/s, then finds no root from 0.5 s on (one perturbed copy needs a step below 0.0005 km/s).  lant's step gives
+    2.37 km/s, then finds no root from 0.5 s on (one perturbed copy needs a step below 0.0005 km/s).  SWANT's step gives
     the velocities of a still finer step, also for a band ending before 0.5 s (no missed root that would show the
     jump), and finite kernels that are positive at every node above the half-space."""
     z = np.array([0, 0.02, 0.04, 0.06, 0.08, 0.1, 0.12, 0.15, 0.19, 0.24, 0.3, 0.38, 0.47, 0.59, 0.74], np.float32)

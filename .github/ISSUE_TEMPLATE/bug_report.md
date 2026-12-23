@@ -11,7 +11,7 @@ labels: bug
 ```
 ```
 
-**`lant --version` and `lant check`**
+**`swant --version` and `swant check`**
 
 ```
 ```

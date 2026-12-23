@@ -5,7 +5,7 @@ import os
 import numpy as np
 import pytest
 
-from lant import cc_kernel as K
+from swant import cc_kernel as K
 
 
 def test_pair_sums_add_the_cross_spectra_of_the_good_segments():
@@ -28,7 +28,7 @@ def test_pair_sums_add_the_cross_spectra_of_the_good_segments():
 def test_worker_blas_threads_are_limited():
     from threadpoolctl import threadpool_info, threadpool_limits
 
-    from lant import resources
+    from swant import resources
 
     with threadpool_limits():  # restores the limits afterwards
         resources.limit_threads(1)
@@ -45,7 +45,7 @@ def test_linear_detrend_matches_least_squares():
 
 
 def test_spectral_line_in_a_long_period_band():
-    from lant.spectral_lines import detect_spectral_lines
+    from swant.spectral_lines import detect_spectral_lines
 
     rng = np.random.default_rng(0)
     t = np.arange(-1500, 1501)
@@ -58,7 +58,7 @@ def test_spectral_line_in_a_long_period_band():
 
 
 def test_detect_spectral_lines_and_zero_phase_notch():
-    from lant.spectral_lines import apply_notches, detect_spectral_lines
+    from swant.spectral_lines import apply_notches, detect_spectral_lines
 
     fs, n = 50.0, 2001
     t = (np.arange(n) - n // 2) / fs
@@ -76,7 +76,7 @@ def test_detect_spectral_lines_and_zero_phase_notch():
 
 
 def test_spectral_half_width_follows_peak_shoulders_and_not_group_span():
-    from lant.spectral_lines import spectral_diagnostics
+    from swant.spectral_lines import spectral_diagnostics
 
     fs, n = 10.0, 1001
     f = np.fft.rfftfreq(n, 1 / fs)
@@ -95,7 +95,7 @@ def test_spectral_half_width_follows_peak_shoulders_and_not_group_span():
 
 
 def test_spectral_background_excludes_strong_line_and_its_shoulders():
-    from lant.spectral_lines import spectral_diagnostics
+    from swant.spectral_lines import spectral_diagnostics
 
     fs, n = 50.0, 3001
     f = np.fft.rfftfreq(n, 1 / fs)
@@ -114,7 +114,7 @@ def test_spectral_line_log_lists_suggestions_and_incomplete_notches():
     import json
     from types import SimpleNamespace
 
-    from lant.spectral_lines import report_spectral_lines
+    from swant.spectral_lines import report_spectral_lines
 
     messages = []
     lines = [(1.0, 0.02, 5.0), (2.0, 0.04, 6.0), (3.0, 0.03, 7.0), (4.0, 0.02, 8.0)]
@@ -140,7 +140,7 @@ def test_suggested_notch_list_covers_lines_verbatim_after_rounding():
     import json
     from types import SimpleNamespace
 
-    from lant.spectral_lines import report_spectral_lines
+    from swant.spectral_lines import report_spectral_lines
 
     df = 50.0 / 7501  # non-terminating spacing: rounding fc shifts the stopband edge
     lines = [(k * df, w * df, 6.0) for k, w in ((150, 1), (300, 1), (817, 2), (2001, 3))]
@@ -155,7 +155,7 @@ def test_suggested_notch_list_covers_lines_verbatim_after_rounding():
 
 
 def test_detrended_window_qc_leaves_out_interference_despite_drift():
-    from lant.correlate import day_ccf, segment_starts
+    from swant.correlate import day_ccf, segment_starts
 
     fs, seg = 10.0, 600.0
     rng = np.random.default_rng(3)
@@ -178,7 +178,7 @@ def test_detrended_window_qc_leaves_out_interference_despite_drift():
 
 
 def test_window_qc_rejects_spikes_gaps_and_zero_detrended_residuals():
-    from lant.correlate import station_windows
+    from swant.correlate import station_windows
 
     n = 2000
     x = np.random.default_rng(42).standard_normal((9, n)).astype(np.float32)
@@ -201,7 +201,7 @@ def test_window_qc_rejects_spikes_gaps_and_zero_detrended_residuals():
 def test_rejected_segments_per_station_over_the_days(tmp_path):
     import h5py
 
-    from lant.correlate import rejected_by_station
+    from swant.correlate import rejected_by_station
 
     days = []
     for k, (names, used, gapfree) in enumerate(((["A", "B"], [90, 40], [100, 100]), (["B", "C"], [10, 0], [100, 0]))):
@@ -227,7 +227,7 @@ class _Log:
 
 
 def test_branch_log_names_the_bands_without_pairs():
-    from lant.plotting.cc_figures import branch_log
+    from swant.plotting.cc_figures import branch_log
 
     log = _Log()
     branch_log(log, {(0.3, 0.5): [np.zeros(0), np.zeros(0)]}, {(0.3, 0.5): (20.7, 18.0)}, 10.0)
@@ -235,7 +235,7 @@ def test_branch_log_names_the_bands_without_pairs():
 
 
 def test_branch_log_gives_the_fractions_passing_the_snr():
-    from lant.plotting.cc_figures import branch_log
+    from swant.plotting.cc_figures import branch_log
 
     log = _Log()
     sp = np.array([12.0, 15.0, 5.0, 8.0])  # pairs passing both: 0; one: 1, 2; neither: 3
@@ -249,8 +249,8 @@ def test_beam_power_finds_the_azimuth_and_slowness_of_a_plane_wave(tmp_path):
     its source first): the beam peaks there, and the figure is drawn."""
     import h5py
 
-    from lant import beam
-    from lant.plotting.cc_figures import noise_direction
+    from swant import beam
+    from swant.plotting.cc_figures import noise_direction
 
     rng = np.random.default_rng(1)
     n, fs = 25, 20.0
@@ -277,7 +277,7 @@ def test_beam_power_finds_the_azimuth_and_slowness_of_a_plane_wave(tmp_path):
 
 
 def _cc_workers_for(names, pairs, out_dir, opt):
-    from lant import correlate
+    from swant import correlate
 
     pos = {n: k for k, n in enumerate(names)}
     indices = sorted((pos[a], pos[b]) for a, b in pairs)
@@ -289,7 +289,7 @@ def _cc_workers_for(names, pairs, out_dir, opt):
 def test_a_reused_day_follows_the_present_pair_table_and_a_skipped_day_leaves_no_file(tmp_path):
     import h5py
 
-    from lant import clean, correlate
+    from swant import clean, correlate
 
     fs = 1.0
     x = np.random.default_rng(5).standard_normal((3, 86400)).astype(np.float32)
@@ -320,8 +320,8 @@ def test_a_reused_day_follows_the_present_pair_table_and_a_skipped_day_leaves_no
 
 
 def test_record_sections_with_a_band_without_pairs(tmp_path):
-    """A sub-band with no pair within its distances left an empty array to np.percentile and stopped lant cc."""
-    from lant.plotting.cc_figures import sections
+    """A sub-band with no pair within its distances left an empty array to np.percentile and stopped swant cc."""
+    from swant.plotting.cc_figures import sections
 
     lag = np.linspace(-5, 5, 101)
     edges = np.linspace(0, 2, 5)
@@ -334,7 +334,7 @@ def test_record_sections_with_a_band_without_pairs(tmp_path):
 
 def test_a_colour_table_of_one_value(tmp_path):
     """A uniform layer (a slice of the starting model) gave makecpt a zero range."""
-    from lant.plotting import gmt
+    from swant.plotting import gmt
 
     if not gmt.available():
         pytest.skip("PyGMT or GMT missing")
@@ -344,8 +344,8 @@ def test_a_colour_table_of_one_value(tmp_path):
 
 def test_pairs_within_a_distance_found_without_every_pair():
     """With cc.max_distance_km the pairs come from a k-d tree; the same pairs, in the same order, as filtering all."""
-    from lant import geo
-    from lant.correlate import pairs_of
+    from swant import geo
+    from swant.correlate import pairs_of
 
     rng = np.random.default_rng(8)
     names = ["S%03d" % k for k in range(300)]
@@ -364,7 +364,7 @@ def test_a_day_of_thousands_of_stations_can_be_written(tmp_path):
     """The requested stations were an HDF5 attribute, limited to 64 KiB: 5000 names could not be written."""
     import h5py
 
-    from lant import correlate
+    from swant import correlate
 
     names = ["XX.S%05d" % k for k in range(5000)]
     path = str(tmp_path / "d.h5")
@@ -380,7 +380,7 @@ def test_a_day_of_thousands_of_stations_can_be_written(tmp_path):
 
 
 def test_lags_must_remain_distinct_after_rounding():
-    from lant import config
+    from swant import config
 
     cfg = config.defaults()
     cfg["output_dir"] = "out"
@@ -394,7 +394,7 @@ def test_lags_must_remain_distinct_after_rounding():
 
 
 def test_joint_windows_reject_flat_and_gapped_traces_and_preserve_lag_sign(monkeypatch):
-    from lant import correlate
+    from swant import correlate
 
     n = 1875
     opt = dict(fs=25.0, segment=75.0, maxlag=2.0, fmin=0.3, fmax=10.0, overlap=0, max_over_std=0)
@@ -419,7 +419,7 @@ def test_joint_windows_reject_flat_and_gapped_traces_and_preserve_lag_sign(monke
 
 
 def test_cc_cache_tracks_the_cleaned_revision(tmp_path, monkeypatch):
-    from lant import clean, correlate
+    from swant import clean, correlate
 
     src = str(tmp_path / "d.h5")
     out = tmp_path / "days"
@@ -457,7 +457,7 @@ def test_pair_sums_matrix_products_and_pair_loop_match_the_direct_sum():
 def test_robust_stack_downweights_a_disturbed_substack_and_the_jackknife_uses_its_weights(tmp_path):
     import h5py
 
-    from lant import correlate, disp_pairs
+    from swant import correlate, disp_pairs
 
     rng = np.random.default_rng(31)
     nlag, nsub = 41, 6
@@ -490,7 +490,7 @@ def test_robust_stack_downweights_a_disturbed_substack_and_the_jackknife_uses_it
 def test_sparse_day_reads_only_pair_endpoints_and_drops_an_unpaired_day(tmp_path, monkeypatch):
     import h5py
 
-    from lant import clean, correlate
+    from swant import clean, correlate
 
     src = str(tmp_path / "d.h5")
     out = tmp_path / "days"
@@ -525,7 +525,7 @@ def test_sparse_day_reads_only_pair_endpoints_and_drops_an_unpaired_day(tmp_path
 def test_chunked_stack_weights_by_joint_windows_and_maps_missing_pairs(tmp_path, monkeypatch):
     import h5py
 
-    from lant import correlate
+    from swant import correlate
 
     monkeypatch.setattr(correlate, "PAIR_CHUNK", 2)
     days = []
@@ -548,7 +548,7 @@ def test_chunked_stack_weights_by_joint_windows_and_maps_missing_pairs(tmp_path,
 
 
 def test_sparse_day_matches_filtered_global_table_without_building_all_pairs(tmp_path, monkeypatch):
-    from lant import correlate
+    from swant import correlate
 
     names = [f"S{i:05d}" for i in range(4000)]
     pairs = list(zip(names, names[1:]))
@@ -580,7 +580,7 @@ def test_dense_pair_products_with_bounded_frequency_blocks(monkeypatch):
 def test_whitening_keeps_the_delay_with_a_spectral_hole_and_a_line():
     from scipy.signal import butter, sosfiltfilt
 
-    from lant.correlate import day_ccf
+    from swant.correlate import day_ccf
 
     fs, n = 20.0, 1200
     rng = np.random.default_rng(12)
@@ -593,7 +593,7 @@ def test_whitening_keeps_the_delay_with_a_spectral_hole_and_a_line():
 
 
 def test_whitening_width_follows_the_segment_frequency_spacing():
-    from lant.correlate import day_ccf
+    from swant.correlate import day_ccf
 
     rng = np.random.default_rng(21)
     n, fs = 1200, 20.0
@@ -616,7 +616,7 @@ def test_ccf_time_figure_signal_and_noise_windows(tmp_path, monkeypatch):
     import h5py
     from matplotlib.axes import Axes
 
-    from lant.plotting import cc_figures
+    from swant.plotting import cc_figures
 
     fs, maxlag = 10.0, 10.0
     x = np.random.default_rng(0).standard_normal((2, 201))

@@ -171,7 +171,7 @@ def fmt(v, spec):
 
 
 def ccf_bins(out, band, width, max_r=None):
-    """Distance-binned empirical mean CCF (lant cc) vs. exact diffuse-field Green's function (modes_layered.csv).
+    """Distance-binned empirical mean CCF (swant cc) vs. exact diffuse-field Green's function (modes_layered.csv).
 
     Returns (lags, bin_centres, emp [n_bin, nlag], theo [n_bin, nlag], r_pearson [n_bin]).
     """

@@ -2,11 +2,11 @@
 
     python chain_figures.py ARRAY CONFIG_1 CONFIG_2 OUT         ARRAY: areal | line
 
-CONFIG_1: part 1 after `lant disp`: the layered model (velocity changing with depth only), noise records simulated
-          from point sources (make_waveforms.py), then lant clean, cc, disp;
-CONFIG_2: part 2 after `lant checker`: the model with a basin, a fault zone and a buried pluton (model3d.py), whose
+CONFIG_1: part 1 after `swant disp`: the layered model (velocity changing with depth only), noise records simulated
+          from point sources (make_waveforms.py), then swant clean, cc, disp;
+CONFIG_2: part 2 after `swant checker`: the model with a basin, a fault zone and a buried pluton (model3d.py), whose
           correlations are computed from theory (make_ccfs.py; raw records through it would need a 3-D wavefield
-          simulation), then lant disp, inv and checker.  Writes into OUT:
+          simulation), then swant disp, inv and checker.  Writes into OUT:
 
 1_setup.png          (a) the noise sources of the first hour of part 1 and the disk they are drawn from; (b) the
                      stations on the structures of part 2
@@ -15,7 +15,7 @@ CONFIG_2: part 2 after `lant checker`: the model with a basin, a fault zone and 
                      arrival of the layered model
 4_dispersion.png     measured against true: part 1, every pair's c and U with the true curves (the same for every
                      pair); part 2, measured against true c and U of every pair and frequency
-5_inversion.png      part 2: the true and the recovered Vs perturbation and the recovered 2.5 km checkerboard (lant
+5_inversion.png      part 2: the true and the recovered Vs perturbation and the recovered 2.5 km checkerboard (swant
                      checker) with its input cells outlined (map slices; a line array: sections along the line)
 workflow.png         areal only: what each step does: one station pair from its records to its dispersion curves,
                      then all pairs to the model and the checkerboard (docs/figures/workflow.png of the README)
@@ -36,7 +36,7 @@ import yaml
 from scipy.interpolate import RegularGridInterpolator
 from scipy.signal import welch
 
-from lant.plotting.style import PERTURBATION
+from swant.plotting.style import PERTURBATION
 
 plt.rcParams.update(
     {
@@ -183,7 +183,7 @@ def fig_ccf(out_1, out_2, out, kind):
         if i == 0:
             ax.set_ylabel("Distance (km)")
         ax.legend(fontsize=7, loc="lower right", framealpha=0.85)
-        title(ax, "ab"[i], "part 1 (lant cc), %g–%g Hz" % band)
+        title(ax, "ab"[i], "part 1 (swant cc), %g–%g Hz" % band)
     cb = fig.colorbar(im, ax=axs[0, :], fraction=0.022, pad=0.02, ticks=[-1, 0, 1])
     cb.set_label("Normalised amplitude")
 
@@ -199,7 +199,7 @@ def fig_ccf(out_1, out_2, out, kind):
         yticks, ylabs = [], []
         for k, rt in enumerate(tlist):
             idx = int(np.argmin(np.abs(r - rt)))
-            ax.plot(lags[win], k + 0.42 * emp[idx, win], "k", lw=0.85, label="lant cc" if k == 0 else None)
+            ax.plot(lags[win], k + 0.42 * emp[idx, win], "k", lw=0.85, label="swant cc" if k == 0 else None)
             ax.plot(lags[win], k + 0.42 * th[idx, win], "C3--", lw=0.85, label="theory" if k == 0 else None)
             ax.text(
                 tmax * 0.97,
@@ -273,7 +273,7 @@ def truth_3d(cfg_path):
 
 
 def model_grid(path, cols, masked=True):
-    """A model table of lant (lon, lat, depth, ..., DWS in column 5) -> x, y (km from the array centre), depths and
+    """A model table of SWANT (lon, lat, depth, ..., DWS in column 5) -> x, y (km from the array centre), depths and
     one [x, y, depth] array per column of cols, NaN where DWS = 0 (masked)."""
     a = np.loadtxt(path, delimiter=",", skiprows=1)
     lon, lat, dep = (np.unique(np.round(a[:, k], 6)) for k in range(3))
@@ -298,7 +298,7 @@ def undisturbed(V, x, y, dep):
 
 def fig_inversion(kind, out_2, out):
     """Part 2: true and recovered dVs (% of the velocity outside the structures at the
-    same depth) and the recovered checkerboard (lant checker; its input outlined), at the nodes with data (DWS > 0)."""
+    same depth) and the recovered checkerboard (swant checker; its input outlined), at the nodes with data (DWS > 0)."""
     x, y, dep, (V,) = model_grid(os.path.join(out_2, "4_inv", "data", "vs_model.csv"), [3])
     V = 100 * (V / undisturbed(V, x, y, dep) - 1)
     ck = os.path.join(out_2, "5_checker_%gkm" % CHECKER_SIZE, "data")
@@ -331,7 +331,7 @@ def fig_inversion(kind, out_2, out):
 
             t = np.where(inside.reshape(Xf.shape), 100 * D.anomaly(Xf, Yf, z), np.nan)
             lim = 5 * np.ceil(np.nanmax(np.abs(t)) / 5)
-            panels = ((t, "true, %g km" % z, lim), (fine(V), "lant, %g km" % z, lim), (fine(Cr), None, clim))
+            panels = ((t, "true, %g km" % z, lim), (fine(V), "SWANT, %g km" % z, lim), (fine(Cr), None, clim))
             for c, (v, what, vl) in zip((0, 1, 4), panels):
                 ax = fig.add_subplot(gs[r, c])
                 im = ax.pcolormesh(xf, Yf[:, 0], v, cmap=PERTURBATION, vmin=-vl, vmax=vl, shading="gouraud",
@@ -372,10 +372,14 @@ def fig_inversion(kind, out_2, out):
                     for B in (np.where(have, A, 0.0), have.astype(float)))  # fmt: skip
             return np.where(w >= 0.5, v / np.maximum(w, 0.5), np.nan).reshape(Xf.shape)
 
-        lant = sec(V)
-        t = np.where(np.isfinite(lant), 100 * D.anomaly(*xy.T, Zf.ravel()).reshape(Xf.shape), np.nan)
+        recovered = sec(V)
+        t = np.where(np.isfinite(recovered), 100 * D.anomaly(*xy.T, Zf.ravel()).reshape(Xf.shape), np.nan)
         lim = 5 * np.ceil(np.nanpercentile(np.abs(t), 99) / 5)
-        rows = ((t, "true, along the line", lim), (lant, "lant, along the line", lim), (sec(Cr, dep_c), None, clim))
+        rows = (
+            (t, "true, along the line", lim),
+            (recovered, "SWANT, along the line", lim),
+            (sec(Cr, dep_c), None, clim),
+        )
         inv_r = [cc for cc, _ in inv_scores.values() if np.isfinite(cc)]
         inv_s = [sl for _, sl in inv_scores.values() if np.isfinite(sl)]
         for r, (v, what, vl) in enumerate(rows):
@@ -392,7 +396,7 @@ def fig_inversion(kind, out_2, out):
                     fontsize=7.5,
                 )
             if what is None:
-                ax.contour(xf, zf, np.where(np.isfinite(lant), sec(Ct, dep_c), np.nan), levels=[0], colors="0.35",
+                ax.contour(xf, zf, np.where(np.isfinite(recovered), sec(Ct, dep_c), np.nan), levels=[0], colors="0.35",
                            linewidths=0.5)  # fmt: skip
                 title(ax, "c", "checkerboard, along the line")
                 ax.set_title(scores(slice(None)), loc="right", fontsize=7.5)
@@ -437,7 +441,7 @@ def fig_workflow(kind, cfg_1, out_1, d1, out_2, out):
     from matplotlib.patches import FancyArrowPatch
     from scipy.ndimage import uniform_filter1d
 
-    from lant import correlate, ftan, signal
+    from swant import correlate, ftan, signal
 
     k = _pick_pair(out_1, d1)
     with h5py.File(os.path.join(out_1, "2_cc", "data", "stack.h5"), "r") as h:
@@ -457,16 +461,16 @@ def fig_workflow(kind, cfg_1, out_1, d1, out_2, out):
     gs = fig.add_gridspec(2, 9, width_ratios=[1, 0.6] * 4 + [1], wspace=0, hspace=0.7, left=0.06, right=0.985,
                           top=0.88, bottom=0.1)  # fmt: skip
     axs = [fig.add_subplot(gs[r, c]) for r in (0, 1) for c in (0, 2, 4, 6, 8)]
-    heads = (("lant clean", "records of stations A and B"),
-             ("lant cc", "a segment's spectrum"),
-             ("lant cc", "correlation of A and B, %g-%g Hz" % BANDS[0]),
-             ("lant disp", "FTAN of the pair"),
-             ("lant disp", "dispersion of the pair"),
-             ("lant cc", "every pair against distance"),
-             ("lant disp", "F-J spectrum of all pairs"),
-             ("lant disp", "c of every pair"),
-             ("lant inv", "3-D Vs model"),
-             ("lant checker", "resolution"))  # fmt: skip
+    heads = (("swant clean", "records of stations A and B"),
+             ("swant cc", "a segment's spectrum"),
+             ("swant cc", "correlation of A and B, %g-%g Hz" % BANDS[0]),
+             ("swant disp", "FTAN of the pair"),
+             ("swant disp", "dispersion of the pair"),
+             ("swant cc", "every pair against distance"),
+             ("swant disp", "F-J spectrum of all pairs"),
+             ("swant disp", "c of every pair"),
+             ("swant inv", "3-D Vs model"),
+             ("swant checker", "resolution"))  # fmt: skip
     for n, (ax, (cmd, what)) in enumerate(zip(axs, heads)):
         ax.set_box_aspect(1)
         ax.text(0, 1.17, "%d  %s" % (n + 1, cmd), transform=ax.transAxes, fontsize=10.5, weight="bold")
@@ -517,7 +521,7 @@ def fig_workflow(kind, cfg_1, out_1, d1, out_2, out):
            xlabel="Lag (s)",
            yticklabels=["%d-%d h" % (sub_h * i, sub_h * (i + 1)) for i in range(len(subs))] + ["stack"])  # fmt: skip
 
-    ax = axs[3]  # 4: FTAN of the symmetric component, with lant's filters and the measured group velocities
+    ax = axs[3]  # 4: FTAN of the symmetric component, with SWANT's filters and the measured group velocities
     mid = stack.size // 2
     sym = 0.5 * (stack[mid:] + stack[mid::-1])
     ff = np.exp(np.linspace(np.log(0.3), np.log(6.0), 80))

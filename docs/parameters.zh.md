@@ -2,7 +2,7 @@
 
 中文 | [English](parameters.md)
 
-配置文件里的每个设置、默认值和依据。带同样注释的模板是 `lant/config_template.yaml`（`lant init` 会写出一份填好的）。"约定"表示取值是一种选择，不是理论或文献给出的值，有理由时就改。
+配置文件里的每个设置、默认值和依据。带同样注释的模板是 `swant/config_template.yaml`（`swant init` 会写出一份填好的）。"约定"表示取值是一种选择，不是理论或文献给出的值，有理由时就改。
 
 ## 配置阅读顺序
 
@@ -14,7 +14,7 @@
 | REVIEW（需核对） | 首次运行前及每步检查结果时 | 相速度范围（init 默认 0.15–3.2 km/s，首轮频散后按结果调整）、台阵、通道、响应、日期、采样率、频带、时延、段长、子叠加；F-J 参考和距离；反演频带、Vp/Vs、网格及平滑；计算资源 |
 | ADVANCED（高级） | 有具体质控或模型依据时 | 互相关叠加、频散处理和质控阈值、反演阻尼及速度限制、绘图 |
 
-## 下载记录（`lant download`）
+## 下载记录（`swant download`）
 
 选做；在命令行给出，不写入配置文件。
 
@@ -33,7 +33,7 @@
 
 ## 必填输入
 
-运行 `lant init` 时需给出新配置文件名、以下三个路径。直接手写配置时，须填入各处理步骤所需的参数（如 `clean.fs_hz` 和互相关的处理频带、时延及段长）。模板中由 init 填写的 `null` 见下表；相对路径以配置文件所在目录为基准。
+运行 `swant init` 时需给出新配置文件名、以下三个路径。直接手写配置时，须填入各处理步骤所需的参数（如 `clean.fs_hz` 和互相关的处理频带、时延及段长）。模板中由 init 填写的 `null` 见下表；相对路径以配置文件所在目录为基准。
 
 | 键 | 含义 |
 |---|---|
@@ -50,7 +50,7 @@
 | `wave` | `rayleigh` | `rayleigh`：用垂直通道测 Rayleigh 波；`love`：用两个水平通道合成的横向分量测 Love 波（方法第 5 节）。一次运行测一种波，各用一个 `output_dir`；init 的 `--wave` |
 | `channel` | `"*Z"` | （`wave: rayleigh`）垂直分量通道代码（通配符）；同一台站有多组位置码、通道或采样率时，选总记录时长最多的一组，日志列出其余组 |
 | `horizontal_channels` | `["*[N1]", "*[E2]"]` | （`wave: love`）第一、第二个水平通道的通配符；两者的位置码、采样率和通道代码（最后一个字母除外）须相同。方位角依次取自 `response`（StationXML）、SAC 头段 `cmpaz`、以 N 或 E 结尾的代码；以 1、2 结尾的代码必须有前两者之一（SEED 没有规定它们的方向）。init 的 `--horizontal FIRST SECOND` |
-| `response` | `null` | 响应文件（StationXML、RESP、dataless SEED；文件或文件夹）：去响应到速度，预滤波在 `cc.fmin_hz`–`cc.fmax_hz` 内平坦（因此这时 `lant clean` 也要用到频带）。仪器不全相同时需要；即使台站表已经是 StationXML，也须显式指定含响应的文件；相同仪器相位响应在互谱中相消，谱白化减弱振幅差异（方法第 2 节） |
+| `response` | `null` | 响应文件（StationXML、RESP、dataless SEED；文件或文件夹）：去响应到速度，预滤波在 `cc.fmin_hz`–`cc.fmax_hz` 内平坦（因此这时 `swant clean` 也要用到频带）。仪器不全相同时需要；即使台站表已经是 StationXML，也须显式指定含响应的文件；相同仪器相位响应在互谱中相消，谱白化减弱振幅差异（方法第 2 节） |
 | `start_date`、`end_date` | `null` | 第一及最后一个 UTC 日，均包含在内；用来选择连续时间区间。清洗后缩小选择范围可直接重跑 CC |
 | `exclude_stations` | `[]` | 不用的台站，清洗和 CC 均使用。填台站结果表的完整名称，如 `["SY.S001", "SY.S012@2"]`，无台网的数字名加引号（`["001"]`） |
 
@@ -90,12 +90,12 @@ init 选择台站日数最多的一段连续 UTC 日期，逐日计数的分母�
 | `segment_s` | init | 段长（s），须大于时延的两倍（换算采样点后也须满足），至少覆盖频带下限的两个周期，且频带内至少有三个 FFT 频点 |
 | `substack_hours` | 24 | 子叠加长度（h），为 24 的整数因子。默认刀切质控每台对需至少三有效组，init 可建议更短组长 |
 | `max_distance_km` | `null` | 只计算这一距离以内的台对。每天只读取入选台对涉及的台站，没有入选台对的日期跳过 |
-| `notch_hz` | `null` | 从叠加互相关中零相位陷波去掉的窄带干扰，`[[f_Hz, 半宽_Hz], ...]`；`null`：不陷波。按 `lant cc` 日志中的建议中心频率和半宽填写，核对 `figures/ccf_spectrum.png`；每条谱线由用户决定是否去掉。 |
+| `notch_hz` | `null` | 从叠加互相关中零相位陷波去掉的窄带干扰，`[[f_Hz, 半宽_Hz], ...]`；`null`：不陷波。按 `swant cc` 日志中的建议中心频率和半宽填写，核对 `figures/ccf_spectrum.png`；每条谱线由用户决定是否去掉。 |
 | `overlap` | 0.5 | 段的重叠（Welch 平均；Seats et al. 2012） |
 | `max_over_std` | 20 | 去趋势后的最大绝对振幅超过该台站日去趋势后非零残差段 RMS 中位数这么多倍的段不用（NoisePy，Jiang & Denolle 2020）。0 关闭峰值筛选。始终剔除缺数段和去趋势后残差全零的段。日志按台站给出无缺数段中没用上的比例 |
 | `stack_method` | `robust` | 子叠加的叠加方式：`robust`（每个子叠加一个 Huber 权重，Huber 1981；Pavlis & Vernon 2010：受干扰的一天或一小时权重降低，波形不变；无降权时与 `linear` 相同）或 `linear`（全部段的平均，Bensen et al. 2007）。见方法第 3 节 |
 
-白化及谱线检测公式见[方法第 3 节](methods.zh.md#3-互相关与叠加lant-cc)。
+白化及谱线检测公式见[方法第 3 节](methods.zh.md#3-互相关与叠加swant-cc)。
 
 ### 初始化计算规则
 
@@ -121,11 +121,11 @@ init 选择台站日数最多的一段连续 UTC 日期，逐日计数的分母�
 
 | 键 | 默认 | 含义与依据 |
 |---|---|---|
-| `fmin_hz`、`fmax_hz` | `null` | 测量频带（Hz）；默认由互相关频带向内收至滤波器半增益点在带内。按 1-2-5 网格测量；频率网格及反演抽频规则见[方法第 5–6 节](methods.zh.md#5-两台法相速度和群速度lant-disp-后半) |
-| `reference` | `fj` | `fj`（本台阵 F-J 谱）、`model`（一维或三维 Vs 模型）、`file`（相速度曲线）；所有模式均绘制 F-J 谱，见[方法第 4 节](methods.zh.md#4-参考曲线lant-disp-前半) |
+| `fmin_hz`、`fmax_hz` | `null` | 测量频带（Hz）；默认由互相关频带向内收至滤波器半增益点在带内。按 1-2-5 网格测量；频率网格及反演抽频规则见[方法第 5–6 节](methods.zh.md#5-两台法相速度和群速度swant-disp-后半) |
+| `reference` | `fj` | `fj`（本台阵 F-J 谱）、`model`（一维或三维 Vs 模型）、`file`（相速度曲线）；所有模式均绘制 F-J 谱，见[方法第 4 节](methods.zh.md#4-参考曲线swant-disp-前半) |
 | `reference_file` | `null` | model/file 的输入文件，格式见下文。须在 `output_dir` 之外；修改文件或模型参考使用的 `inv.vp_vs_ratio` 后需重跑 disp |
 | `fj_band_hz` | `null` | F-J 拾取的频段（`null`：全部测量频率；有引导点时先在全频带追踪再截取）；用 F-J 作参考时也限制可测频率。收窄低频端会影响整周数锚定条件（方法第 5 节） |
-| `fj_max_distance_km` | `null` | 用于 F-J 谱的台距上限（km，`null`：所有有数据的台对）；需至少两个不同台距。两台法仍对全部有数据的台对测量。积分和混叠见[方法第 4 节](methods.zh.md#4-参考曲线lant-disp-前半) |
+| `fj_max_distance_km` | `null` | 用于 F-J 谱的台距上限（km，`null`：所有有数据的台对）；需至少两个不同台距。两台法仍对全部有数据的台对测量。积分和混叠见[方法第 4 节](methods.zh.md#4-参考曲线swant-disp-前半) |
 | `fj_points` | `null` | 基阶脊引导点，格式为 `[[频率_Hz, 相速度_km/s], ...]`，单点也用双层列表。所有点共同约束一条脊，脊连续时可只用一点；吸附日志说明见下文 |
 | `fj_window_wavelengths` | 4 | 仅测线：窗口长为这么多个波长、沿测线移动，由窗内 F-J 谱得到每个台对自己的参考；不小于 1，`null` 为全台阵一条曲线。见 [方法第 4 节](methods.zh.md#测线的局部参考) |
 | `fj_smoothness` | 10 | 自动拾取时每个相邻速度差平方的惩罚系数（速度用 km/s）。0 恢复逐频率最大值。`fj_points` 优先 |
@@ -147,7 +147,7 @@ init 选择台站日数最多的一段连续 UTC 日期，逐日计数的分母�
 ### 参考文件
 
 - 一维模型（`disp.reference: model`）：深度 km、Vs km/s 两列，深度从 0 开始且严格递增，Vs 为正；逗号或空白分隔，可有表头。
-- 三维模型：lant inv 的 `vs_model.csv` 副本，每个台对采用沿直线路径的慢度平均后取倒数作为参考相速度（Levshin & Ritzwoller 2001）。一维与三维模型的正演均采用 `inv.vp_vs_ratio`（方法第 4 节）。
+- 三维模型：swant inv 的 `vs_model.csv` 副本，每个台对采用沿直线路径的慢度平均后取倒数作为参考相速度（Levshin & Ritzwoller 2001）。一维与三维模型的正演均采用 `inv.vp_vs_ratio`（方法第 4 节）。
 - 曲线（`disp.reference: file`）：空白分隔的频率 Hz、相速度 km/s 两列，至少两行，频率唯一且为正、速度为正，注释以 `#` 开头。端点之间按 ln f 对 ln c 插值，端点外不外推。可将人工拾取点保存为此格式。
 
 设置引导点后，`fj_reference.png` 红色加号表示输入、实心圆为吸附峰，连线标明偏移；日志逐点报告频率行、峰值速度、速度偏移及该行候选峰数。同一行多个点时后一个优先，日志还标明是否被覆盖或在拾取频带之外。例如原测线引导点 [0.45, 2.6] 对应 0.46 Hz 行、2.88 km/s（+0.28 km/s，5 个峰中最近）。
@@ -175,7 +175,7 @@ init 选择台站日数最多的一段连续 UTC 日期，逐日计数的分母�
 
 ```python
 import h5py
-from lant.dispersion import reason_names
+from swant.dispersion import reason_names
 
 with h5py.File("output/3_disp/data/measurements.h5", "r") as h:
     pairs = list(zip(h["sta1"][:].astype(str), h["sta2"][:].astype(str)))
@@ -190,11 +190,11 @@ with h5py.File("output/3_disp/data/measurements.h5", "r") as h:
 |---|---|---|
 | `data` | `phase` | 反演的走时：`phase`、`group` 或 `both`（`3_disp/data/dispersion.csv` 里的相速度和/或群速度，波型由 `data.wave` 定；Love 波得到 Vsh，见 methods 第 6 节） |
 | `band_hz` | `null` | `[lo, hi]` Hz：只反演 `3_disp/data/dispersion.csv` 中这个频段的测量值，例如去掉台对很少、会把深度节点拉到数据分辨不了的深度的频率（看 `4_inv/data/start_fit.csv` 中每个周期的台对数和棋盘测试）；`null`：全部 |
-| `vp_vs_ratio` | `null` | 正演用的 Vp / Vs（起始模型、反演、棋盘测试、`lant disp` 的模型参考）；`null`：Brocher（2005），Vs 为 0.25–0.4 km/s 时 Vp/Vs 约为 4.2–5.7，相当于含水沉积；浅部是干的时设定（例如 1.8）；该比值至少为 √2（泊松比非负），用于整个模型；密度仍按 Brocher（方法，局限） |
+| `vp_vs_ratio` | `null` | 正演用的 Vp / Vs（起始模型、反演、棋盘测试、`swant disp` 的模型参考）；`null`：Brocher（2005），Vs 为 0.25–0.4 km/s 时 Vp/Vs 约为 4.2–5.7，相当于含水沉积；浅部是干的时设定（例如 1.8）；该比值至少为 √2（泊松比非负），用于整个模型；密度仍按 Brocher（方法，局限） |
 | `grid_km` | `null` | 水平节点间距；`null`：反演频带内全部实测相速度波长（仅群速度反演时用群速度）中位数 / 3，向下取到 1、1.5、2、3、4、5、7.5 × 10^k（横向分辨率约一个波长，至少用三个节点采样） |
 | `depths_km` | `null` | 深度节点；`null`：用反演所选周期的中位速度算波长（相速度优先，仅群速度反演时用群速度）；从 0 起步长 max(最短波长/4, 深度/4)，到超过最长波长一半为止（Foti et al. 2018 第 4.2.3 节），取整齐的深度（见方法说明）；最后一个节点是固定半空间 |
 | `start_model_file` | `null` | `depth_km Vs_km/s`，从 0 起深度严格递增、Vs 为正，覆盖最深反演节点；`null`：对所用数据的中位数曲线做一维反演。指定文件时 `start_fit.csv` 的起始预测速度列为空 |
-| `weight` | 0.15 | 无量纲平滑权重，按三分之一中位波长归一化、与网格间距无关；越大越平滑。通过 `lant lcurve` 和分辨率检验选择；与 DSurfTomo 原版权重的关系及公式见方法第 6 节 |
+| `weight` | 0.15 | 无量纲平滑权重，按三分之一中位波长归一化、与网格间距无关；越大越平滑。通过 `swant lcurve` 和分辨率检验选择；与 DSurfTomo 原版权重的关系及公式见方法第 6 节 |
 | `iterations` | 6 | 三维反演迭代次数 |
 | `damping` | 0.03 | 相对速度扰动向起始模型的阻尼（与 `weight` 同为无量纲），使没有射线的节点留在起始模型附近。约定 |
 | `outlier_mad` | 3 | 各周期相对残差的 Huber IRLS 阈值 k × 1.4826 MAD，相速度和群速度分开（Leys et al. 2013：3 为"非常保守"；不足 20 条时合并同类相邻周期，MAD 为零时权重为 1） |
@@ -204,11 +204,11 @@ with h5py.File("output/3_disp/data/measurements.h5", "r") as h:
 
 日志中的纬度 × 经度节点数包括固定的外圈边界。每层 `vs_model.csv` 只输出内部水平节点（如 38 × 38 对应每层 36 × 36 行）；最后深度为固定半空间。
 
-`lant lcurve` 默认扫描 0.02、0.05、0.1、0.2、0.5、1、2 七个平滑权重，自定义 `--weights` 须给出至少三个不同正值。总耗时约为权重数乘一次反演耗时；仅在有已完成且配置匹配的反演后运行。比较 `5_lcurve/figures/lcurve.png` 与 `5_lcurve/data/lcurve.csv`；无拐角时调整扫描范围。原理见[方法第 6 节](methods.zh.md#6-三维反演lant-inv)。
+`swant lcurve` 默认扫描 0.02、0.05、0.1、0.2、0.5、1、2 七个平滑权重，自定义 `--weights` 须给出至少三个不同正值。总耗时约为权重数乘一次反演耗时；仅在有已完成且配置匹配的反演后运行。比较 `5_lcurve/figures/lcurve.png` 与 `5_lcurve/data/lcurve.csv`；无拐角时调整扫描范围。原理见[方法第 6 节](methods.zh.md#6-三维反演swant-inv)。
 
 ### 平均核
 
-`lant resolution` 读取已完成的 `4_inv`，只有一个选项 `--nodes`（默认 500），即最多计算的节点数：各深度都保留，台阵下方的节点在水平方向均匀抽稀；增加节点对各深度的中位数和耗时影响很小。要求 `inv.damping` > 0，内存中存放一个（走时个数）² × 8 字节的矩阵，21 800 个走时为 3.8 GB。两个示例用 10 核分别耗时 40 秒（11 000 个走时）和 7 分钟（21 800 个走时、81 000 个节点）。原理见[方法第 7 节](methods.zh.md#平均核lant-resolution)。
+`swant resolution` 读取已完成的 `4_inv`，只有一个选项 `--nodes`（默认 500），即最多计算的节点数：各深度都保留，台阵下方的节点在水平方向均匀抽稀；增加节点对各深度的中位数和耗时影响很小。要求 `inv.damping` > 0，内存中存放一个（走时个数）² × 8 字节的矩阵，21 800 个走时为 3.8 GB。两个示例用 10 核分别耗时 40 秒（11 000 个走时）和 7 分钟（21 800 个走时、81 000 个节点）。原理见[方法第 7 节](methods.zh.md#平均核swant-resolution)。
 
 ## checker
 
@@ -223,9 +223,9 @@ with h5py.File("output/3_disp/data/measurements.h5", "r") as h:
 
 | 键 | 默认 | 含义 |
 |---|---|---|
-| `plots.relief` | `auto` | 地图底下的地形：`auto` 优先使用环境变量 `LANT_RELIEF`，未设置时用 GMT 的 `@earth_relief`，精度随图的范围选取，局部台阵为 3 角秒（需要联网；取不到时画不带地形的图）、地形网格文件，或 `null` |
+| `plots.relief` | `auto` | 地图底下的地形：`auto` 优先使用环境变量 `SWANT_RELIEF`，未设置时用 GMT 的 `@earth_relief`，精度随图的范围选取，局部台阵为 3 角秒（需要联网；取不到时画不带地形的图）、地形网格文件，或 `null` |
 | `plots.sections` | `true` | 面状台阵：是否画两条主方向自动剖面（`section_A.png`、`section_B.png`）并在 `slices.png` 上叠画剖面线（`false` 跳过；线状台阵始终沿测线画剖面） |
 | `plots.vs_range_kms` | `null` | 剖面的 Vs 色标范围（`null`：台站下方模型的 2–98 % 分位）；每张切片有各自的色标 |
 | `plots.slice_depths_km` | `null` | 平面切片的深度（`null`：反演的每个深度节点，最多 12 个） |
 | `plots.dpi` | 300 | PNG 图的分辨率 |
-| `cores` | `auto` | `auto`：空闲 CPU 的 80 %（共享机器上给别人留余量）；或正整数。`lant init --cores N` 用 N 建索引，并写入配置供后续步骤使用；省略 `--cores` 时保持 `auto` |
+| `cores` | `auto` | `auto`：空闲 CPU 的 80 %（共享机器上给别人留余量）；或正整数。`swant init --cores N` 用 N 建索引，并写入配置供后续步骤使用；省略 `--cores` 时保持 `auto` |

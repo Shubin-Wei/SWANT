@@ -1,4 +1,4 @@
-"""Set values in a lant configuration, keeping its comments.
+"""Set values in a SWANT configuration, keeping its comments.
 
     python set_config.py CONFIG [SETTINGS.yaml ...] [section.key=value ...]
 

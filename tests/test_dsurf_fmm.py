@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 pytest.importorskip("numba")
-from lant.inversion import dsurf_fmm as fmm  # noqa: E402
+from swant.inversion import dsurf_fmm as fmm  # noqa: E402
 
 
 def test_heap_pops_in_order_and_tracks_positions():

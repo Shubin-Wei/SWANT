@@ -1,14 +1,14 @@
-"""lant.noise_direction: plane-wave correlations, noise energy, bias and correction, against closed forms."""
+"""swant.noise_direction: plane-wave correlations, noise energy, bias and correction, against closed forms."""
 
 import h5py
 import numpy as np
 import pytest
 from scipy.special import j0, j1
 
-from lant import noise_direction as N
-from lant.dispersion import REASONS, empty_result
-from lant.geo import geodesic_km
-from lant.signal import grid_freqs
+from swant import noise_direction as N
+from swant.dispersion import REASONS, empty_result
+from swant.geo import geodesic_km
+from swant.signal import grid_freqs
 
 FS, NLAG, BAND = 20.0, 401, (0.4, 8.0)
 FREQS = grid_freqs(1.5, 5.0)

@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 pytest.importorskip("numba")
-from lant.inversion import least_squares as LS  # noqa: E402
+from swant.inversion import least_squares as LS  # noqa: E402
 
 
 def _problem(seed, m=300, n=40, spread=1e4):

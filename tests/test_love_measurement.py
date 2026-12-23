@@ -9,9 +9,9 @@ import yaml
 from obspy.core.inventory import Channel, Inventory, Network, Station
 from scipy.special import h2vp, j0, jv, jvp
 
-from lant import clean, cli, config, correlate, download, fj, ftan, horizontals, init, local_reference, records
-from lant.geo import geodesic_km
-from lant.step import StepError, need
+from swant import clean, cli, config, correlate, download, fj, ftan, horizontals, init, local_reference, records
+from swant.geo import geodesic_km
+from swant.step import StepError, need
 
 T0 = 1704067200.0  # 2024-01-01 00:00 UTC
 FS = 20.0
@@ -210,7 +210,7 @@ def test_turned_records_to_tt_and_rr(tmp_path, monkeypatch):
     with pytest.raises(records.DataError, match="not known: XX.A DP1, XX.A DP2, XX.B DP1.*azimuth"):
         clean.run(_config(tmp_path))
     # azimuths alone: responses are tested with the vertical component
-    from lant import waveforms
+    from swant import waveforms
 
     monkeypatch.setattr(waveforms, "remove_response", lambda tr, inv, band: tr)
     inventory.write(str(tmp_path / "resp.xml"), format="STATIONXML")

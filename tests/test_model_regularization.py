@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 pytest.importorskip("numba")
-from lant.inversion import model_regularization  # noqa: E402
+from swant.inversion import model_regularization  # noqa: E402
 
 
 def test_smoothing_without_depths_covers_adjacent_pairs():

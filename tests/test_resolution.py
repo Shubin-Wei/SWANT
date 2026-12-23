@@ -1,13 +1,13 @@
-"""Averaging kernels of lant resolution against dense algebra and known kernels."""
+"""Averaging kernels of swant resolution against dense algebra and known kernels."""
 
 import numpy as np
 import pytest
 from scipy.sparse import csr_matrix
 
 pytest.importorskip("numba")
-from lant.inversion import resolution as R  # noqa: E402
-from lant.inversion.block_solver import GridCholesky  # noqa: E402
-from lant.inversion.model_regularization import Regularization  # noqa: E402
+from swant.inversion import resolution as R  # noqa: E402
+from swant.inversion.block_solver import GridCholesky  # noqa: E402
+from swant.inversion.model_regularization import Regularization  # noqa: E402
 
 
 def _system(n=60, m=90, seed=1):

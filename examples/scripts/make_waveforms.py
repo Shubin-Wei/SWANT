@@ -11,7 +11,7 @@ over a disk three times the array radius around its centre (inside the array too
 vertical force gives at a station at distance r the sum over the Rayleigh modes of the model (modes_layered.csv,
 fundamental and higher modes with their excitation AR):  u(f) = sum_m AR_m H0^(2)(k_m r) exp(-pi f r / (Q U_m)),
 k_m = 2 pi f / c_m, Q = 80.  On every record: independent local noise (half the rms of the wavefield), a few
-amplitude glitches, two gaps; one station of the table has no records.  These are the things lant clean and lant cc
+amplitude glitches, two gaps; one station of the table has no records.  These are the things swant clean and swant cc
 have to cope with.
 """
 

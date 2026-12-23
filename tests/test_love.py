@@ -10,10 +10,10 @@ import os
 import numpy as np
 import pytest
 
-from lant.inversion import dsurf_disp96 as D
-from lant.inversion import dsurf_input, dsurf_kernels, dsurf_main, project
-from lant.inversion.dsurf_sregn import column_kernel_analytical
-from lant.inversion.start_model import depth_nodes, invert1d, phase_velocity
+from swant.inversion import dsurf_disp96 as D
+from swant.inversion import dsurf_input, dsurf_kernels, dsurf_main, project
+from swant.inversion.dsurf_sregn import column_kernel_analytical
+from swant.inversion.start_model import depth_nodes, invert1d, phase_velocity
 
 from .test_dsurf_forward import write_project
 
@@ -24,7 +24,7 @@ VS = np.array([0.8, 0.9, 1.02, 1.16, 1.30, 1.42, 1.65, 1.85, 2.30])
 
 def test_velocities_equal_the_fortran_where_a_love_mode_exists():
     """Bit for bit below the Vs of the half-space; above it surfdisp96 returns zeros of the period equation that are
-    no modes, and lant 0 for that and the longer periods."""
+    no modes, and SWANT 0 for that and the longer periods."""
     z, love = (np.load(os.path.join(DATA, "native_surfdisp96%s.npz" % s)) for s in ("", "_love"))
     t = z["periods"]
     modes = 0
@@ -168,7 +168,7 @@ def test_the_1d_inversion_keeps_the_half_space_faster_than_the_love_waves():
 
 
 def test_a_1d_step_to_a_model_without_a_love_mode_is_halved(monkeypatch):
-    from lant.inversion import start_model
+    from swant.inversion import start_model
 
     t = np.array([0.1, 0.2, 0.4])
     c = phase_velocity(Z, VS, t, wave="love")

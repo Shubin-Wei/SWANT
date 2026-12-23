@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from lant.inversion import dsurf_format as fmt
+from swant.inversion import dsurf_format as fmt
 
 
 def test_list_directed_real_matches_gfortran():

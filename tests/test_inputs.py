@@ -1,12 +1,12 @@
-"""Station table, record index, station matching, reading a station-day, configuration and lant init."""
+"""Station table, record index, station matching, reading a station-day, configuration and swant init."""
 
 import numpy as np
 import pytest
 
-from lant import clean, config, correlate, init, records, stations, waveforms
+from swant import clean, config, correlate, init, records, stations, waveforms
 
 
-def test_stations_after_lant_cc_leave_out_the_excluded(tmp_path):
+def test_stations_after_swant_cc_leave_out_the_excluded(tmp_path):
     (tmp_path / "1_clean" / "data").mkdir(parents=True)
     stations.write_csv(
         str(tmp_path / "1_clean" / "data" / "stations_used.csv"),
@@ -293,7 +293,7 @@ def test_responses_are_loaded_with_the_module_that_threads_would_import_together
 
     read_inventory().write(str(tmp_path / "r.xml"), format="STATIONXML")
     code = (
-        "import sys; from lant import waveforms; waveforms.load_responses(sys.argv[1]); "
+        "import sys; from swant import waveforms; waveforms.load_responses(sys.argv[1]); "
         "sys.exit('obspy.signal.invsim' not in sys.modules)"
     )
     assert subprocess.run([sys.executable, "-c", code, str(tmp_path / "r.xml")]).returncode == 0
@@ -391,7 +391,7 @@ def test_configuration_rules(tmp_path):
         config.check_clean(cfg)
     cfg["cc"]["fmax_hz"] = 15
     config.check_clean(cfg)
-    with pytest.raises(config.ConfigError, match="fill in data.velocity_range_kms"):  # the figures of lant cc
+    with pytest.raises(config.ConfigError, match="fill in data.velocity_range_kms"):  # the figures of swant cc
         config.check_cc(cfg)
     cfg["data"]["velocity_range_kms"] = [1.0, 4.0]
     for seg in (30, 40):  # 40 = 2 x maxlag: -maxlag and +maxlag the same sample of the circular correlation
@@ -534,14 +534,14 @@ def test_init_suggestions_and_written_file(tmp_path):
     init.write(str(path), values, {k: r for k, (_, r) in sug.items()})
     cfg = config.load(str(path))
     assert cfg["clean"]["fs_hz"] == v["clean.fs_hz"] and cfg["data"]["velocity_range_kms"] == [1.0, 3.0]
-    assert "lant init:" in path.read_text() and set(cfg) - {"_file"} == set(config.defaults())
+    assert "swant init:" in path.read_text() and set(cfg) - {"_file"} == set(config.defaults())
 
 
 @pytest.mark.parametrize("cores", [None, 3])
 def test_init_cli_writes_requested_cores(tmp_path, monkeypatch, cores):
     import yaml
 
-    from lant import cli, resources
+    from swant import cli, resources
 
     table = tmp_path / "stations.csv"
     table.write_text("network,station,longitude,latitude\nXX,A,100,30\nXX,B,100.1,30\n")
@@ -616,7 +616,7 @@ def test_init_without_velocities_takes_the_default_range_and_says_so(tmp_path, m
     path = tmp_path / "c.yaml"
     init.run(str(path), str(tmp_path), str(table), str(tmp_path / "out"), n_cores=1)
     assert config.load(str(path))["data"]["velocity_range_kms"] == list(init.DEFAULT_VELOCITY)
-    assert "# lant init: not given: stiff soil" in path.read_text()
+    assert "# swant init: not given: stiff soil" in path.read_text()
     assert "data.velocity_range_kms = [0.15, 3.2]   (not given" in capsys.readouterr().out
 
 
@@ -665,7 +665,7 @@ def test_example_configuration_is_complete_and_valid():
 def test_a_step_logs_its_errors_and_traceback_and_keeps_its_constants(tmp_path):
     import sys
 
-    from lant.step import Step
+    from swant.step import Step
 
     cfg = {"output_dir": str(tmp_path), "_file": "my.yaml", "data": {}, "disp": {"reference": "fj"}}
     with pytest.raises(ValueError) as e:
@@ -675,7 +675,7 @@ def test_a_step_logs_its_errors_and_traceback_and_keeps_its_constants(tmp_path):
             float("")
     log = (tmp_path / "3_disp" / "log.txt").read_text()
     assert "a warning" in log and "STOPPED" in log and "Traceback" in log and 'float("")' in log
-    assert e.value.lant_log == str(tmp_path / "3_disp" / "log.txt")
+    assert e.value.swant_log == str(tmp_path / "3_disp" / "log.txt")
     with Step(cfg, "3_disp", ["data"]):  # a second run: below a dividing line
         pass
     runs = (tmp_path / "3_disp" / "log.txt").read_text().split("=" * 116)
@@ -686,7 +686,7 @@ def test_a_step_logs_its_errors_and_traceback_and_keeps_its_constants(tmp_path):
 
 
 def test_a_result_is_used_only_after_its_steps_finished_in_order_with_the_present_settings(tmp_path):
-    from lant.step import Step, StepError, need
+    from swant.step import Step, StepError, need
 
     data = dict.fromkeys(["raw_dir", "station_file", "channel", "response", "start_date", "end_date"])
     cfg = {
@@ -708,18 +708,18 @@ def test_a_result_is_used_only_after_its_steps_finished_in_order_with_the_presen
     assert need(cfg, "2_cc", "result").endswith("result")
     with pytest.raises(ValueError):
         run("2_cc", "cc", fail=True)  # stopped: its old results stay, but are not used
-    with pytest.raises(StepError, match="last `lant cc` did not finish"):
+    with pytest.raises(StepError, match="last `swant cc` did not finish"):
         need(cfg, "2_cc", "result")
     run("2_cc", "cc")
     cfg["cc"]["fmax_hz"] = 5.0
-    with pytest.raises(StepError, match="cc.fmax_hz changed since `lant cc` ran"):
+    with pytest.raises(StepError, match="cc.fmax_hz changed since `swant cc` ran"):
         need(cfg, "2_cc", "result")
     cfg["cc"]["fmax_hz"] = 4.0
-    cfg["data"]["channel"] = "*N"  # an input of lant clean: checked when the result of cc is used
-    with pytest.raises(StepError, match="data.channel changed since `lant clean` ran"):
+    cfg["data"]["channel"] = "*N"  # an input of swant clean: checked when the result of cc is used
+    with pytest.raises(StepError, match="data.channel changed since `swant clean` ran"):
         need(cfg, "2_cc", "result")
     run("1_clean", "clean")
-    with pytest.raises(StepError, match="`lant clean` ran after the steps that use its results"):
+    with pytest.raises(StepError, match="`swant clean` ran after the steps that use its results"):
         need(cfg, "2_cc", "result")
     run("2_cc", "cc")
     assert need(cfg, "2_cc", "result")
@@ -731,7 +731,7 @@ def test_a_result_is_used_only_after_its_steps_finished_in_order_with_the_presen
 
 
 def test_summary_lines_align_their_values():
-    from lant.step import summary_text
+    from swant.step import summary_text
 
     text = summary_text({"pairs": 12, "reasons": {"path_short": 3}, "Vs range (km/s)": [0.5, 2.9]})
     lines = text.splitlines()
@@ -740,7 +740,7 @@ def test_summary_lines_align_their_values():
 
 
 def test_inversion_records_keep_only_the_given_periods():
-    from lant.inversion import project as P
+    from swant.inversion import project as P
 
     rows = [("A", "B", 2.0, 0.5, 1.0, 1.0, 2.0, 2.0, 2.1), ("A", "C", 2.0, 0.5, 1.0, 1.0, 3.0, 3.0, 2.2)]
     rows += [("A", "B", 4.0, 0.25, 1.0, 1.0, 2.0, 2.0, 1.5), ("A", "B", 2.2, 1 / 2.2, 1.0, 1.0, 2.0, 2.0, 2.0)]
@@ -762,8 +762,8 @@ def test_inversion_records_keep_only_the_given_periods():
         assert merged == 1 and len(recs) == 1 and np.isclose(recs[0]["values"][("phase", 0.5)], 2.2)
 
 
-def test_node_model_from_lant_csv_or_two_columns(tmp_path):
-    from lant.inversion.start_model import read_node_model
+def test_node_model_from_swant_csv_or_two_columns(tmp_path):
+    from swant.inversion.start_model import read_node_model
 
     (tmp_path / "a.csv").write_text("depth_km,vs_kms\n0.0000,1.5\n0.2000,2.0\n")
     (tmp_path / "b.txt").write_text("# model\n0 1.5\n0.2 2.0\n")
@@ -777,7 +777,7 @@ def test_node_model_from_lant_csv_or_two_columns(tmp_path):
 
 def test_sections_of_an_areal_and_a_line_array():
     """Two sections for an areal array (line=False), one along the principal direction for a line array."""
-    from lant.plotting import maps
+    from swant.plotting import maps
 
     rng = np.random.default_rng(0)
     g = np.arange(6) * 0.01
@@ -792,7 +792,7 @@ def test_sections_of_an_areal_and_a_line_array():
 
 
 def test_stations_on_a_straight_line_have_no_hull():
-    from lant.plotting import maps
+    from swant.plotting import maps
 
     with pytest.raises(config.ConfigError, match="data.array: line"):
         maps.hull_ring([100.0, 100.01, 100.02], [30.0, 30.01, 30.02])
@@ -801,8 +801,8 @@ def test_stations_on_a_straight_line_have_no_hull():
 def test_a_line_array_checkerboard_follows_its_line():
     """With data.array = line (line=True), even a line with stations offset from it gets one section along the
     line and a checkerboard varying along it with the full amplitude."""
-    from lant.inversion import project as P
-    from lant.plotting import maps
+    from swant.inversion import project as P
+    from swant.plotting import maps
 
     rng = np.random.default_rng(1)
     v = np.arange(100) * 0.03 / 111.2  # 30 m apart, north-south
@@ -820,7 +820,7 @@ def test_grid_nodes_follow_dsurftomo_and_reach_as_far_beyond_the_stations_on_eve
     """(goxd, gozd) is DSurfTomo's first inner node (index 1, as model_lines writes it): the checkerboard and the
     true models put their values where the forward modelling reads them, and the inner nodes reach MARGIN_CELLS
     cells beyond the stations on all four sides."""
-    from lant.inversion import project as P
+    from swant.inversion import project as P
 
     pts = [(30.0, 100.0), (30.013, 100.021), (30.004, 100.009)]
     g = P.grid(pts, 0.25)
@@ -838,9 +838,9 @@ def test_grid_nodes_follow_dsurftomo_and_reach_as_far_beyond_the_stations_on_eve
 
 
 def test_checker_keeps_the_true_and_recovered_model(tmp_path):
-    """lant checker's model.csv: true and recovered dVs (% of the starting model) and DWS of every inverted node;
+    """swant checker's model.csv: true and recovered dVs (% of the starting model) and DWS of every inverted node;
     recovery.csv per depth from the nodes with data: a pattern recovered at half its amplitude has slope 0.5."""
-    from lant.inversion import checker
+    from swant.inversion import checker
 
     lon, lat, dep = (a.ravel() for a in np.meshgrid([100.0, 100.01, 100.02], [30.0, 30.01], [0.0, 0.5]))
     z, vs1d = np.array([0.0, 0.5]), np.array([1.0, 2.0])
@@ -857,7 +857,7 @@ def test_checker_keeps_the_true_and_recovered_model(tmp_path):
 
 
 def test_checker_recovery_line_counts_only_nodes_near_stations():
-    from lant.inversion import checker
+    from swant.inversion import checker
 
     # Three nodes close to stations, three with DWS beside the line or past
     # its end, and one near a station but with zero DWS.
@@ -874,8 +874,8 @@ def test_checker_recovery_line_counts_only_nodes_near_stations():
 
 
 def test_the_checkerboard_leaves_the_fixed_nodes_and_has_at_least_two_nodes_per_cell():
-    from lant.inversion import checker
-    from lant.inversion import project as P
+    from swant.inversion import checker
+    from swant.inversion import project as P
 
     assert checker.folder(1.5, None) == "5_checker_1.5km"
     assert checker.folder(1.5, 0.3) == "5_checker_1.5km_flip0.3km"
@@ -889,8 +889,8 @@ def test_the_checkerboard_leaves_the_fixed_nodes_and_has_at_least_two_nodes_per_
 
 
 def test_checker_pattern_line_shifts():
-    from lant.inversion import checker
-    from lant.inversion import project as P
+    from swant.inversion import checker
+    from swant.inversion import project as P
 
     g = P.grid([(35.0, 105.0), (35.0, 105.04)], 0.25)
     ln = ("A-A'", (105.0, 35.0), (105.04, 35.0))
@@ -914,8 +914,8 @@ def test_checker_pattern_line_shifts():
 def test_checker_average_recovery_and_line_phases(tmp_path, monkeypatch):
     from types import SimpleNamespace
 
-    from lant.inversion import checker, dsurf_input, dsurf_main
-    from lant.plotting import inv_figures
+    from swant.inversion import checker, dsurf_input, dsurf_main
+    from swant.plotting import inv_figures
 
     r1 = np.array([[0.0, 10, 0.2, 0.4], [0.5, 10, np.nan, np.nan]])
     r2 = np.array([[0.0, 10, 0.6, 0.8], [0.5, 10, np.nan, np.nan]])
@@ -1029,7 +1029,7 @@ def test_checker_average_recovery_and_line_phases(tmp_path, monkeypatch):
 
 
 def test_tables_with_an_empty_column_or_one_row(tmp_path):
-    from lant.inversion.run import read_table
+    from swant.inversion.run import read_table
 
     p = tmp_path / "dispersion.csv"
     p.write_text("sta1,sta2,frequency_hz,c_kms,u_kms\n001,002,2.0,1.5,\n")  # one row; no group velocity at all
@@ -1044,11 +1044,11 @@ def test_tables_with_an_empty_column_or_one_row(tmp_path):
 def test_round_frequencies_and_depths():
     """Measurement frequencies: steps of a tenth of the lower end of each 1-2-5 segment; inversion frequencies: every
     fifth of them; depth nodes 1-2-5 steps and then 1, 1.5, 2, 3, 4, 5, 7.5 x 10^k."""
-    from lant import disp_run
-    from lant.config import defaults
-    from lant.inversion import project as P
-    from lant.inversion.start_model import depth_nodes
-    from lant.signal import grid_freqs, grid_step, on_grid
+    from swant import disp_run
+    from swant.config import defaults
+    from swant.inversion import project as P
+    from swant.inversion.start_model import depth_nodes
+    from swant.signal import grid_freqs, grid_step, on_grid
 
     cfg = defaults()
     cfg["disp"].update(fmin_hz=1.0, fmax_hz=10.0)
@@ -1070,7 +1070,7 @@ def test_the_1d_starting_model_of_group_velocities_increases_with_depth():
     """Average group velocities of the areal example with structures (part 2): from a uniform start the 1-D inversion
     ended in a fast lid (2.9 km/s) over a slow half-space (0.65 km/s), whose slowest root fitted the 0.70 km/s at
     10-14 Hz only to +11 %; from the wavelength-depth start the model increases with depth and fits within 5 %."""
-    from lant.inversion.start_model import invert1d
+    from swant.inversion.start_model import invert1d
 
     T = np.array([0.071429, 0.1, 0.133333, 0.2, 0.25, 0.333333, 0.5, 0.666667, 0.769231])
     u = np.array([0.70508, 0.69251, 0.69619, 0.86924, 0.93919, 1.13071, 1.44985, 1.65101, 1.71816])
@@ -1082,7 +1082,7 @@ def test_the_1d_starting_model_of_group_velocities_increases_with_depth():
 
 
 def test_start_model_regularization_is_independent_of_velocity_scale_and_sample_count(monkeypatch):
-    from lant.inversion import start_model
+    from swant.inversion import start_model
 
     def velocity(z, vs, periods, group, vp_vs=0.0, wave="rayleigh"):
         sensitivity = np.exp(-z / z[-1] / periods[:, None])
@@ -1102,7 +1102,7 @@ def test_correlation_figure_bands_and_bins():
     narrower than 1.5 left out); distance bins of the station spacing rounded to 1-2-5, doubled until at most 250;
     lags to 20 periods or the slowest arrival at the longest distance, distances to where the slowest velocity gets
     in that lag."""
-    from lant.plotting.cc_figures import bands, bin_width, window
+    from swant.plotting.cc_figures import bands, bin_width, window
 
     assert bands(0.1, 20.0) == [(0.1, 0.2), (0.2, 0.5), (0.5, 1), (1, 2), (2, 20)]
     assert bands(0.5, 20.0) == [(0.5, 1), (1, 2), (2, 20)]
@@ -1206,8 +1206,8 @@ def test_init_substack_from_the_hours_pairs_recorded_together():
 
 
 def test_round_derived_parameters_and_clean_path_periods():
-    from lant import disp_run, geo
-    from lant.plotting import inv_figures
+    from swant import disp_run, geo
+    from swant.plotting import inv_figures
 
     assert geo.round_step(0.85, "down") == 0.8
     assert geo.round_step(4.619, "up") == 5.0
@@ -1239,8 +1239,8 @@ def test_round_derived_parameters_and_clean_path_periods():
 
 
 def test_plots_sections_relief_env_and_cli_cores(monkeypatch, tmp_path):
-    from lant import cli
-    from lant.plotting import gmt
+    from swant import cli
+    from swant.plotting import gmt
 
     cfg = config.defaults()
     cfg["output_dir"] = str(tmp_path)
@@ -1250,11 +1250,11 @@ def test_plots_sections_relief_env_and_cli_cores(monkeypatch, tmp_path):
     with pytest.raises(config.ConfigError, match="plots.sections"):
         config.check_inv(cfg)
 
-    monkeypatch.delenv("LANT_RELIEF", raising=False)
+    monkeypatch.delenv("SWANT_RELIEF", raising=False)
     local, regional = (100.0, 100.2, 30.0, 30.1), (-118.0, -109.0, 37.0, 42.0)
     assert gmt.relief_source("auto", local) == "@earth_relief_03s"
     assert gmt.relief_source("auto", regional) == "@earth_relief_30s"
-    monkeypatch.setenv("LANT_RELIEF", "/tmp/local_relief.nc")
+    monkeypatch.setenv("SWANT_RELIEF", "/tmp/local_relief.nc")
     assert gmt.relief_source("auto", regional) == "/tmp/local_relief.nc"
     assert gmt.relief_source(None, local) is None
 
@@ -1266,9 +1266,9 @@ def test_fragmented_index_collapse_inversion_freqs_and_period_fmt(tmp_path):
 
     import obspy
 
-    from lant import records
-    from lant.inversion import project as P
-    from lant.plotting import cc_figures
+    from swant import records
+    from swant.inversion import project as P
+    from swant.plotting import cc_figures
 
     # 1. Fragmented miniSEED collapsing in build_index
     t0 = obspy.UTCDateTime("2026-01-01T00:00:00")
@@ -1298,7 +1298,7 @@ def test_fragmented_index_collapse_inversion_freqs_and_period_fmt(tmp_path):
         return st if str(p).endswith("s1.mseed") else extra
 
     table = {"AA.S1": dict(network="AA", station="S1", lon=100.0, lat=30.0)}
-    with patch("lant.records.read_quiet", side_effect=fake_read):
+    with patch("swant.records.read_quiet", side_effect=fake_read):
         rows, _ = records.build_index(str(tmp_path), str(tmp_path / "idx.csv"), table=table, channel="*Z")
     s1_rows = [r for r in rows if r["station"] == "S1"]
     ex_rows = [r for r in rows if r["station"] == "EXTRA"]
@@ -1321,8 +1321,8 @@ def test_fragmented_index_collapse_inversion_freqs_and_period_fmt(tmp_path):
 def test_slice_depths_include_deepest_inverted_node():
     """The depths drawn are those of the inverted nodes (vs_model.csv's last depth, the fixed half-space, is left out
     before): the deepest of them is drawn."""
-    from lant.config import defaults
-    from lant.plotting import inv_figures
+    from swant.config import defaults
+    from swant.plotting import inv_figures
 
     dep = np.array([0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.75, 1.0, 1.5, 2.0])
     assert inv_figures.slice_depths(defaults(), dep) == list(dep)
@@ -1349,7 +1349,7 @@ def test_worker_processes_lost_or_stopped():
     import time
     from concurrent.futures.process import BrokenProcessPool
 
-    from lant import resources
+    from swant import resources
 
     with pytest.raises(RuntimeError, match=r"worker process died: PID \d+: signal SIGKILL \(9\)") as err:
         with resources.processes(2) as ex:
@@ -1373,7 +1373,7 @@ def test_a_worker_stopped_by_the_cleanup_did_not_fail():
     worker stopped right after its start exits, also with the SIGTERM handler of the command line in the main process."""
     import signal
 
-    from lant import cli, resources
+    from swant import cli, resources
 
     before = signal.signal(signal.SIGTERM, cli._terminate)
     try:
@@ -1390,7 +1390,7 @@ def test_a_worker_stopped_by_the_cleanup_did_not_fail():
 def test_worker_exit_code():
     import os
 
-    from lant import resources
+    from swant import resources
 
     with pytest.raises(RuntimeError, match=r"worker process died: PID \d+: exit code 17"):
         with resources.processes(1) as ex:
@@ -1401,7 +1401,7 @@ def test_worker_exit_code_when_the_cleanup_comes_first(monkeypatch):
     """The pool sees the closed pipe before the worker has exited: terminate() finds no exit code yet."""
     import os
 
-    from lant import resources
+    from swant import resources
 
     monkeypatch.setattr(resources.WorkerProcess, "terminate", lambda self: None)
     with pytest.raises(RuntimeError, match=r"worker process died: PID \d+: exit code 17"):
@@ -1409,11 +1409,21 @@ def test_worker_exit_code_when_the_cleanup_comes_first(monkeypatch):
             ex.submit(os._exit, 17).result(timeout=10)
 
 
+def test_the_old_command_lant_runs_and_names_the_new_one(monkeypatch, capsys):
+    from swant import __version__, cli
+
+    monkeypatch.setattr("sys.argv", ["lant", "--version"])
+    with pytest.raises(SystemExit) as e:
+        cli.main_lant()
+    out, err = capsys.readouterr()
+    assert e.value.code == 0 and out == "swant %s\n" % __version__ and "use the command `swant`" in err
+
+
 def test_sigterm_stops_like_an_interrupt(monkeypatch, tmp_path):
     import os
     import signal
 
-    from lant import cli
+    from swant import cli
 
     def run(a):
         os.kill(os.getpid(), signal.SIGTERM)
@@ -1436,7 +1446,7 @@ def test_whole_numbers_lists_and_dates_of_the_configuration(tmp_path):
         ("cc:\n  substack_hours: 2.9\n", "cc.substack_hours must be whole"),  # was taken as 2
         ("inv:\n  iterations: null\n", "inv.iterations must be finite numbers"),
         ("inv:\n  depths_km: 1.0\n", "inv.depths_km must be finite numbers"),
-        ("data:\n  start_date: '2024-1-1'\n", "data.start_date must be a day"),  # lant cc compared it as text
+        ("data:\n  start_date: '2024-1-1'\n", "data.start_date must be a day"),  # swant cc compared it as text
         ("data:\n  start_date: 2024-01-05\n  end_date: 2024-01-01\n", "after"),
         ("plots:\n  relief: false\n", "plots.relief"),  # was read as a file named False
     ):
@@ -1450,7 +1460,7 @@ def test_whole_numbers_lists_and_dates_of_the_configuration(tmp_path):
 
 def test_progress_past_the_99th_iteration():
     """DSurfTomo's I2 prints ** from the 100th iteration; the progress lines took the number from it."""
-    from lant.inversion.run import Progress
+    from swant.inversion.run import Progress
 
     said = []
     p = Progress(said.append)

@@ -2,7 +2,7 @@
 
     python make_ccfs.py CONFIG_1D OUT [--noise 0.02]
 
-CONFIG_1D: the configuration of the 1-D test of the same array after `lant cc`; its stations, pairs, lags, band and
+CONFIG_1D: the configuration of the 1-D test of the same array after `swant cc`; its stations, pairs, lags, band and
 sub-stack files are used.  For every pair and mode m the phase and group travel times are the phase and group slowness
 of the mode's maps (maps_3d.npz) integrated along the straight line between the stations (path-average approximation,
 Woodhouse & Dziewonski 1984), and the phase time between the map frequencies follows from both (pair_times); the correlation is the diffuse-field correlation sum_m w_m(f) J0(2 pi f T_m(f)) / sum_m w_m(f)
@@ -12,10 +12,10 @@ band-limited Gaussian noise of `noise` times the largest correlation, give the j
 
 Writes OUT/config.yaml (the 1-D test's settings, results in OUT/output), OUT/output/1_clean/data/stations_used.csv,
 the params.yaml of part 1's 1_clean and 2_cc,
-OUT/output/2_cc/data/stack.h5 and days/*.h5 as lant cc writes them, and OUT/pairs_true.csv: the true fundamental
+OUT/output/2_cc/data/stack.h5 and days/*.h5 as swant cc writes them, and OUT/pairs_true.csv: the true fundamental
 phase and group velocity of every pair at the map frequencies in the band (path averages of the columns' phase
 and group slowness).
-Then lant disp as usual.
+Then swant disp as usual.
 """
 
 import argparse
@@ -95,7 +95,7 @@ def pair_times(xy1, xy2, maps, ff):
 
 
 def taper_of(f, lo, hi):
-    """1 over lo-hi, cosine over a quarter octave beyond both ends (as lant cc's whitening)."""
+    """1 over lo-hi, cosine over a quarter octave beyond both ends (as swant cc's whitening)."""
     q = 2**0.25
     t = ((f >= lo) & (f <= hi)).astype(float)
     up, dn = (f >= lo / q) & (f < lo), (f > hi) & (f <= hi * q)
@@ -119,7 +119,7 @@ def build(config_1d, out_dir, maps, noise, seed):
     cfg = yaml.safe_load(open(config_1d))
     src = os.path.join(os.path.dirname(os.path.abspath(config_1d)), cfg["output_dir"])
     with h5py.File(os.path.join(src, "2_cc", "data", "stack.h5"), "r") as h:
-        skip = ("ccf", "count")  # and groups such as the stack spectrum of lant cc
+        skip = ("ccf", "count")  # and groups such as the stack spectrum of swant cc
         meta = {k: h[k][:] for k in h if k not in skip and isinstance(h[k], h5py.Dataset)}
         attrs, nlag = dict(h.attrs), h["ccf"].shape[1]
     xy1, xy2 = arrays.to_xy(meta["lon1"], meta["lat1"]), arrays.to_xy(meta["lon2"], meta["lat2"])
@@ -150,7 +150,7 @@ def build(config_1d, out_dir, maps, noise, seed):
     os.makedirs(os.path.join(out, "2_cc", "data", "days"), exist_ok=True)
     os.makedirs(os.path.join(out, "1_clean", "data"), exist_ok=True)
     shutil.copy(os.path.join(src, "1_clean", "data", "stations_used.csv"), os.path.join(out, "1_clean", "data"))
-    for step in ("1_clean", "2_cc"):  # the settings and status of part 1's steps, which lant disp checks
+    for step in ("1_clean", "2_cc"):  # the settings and status of part 1's steps, which swant disp checks
         shutil.copy(os.path.join(src, step, "params.yaml"), os.path.join(out, step))
     day = sorted(glob.glob(os.path.join(src, "2_cc", "data", "days", "*.h5")))[0]
     with h5py.File(os.path.join(out, "2_cc", "data", "stack.h5"), "w") as h:

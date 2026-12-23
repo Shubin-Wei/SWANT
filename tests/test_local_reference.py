@@ -5,10 +5,10 @@ import numpy as np
 import pytest
 from scipy.special import j0
 
-from lant import fj, local_reference, reference
-from lant.config import ConfigError, check_disp, defaults
-from lant.geo import km_per_degree
-from lant.signal import grid_freqs
+from swant import fj, local_reference, reference
+from swant.config import ConfigError, check_disp, defaults
+from swant.geo import km_per_degree
+from swant.signal import grid_freqs
 
 FS, MAXLAG, SPACING, N = 20.0, 30.0, 0.2, 41
 

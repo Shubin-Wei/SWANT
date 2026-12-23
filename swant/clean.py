@@ -1,0 +1,425 @@
+"""Step 1 (swant clean): the raw records cut into UTC days and cleaned station by station, one file per day.
+
+The records of the station table are found (swant.records: index and matching), and every station-day is read and
+cleaned (swant.waveforms.read_day): the samples of the UTC day 00:00-24:00, gaps kept as gaps, median removed,
+instrument response removed when data.response is given, anti-alias low-pass and decimation to clean.fs_hz.
+Nothing is discarded here for its amplitude: swant cc leaves out the segments with gaps or large amplitudes.
+
+Results in OUTPUT/1_clean/data (the figures in OUTPUT/1_clean/figures):
+  record_index.csv     every raw record found (headers)
+  stations_used.csv    stations with records: coordinates, channel used, hours of cleaned data (and start, end: the
+                       station's time at its place, when the table gives it)
+  availability.csv     hours of cleaned data per station (rows) and day (columns)
+  days/YYYY-MM-DD.h5   data [station, sample] float32 at fs, NaN where there is no valid sample; stations (names);
+                       attributes t0 (UTC timestamp of 00:00), fs, response, prefilter_hz, made (when written).
+                       With data.wave: love, data [station, 2, sample], ground motion to the north and to the east
+                       (swant.horizontals), both NaN where either channel has no valid sample.
+                       A day written with the same settings and response files from the same raw files, read for
+                       the same stations and channels, is reused.
+"""
+
+import hashlib
+import json
+import os
+import time
+from collections import defaultdict
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from multiprocessing import RawArray
+from uuid import uuid4
+
+import h5py
+import numpy as np
+
+from . import config as C
+from . import horizontals, init, resources, stations, waveforms
+from . import records as R
+from .step import Step, files_sha1
+
+READ_THREADS = 4
+DAY_FORMAT = 5  # the cleaned days of an older SWANT are cleaned again (5: each file put on the sample grid before merging, each gap-free piece its own median)
+SETTINGS = ("fs", "response", "prefilter_hz", "response_sha1", "format")
+
+
+def save_day(path, names, data, ok, attrs):
+    """One cleaned day: data [station, sample] or [station, 2, sample] with NaN where ok [station, sample] is False;
+    hours [station] of valid data."""
+    x = np.where(ok if data.ndim == 2 else ok[:, None], data, np.nan).astype(np.float32)
+    with h5py.File(path + ".tmp", "w") as h:
+        h["data"] = x
+        h["stations"] = np.array(names, "S")
+        h["hours"] = ok.sum(axis=1) / float(attrs["fs"]) / 3600.0
+        h.attrs.update(attrs)
+        h.attrs["made"] = time.strftime("%Y-%m-%dT%H:%M:%S")
+        h.attrs["revision"] = uuid4().hex  # distinguish days rewritten within the same second in swant cc
+    os.replace(path + ".tmp", path)
+
+
+def load_day(path, names=None):
+    """-> (names, data [station, sample] (or [station, 2, sample]) float32 with 0 in gaps, valid mask [station,
+    sample], attrs); names: only these stations.
+
+    The stations come in alphabetical order whatever their order in the file (swant cc numbers the pairs of the
+    sorted names; a file assembled by hand need not be sorted)."""
+    with h5py.File(path, "r") as h:
+        have = [s.decode() for s in h["stations"][:]]
+        wanted = None if names is None else set(names)
+        rows = [k for k, s in enumerate(have) if wanted is None or s in wanted]
+        x = h["data"][rows] if rows else np.zeros((0, *h["data"].shape[1:]), np.float32)
+        attrs = dict(h.attrs)
+    order = np.argsort([have[k] for k in rows], kind="stable")
+    x = x[order]
+    ok = np.isfinite(x)
+    x[~ok] = 0.0
+    return [have[rows[i]] for i in order], x, ok if ok.ndim == 2 else ok.all(axis=1), attrs
+
+
+def _sources(recs, names, t0, fs, band=None):
+    """Fingerprint of what a day is read from: per station, the channel and every raw file read (path, size,
+    modification time, SAC cmpinc), with those just outside the day that the low-pass reads, and the station's time
+    at its place when the table gives one.  A change of any of them cleans the day again."""
+    rows = []
+    for s in names:
+        extra = waveforms.read_margin(recs[s][0]["fs"], fs, band)[2]
+        rows += sorted(
+            (s, r["network"], r["station"], r["location"], r["channel"], r["fs"], r["file"], r["size"], r["mtime"])
+            + (r["cmpinc"], r.get("on"), r.get("off"))
+            + ((r["cmpaz"],) if "second" in G else ())
+            for r in recs[s] + G.get("second", {}).get(s, [])
+            if r["end"] > t0 - extra and r["start"] < t0 + R.DAY + extra
+        )
+    return hashlib.sha1(repr(rows).encode()).hexdigest()
+
+
+def _reusable(path, opt, src):
+    if not os.path.exists(path):
+        return False
+    try:
+        with h5py.File(path, "r") as h:
+            same = all(k in h.attrs and np.array_equal(h.attrs[k], opt[k]) for k in SETTINGS)
+            return same and h.attrs.get("sources") == src
+    except OSError:
+        return False
+
+
+def _read(s, t0, fs, band, reasons):
+    """One cleaned station-day -> (data [sample], or north and east [2, sample], valid mask), or (None, None)."""
+    inv = G.get("inv")
+    a, ok = waveforms.read_day(G["records"][s], t0, fs, inv, band, reasons)
+    if "second" not in G or a is None:
+        return a, ok
+    rows = G["records"][s], G["second"][s]
+    b, ok_b = waveforms.read_day(rows[1], t0, fs, inv, band, reasons)
+    if b is None:
+        return None, None
+    az_a, az_b = (horizontals.azimuths(r, inv, t0, a.size, fs) for r in rows)
+    ok &= ok_b & np.isfinite(az_a + az_b)
+    if not ok.any():
+        reasons.add("no time with both horizontal channels")
+        return None, None
+    x = np.zeros((2, a.size), np.float32)
+    x[:, ok] = horizontals.north_east(a[ok], b[ok], az_a[ok], az_b[ok])
+    return x, ok
+
+
+PROGRESS_S = 60  # a progress line at least this often (s)
+G = {}  # per worker process (set by _init)
+
+
+def _init(shared, threads, active, day_workers):
+    G.update(shared)
+    G["threads"] = threads
+    G["active"] = active  # 0 pending, PID reading, -1 finished; one writer per entry
+    G["day_workers"] = day_workers
+    resources.limit_threads(1)
+
+
+def _one_day(t0):
+    opt, recs = G["opt"], G["records"]
+    G["day_workers"][G["day_index"][t0]] = os.getpid()
+    name = R.day_name(t0)
+    path = os.path.join(G["out_dir"], name + ".h5")
+    want = sorted(s for s, rows in recs.items() if any(r["end"] > t0 and r["start"] < t0 + R.DAY for r in rows))
+    band = tuple(opt["prefilter_hz"]) if G.get("inv") is not None else None
+    src = _sources(recs, want, t0, opt["fs"], band)
+    if _reusable(path, opt, src):
+        with h5py.File(path, "r") as h:
+            names = [s.decode() for s in h["stations"][:]]
+            hours = dict(zip(names, h["hours"][:].tolist()))
+            rejected = json.loads(h.attrs.get("rejected", "{}"))
+        # Older days with missing stations need to be read again to establish the reasons.
+        if set(want) == set(hours) | set(rejected):
+            for s in want:
+                G["active"][G["station_day_index"][t0, s]] = -1
+            return name, "reused (same settings and raw files)", hours, rejected
+    start = time.time()
+    nout = int(round(R.DAY * opt["fs"]))
+    X = np.zeros((len(want), 2, nout) if "second" in G else (len(want), nout), np.float32)
+    OK = np.zeros((len(want), nout), bool)
+    have, failed, rejected = [], [], {}
+
+    def read(s):
+        i = G["station_day_index"][t0, s]
+        G["active"][i] = os.getpid()
+        try:
+            reasons = set()
+            return s, _read(s, t0, opt["fs"], band, reasons), reasons
+        except Exception as exc:
+            return s, exc, set()
+        finally:
+            G["active"][i] = -1
+
+    with ThreadPoolExecutor(G["threads"]) as ex:
+        for s, got, reasons in ex.map(read, want):
+            if isinstance(got, Exception):
+                failed.append("%s: %s" % (s, got))
+            elif got[0] is not None and got[1].any():
+                X[len(have)], OK[len(have)] = got
+                have.append(s)
+            else:
+                rejected[s] = sorted(reasons)
+    if failed:  # a station that cannot be read stops the step: the user decides (exclude it or fix the file)
+        raise R.DataError("%s: could not read %s" % (name, "; ".join(failed)))
+    if not have:
+        if os.path.exists(path):
+            os.remove(path)
+        return name, "no valid data: no file", {}, rejected
+    save_day(path, have, X[: len(have)], OK[: len(have)], dict(opt, t0=t0, sources=src, rejected=json.dumps(rejected)))
+    hours = dict(zip(have, (OK[: len(have)].sum(axis=1) / opt["fs"] / 3600).tolist()))
+    return name, "%d stations, %.0f s" % (len(have), time.time() - start), hours, rejected
+
+
+def _utc(t):
+    import obspy
+
+    return obspy.UTCDateTime(t).strftime("%Y-%m-%dT%H:%M:%S") if np.isfinite(t) else ""
+
+
+def settings(cfg):
+    c = cfg["clean"]
+    resp = cfg["data"]["response"]
+    pre = [float(cfg["cc"]["fmin_hz"]), float(cfg["cc"]["fmax_hz"])] if resp else []
+    digest = (
+        files_sha1(waveforms.response_files(resp)) if resp else ""
+    )  # an edited response file cleans every day again
+    return dict(
+        fs=float(c["fs_hz"]), response=resp or "none", prefilter_hz=pre, response_sha1=digest, format=DAY_FORMAT
+    )
+
+
+def _write_availability(path, hours, names, day_names):
+    with open(path, "w") as fh:
+        fh.write(",".join(["station"] + day_names) + "\n")
+        for s in names:
+            fh.write(",".join([s] + ["%.2f" % hours[d].get(s, 0.0) for d in day_names]) + "\n")
+
+
+def _report_unused(step, name, reason, days):
+    dates = ", ".join(R.day_name(t) for t in days) or "none"
+    step.say("  %s: not used - %s (UTC dates: %s)" % (name, reason, dates))
+
+
+def run(cfg):
+    C.check_clean(cfg)
+    love = cfg["data"]["wave"] == "love"
+    channel = tuple(cfg["data"]["horizontal_channels"]) if love else cfg["data"]["channel"]
+    with Step(cfg, "1_clean", ["data", "clean", "cores"]) as step:
+        n_cores, how = resources.cores(cfg["cores"])
+        step.say("cores: %d (%s)" % (n_cores, how))
+        table = stations.read_table(cfg["data"]["station_file"])
+        step.say("station table: %d stations" % len(table))
+        rows, bad = R.build_index(
+            cfg["data"]["raw_dir"],
+            step.path("record_index.csv"),
+            n_cores,
+            step.say,
+            table=table,
+            channel=channel,
+        )
+        if len(bad) <= 5:
+            for f, why in bad:
+                step.say("  not a seismic record (skipped): %s (%s)" % (f, why))
+        else:
+            step.say("  %d files skipped (not seismic records): %s ..." % (len(bad), ", ".join(f for f, _ in bad[:5])))
+        exclude = set(cfg["data"]["exclude_stations"])
+        if love:
+            recs, second, notes, unmatched = horizontals.match(rows, table, channel, exclude)
+        else:
+            recs, notes, unmatched = R.match(rows, table, channel, exclude)
+        for n in notes:
+            step.say("  " + n)
+        for name, (reason, indexed) in sorted(unmatched.items()):
+            _report_unused(step, name, reason, R.days({name: indexed}))
+        if len(recs) < 2:
+            what = " and ".join(channel) if love else channel
+            raise R.DataError(
+                "fewer than two stations of the table have %s records (channels of the records: %s)"
+                % (what, R.channels(rows))
+            )
+        days = R.days(recs, cfg["data"]["start_date"], cfg["data"]["end_date"])
+        names = sorted(recs)
+        station_days = [
+            (t, s) for t in days for s in names if any(r["end"] > t and r["start"] < t + R.DAY for r in recs[s])
+        ]
+        attempted = defaultdict(list)
+        for t, s in station_days:
+            attempted[s].append(t)
+        for s in names:
+            if s not in attempted:
+                _report_unused(step, s, "all matching records outside selected dates", R.days({s: recs[s]}))
+        if not days:
+            raise R.DataError("no UTC day with records within data.start_date / end_date")
+        step.say("%d stations, %d days (%s to %s)" % (len(names), len(days), R.day_name(days[0]), R.day_name(days[-1])))
+        opt = settings(cfg)
+        inv = waveforms.load_responses(cfg["data"]["response"]) if cfg["data"]["response"] else None
+        fs = opt["fs"]
+        step.say(
+            "selected dates (record headers): cleaned days about %.3g GB (%d station-days at %g Hz)"
+            % (len(station_days) * R.DAY * fs * 4 * (1 + love) / 1e9, len(station_days), fs)
+        )
+        selected = init.within(recs, int(days[0] // R.DAY), int(days[-1] // R.DAY))
+        common, per_day = init.common_hours(selected, sorted(selected))
+        overlap = init.overlap_hours(common)
+        sub = cfg["cc"]["substack_hours"]
+        step.say(
+            "  %g h sub-stacks: estimated %d / %d overlapping pairs with fewer than 3 groups"
+            % (sub, (overlap < 3 * sub).sum(), len(overlap))
+        )
+        lag = cfg["cc"]["maxlag_s"]
+        if lag is not None and sub in init.SUBSTACKS:
+            _, gb = init.substack_estimate(overlap, per_day, sub, (1 + love) * (2 * int(round(lag * fs)) + 1))
+            step.say("  estimated size of 2_cc/data/days: %.3g GB" % gb)
+        if love:
+            unknown = horizontals.without_azimuth(recs, second, inv)
+            if unknown:
+                raise R.DataError(
+                    "the direction of these horizontal channels is not known: %s. Give it as the channel azimuth of a "
+                    "StationXML file (data.response) or as cmpaz in the SAC headers; only codes ending in N and E "
+                    "tell it by themselves" % ", ".join(unknown)
+                )
+        off = [
+            "%s (%g Hz)" % (s, recs[s][0]["fs"])
+            for s in names
+            if waveforms.decimation(recs[s][0]["fs"], opt["fs"]) is None
+        ]
+        if off:
+            raise R.DataError(
+                "sampling rates not a whole multiple of clean.fs_hz = %g Hz (swant clean only decimates): %s; set a "
+                "clean.fs_hz that divides every rate, or leave these stations out (data.exclude_stations)"
+                % (opt["fs"], ", ".join(off))
+            )
+        step.say(
+            "instrument responses: %s"
+            % (
+                "removed (%s), pre-filter flat over cc.fmin_hz-cc.fmax_hz %s Hz"
+                % (cfg["data"]["response"], opt["prefilter_hz"])
+                if inv
+                else "not removed (data.response is empty: the same instrument is assumed everywhere)"
+            )
+        )
+        raw_fs = max(r[0]["fs"] for r in recs.values())  # the cleaned day (4 + 1 bytes) and, per reading thread,
+        day_bytes = len(names) * R.DAY * opt["fs"] * (9 if love else 5)
+        day_bytes += READ_THREADS * R.DAY * raw_fs * 24  # raw float64 copies
+        nproc = resources.parallel(len(days), n_cores, day_bytes * 1.5)
+        threads = min(READ_THREADS, max(1, n_cores // nproc))  # stations read at once in a day
+        step.say(
+            "days in parallel: %d, stations read at once in each: %d (about %.1f GB per day)"
+            % (nproc, threads, day_bytes / 1e9)
+        )
+        out_dir = step.path("days")
+        os.makedirs(out_dir, exist_ok=True)
+        shared = dict(
+            opt=opt,
+            records=recs,
+            out_dir=out_dir,
+            inv=inv,
+            station_day_index={sd: i for i, sd in enumerate(station_days)},
+            day_index={t: i for i, t in enumerate(days)},
+        )
+        if love:
+            shared["second"] = second
+            step.say("horizontal channels turned to north and east by their azimuths")
+        hours = {}
+        rejected = defaultdict(set)
+        total_sd = len(station_days)
+        # A dead worker must never leave a shared lock held.
+        active = RawArray("i", total_sd)
+        day_workers = RawArray("i", len(days))
+
+        def describe(pid):
+            reading = ["%s %s" % (R.day_name(t), s) for (t, s), worker in zip(station_days, active) if worker == pid]
+            if reading:
+                return "processing " + ", ".join(reading)
+            dates = [R.day_name(t) for t, worker in zip(days, day_workers) if worker == pid]
+            return "UTC day " + dates[-1] if dates else "before reading a day"
+
+        last_done = 0
+        start = last = time.monotonic()
+        with resources.processes(
+            nproc, initializer=_init, initargs=(shared, threads, active, day_workers), describe=describe
+        ) as ex:
+            pending = {ex.submit(_one_day, t) for t in days}
+            while pending:
+                finished, pending = wait(
+                    pending, timeout=max(0, PROGRESS_S - (time.monotonic() - last)), return_when=FIRST_COMPLETED
+                )
+                now = time.monotonic()
+                if not finished or now - last >= PROGRESS_S or not pending:
+                    snapshot = active[:]
+                    count = snapshot.count(-1)
+                    stalled = snapshot if count == last_done else None
+                    elapsed = now - start
+                    remaining = resources.remaining_time(elapsed, count, total_sd)
+                    step.say(
+                        "  station-days read: %d / %d, elapsed %.1f s, estimated remaining %s"
+                        % (count, total_sd, elapsed, remaining)
+                    )
+                    last = now
+                    if stalled is not None:
+                        reading = [
+                            "%s %s" % (R.day_name(t), s) for (t, s), busy in zip(station_days, stalled) if busy > 0
+                        ]
+                        step.say(
+                            "  currently reading station-days: "
+                            + (", ".join(reading) or "none (preparing or writing days)")
+                        )
+                    last_done = count
+                for f in finished:
+                    day, msg, h, why = f.result()
+                    hours[day] = h
+                    for s, reasons in why.items():
+                        rejected[s].update(reasons)
+                    step.say("  day %s: %s   [%d/%d days]" % (day, msg, len(hours), len(days)))
+        keep = {R.day_name(t) + ".h5" for t in days if hours[R.day_name(t)]}
+        for f in sorted(set(os.listdir(out_dir)) - keep):  # days outside the present selection
+            os.remove(os.path.join(out_dir, f))
+            step.say("  removed %s (not a day of this run)" % f)
+        day_names = [R.day_name(t) for t in days if hours[R.day_name(t)]]
+        total = {s: sum(hours[d].get(s, 0.0) for d in day_names) for s in names}
+        used = [s for s in names if total[s] > 0]
+        for s in names:
+            if total[s] == 0 and s in attempted:
+                _report_unused(step, s, ", ".join(sorted(rejected[s])), attempted[s])
+        extra = {
+            s: dict(
+                hours=round(total[s], 1),
+                channel="%s.%s %g Hz"
+                % (
+                    recs[s][0]["location"],
+                    "+".join(r[s][0]["channel"] for r in ((recs, second) if love else (recs,))),
+                    recs[s][0]["fs"],
+                ),
+            )
+            for s in used
+        }
+        for s in used:  # the station's time at its place, when the table gives one (swant.stations: moved)
+            if "on" in recs[s][0]:
+                extra[s].update(start=_utc(recs[s][0]["on"]), end=_utc(recs[s][0]["off"]))
+        stations.write_csv(step.path("stations_used.csv"), {s: table[s] for s in used}, extra)
+        _write_availability(step.path("availability.csv"), hours, used, day_names)
+        step.number("stations with data", len(used))
+        step.number("days", len(day_names))
+        step.number("hours of data (all stations)", round(sum(total.values()), 1))
+        step.number("median hours per station", round(float(np.median([total[s] for s in used])), 1) if used else 0)
+        from .plotting import clean_figures
+
+        clean_figures.make(cfg, step, table)

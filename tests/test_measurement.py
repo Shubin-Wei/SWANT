@@ -9,9 +9,9 @@ import numpy as np
 import pytest
 from scipy.special import j0
 
-from lant import disp_pairs, fj, ftan, reference
-from lant import dispersion as D
-from lant.signal import branches, grid_freqs
+from swant import disp_pairs, fj, ftan, reference
+from swant import dispersion as D
+from swant.signal import branches, grid_freqs
 
 C_TRUE = lambda f: 2.2 + 0.9 / (1 + (np.asarray(f) / 2.0) ** 1.5)  # km/s, normal dispersion
 FS, MAXLAG = 50.0, 14.0
@@ -143,7 +143,7 @@ def test_filter_width_follows_the_distance_as_in_egfanalysistimefreq():
 
 def test_analytic_bank_of_a_branch_shorter_than_its_taper():
     """A small site: maxlag 0.5 s at 100 Hz, shorter than the 1 s taper; the taper is cut to half the branch."""
-    from lant.signal import analytic_bank
+    from swant.signal import analytic_bank
 
     t = np.arange(51) / 100.0
     an = analytic_bank(np.cos(2 * np.pi * 20 * t)[None, :], 100.0, [20.0], 5.0)
@@ -214,7 +214,7 @@ def test_a_wrong_reference_within_the_assumed_error_gives_the_same_cycle():
 def test_the_noise_window_leaves_out_the_taper():
     """The SNR's noise was taken up to the end of the branch, over the last second the filter bank tapers to zero:
     on a short lag window the noise came out low and the SNR high."""
-    from lant.signal import taper_samples
+    from swant.signal import taper_samples
 
     for maxlag, t_end, f_lo in ((4.0, 2.0, 2.0), (4.0, 9.0, 1.0), (14.0, 3.0, 0.25)):
         nt = int(maxlag * FS) + 1
@@ -235,7 +235,7 @@ def test_path_too_long_for_the_cycle_count_is_not_measured():
 def test_rejection_figure_counts_only_the_first_reason(tmp_path, monkeypatch):
     from matplotlib.axes import Axes
 
-    from lant.plotting import disp_figures
+    from swant.plotting import disp_figures
 
     r = D.REASONS
     phase = np.array([[0, 0], [r["path_short"] | r["snr"], 0], [r["snr"], r["snr"]], [r["no_data"]] * 2])
@@ -309,7 +309,7 @@ def test_fj_integral_of_pairs_at_the_same_distance_does_not_depend_on_their_orde
 
 
 def test_fj_spectrum_of_the_pairs_up_to_fj_max_distance():
-    from lant.config import defaults
+    from swant.config import defaults
 
     dist = np.linspace(0.5, 10.0, 30)
     ccf = j0_correlations(dist)
@@ -445,7 +445,7 @@ def test_delete_one_stacks_of_a_pair_with_one_sub_stack():
 
 
 def test_rising_reference_is_reported():
-    from lant import reference
+    from swant import reference
 
     f = np.geomspace(1, 8, 13)
     c = 2.0 * f**-0.3
@@ -458,7 +458,7 @@ def test_rising_reference_is_reported():
 
 
 def test_rise_below_the_resolution_is_not_reported():
-    from lant import reference
+    from swant import reference
 
     f = np.geomspace(1, 8, 13)
     c = 2.0 * f**-0.3
@@ -468,9 +468,9 @@ def test_rise_below_the_resolution_is_not_reported():
 
 
 def test_pair_references_of_a_3d_model(tmp_path):
-    """lant inv's vs_model.csv as reference: laterally uniform -> the 1-D phase velocity for every pair; two halves
+    """swant inv's vs_model.csv as reference: laterally uniform -> the 1-D phase velocity for every pair; two halves
     of different Vs -> a pair inside one half gets that half's phase velocity."""
-    from lant.inversion.start_model import phase_velocity
+    from swant.inversion.start_model import phase_velocity
 
     lon, lat, dep = np.linspace(105.0, 105.04, 9), np.linspace(35.0, 35.04, 9), np.array([0.0, 0.2, 0.5, 1.0])
     vs1 = np.array([1.0, 1.5, 2.0, 2.5])
@@ -498,7 +498,7 @@ def test_pair_references_of_a_3d_model(tmp_path):
 
 
 def test_a_3d_reference_reminds_to_use_it_once(tmp_path):
-    """Reading a 3-D model as the reference logs that it is meant for one more lant disp, not for iterating."""
+    """Reading a 3-D model as the reference logs that it is meant for one more swant disp, not for iterating."""
     p = tmp_path / "vs_model.csv"
     with open(p, "w") as fh:
         fh.write("lon,lat,depth_km,vs_kms,dvs_percent,dws\n")
@@ -509,13 +509,13 @@ def test_a_3d_reference_reminds_to_use_it_once(tmp_path):
     said = []
     coords = dict(lon1=[105.005], lat1=[35.005], lon2=[105.015], lat2=[35.015])
     reference.pair_curves(str(p), coords, np.array([2.0, 3.0]), log=said.append)
-    assert any(m.startswith("NOTE") and "one more lant disp" in m for m in said)
+    assert any(m.startswith("NOTE") and "one more swant disp" in m for m in said)
 
 
 def test_run_against_the_previous_dispersion_table(tmp_path):
     """A value moved by one cycle (r / c changed by a period) counts as moved, one changed by 1 % not; values only
     in one of the two runs are new or no longer accepted.  Node names such as 001 stay text."""
-    from lant import disp_run
+    from swant import disp_run
 
     freqs = np.array([2.0, 4.0])
     dist = np.array([3.0, 5.0])
@@ -580,7 +580,7 @@ def test_fj_cache_reuse_and_invalidation(tmp_path):
 
     import h5py
 
-    from lant import config, disp_run
+    from swant import config, disp_run
 
     stack = str(tmp_path / "stack.h5")
     with h5py.File(stack, "w") as h:
@@ -595,7 +595,7 @@ def test_fj_cache_reuse_and_invalidation(tmp_path):
         h.attrs["stack_size"] = st.st_size
         h.attrs["stack_mtime"] = st.st_mtime_ns
         h.attrs["fj_max_distance_km"] = -1.0
-    assert disp_run._reusable_fj(fj_path, stack, freqs, c_scan, None) is None  # of lant <= 3.2: |I|
+    assert disp_run._reusable_fj(fj_path, stack, freqs, c_scan, None) is None  # of SWANT <= 3.2: |I|
     with h5py.File(fj_path, "a") as h:
         h.attrs["fj_format"] = disp_run.FJ_FORMAT
 
@@ -644,7 +644,7 @@ def test_fj_picks_look_inside_the_velocity_range():
 def test_spatial_aliasing_of_a_line():
     """A line 0.1 km between stations: pair distances are multiples of 0.1 km, the F-J spectrum is aliased above
     c / 0.2 km (Wang et al. 2019, eq. 14)."""
-    from lant import disp_run
+    from swant import disp_run
 
     lon = 117.0 + np.arange(10) * 0.1 / 85.0  # 0.1 km apart at 40 degrees
     coords = dict(lon1=lon[:-1], lat1=np.full(9, 40.0), lon2=lon[1:], lat2=np.full(9, 40.0))
@@ -688,10 +688,10 @@ def one_way_correlations(az, dist, toward=60.0, c=2.5, f0=2.0, spread=30.0):
 
 
 def test_stronger_branch_follows_the_noise_direction_whatever_the_station_order():
-    """Shuffled station names: pairs are (i < j) of the sorted names as in lant cc, so a pair's positive lags point
+    """Shuffled station names: pairs are (i < j) of the sorted names as in swant cc, so a pair's positive lags point
     either way along its path; the branch chosen must be the one the noise travels along (positive when the noise
     travels from station 1 to station 2), and swapping the stations must swap the branch."""
-    from lant.correlate import pairs_of
+    from swant.correlate import pairs_of
 
     rng = np.random.default_rng(7)
     n = 16
@@ -728,17 +728,17 @@ def test_delete_one_stacks_keep_the_side_of_the_stack():
             assert np.allclose(sets[s], disp_pairs.one_sided(p[0], n[0], side))
 
 
-def test_lant_disp_with_the_stronger_branch(tmp_path):
-    """lant disp end to end on 6 stations with noise from one side (one branch of the exact correlation per pair, 3
+def test_swant_disp_with_the_stronger_branch(tmp_path):
+    """swant disp end to end on 6 stations with noise from one side (one branch of the exact correlation per pair, 3
     sub-stacks): every pair measured on the branch the noise travels along, side written to measurements.h5, the
     pair figures drawn; 2 cores (the worker pool)."""
     import glob
 
     import h5py
 
-    from lant import config, disp_run
-    from lant.correlate import pairs_of
-    from lant.step import Step
+    from swant import config, disp_run
+    from swant.correlate import pairs_of
+    from swant.step import Step
 
     km = np.array([[0, 0], [6, 1], [2, 7], [9, 8], [4, 3.5], [11, 2]], float)
     names = ["N%d" % k for k in (4, 1, 5, 0, 3, 2)]  # names unrelated to the positions
@@ -773,7 +773,7 @@ def test_lant_disp_with_the_stronger_branch(tmp_path):
         "  reference: file\n  reference_file: curve.txt\n  branch: stronger\ncores: 2\nplots:\n  dpi: 50\n"
     )
     cfg = config.load(str(tmp_path / "config.yaml"))
-    for folder, sec in (("1_clean", "clean"), ("2_cc", "cc")):  # the steps before lant disp finished
+    for folder, sec in (("1_clean", "clean"), ("2_cc", "cc")):  # the steps before swant disp finished
         with Step(cfg, folder, ["data", sec]):
             pass
     disp_run.run(cfg)
@@ -917,7 +917,7 @@ def test_fj_cache_invalidates_on_fj_method_change(tmp_path):
 
     import h5py
 
-    from lant import disp_run
+    from swant import disp_run
 
     stack = str(tmp_path / "stack.h5")
     with h5py.File(stack, "w") as h:
@@ -956,7 +956,7 @@ def test_group_jackknife_uses_same_filter_for_identical_stacks(isolate):
 
 def test_automatic_fj_ridge_uses_both_sides_of_a_stronger_mode():
     """A louder overtone in the middle should not pull the whole curve off the continuous ridge."""
-    from lant.config import defaults
+    from swant.config import defaults
 
     cfg = defaults()
     cfg["data"]["velocity_range_kms"] = [0.8, 3.0]
@@ -1079,7 +1079,7 @@ def test_fj_zero_radial_aperture():
 
 
 def test_group_bank_batches_match_full_fft(monkeypatch):
-    from lant.signal import analytic_bank
+    from swant.signal import analytic_bank
 
     rng = np.random.default_rng(34)
     sig = rng.normal(size=(7, 175))
@@ -1150,8 +1150,8 @@ def test_trace_reports_snapped_guides_and_preserves_picks():
 
 
 def test_reference_build_logs_guide_snapping_and_plots_connectors(tmp_path):
-    from lant.config import defaults
-    from lant.plotting import disp_figures
+    from swant.config import defaults
+    from swant.plotting import disp_figures
 
     f = np.geomspace(1.0, 4.0, 15)
     c_scan = reference.scan_velocities([0.8, 3.0])
@@ -1258,7 +1258,7 @@ def test_jackknife_truncates_cycle_carry_and_implied_u_runs_first(monkeypatch):
 
 
 def test_figures_up_to_1_hz_are_drawn_against_period():
-    from lant.plotting import style
+    from swant.plotting import style
 
     f = np.array([0.05, 0.1, 0.2])
     for scale, x, names, band in (

@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 pytest.importorskip("numba")
-from lant.inversion import dsurf_bspline as bs  # noqa: E402
+from swant.inversion import dsurf_bspline as bs  # noqa: E402
 
 
 @pytest.mark.parametrize("real", [np.float32, np.float64])

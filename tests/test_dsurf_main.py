@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 pytest.importorskip("numba")
-from lant.inversion import dsurf_input, dsurf_main  # noqa: E402
+from swant.inversion import dsurf_input, dsurf_main  # noqa: E402
 from tests.test_dsurf_forward import uniform_kernels, write_project  # noqa: E402
 
 
@@ -57,7 +57,7 @@ def test_writes_native_files_and_log_lines(tmp_path):
 
 def test_the_last_residuals_and_dws_are_those_of_the_delivered_model(tmp_path):
     """main.f90 writes residualLast.dat in its last iteration, before the update: with one iteration it equals
-    residualFirst.dat.  lant computes it, and the DWS, again for the model it delivers."""
+    residualFirst.dat.  SWANT computes it, and the DWS, again for the model it delivers."""
     folder = project(tmp_path, iterations=1)
     dsurf_main.run(folder, "DSurfTomo.in", kernels=fake_kernels(folder), screen=io.StringIO(), dws_file="dws.txt")
     first, last = np.loadtxt(folder / "residualFirst.dat"), np.loadtxt(folder / "residualLast.dat")
@@ -72,7 +72,7 @@ def test_the_last_residuals_and_dws_are_those_of_the_delivered_model(tmp_path):
 
 
 def test_vs_model_keeps_the_fixed_half_space_below_the_inverted_nodes(tmp_path):
-    from lant.inversion.run import model_table, with_half_space
+    from swant.inversion.run import model_table, with_half_space
 
     folder = project(tmp_path, iterations=1)
     dsurf_main.run(folder, "DSurfTomo.in", kernels=fake_kernels(folder), screen=io.StringIO(), dws_file="dws.txt")
@@ -88,7 +88,7 @@ def test_vs_model_keeps_the_fixed_half_space_below_the_inverted_nodes(tmp_path):
 
 
 def test_nodes_clipped_to_the_velocity_bounds_are_counted(tmp_path):
-    from lant.inversion.run import at_limits, model_table
+    from swant.inversion.run import at_limits, model_table
 
     folder = project(tmp_path, iterations=1)
     text = (folder / "DSurfTomo.in").read_text().replace("1.0 5.0  ", "2.0 2.4  ")
@@ -107,12 +107,12 @@ def test_synthetic_branch_writes_true_and_inverted_models(tmp_path):
     names = {p.name for p in folder.iterdir()}
     assert {"Vs_model.real", "DSurfTomo.inSyn.dat", "velmap2dRc.dat"} <= names
     assert "DSurfTomo.inMeasure.dat" not in names
-    # velmap2dRc.dat: one line per interior node and period, columns apart (lant; CalSurfG's 5f8.4 ran into each other)
+    # velmap2dRc.dat: one line per interior node and period, columns apart (SWANT; CalSurfG's 5f8.4 ran into each other)
     assert np.loadtxt(folder / "velmap2dRc.dat").shape == (2 * 5 * 6, 4)
 
 
 def test_sparsity_line_is_read_but_not_used(tmp_path):
-    """lant sizes the arrays from the data: a sparsity fraction that would stop native DSurfTomo does not stop it."""
+    """SWANT sizes the arrays from the data: a sparsity fraction that would stop native DSurfTomo does not stop it."""
     folder = project(tmp_path)
     text = (folder / "DSurfTomo.in").read_text().replace("0.5                              c: sparsity", "0.001 c")
     (folder / "DSurfTomo.in").write_text(text)
@@ -121,7 +121,7 @@ def test_sparsity_line_is_read_but_not_used(tmp_path):
 
 
 def test_noise_per_period_in_seconds(tmp_path):
-    """lant's checkerboard noise: the standard deviation of the row's period (NOISE_FILE), not a fraction of t."""
+    """SWANT's checkerboard noise: the standard deviation of the row's period (NOISE_FILE), not a fraction of t."""
     d = project(tmp_path)
     p = dsurf_input.read_project(d)
     c, k, true_vs = p.control, fake_kernels(d), p.vs.copy()
@@ -137,7 +137,7 @@ def test_noise_per_period_in_seconds(tmp_path):
 
 
 def test_progress_shows_the_stages_of_every_iteration():
-    from lant.inversion.run import Progress
+    from swant.inversion.run import Progress
 
     said = []
     p = Progress(said.append)
@@ -170,7 +170,7 @@ def test_skip_iteration_model_files(tmp_path):
 
 
 def test_an_lsmr_that_stops_at_its_iteration_limit_is_reported(tmp_path, monkeypatch):
-    from lant.inversion import least_squares
+    from swant.inversion import least_squares
 
     folder = project(tmp_path, iterations=1)
     monkeypatch.setattr(dsurf_main, "solve", lambda *a: least_squares.solve(*a, maxiter=1))
@@ -182,7 +182,7 @@ def test_an_lsmr_that_stops_at_its_iteration_limit_is_reported(tmp_path, monkeyp
 def test_an_update_that_overshoots_is_halved(tmp_path, monkeypatch):
     """An update eight times too long raises the objective: it is halved until it lowers it; one of the wrong sign
     never does, and the model stays."""
-    from lant.inversion import least_squares
+    from swant.inversion import least_squares
 
     def scaled(factor):
         def solve(*a):
@@ -213,8 +213,8 @@ def test_the_iterations_end_when_the_next_update_promises_too_little(tmp_path, m
 
 
 def test_the_smoothing_scale_follows_the_grid_spacing(tmp_path):
-    from lant.inversion import dsurf_input
-    from lant.inversion.model_regularization import smoothing_scale
+    from swant.inversion import dsurf_input
+    from swant.inversion.model_regularization import smoothing_scale
 
     pr = dsurf_input.read_project(project(tmp_path))
     s = smoothing_scale(pr)
@@ -223,7 +223,7 @@ def test_the_smoothing_scale_follows_the_grid_spacing(tmp_path):
 
 
 def test_the_corner_of_an_l_curve():
-    from lant.inversion.lcurve import corner, dominated
+    from swant.inversion.lcurve import corner, dominated
 
     misfit = np.array([1.0, 1.02, 1.08, 1.5, 4.0, 10.0])  # the weights increasing: misfit up, roughness down
     rough = np.array([10.0, 4.0, 1.6, 1.15, 1.04, 1.0])

@@ -4,9 +4,9 @@ import numpy as np
 import pytest
 
 pytest.importorskip("numba")
-from lant.inversion import dsurf_bspline as bs  # noqa: E402
-from lant.inversion import dsurf_rays as rays  # noqa: E402
-from lant.inversion import dsurf_source as src  # noqa: E402
+from swant.inversion import dsurf_bspline as bs  # noqa: E402
+from swant.inversion import dsurf_rays as rays  # noqa: E402
+from swant.inversion import dsurf_source as src  # noqa: E402
 
 F = np.float32
 EARTH = F(6371)
@@ -102,7 +102,7 @@ def test_source_next_to_the_last_node_stays_inside_the_weights():
     # The source half a propagation node from the last one (nnx - 1 = 48 steps): the closing segment's cells are
     # clamped as the ray's, nothing is written past the (nvz + 2, nvx + 2) weights (the guard row and column of the
     # parent array stay 1), and the length is integrated.  (Closer than about 0.1 node the inherited ray steps meet a
-    # zero time gradient; lant's grids keep the stations 3 control cells inside.)
+    # zero time gradient; SWANT's grids keep the stations 3 control cells inside.)
     for receiver in ((30.2, 22.5), (46.0, 40.0)):
         status, fdm, d, dpl = ray_weights(*receiver, source=(47.5, 20.81))
         assert status == 0

@@ -5,8 +5,8 @@ import numpy as np
 import pytest
 
 pytest.importorskip("numba")
-from lant.inversion import dsurf_forward as forward  # noqa: E402
-from lant.inversion import dsurf_input  # noqa: E402
+from swant.inversion import dsurf_forward as forward  # noqa: E402
+from swant.inversion import dsurf_input  # noqa: E402
 
 CONTROL = """c
 c INPUT PARAMETERS
@@ -105,7 +105,7 @@ def test_group_blocks_follow_the_phase_blocks(tmp_path):
 def test_group_rows_are_the_derivative_of_the_group_times(tmp_path):
     """G of the group travel times is d(time)/d(Vs) of the times the forward computes (all in the group-velocity
     map): a 1 % change of one node's Vs changes the times as G predicts, to the second-order ray-path effect."""
-    from lant.inversion import dsurf_kernels
+    from swant.inversion import dsurf_kernels
 
     project = dsurf_input.read_project(write_group_project(tmp_path / "p"))
     c = project.control
@@ -130,7 +130,7 @@ def test_group_rows_are_the_derivative_of_the_group_times(tmp_path):
 
 
 def test_partials_only_where_rays_go_give_the_same_matrix(tmp_path, monkeypatch):
-    from lant.inversion import dsurf_kernels
+    from swant.inversion import dsurf_kernels
 
     project = dsurf_input.read_project(write_project(tmp_path / "p"))
     c = project.control

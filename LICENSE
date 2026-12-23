@@ -1,6 +1,6 @@
 MIT License
 
-Copyright (c) 2026 local_ANT contributors
+Copyright (c) 2026 SWANT contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -22,10 +22,10 @@ SOFTWARE.
 
 ---
 
-Third-party code.  Parts of lant are Python ports of the following programs; their copyright and permission
+Third-party code.  Parts of SWANT are Python ports of the following programs; their copyright and permission
 notices follow.
 
-- lant/inversion/dsurf_*.py: DSurfTomo (https://github.com/HongjianFang/DSurfTomo, commit a651faf; Fang et al.
+- swant/inversion/dsurf_*.py: DSurfTomo (https://github.com/HongjianFang/DSurfTomo, commit a651faf; Fang et al.
   2015), its main program, CalSurfG.f90 and surfdisp96.f.  The fast-marching travel times of CalSurfG.f90 come
   from N. Rawlinson's FMST (Rawlinson & Sambridge 2005) as DSurfTomo distributes them, under DSurfTomo's licence.
 
@@ -51,7 +51,7 @@ notices follow.
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
 
-- lant/inversion/dsurf_disp96.py: surfdisp96 of Computer Programs in Seismology (D. R. Russell, R. B. Herrmann;
+- swant/inversion/dsurf_disp96.py: surfdisp96 of Computer Programs in Seismology (D. R. Russell, R. B. Herrmann;
   modified by H. Yao) as included in DSurfTomo; Computer Programs in Seismology:
   https://github.com/rbherrmann/ComputerProgramsSeismology.
 

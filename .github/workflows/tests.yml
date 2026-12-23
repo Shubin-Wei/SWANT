@@ -30,9 +30,9 @@ jobs:
       - name: install
         run: |
           pip install -e ".[dev]"
-          lant check  # GMT is not installed here (job maps has it); the tests that draw maps skip without it
+          swant check  # GMT is not installed here (job maps has it); the tests that draw maps skip without it
       - name: unit tests
-        run: python -m pytest tests -q --cov=lant --cov-report=term-missing --cov-report=xml
+        run: python -m pytest tests -q --cov=swant --cov-report=term-missing --cov-report=xml
 
   maps:  # the environment of environment.yml, with GMT and PyGMT: the tests draw the maps
     runs-on: ubuntu-22.04
@@ -44,12 +44,12 @@ jobs:
       - uses: conda-incubator/setup-miniconda@v3
         with:
           environment-file: environment.yml
-          activate-environment: lant
+          activate-environment: swant
           miniforge-version: latest
-      - name: lant check, PyGMT and GMT present
+      - name: swant check, PyGMT and GMT present
         run: |
-          lant check
-          python -c "from lant.plotting import gmt; assert gmt.available(), 'PyGMT or GMT missing'"
+          swant check
+          python -c "from swant.plotting import gmt; assert gmt.available(), 'PyGMT or GMT missing'"
       - name: unit tests
         run: python -m pytest tests -q
 
@@ -64,16 +64,16 @@ jobs:
         run: pip install "build>=1.2,<1.3" && python -m build
       - name: install the wheel outside the checkout
         run: |
-          python -m venv /tmp/lant-installed
-          /tmp/lant-installed/bin/pip install dist/*.whl
+          python -m venv /tmp/swant-installed
+          /tmp/swant-installed/bin/pip install dist/*.whl
           cd /tmp
-          /tmp/lant-installed/bin/lant --version
-          /tmp/lant-installed/bin/python -c "from lant import config; assert config.defaults()['cc']['overlap'] == 0.5"
-          /tmp/lant-installed/bin/python -c "import lant.inversion.dsurf_main"
+          /tmp/swant-installed/bin/swant --version
+          /tmp/swant-installed/bin/python -c "from swant import config; assert config.defaults()['cc']['overlap'] == 0.5"
+          /tmp/swant-installed/bin/python -c "import swant.inversion.dsurf_main"
       - name: unit tests from the unpacked sdist
         run: |
           mkdir /tmp/sdist && tar xzf dist/*.tar.gz -C /tmp/sdist
-          python -m venv /tmp/lant-sdist
-          cd /tmp/sdist/lant-*
-          /tmp/lant-sdist/bin/pip install ".[dev]"
-          /tmp/lant-sdist/bin/python -m pytest tests -q
+          python -m venv /tmp/swant-sdist
+          cd /tmp/sdist/swant-*
+          /tmp/swant-sdist/bin/pip install ".[dev]"
+          /tmp/swant-sdist/bin/python -m pytest tests -q

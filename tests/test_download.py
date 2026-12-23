@@ -1,4 +1,4 @@
-"""lant download: the choice of channels, the station table and what a run leaves on disk (no network)."""
+"""swant download: the choice of channels, the station table and what a run leaves on disk (no network)."""
 
 import os
 
@@ -6,7 +6,7 @@ import obspy
 import pytest
 from obspy.core.inventory import Channel, Inventory, Network, Station
 
-from lant import cli, download, stations
+from swant import cli, download, stations
 
 T = obspy.UTCDateTime
 DAY = "XX.S..DPZ__20211231T000000Z__20220103T000000Z.mseed"

@@ -18,7 +18,7 @@ XX S001 10.12345 0.12345 0
 经纬度单位为度，高程为米（可省略）。台网和台站代码须与波形头一致。台网列可在台站代码唯一时省略。仪器搬迁时的台站表格式见[参数](parameters.zh.md)。
 
 ```bash
-lant init -o my.yaml --raw raw --stations stations.txt --out output
+swant init -o my.yaml --raw raw --stations stations.txt --out output
 ```
 
 将三个输入输出路径换为自己的路径。面状台阵使用默认设置，线状测线加 `--array line`。没有先验 Rayleigh 波相速度资料时，init 使用 0.15–3.2 km/s（最远台对超过 100 km 时为 2.5–4.5 km/s）（从硬土到结晶上地壳）。已有工区速度资料时，可用 `--velocity SLOW FAST`（km/s）给出范围。若场地含特别软的沉积层或速度明显超出默认范围，按当地资料调整。宽速度范围会增加互相关时延窗、段长和存储量，首轮之后可根据第 2、3 节的到时和频散结果调整。
@@ -33,24 +33,24 @@ init 读取记录头，终端显示 `headers read` 进度、已用时间和预�
 - **REVIEW（时间覆盖）** 检查终端的子叠加估计 `sub-stack hours`。子叠加是按时间分组的互相关，用于估计测量的时间重复性（刀切误差）。默认质控要求每个台对至少有三个有效子叠加。若缩短了日期范围，选择较短的 `cc.substack_hours`（须为 24 的整数因子），使需要的台对有足够组数。清洗开始时再次检查估计值。
 - **ADVANCED（高级）** 首次运行保留默认值。`cores: auto` 使用空闲核的 80 %；要限制时改为具体核数。无需在线地形时可设 `plots.relief: null`。
 
-init 要求新配置文件名；修改已有配置直接编辑 YAML。完整配置范例见 [example.yaml](../examples/example.yaml)，速度范围的依据、采样和频带建议值的计算规则见[参数](parameters.zh.md)。确认设置后运行第 1 节的 `lant clean -c my.yaml`。
+init 要求新配置文件名；修改已有配置直接编辑 YAML。完整配置范例见 [example.yaml](../examples/example.yaml)，速度范围的依据、采样和频带建议值的计算规则见[参数](parameters.zh.md)。确认设置后运行第 1 节的 `swant clean -c my.yaml`。
 
 ### 从公开数据中心下载（选做）
 
-`lant download` 用 ObsPy 的批量下载功能，从 FDSN 数据中心取得固定台网或公开流动台网的垂直分量连续记录。先列出台站和估计的数据量：
+`swant download` 用 ObsPy 的批量下载功能，从 FDSN 数据中心取得固定台网或公开流动台网的垂直分量连续记录。先列出台站和估计的数据量：
 
 ```bash
-lant download -o ci --start 2024-03-01 --end 2024-03-02 --network CI --station PASC,USC,DJJ,RIO,LGB,SRN --channel BHZ --provider EARTHSCOPE SCEDC --list
+swant download -o ci --start 2024-03-01 --end 2024-03-02 --network CI --station PASC,USC,DJJ,RIO,LGB,SRN --channel BHZ --provider EARTHSCOPE SCEDC --list
 ```
 
-去掉 `--list` 再运行即开始下载。起止日为 UTC 日期，均包含在内。用 `--network`、`--station`（可用通配符）和 `--region 西 东 南 北`（度）选台，台网和区域至少给一个。目录 `ci` 中有 `waveforms/`（每台每日一个 miniSEED 文件）、`responses/`（StationXML）、`stations.csv` 和 `download.log`。结束时打印得到的台站数，以及接着使用的 `lant init` 命令：
+去掉 `--list` 再运行即开始下载。起止日为 UTC 日期，均包含在内。用 `--network`、`--station`（可用通配符）和 `--region 西 东 南 北`（度）选台，台网和区域至少给一个。目录 `ci` 中有 `waveforms/`（每台每日一个 miniSEED 文件）、`responses/`（StationXML）、`stations.csv` 和 `download.log`。结束时打印得到的台站数，以及接着使用的 `swant init` 命令：
 
 ```bash
-lant init -o my.yaml --raw ci/waveforms --stations ci/stations.csv --response ci/responses --velocity 1 4 --out output
+swant init -o my.yaml --raw ci/waveforms --stations ci/stations.csv --response ci/responses --velocity 1 4 --out output
 ```
 
 - 重复同一命令只请求缺少的部分；也可把另一时段下载到同一目录。`stations.csv` 给出每个台从首个到最后一个下载日的时间。换通道时使用新目录。
-- 数据中心列出的台站，波形可能存在另一个中心。本例中三个台的记录在 EarthScope，另外三个在 SCEDC。各中心按给出的顺序尝试，见[参数](parameters.zh.md#下载记录lant-download)。
+- 数据中心列出的台站，波形可能存在另一个中心。本例中三个台的记录在 EarthScope，另外三个在 SCEDC。各中心按给出的顺序尝试，见[参数](parameters.zh.md#下载记录swant-download)。
 - 核对 `clean.fs_hz`：init 建议的是最高采样率，长周期所需的低得多。
 
 ### Love 波（选做）
@@ -58,21 +58,21 @@ lant init -o my.yaml --raw ci/waveforms --stations ci/stations.csv --response ci
 台站有两个水平通道时，还可以测 Love 波。Rayleigh 波和 Love 波分两次运行，各用一个配置和一个输出目录，原始记录和台站表相同。
 
 ```bash
-lant init -o my_love.yaml --raw raw --stations stations.txt --out output_love --wave love
+swant init -o my_love.yaml --raw raw --stations stations.txt --out output_love --wave love
 ```
 
 然后用 `-c my_love.yaml` 运行第 1 至 3 节。不同之处：
 
-- **通道**：`data.horizontal_channels` 给出两个通道的代码（默认 `*[N1]` 和 `*[E2]`；其他代码用 `--horizontal FIRST SECOND`，如 `--horizontal "DPN" "DPE"`）。以 N、E 结尾的通道视为北、东向。以 1、2 结尾的通道需要方位角，来自 `--response` 给出的 StationXML 或 SAC 头段 `cmpaz`；没有时 `lant clean` 停止并列出台站。方位角填错时程序查不出来，请核对仪器的布设方向。
+- **通道**：`data.horizontal_channels` 给出两个通道的代码（默认 `*[N1]` 和 `*[E2]`；其他代码用 `--horizontal FIRST SECOND`，如 `--horizontal "DPN" "DPE"`）。以 N、E 结尾的通道视为北、东向。以 1、2 结尾的通道需要方位角，来自 `--response` 给出的 StationXML 或 SAC 头段 `cmpaz`；没有时 `swant clean` 停止并列出台站。方位角填错时程序查不出来，请核对仪器的布设方向。
 - **`2_cc`**：图中为横向分量的互相关。`stack.h5` 中 `ccf` 为横向，`ccf_rr` 为径向。短台距处仍留有一些 Rayleigh 波能量。没有 `noise_direction.png`。
 - **`3_disp`**：F-J 谱同时使用两个分量，去除了 Rayleigh 波，谱上的脊是 Love 波各阶模式。不能用 `disp.direction_correction`。引导点、频带和质控设置按下文的办法，根据 Love 波的图选择：Love 波的速度和适用频带与 Rayleigh 波不同。
 
-从数据中心下载时，`lant download ... --wave love` 取得两个水平通道和含方位角的响应。依据见[方法第 5 节](methods.zh.md#love-波datawave-love)。
+从数据中心下载时，`swant download ... --wave love` 取得两个水平通道和含方位角的响应。依据见[方法第 5 节](methods.zh.md#love-波datawave-love)。
 
 ## 1. 清洗记录
 
 ```bash
-lant clean -c my.yaml
+swant clean -c my.yaml
 ```
 
 按台站匹配记录，放在 UTC 日采样网格上，去偏置，按需去仪器响应，低通后降采样。缺数保持原状。
@@ -90,7 +90,7 @@ lant clean -c my.yaml
 ## 2. 互相关和叠加
 
 ```bash
-lant cc -c my.yaml
+swant cc -c my.yaml
 ```
 
 将清洗后的记录分段、筛选及谱白化，再计算每个台对的互相关。叠加利用不同时间的互相关增强可重复的到时。子叠加保留时间信息，用于估计频散测量误差。
@@ -124,7 +124,7 @@ lant cc -c my.yaml
 首次默认用全部台对计算 F-J 谱。若远台距主要贡献噪声，可由 `ccf_sections.png` 的可见到时范围设置 `disp.fj_max_distance_km`（只限制 F-J，需保留至少两种台距）。
 
 ```bash
-lant disp -c my.yaml
+swant disp -c my.yaml
 ```
 
 日志报告 F-J 参考及已测量的台对数（`pairs measured: n / N`），随后进行相走时空间一致性质控并出图。若子叠加不足三组，默认刀切质控会使频散停止；检查记录覆盖，缩短 `cc.substack_hours` 后重跑互相关。见[参数](parameters.zh.md#cc第-2-步)。
@@ -145,7 +145,7 @@ lant disp -c my.yaml
 
      用自己图上的 [频率 Hz, 相速度 km/s] 替换上述坐标。红色加号为引导点，实心圆为吸附峰。若吸附到其他脊，将引导点移到基阶的清晰峰附近。
    - 若基阶脊中断或出现空间假频（如图 b 的 2 Hz 以上），将 `disp.fj_band_hz` 限于清晰频段。测线的空间假频提示也可用于选频；无可靠基阶脊时，按下文提供可信模型或曲线。
-   - 修改参考设置后重跑频散并核对图。参考构建原理见[方法第 4 节](methods.zh.md#4-参考曲线lant-disp-前半)。
+   - 修改参考设置后重跑频散并核对图。参考构建原理见[方法第 4 节](methods.zh.md#4-参考曲线swant-disp-前半)。
 
 2. **`figures/phase_curves.png`、`figures/group_curves.png`** —— 目标频带内应有连贯曲线、合理的中位数及足够台对（下方台对数图）。偏离参考很大或突然跳变可能是整周数错误；对比 16–84% 范围及 `data/median_vs_reference.csv`。接近参考的光滑曲线也可能存在整周数错误。
 
@@ -179,14 +179,14 @@ disp:
   reference_file: reference_model.csv
 ```
 
-也可使用可信的外部一维 Vs 模型，或通过 `reference: file` 提供人工拾取曲线，文件格式见[参数](parameters.zh.md#disp第-3-步)。当横向变化强、一维参考在部分台对上不适用时，可用三维 `vs_model.csv` 的副本作一次参考。参考模型与反演使用一致的 `inv.vp_vs_ratio` 设置（[方法第 4 节](methods.zh.md#4-参考曲线lant-disp-前半)）。重新测量、检查频散结果，再反演并检验分辨率。
+也可使用可信的外部一维 Vs 模型，或通过 `reference: file` 提供人工拾取曲线，文件格式见[参数](parameters.zh.md#disp第-3-步)。当横向变化强、一维参考在部分台对上不适用时，可用三维 `vs_model.csv` 的副本作一次参考。参考模型与反演使用一致的 `inv.vp_vs_ratio` 设置（[方法第 4 节](methods.zh.md#4-参考曲线swant-disp-前半)）。重新测量、检查频散结果，再反演并检验分辨率。
 
 ## 4. 反演走时
 
 从相速度曲线可信的部分和台对数选择 `inv.band_hz`。默认反演相走时，由频散中位数拟合一维起始模型，并推导水平间距和深度节点。有独立场地资料时可指定有物理依据的 `inv.vp_vs_ratio` 或起始模型（[方法第 8 节](methods.zh.md#8-局限)）。
 
 ```bash
-lant inv -c my.yaml
+swant inv -c my.yaml
 ```
 
 日志给出每周期所需台对数（按总台对数取 5–50）和选中的周期（每种速度类型至少两个周期，共至少三个周期）。覆盖不足时返回频散检查。每轮迭代报告深度核与射线追踪（`depth kernels and ray tracing`）、求解线性方程组（`solving the linear system (LSMR)`）及残差。阶段内可能一段时间无新输出。
@@ -205,28 +205,28 @@ lant inv -c my.yaml
 若需评价平滑权重，可运行：
 
 ```bash
-lant lcurve -c my.yaml
+swant lcurve -c my.yaml
 ```
 
-默认扫描七个权重，分别反演，日志逐个报告 `weight`。检查 `output/5_lcurve/figures/lcurve.png`、`data/lcurve.csv`；增加权重使模型更平滑，但拟合会变差。红圈（若有）为折中的候选权重；灰点的残差和粗糙度均大于另一权重。无拐角时检查扫描范围（见[参数](parameters.zh.md#inv第-4-步)）。设置 `inv.weight` 后重跑 `lant inv -c my.yaml`，再检验分辨率。
+默认扫描七个权重，分别反演，日志逐个报告 `weight`。检查 `output/5_lcurve/figures/lcurve.png`、`data/lcurve.csv`；增加权重使模型更平滑，但拟合会变差。红圈（若有）为折中的候选权重；灰点的残差和粗糙度均大于另一权重。无拐角时检查扫描范围（见[参数](parameters.zh.md#inv第-4-步)）。设置 `inv.weight` 后重跑 `swant inv -c my.yaml`，再检验分辨率。
 
 ## 5. 检验空间分辨率及解释模型
 
 查看 `4_inv/log.txt` 中 `grid: ... every ... km` 的水平间距，选至少为其两倍的格宽。例如网格间距不大于 0.75 km 时，做两个尺寸：
 
 ```bash
-lant checker -c my.yaml --size 1.5
-lant checker -c my.yaml --size 3
+swant checker -c my.yaml --size 1.5
+swant checker -c my.yaml --size 3
 ```
 
-检验垂向分辨率时，保持其中一个尺寸，在反演深度区间内设置反号深度，例如 `lant checker -c my.yaml --size 3 --flip-depth 0.5`。测试在起始模型上叠加正负扰动（默认 ±10%），用反演的路径和设置及实际残差估计的噪声。日志显示尺寸、噪声及进度；测线日志逐一报告 `phase n/4`，首相位显示迭代细节。
+检验垂向分辨率时，保持其中一个尺寸，在反演深度区间内设置反号深度，例如 `swant checker -c my.yaml --size 3 --flip-depth 0.5`。测试在起始模型上叠加正负扰动（默认 ±10%），用反演的路径和设置及实际残差估计的噪声。日志显示尺寸、噪声及进度；测线日志逐一报告 `phase n/4`，首相位显示迭代细节。
 
 检查 `output` 下的 `5_checker_*` 文件夹（深度反号测试另加 `_flip<depth>km`）。对比 `figures/checker.png` 的输入与所画深度的恢复图，并检查 `data/recovery.csv` 各反演深度的统计量。相关系数越高，图案的位置、符号总体恢复越好；斜率表示整体振幅恢复（小于 1 为衰减，大于 1 为过冲）。测线统计为台站附近节点的四相位均值，图显示未平移图案，结合日志的统计范围判断。
 
 棋盘检验给出的是某一种图案的恢复情况。要看最终模型上一个节点的值是哪个范围的平均，运行：
 
 ```bash
-lant resolution -c my.yaml
+swant resolution -c my.yaml
 ```
 
 `output/5_resolution` 中的 `data/resolution.csv` 给出台阵下方节点的水平分辨率（km）、节点到平均核中心的水平距离（km）、所平均深度范围的中心和厚度（km）以及平均核的总和，日志按深度汇总。`figures/resolution.png` 的 (a–f) 是离台阵中心最近的节点（十字；平面图中的圆点为核的中心）在三个深度上的平均核，上排为对深度求和的平面图，下排为沿台阵方向的剖面：核偏在十字旁边或上方，说明该处的值来自旁边或上方。(g) 逐行看：该深度的模型值有多少来自各个真实深度层（数值在 `data/depth_kernels.csv`，黑框为该深度自身，负值表示该层以相反的符号混入）。(h) 为水平分辨率和核中心到节点的距离：距离与分辨率相比不小时，该值反映的是节点旁边的构造。比水平分辨率窄、或比该深度范围薄的构造会被抹开；中心比节点浅时，该处的值主要重复较浅的构造。耗时几分钟，随走时个数和节点数增加。
@@ -236,10 +236,10 @@ lant resolution -c my.yaml
 - **覆盖**：路径图及 DWS 显示具有直接灵敏度的区域。
 - **拟合**：查看残差、各周期的 `var_reduction_pct` 和 `robust_sd_final_s`；拟合较差的周期返回频散检查。
 - **速度上下限**：若节点达到速度限值，解释幅度前核对对应数据和所设限值。
-- **平均范围**：每个深度的模型值按 `lant resolution` 给出的宽度和深度范围理解为平均值。
+- **平均范围**：每个深度的模型值按 `swant resolution` 给出的宽度和深度范围理解为平均值。
 - **分辨率**：逐深度比较多个格宽。图案恢复良好表示该尺度在所用路径与正则化下可恢复；同时检查实际频散中的方向性噪声、高阶干扰和整周数错误。
 
-统计原理、方法局限及与合成真值的对比见[方法第 7–9 节](methods.zh.md#7-分辨率检验lant-checker)。
+统计原理、方法局限及与合成真值的对比见[方法第 7–9 节](methods.zh.md#7-分辨率检验swant-checker)。
 
 ## 6. 重跑、输出与故障排查
 
@@ -247,14 +247,14 @@ lant resolution -c my.yaml
 
 | 改变的设置 | 从哪一步重跑 |
 |---|---|
-| 原始记录、台站表、通道、响应、采样率、增加未清洗的日期或台站 | `lant clean` |
-| 互相关频带扩大到去响应预滤波平顶之外 | `lant clean` |
-| 缩小已清洗的日期/台站范围、`cc.*` 处理设置（若去响应，频带仍在预滤波范围内） | `lant cc` |
-| 仅改速度范围、`disp.*` 或其参考文件 | `lant disp`（重画 CC 图更新速度提示线） |
-| 模型参考使用的 `inv.vp_vs_ratio` | `lant disp` |
-| 其他 `inv.*` 设置或起始模型输入 | `lant inv` |
-| 棋盘格宽、反号深度、振幅或噪声 | `lant checker` |
-| 平均核的节点数（`--nodes`） | `lant resolution` |
+| 原始记录、台站表、通道、响应、采样率、增加未清洗的日期或台站 | `swant clean` |
+| 互相关频带扩大到去响应预滤波平顶之外 | `swant clean` |
+| 缩小已清洗的日期/台站范围、`cc.*` 处理设置（若去响应，频带仍在预滤波范围内） | `swant cc` |
+| 仅改速度范围、`disp.*` 或其参考文件 | `swant disp`（重画 CC 图更新速度提示线） |
+| 模型参考使用的 `inv.vp_vs_ratio` | `swant disp` |
+| 其他 `inv.*` 设置或起始模型输入 | `swant inv` |
+| 棋盘格宽、反号深度、振幅或噪声 | `swant checker` |
+| 平均核的节点数（`--nodes`） | `swant resolution` |
 | `plots.*` | 需更新图件时重绘 CC 或重跑相应步骤 |
 | `cores` | 后续运行采用新值 |
 
@@ -263,8 +263,8 @@ lant resolution -c my.yaml
 若需导出叠加互相关为 SAC，或将互相关图重画到独立目录，运行：
 
 ```bash
-lant export-sac -c my.yaml -o sac
-python -m lant.plotting.cc_figures -c my.yaml -o cc_redrawn
+swant export-sac -c my.yaml -o sac
+python -m swant.plotting.cc_figures -c my.yaml -o cc_redrawn
 ```
 
 各项设置和诊断见[参数](parameters.zh.md)，原理和局限见[方法](methods.zh.md)。

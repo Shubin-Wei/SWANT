@@ -1,8 +1,8 @@
 import numpy as np
 
-from lant.disp_qc import ray_matrix, reject_phase_outliers
-from lant.dispersion import REASONS
-from lant.geo import geodesic_km
+from swant.disp_qc import ray_matrix, reject_phase_outliers
+from swant.dispersion import REASONS
+from swant.geo import geodesic_km
 
 
 def test_coarse_ray_weights_integrate_constant_slowness():

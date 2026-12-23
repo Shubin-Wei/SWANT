@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 pytest.importorskip("numba")
-from lant.inversion import dsurf_system as S  # noqa: E402
+from swant.inversion import dsurf_system as S  # noqa: E402
 
 
 def test_dnrm2_is_the_scaled_sum_of_squares():
