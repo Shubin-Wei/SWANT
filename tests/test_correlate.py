@@ -269,11 +269,18 @@ def test_beam_power_finds_the_azimuth_and_slowness_of_a_plane_wave(tmp_path):
             h["sta" + k] = np.array([b"S%02d" % m for m in q])
             h["lon" + k], h["lat" + k] = lon[q], lat[q]
     out = beam.bands_power(path, np.arange(i.size), [(0.5, 1.0), (1.0, 2.0)], 1.0)
-    for slowness, power in out.values():
+    for slowness, power, _ in out.values():
         a, b = np.unravel_index(np.argmax(power), power.shape)
         assert abs(slowness[a] - 0.4) <= 0.02 and abs(beam.AZIMUTHS[b] - 60) <= 2
-    noise_direction(_Log(tmp_path), out, 50)
-    assert (tmp_path / "noise_direction.png").is_file()
+    for v_fast, faster in (
+        (3.0, False),
+        (2.45, False),
+        (2.0, True),
+    ):  # a wave of 2.5 km/s; 2.45: within the width of the lobe
+        step = _Log(tmp_path)
+        noise_direction(step, out, v_fast, 50)
+        assert (tmp_path / "noise_direction.png").is_file()
+        assert all(("not a surface wave" in line) == faster for line in step.said) and len(step.said) == 2
 
 
 def _cc_workers_for(names, pairs, out_dir, opt):

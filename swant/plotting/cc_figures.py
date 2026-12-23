@@ -255,7 +255,7 @@ def make(cfg, step):
     if (
         cfg["data"]["array"] == "areal" and cfg["data"]["wave"] == "rayleigh"
     ):  # a line resolves only the slowness along it
-        noise_direction(step, beam.bands_power(step.path("stack.h5"), idx, bs, v_slow), dpi)
+        noise_direction(step, beam.bands_power(step.path("stack.h5"), idx, bs, v_slow), v_fast, dpi)
     if not has_days:  # correlations read from files
         return
     mid = bs[len(bs) // 2]
@@ -363,11 +363,13 @@ def branch_log(step, data, dlim, snr_min):
         )
 
 
-def noise_direction(step, beams, dpi):
-    """Beam power of {band: (slowness, power [slowness, beam.AZIMUTHS])} on polar axes: azimuth the noise comes from
+def noise_direction(step, beams, v_fast, dpi):
+    """Beam power of {band: (slowness, power [slowness, beam.AZIMUTHS], lobe width)}: azimuth the noise comes from
     (north up, clockwise), radius the slowness, dB below the largest value of the band.  All bands share the radius, 1.5
     times the largest slowness of a maximum: a band with its maximum near zero slowness (steep body waves, or a signal
-    common to the stations) then still shows the slownesses of its surface waves."""
+    common to the stations) then still shows the slownesses of its surface waves.  A maximum faster than v_fast, the
+    fastest phase velocity expected, by more than half the width of the main lobe (the beam resolves no less) is told not
+    to be a surface wave, in the log and under the panel."""
     period = style.by_period(max(b[1] for b in beams))
     nc = min(4, len(beams)) if len(beams) != 4 else 2
     nr = math.ceil(len(beams) / nc)
@@ -376,16 +378,26 @@ def noise_direction(step, beams, dpi):
     )
     fig.subplots_adjust(left=0.05, right=1 - 1.2 / fig.get_figwidth(), bottom=0.05, top=0.92, wspace=0.28, hspace=0.32)
     az = np.radians(np.r_[beam.AZIMUTHS, 360.0])
-    peak = max(s[np.argmax(q.max(axis=1))] for s, q in beams.values())
-    top = min(min(s[-1] for s, _ in beams.values()), nice_number(1.5 * peak, "up", STEPS) if peak else np.inf)
+    peak = max(s[np.argmax(q.max(axis=1))] for s, q, _ in beams.values())
+    top = min(min(s[-1] for s, _, _ in beams.values()), nice_number(1.5 * peak, "up", STEPS) if peak else np.inf)
     for ax in axs.flat[len(beams) :]:
         ax.remove()
-    for k, (b, (s, power)) in enumerate(beams.items()):
+    for k, (b, (s, power, width)) in enumerate(beams.items()):
         ax = axs.flat[k]
         i, j = np.unravel_index(int(np.argmax(power)), power.shape)
+        fast = s[i] + 0.5 * width < 1 / v_fast
         step.say(
-            "  noise direction %g-%g Hz: largest beam power from azimuth %g deg, slowness %.3g s/km (%.3g km/s)"
-            % (*b, beam.AZIMUTHS[j], s[i], 1 / max(s[i], 1e-9))
+            "  noise direction %g-%g Hz: largest beam power from azimuth %g deg, slowness %.3g s/km (%.3g km/s)%s"
+            % (
+                *b,
+                beam.AZIMUTHS[j],
+                s[i],
+                1 / max(s[i], 1e-9),
+                ": faster than data.velocity_range_kms, %g km/s, so not a surface wave but steep body waves or a signal "
+                "common to the stations; its azimuth says nothing about the direction of the surface waves" % v_fast
+                if fast
+                else "",
+            )
         )
         db = 10 * np.log10(np.maximum(power / power[i, j], 10 ** (-DB / 10)))
         ax.set_theta_zero_location("N")
@@ -404,6 +416,10 @@ def noise_direction(step, beams, dpi):
         ax.tick_params(axis="x", pad=1)
         ax.grid(color="0.35", lw=0.5, alpha=0.7)
         ax.set_title("(%s) %s" % (chr(ord("a") + k), style.band_text(*b, period)), fontsize=14, pad=8)
+        if fast:
+            ax.text(
+                0.5, -0.1, "Maximum: not a surface wave", transform=ax.transAxes, ha="center", va="top", fontsize=11
+            )
     height = min(0.7, 3.4 / fig.get_figheight())
     cax = fig.add_axes([1 - 0.85 / fig.get_figwidth(), 0.5 - height / 2, 0.16 / fig.get_figwidth(), height])
     cb = fig.colorbar(pm, cax=cax, ticks=np.arange(-DB, 1, 3))

@@ -43,8 +43,9 @@ def power(C, xy, f, slowness):
 
 
 def bands_power(path, rows, bands, v_slow):
-    """{band: (slowness (s/km), power [slowness, AZIMUTHS])} of the pairs rows of a stack.h5, up to the slowness of
-    v_slow (km/s); at least two samples per width of the main lobe, 1 / (f aperture), at most 240."""
+    """{band: (slowness (s/km), power [slowness, AZIMUTHS], width of the main lobe (s/km))} of the pairs rows of a
+    stack.h5, up to the slowness of v_slow (km/s); at least two samples per width of the main lobe, 1 / (f aperture), at
+    most 240.  The width returned is that at the middle of the band."""
     with h5py.File(path, "r") as h:
         lag = (np.arange(h["ccf"].shape[1]) - h["ccf"].shape[1] // 2) / float(h.attrs["fs"])
         names = np.r_[h["sta1"][:][rows], h["sta2"][:][rows]]
@@ -64,5 +65,5 @@ def bands_power(path, rows, bands, v_slow):
     for b in bands:
         n = int(np.clip(2 * b[1] * aperture / v_slow, 60, 240))
         slowness = np.linspace(0, 1 / v_slow, n + 1)
-        out[b] = slowness, power(C[b], xy, f[b], slowness)
+        out[b] = slowness, power(C[b], xy, f[b], slowness), 1 / (np.mean(b) * aperture)
     return out
