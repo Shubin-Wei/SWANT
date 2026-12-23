@@ -8,7 +8,8 @@ Nothing is discarded here for its amplitude: swant cc leaves out the segments wi
 Results in OUTPUT/1_clean/data (the figures in OUTPUT/1_clean/figures):
   record_index.csv     every raw record found (headers)
   stations_used.csv    stations with records: coordinates, channel used, hours of cleaned data (and start, end: the
-                       station's time at its place, when the table gives it)
+                       station's time at its place, when the table gives it).  With data.wave: love, the azimuths of the
+                       two channels (more than one where they change) and where they come from
   availability.csv     hours of cleaned data per station (rows) and day (columns)
   days/YYYY-MM-DD.h5   data [station, sample] float32 at fs, NaN where there is no valid sample; stations (names);
                        attributes t0 (UTC timestamp of 00:00), fs, response, prefilter_hz, made (when written).
@@ -296,6 +297,11 @@ def run(cfg):
                     "StationXML file (data.response) or as cmpaz in the SAC headers; only codes ending in N and E "
                     "tell it by themselves" % ", ".join(unknown)
                 )
+            oriented, lines = horizontals.orientation(
+                selected, init.within(second, int(days[0] // R.DAY), int(days[-1] // R.DAY)), inv
+            )
+            for line in lines:
+                step.say(line)
         off = [
             "%s (%g Hz)" % (s, recs[s][0]["fs"])
             for s in names
@@ -414,6 +420,9 @@ def run(cfg):
         for s in used:  # the station's time at its place, when the table gives one (swant.stations: moved)
             if "on" in recs[s][0]:
                 extra[s].update(start=_utc(recs[s][0]["on"]), end=_utc(recs[s][0]["off"]))
+        if love:
+            for s in used:
+                extra[s].update(oriented[s])
         stations.write_csv(step.path("stations_used.csv"), {s: table[s] for s in used}, extra)
         _write_availability(step.path("availability.csv"), hours, used, day_names)
         step.number("stations with data", len(used))

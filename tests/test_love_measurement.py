@@ -56,6 +56,22 @@ def test_azimuth_sources_in_order():
     assert horizontals.without_azimuth(*rows, inventory(30.0)) == []
 
 
+def test_the_source_of_each_azimuth_is_told_and_channel_names_are_warned_of():
+    cha = Channel("HHN", "", 1.0, 2.0, 0.0, 0.0, azimuth=30.0, sample_rate=100.0, start_date=obspy.UTCDateTime(50))
+    inv = Inventory([Network("XX", [Station("A", 1.0, 2.0, 0.0, channels=[cha])])])
+    first = {"XX.A": [row("HHN")], "XX.B": [row("HHN", station="B", cmpaz=5.0)]}
+    second = {"XX.A": [row("HHE", cmpaz=95.0)], "XX.B": [row("HHE", station="B", cmpaz=95.0)]}
+    table, lines = horizontals.orientation(first, second, inv)
+    assert table["XX.A"]["azimuths"] == "0/30+95"  # the epoch begins at 50 s
+    assert table["XX.A"]["azimuth_source"] == "SAC cmpaz and the channel name and the response file"
+    assert table["XX.B"] == dict(azimuths="5+95", azimuth_source="SAC cmpaz")
+    assert "WARNING" in lines[-1] and "XX.A" in lines[-1] and "XX.B" not in lines[-1] and "declination" in lines[-1]
+    given = {"XX.B": first["XX.B"]}, {"XX.B": second["XX.B"]}
+    assert horizontals.orientation(*given, None)[1] == [
+        "azimuths of the horizontal channels from SAC cmpaz: 1 stations"
+    ]
+
+
 def test_the_azimuth_of_a_sac_header_is_read(tmp_path):
     for code, header in (("HH1", dict(cmpaz=80.0)), ("HH2", {})):
         tr = obspy.Trace(np.zeros(100, np.float32), dict(network="XX", station="A", channel=code))

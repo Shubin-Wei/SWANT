@@ -90,6 +90,48 @@ def _samples(start, end, t0, n, fs):
     return slice(a, b)
 
 
+RESPONSE, SAC, NAME = "the response file", "SAC cmpaz", "the channel name"
+
+
+def azimuth_sources(rows, inv):
+    """The azimuths of a channel over its records and where each comes from (azimuths) -> [(azimuth, source)]; the
+    azimuth is NaN where no source gives it."""
+    epochs = [e for e in _epochs(rows, inv) if e[2] is not None]
+    out = []
+    for r in rows:
+        own = (r["cmpaz"], SAC) if r["cmpaz"] != "" else (NAMED.get(r["channel"][-1], np.nan), NAME)
+        for t in [r["start"]] + [t for a, b, _ in epochs for t in (a, b) if r["start"] < t < r["end"]]:
+            given = [azimuth for a, b, azimuth in epochs if a <= t < b]
+            out.append((given[-1], RESPONSE) if given else own)
+    return list(dict.fromkeys(out))
+
+
+def orientation(first, second, inv):
+    """-> ({station: columns of stations_used.csv}, lines for the log): the azimuths of both channels, their sources,
+    and a warning for the stations whose channel codes are all that tells the direction."""
+    table, by_source = {}, defaultdict(list)
+    for name in sorted(first.keys() & second.keys()):
+        pair = [azimuth_sources(rows[name], inv) for rows in (first, second)]
+        sources = " and ".join(sorted({source for got in pair for _, source in got}))
+        table[name] = dict(
+            azimuths="+".join("/".join("%g" % azimuth for azimuth, _ in got) for got in pair), azimuth_source=sources
+        )
+        by_source[sources].append(name)
+    lines = [
+        "azimuths of the horizontal channels from %s: %d stations" % (source, len(names))
+        for source, names in sorted(by_source.items())
+    ]
+    named = sorted(n for source, names in by_source.items() if NAME in source for n in names)
+    if named:
+        lines.append(
+            "WARNING: no azimuth is given for %d stations; their channels ending in N and E are taken as true north and "
+            "east: %s%s. Wrong azimuths mix Rayleigh into Love waves. Give measured ones as the channel azimuths of a "
+            "StationXML file (data.response); instruments set by compass point to magnetic north: add the declination"
+            % (len(named), ", ".join(named[:20]), " ..." if len(named) > 20 else "")
+        )
+    return table, lines
+
+
 def without_azimuth(first, second, inv):
     """Stations with a channel whose azimuth no source gives for some of its records, as 'NAME CHANNEL'."""
     out = []
