@@ -535,7 +535,7 @@ def main(argv=None):
         "--threads",
         type=int,
         default=None,
-        help="threads for the depth kernels and travel times (default: SWANT's rule, 80 % of the idle cores)",
+        help="threads for the depth kernels and travel times (default: SWANT's rule, 80 %% of the idle cores)",
     )
     a = parser.parse_args(argv)
     inputfile = a.inputfile

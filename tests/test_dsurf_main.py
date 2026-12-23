@@ -243,3 +243,9 @@ def test_velmap_of_a_western_and_southern_grid(tmp_path):
     dsurf_main._velmap(tmp_path / "v.dat", c, np.full((1, 3, 3), 2.5, np.float32))
     a = np.loadtxt(tmp_path / "v.dat", ndmin=2)
     assert np.allclose(a[0], [-120.1234, -30.1234, 1.0, 2.5], atol=1e-4)
+
+
+def test_the_help_of_the_program_is_printed(capsys):
+    with pytest.raises(SystemExit) as stopped:
+        dsurf_main.main(["--help"])
+    assert stopped.value.code == 0 and "80 % of the idle cores" in " ".join(capsys.readouterr().out.split())
