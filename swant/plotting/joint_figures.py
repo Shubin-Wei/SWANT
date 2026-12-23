@@ -8,6 +8,14 @@ anisotropy.png  Vsh / Vsv: depth slices, blank outside the stations as those of 
                 area where both waves have data, small gaps left out (GMT); a line array: the section along the line,
                 below it the DWS of the two waves, which shows how much each says at a place.  Grey contours: 3 % from 1, the
                 size of the apparent anisotropy that velocity steps between the nodes make in an isotropic medium
+
+and of swant checker --joint (5_checker_joint_*/figures):
+
+recovery.png    against depth, the share of the amplitude of the pattern found in Vsv and in Vsh / Vsv, for the pattern in
+                both, in Vsv only and in Vsh / Vsv only: 1 is right for a parameter that has the pattern (solid line), 0
+                for one that has not (dashed: the leakage); a line array: mean and range of the four phases
+pattern_<case>.png  the input and the recovered perturbations of both parameters: maps at three depths, or sections along
+                a line array (GMT)
 """
 
 import numpy as np
@@ -149,3 +157,95 @@ def line(cfg, step, one, two, sta, dpi):
         axes[0].set_title("V.E. %g:1" % ve, loc="right", fontsize=11)
     axes[-1].set_xlabel("Distance along the line (km)")
     style.save(fig, step.fig("anisotropy"), dpi)
+
+
+def checker(cfg, step, tables, results, sta, flip):
+    """tables: {case: columns of model_<case>.csv}; results: {case: [phase, parameter, depth, column]} (joint_checker)."""
+    style.apply()
+    recovery(results, flip, step.fig("recovery"), int(cfg["plots"]["dpi"]))
+    draw = pattern_line if cfg["data"]["array"] == "line" else pattern_maps
+    for case, m in tables.items():
+        try:
+            draw(cfg, step, "pattern_" + case, m, sta, flip)
+        except Exception as exc:
+            step.say("  figures/pattern_%s.png not drawn: %s: %s" % (case, type(exc).__name__, exc))
+
+
+def recovery(results, flip, out, dpi):
+    fig, axes = plt.subplots(1, 3, figsize=(10.4, 4.6), sharex=True, sharey=True, layout="constrained")
+    titles = ("(a) Pattern in both", "(b) Pattern in Vsv only", "(c) Pattern in Vsh/Vsv only")
+    has = ((True, True), (True, False), (False, True))
+    for ax, runs, title, true in zip(axes, results.values(), titles, has):
+        for value in (0, 1):
+            ax.axvline(value, color="0.6", lw=0.8, zorder=0)
+        if flip is not None:
+            ax.axhline(flip, color="0.6", lw=0.8, ls=":", zorder=0)
+        for i, (name, color, marker) in enumerate((("Vsv", "k", "s"), ("Vsh/Vsv", style.RED, "o"))):
+            depth, slope = runs[0, i, :, 0], runs[:, i, :, 3]
+            ax.plot(slope.mean(0), depth, marker + ("-" if true[i] else "--"), color=color, ms=5.5, label=name)
+            if len(slope) > 1:
+                ax.fill_betweenx(depth, slope.min(0), slope.max(0), color=color, alpha=0.15, lw=0)
+        ax.set_title(title, loc="left", fontsize=13)
+    axes[0].set_ylabel("Depth (km)")
+    axes[0].invert_yaxis()
+    axes[1].set_xlabel("Recovered share of the pattern's amplitude")
+    fig.legend(*axes[0].get_legend_handles_labels(), loc="outside upper center", ncol=2)
+    style.save(fig, out, dpi)
+
+
+PERTURBATION = "@~D@~Vsv, @~D@~(Vsh/Vsv) (%)"
+
+
+def _colour_limit(m):
+    return 5 * float(np.ceil(np.abs(m[:, (3, 5)]).max() / 5 - 0.01))
+
+
+def pattern_maps(cfg, step, name, m, sta, flip):
+    """Rows: Vsv, Vsh / Vsv; columns: the input (above and below --flip-depth), the recovered ones at three depths."""
+    dep = np.unique(m[:, 2])
+    slices = F.slice_depths(cfg, dep)
+    slices = [slices[i] for i in np.unique(np.linspace(0, len(slices) - 1, 3).round().astype(int))]
+    inputs = [dep[0]] if flip is None else [dep[0], dep[-1]]
+    layers, labels = [], []
+    for true, found, text in ((3, 4, "Vsv"), (5, 6, "Vsh/Vsv")):
+        for column, depths, kind in ((true, inputs, " input"), (found, slices, "")):
+            for z in depths:
+                k = np.abs(m[:, 2] - z) < 1e-4
+                layers.append((m[k, 0], m[k, 1], m[k, column]))
+                labels.append("%s%s%s" % (text, kind, "" if kind and flip is None else ", %g km" % z))
+    r = _colour_limit(m)
+    maps.panels(
+        cfg,
+        layers,
+        labels,
+        sta,
+        step.fig(name),
+        maps.G.CHECK_CPT,
+        (-r, r),
+        "a%gf%g" % (r / 2, r / 10),
+        PERTURBATION,
+        ncol=len(layers) // 2,
+        show_stations=True,
+        reverse=True,
+        log=step.say,
+    )
+
+
+def pattern_line(cfg, step, name, m, sta, flip):
+    models = [F.grid_model(np.c_[m[:, :3], m[:, k]]) for k in (3, 4, 5, 6)]
+    track = maps.clip_section_line(maps.section_lines(sta, line=True)[0], *models[0][:2])
+    r = _colour_limit(m)
+    maps.sections(
+        cfg,
+        models,
+        sta,
+        [track] * 4,
+        (-r, r),
+        step.fig(name),
+        cpt=maps.G.CHECK_CPT,
+        reverse=True,
+        label=PERTURBATION,
+        contours=False,
+        titles=["Vsv, input", "Vsv, recovered", "Vsh/Vsv, input", "Vsh/Vsv, recovered"],
+        log=step.say,
+    )

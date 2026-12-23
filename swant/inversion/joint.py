@@ -25,7 +25,7 @@ import numpy as np
 from scipy.sparse import bmat, csr_matrix
 
 from . import dsurf_input, dsurf_kernels, dsurf_main, dsurf_system
-from .dsurf_forward import forward
+from .dsurf_forward import SYNTHETIC_DICING, forward
 from .least_squares import solve
 from .model_regularization import Regularization, smoothing_scale
 
@@ -80,6 +80,27 @@ class JointInversion:
         )
         model = dsurf_input.Project(c, project.measurements, project.depths, vsv)
         return forward(model, dsurf_main.REAL_FORWARD, self.workers, kernels)
+
+    def synthetic_times(self, vsv, gamma):
+        """Travel times of both waves in a true model, on the finer grid of dsurf_main.synthetic_data."""
+        out = []
+        for p in self.projects:
+            c = p.control
+            phase = dsurf_kernels.phase_velocities(
+                p.depths,
+                vsv,
+                c.periods_rc,
+                c.minthk,
+                self.workers,
+                vp_vs=self.vp_vs,
+                wave=c.wave,
+                gamma=gamma if c.wave == "love" else None,
+            )
+            model = dsurf_input.Project(c, p.measurements, p.depths, vsv)
+            kernels = dsurf_kernels.Kernels(phase, None)
+            f = forward(model, dsurf_main.REAL_FORWARD, self.workers, kernels, False, SYNTHETIC_DICING)
+            out.append(f.times)
+        return out
 
     def predict(self, vsv, gamma=None):
         self.say("  depth kernels and ray tracing")
@@ -170,6 +191,10 @@ class JointInversion:
             rms = [100 * relative_rms(s.times, o) for s, o in zip(state, self.observed)]
             say("  iteration %d: relative residuals (rms) Rayleigh %.3g %%, Love %.3g %%" % (it, *rms))
         return vsv, gamma, state, c.maxiter
+
+    def release(self, vs, weight, damping):
+        """The second inversion: from the one Vs, Vsv and gamma free (weight, damping: of gamma) -> invert."""
+        return self.invert(vs, np.ones_like(vs), self.smooth_gamma(weight, damping))
 
 
 def relative_rms(times, observed):

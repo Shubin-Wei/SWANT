@@ -224,10 +224,12 @@ with h5py.File("output/3_disp/data/measurements.h5", "r") as h:
 
 ## checker
 
+命令的选项：`--size KM`（必填；棋盘只说明所选格子能否分辨，应多试几个尺寸；至少为 `swant inv` 网格间距的 2 倍）、`--flip-depth KM`（该深度以下图案反号）、`--joint`（检验 `swant joint`，图案分别放在 Vsv 和 Vsh/Vsv 两者、只放前者、只放后者；两种波都跑完 `swant inv` 后用瑞雷波的配置运行；结果在 `5_checker_joint_<格子>km`）。见[方法第 7 节](methods.zh.md#7-分辨率检验swant-checker)。
+
 | 键 | 默认 | 含义与依据 |
 |---|---|---|
-| `amplitude` | 0.1 | 起始模型的 ±10 % |
-| `noise` | `auto` | 按周期和速度类型取三维模型剩余残差的稳健标准差（1.4826 MAD，s）（Rawlinson & Spakman 2016：噪声与数据相当）；或给秒数 |
+| `amplitude` | 0.1 | 起始模型的 ±10 %；加 `--joint` 时 Vsh/Vsv 也在 1 上下变化 10 %（Hu, Yao & Huang 2020 的各向异性为 8 %），两者相同，串扰可直接读成份额 |
+| `noise` | `auto` | 按周期和速度类型取三维模型剩余残差的稳健标准差（1.4826 MAD，s）（Rawlinson & Spakman 2016：噪声与数据相当）；加 `--joint` 时取每种波单独反演的残差；或给秒数 |
 
 ## plots、cores
 

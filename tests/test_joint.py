@@ -8,8 +8,8 @@ import pytest
 import yaml
 
 pytest.importorskip("numba")
-from swant import config  # noqa: E402
-from swant.inversion import dsurf_input, dsurf_main, joint_run  # noqa: E402
+from swant import cli, config  # noqa: E402
+from swant.inversion import checker, dsurf_input, dsurf_main, joint_checker, joint_run  # noqa: E402
 from swant.inversion.joint import INNER, JointInversion, wave_shares  # noqa: E402
 from swant.step import Step, StepError  # noqa: E402
 from tests.test_dsurf_forward import STATIONS, write_project  # noqa: E402
@@ -193,3 +193,55 @@ def test_the_log_says_what_follows_an_update_that_does_not_lower_the_objective(t
     assert updates == 0 and vs is j.start
     lines = [s.split(": ")[1] for s in lines if "does not lower the objective" in s]
     assert lines == ["half of it is tried"] * dsurf_main.MAX_HALVINGS + ["the model is kept"]
+
+
+def test_the_synthetic_times_are_those_of_swant_checker(tmp_path):
+    (rayleigh, love), true = folders(tmp_path)
+    projects = read((rayleigh, love))
+    j = JointInversion(projects, (1, 1), 2, **QUIET)
+    for p, times in zip(projects, j.synthetic_times(true, np.ones(true.shape))):
+        assert p.control.noiselevel == 0
+        np.testing.assert_allclose(dsurf_main.synthetic_data(p, true, 2, None), times, rtol=1e-6)
+    faster = j.synthetic_times(true, np.full(true.shape, 1.1))
+    assert np.array_equal(faster[0], j.synthetic_times(true, np.ones(true.shape))[0])  # Rayleigh waves: Vsv only
+    assert (faster[1] < 0.97 * times).all()
+
+
+def test_the_recovery_gives_the_share_that_comes_back_and_the_share_that_leaks():
+    p = np.tile([10.0, -10.0, 5.0, -5.0], 2)
+    z = np.repeat([0.0, 0.5], 4)
+    seen = np.array([1.0, 1, 1, 1, 1, 1, 1, 0])
+    m = np.c_[np.arange(8.0), np.zeros(8), z, 0 * p, -0.2 * p, p, 0.8 * p, seen, np.ones(8)]  # pattern in gamma only
+    vsv, gamma = joint_checker.recovery(m, {})
+    assert vsv[:, 1].tolist() == [4, 3]
+    np.testing.assert_allclose(vsv[:, 2:4], [[-1, -0.2]] * 2)
+    np.testing.assert_allclose(gamma[:, 2:4], [[1, 0.8]] * 2)
+    np.testing.assert_allclose(vsv[0, 4], gamma[0, 4])  # both off by a fifth of the pattern
+    np.testing.assert_allclose(gamma[0, 4], 2 * np.sqrt((1 + 1 + 0.25 + 0.25) / 4))
+
+
+def test_the_checkerboard_of_the_joint_inversion(tmp_path, capsys):
+    cfg = configs(tmp_path, rayleigh=dict(checker=dict(noise=1e-4)))
+    finished_inversions(tmp_path, cfg)
+    command = ["checker", "-c", cfg["_file"], "--joint", "--size"]
+    assert cli.main([*command, "0.01"]) == 1 and "twice the grid spacing" in capsys.readouterr().err
+    assert cli.main([*command, "2.8"]) == 0  # 2.5 grid spacings
+    folder = tmp_path / "out_rayleigh" / "5_checker_joint_2.8km"
+    table = np.genfromtxt(folder / "data/recovery.csv", delimiter=",", names=True, dtype=None, encoding="utf-8")
+    assert table.size == 3 * 2 * 3  # true models, parameters, depths
+    for case, has in joint_checker.CASES.items():
+        m = np.genfromtxt(folder / ("data/model_%s.csv" % case), delimiter=",", names=True)
+        assert [m["true_dvsv_percent"].any(), m["true_dgamma_percent"].any()] == [bool(q) for q in has]
+        for parameter, own in zip(joint_checker.PARAMETERS, has):
+            slope = table["slope"][(table["case"] == case) & (table["parameter"] == parameter)]
+            assert (slope > 0.4).all() if own else (abs(slope) < 0.1).all()
+    assert (folder / "figures" / "recovery.png").is_file()
+    assert yaml.safe_load((folder / "params.yaml").read_text())["upstream"]["love"]["4_inv"]
+
+
+def test_a_period_without_a_residual_gets_no_noise(monkeypatch):
+    rows = np.zeros((2, 9))
+    rows[:, 8] = 0.01, np.nan
+    monkeypatch.setattr(checker, "residual_table", lambda pdir: (rows, None, None))
+    assert checker.noise_sd(dict(checker=dict(noise="auto")), "")[1].tolist() == [0.01, 0]
+    assert checker.noise_sd(dict(checker=dict(noise=0.02)), "")[1].tolist() == [0.02, 0.02]

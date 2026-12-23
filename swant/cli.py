@@ -20,6 +20,7 @@ STEPS = """steps (inspect each step's log and figures; see docs/tutorial.md):
   swant resolution -c CONFIG          averaging kernels of the final model   -> OUT/5_resolution
   swant checker -c CONFIG --size KM   checkerboard resolution test          -> OUT/5_checker_*
   swant joint -c RAYLEIGH_CONFIG      Rayleigh + Love waves: Vsv, Vsh/Vsv   -> OUT/5_joint
+                                      (its checkerboard test: swant checker --joint)
 Set inv.weight after lcurve and rerun inv before resolution and checker.
 Choose a checkerboard cell size at least twice the inversion grid spacing.
 """
@@ -124,6 +125,12 @@ def main(argv=None):
     k.add_argument(
         "--flip-depth", type=float, default=None, help="reverse the pattern sign at and below this depth (km)"
     )
+    k.add_argument(
+        "--joint",
+        action="store_true",
+        help="test swant joint: patterns in Vsv and Vsh/Vsv, in Vsv only and in Vsh/Vsv only; run with the configuration of"
+        " the Rayleigh waves after swant inv of both waves",
+    )
     k.add_argument("--cores", type=int, default=None, help="override cores from the configuration")
     r = sub.add_parser("resolution", help="spatial resolution (averaging kernels) of the final model")
     r.add_argument("-c", "--config", required=True, help="configuration file (swant init writes one)")
@@ -227,9 +234,9 @@ def _run(a):
 
         run.run(cfg)
     elif a.cmd == "checker":
-        from .inversion import checker
+        from .inversion import checker, joint_checker
 
-        checker.run(cfg, a.size, a.flip_depth)
+        (joint_checker if a.joint else checker).run(cfg, a.size, a.flip_depth)
     elif a.cmd == "resolution":
         from .inversion import resolution
 

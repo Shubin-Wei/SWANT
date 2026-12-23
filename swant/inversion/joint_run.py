@@ -77,6 +77,16 @@ def check_stations(pdir, control):
         )
 
 
+def open_runs(cfg, love):
+    """The finished inversions of the two waves -> (their data folders, projects and lowest Vs of read_projects, the
+    residuals each is left with alone (alone) and their weighted rms sigma)."""
+    data = [inverted(c) for c in (cfg, love)]
+    projects, lowest = read_projects(*data)
+    check_stations(os.path.join(data[1], PROJECT), projects[0].control)
+    separate = [alone(d) for d in data]
+    return data, projects, lowest, separate, [weighted_rms(*a) for a in separate]
+
+
 def nodes(c):
     """Longitudes and latitudes (north to south) of the inverted nodes."""
     return float(c.gozd) + np.arange(c.ny - 2) * float(c.dvzd), float(c.goxd) - np.arange(c.nx - 2) * float(c.dvxd)
@@ -98,9 +108,7 @@ def run(cfg):
     from ..plotting import joint_figures
 
     love = C.check_joint(cfg)
-    data = [inverted(c) for c in (cfg, love)]
-    projects, lowest = read_projects(*data)
-    check_stations(os.path.join(data[1], PROJECT), projects[0].control)
+    data, projects, lowest, separate, sigma = open_runs(cfg, love)
     with Step(cfg, FOLDER, ["data", "inv", "joint", "cores"]) as step:
         step.upstream["love"] = {f: _finished(love, f) for f in STEPS}
         n_cores, how = resources.cores(cfg["cores"])
@@ -122,8 +130,6 @@ def run(cfg):
             round(half, 4),
             "that of the starting model, at least %.4g for the Love waves to exist" % lowest,
         )
-        separate = [alone(d) for d in data]
-        sigma = [weighted_rms(*a) for a in separate]
         for wave, s in zip(WAVES, sigma):
             step.derive(
                 "sigma, %s (%%)" % wave,
@@ -138,8 +144,7 @@ def run(cfg):
         step.number("iterations, one Vs", n)
         fits["one_vs"], models["one_vs"] = _fit(state, j.observed), (vs, np.ones_like(vs), dws(state))
         step.say("Vsv and Vsh / Vsv, from that model")
-        weight, damping = (float(cfg["joint"][k]) for k in ("gamma_weight", "gamma_damping"))
-        vsv, gamma, state, n = j.invert(vs, np.ones_like(vs), j.smooth_gamma(weight, damping))
+        vsv, gamma, state, n = j.release(vs, *gamma_terms(cfg))
         step.number("iterations, Vsv and Vsh/Vsv", n)
         fits["anisotropic"], models["anisotropic"] = _fit(state, j.observed), (vsv, gamma, dws(state))
         write_models(step, projects[0], models)
@@ -154,6 +159,11 @@ def run(cfg):
         for name, m in (("Vsv (km/s)", vsv), ("Vsh/Vsv", gamma)):
             step.number("%s range" % name, [round(float(q), 3) for q in (m[INNER].min(), m[INNER].max())])
         joint_figures.make(cfg, step, os.path.join(data[0], PROJECT), table)
+
+
+def gamma_terms(cfg):
+    """The smoothing and damping weights of gamma."""
+    return [float(cfg["joint"][k]) for k in ("gamma_weight", "gamma_damping")]
 
 
 def _fit(state, observed):

@@ -286,6 +286,7 @@ There is no accepted threshold; as a measure, two synthetic arrays with noise ga
 
 - γ within 3 % of 1 (grey contours in `anisotropy.png`). Velocity steps between the depth nodes alone give up to 2.3 % in an isotropic medium.
 - The top of shallow slow basins: −5 to −8 % appeared there in an isotropic synthetic model.
+- Anything smaller or deeper than `swant checker --joint` recovers (section 7): it shows for this array how much of an anomaly of γ comes back and how much of one of Vsv appears as γ.
 - Nodes that only one of the waves samples (`dws_rayleigh`, `dws_love` in `anisotropic_model.csv`; dashed boundary or lower panels in the figure), and the deepest nodes, where Love waves see little (above) and γ goes back towards 1: 10 % came back as about 6 % there.
 - Wrong azimuths of the horizontal components mix Rayleigh into Love waves (two stations both off by δ: about sin²δ of the power, 3 % at 10°, 12 % at 20°; swapped components measure Rayleigh waves for Love waves), and directional noise biases the two waves differently: 1 % in one wave's velocities is about 1 % in γ. Neither can be seen in the fit. Check the azimuths, and correct the Rayleigh waves of an areal array with `disp.direction_correction`; Love waves have no such correction.
 - Thin layers of different velocity are truly anisotropic for long waves (two kinds in equal parts, velocities 20 % apart: 1.7 %; 50 %: 8 %; Backus 1962), so γ by itself does not tell the orientation of minerals or cracks. A tilted axis of symmetry gives a smaller, apparent value.
@@ -309,6 +310,18 @@ Because the test uses the inversion’s forward calculation and paths, its recov
 ### Line-array patterns
 
 For a line array (`data.array: line`): the pattern is 1 + a sin(π(u/s − shift)), u along the line and shift in cell widths, so the line sees the full amplitude wherever it lies in the grid; because only nodes near stations are scored, a single pattern depends on where anomaly peaks and zero-crossings fall relative to stations and to the synthetic noise realization, so `swant checker` runs four along-line phases (0 and 1/2 cell shift, both polarities; Zelt 1998; Rawlinson & Spakman 2016). `recovery.csv` holds the four-phase mean, the log reports the mean and min–max range per depth, and `model.csv` and the along-line sections in `checker.png` show the unshifted pattern.
+
+### Joint inversion (`swant checker --joint`)
+
+Run with the configuration of the Rayleigh waves once `swant inv` of both waves has finished, it tests `swant joint` (section 6). Because Love waves depend on both unknowns, an error in Vsv can be taken up by γ = Vsh/Vsv and the reverse, so three true models are inverted, as by Hu, Yao & Huang (2020): the checkerboard p above in both (Vsv = start × (1 + a p), γ = 1 + a p), in Vsv only, and in γ only. The amplitude a, `checker.amplitude`, is the same for both, so what leaks can be read as a share of what was put in.
+
+The travel times of both waves are computed for their pairs and periods, with noise as above, taken for each wave from the residuals of its own inversion; the two waves get different random numbers (with the same ones their errors would partly cancel in γ). They are inverted as the data: the weights of the waves, the smoothing and damping of Vsv and γ and the iterations of `swant joint`, first one Vs and then both unknowns. A line array uses the four phases above, that is twelve inversions; an areal array three, each as long as `swant joint`.
+
+`recovery.csv` and `recovery.png` give for every true model, parameter and depth, at the nodes where both waves have data, the slope of the recovered perturbation on the pattern and their correlation, and the rms of recovered − true (`rms_error_percent`). For a parameter that has the pattern the slope is the share that comes back (1 is right). For the one that has not it should be 0 and is the share that leaked from the other, with its sign; leakage that does not follow the pattern shows in the rms error only. `pattern_<case>.png` and `model_<case>.csv` hold the input and recovered models.
+
+A checkerboard that keeps its sign with depth can come back at depth through the vertical smoothing alone. With `--flip-depth` (Hu, Yao & Huang 2020 reverse theirs at 15 km) the deep nodes have to be resolved by themselves; compare both before interpreting γ of the deepest nodes.
+
+For orientation, two synthetic near-surface arrays (cells 1 km, ±10 %, the default weights; an areal one inverted to 0.2 km, a line to 0.5 km) gave: γ 0.9–1.0 down to 0.06 km but only 0.3 (areal) and 0.13 (line) at the deepest nodes, where Vsv still came back by 0.84 and 0.66; at most 0.11 leaked either way. With the sign reversed at depth the leakage reached 0.14 from Vsv into γ and 0.28 from γ into Vsv, at the surface: the smoothed γ cannot follow the reversal, and the surface value of Vsv, which the Rayleigh waves hardly constrain, takes up the rest (with almost no smoothing and damping of γ and no noise it is 0.00). So small γ at depth does not show that the ground is isotropic there.
 
 ### Averaging kernels (`swant resolution`)
 

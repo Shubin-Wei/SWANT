@@ -38,19 +38,25 @@ from .run import PROJECT, residual_table
 LINE_SHIFTS = (0.0, 0.5, 1.0, 1.5)  # 0 and 1/2 cell shift, both signs (Zelt 1998; Rawlinson & Spakman 2016)
 
 
-def folder(size, flip):
-    return "5_checker_%gkm%s" % (size, "" if flip is None else "_flip%gkm" % flip)
+def folder(size, flip, name="5_checker"):
+    return "%s_%gkm%s" % (name, size, "" if flip is None else "_flip%gkm" % flip)
+
+
+def noise_sd(cfg, src):
+    """Rows of residual_table and the standard deviation (s) of the noise added to the travel times of each (0 for a
+    period without a residual)."""
+    rows, _, _ = residual_table(src)
+    v = cfg["checker"]["noise"]
+    return rows, np.nan_to_num(rows[:, 8]) if v == "auto" else np.full(len(rows), float(v))
 
 
 def noise_file(cfg, src, dst):
     """noise_seconds.txt: period, kind (0 phase, 1 group) and standard deviation (s) of the noise added to the
     travel times of each period block."""
-    rows, _, _ = residual_table(src)
-    v = cfg["checker"]["noise"]
-    sd = rows[:, 8] if v == "auto" else np.full(len(rows), float(v))
+    rows, sd = noise_sd(cfg, src)
     np.savetxt(
         os.path.join(dst, "noise_seconds.txt"),
-        np.c_[rows[:, 0], rows[:, 1], np.nan_to_num(sd)],
+        np.c_[rows[:, 0], rows[:, 1], sd],
         fmt="%.6f %d %.6g",
         header="period_s kind noise_sd_s",
     )
@@ -222,12 +228,9 @@ def model_rows(pdir, z, vs1d):
     return np.c_[syn[:, :3], 100 * (true[:, 3] / b - 1), 100 * (syn[:, 3] / b - 1), dws]
 
 
-def recovery(m, stations=None, grid=None):
-    """Per depth of model_rows m: nodes with data, correlation and slope of recovered on true dVs.
-
-    For a line array, pass its stations and inversion grid to count only the nodes within half
-    a horizontal node spacing of a station.
-    """
+def counted(m, stations=None, grid=None):
+    """The nodes of model_rows m the statistics count: those with data (DWS > 0), and for a line array (its stations and
+    inversion grid given) within half a horizontal node spacing of a station."""
     covered = m[:, 5] > 0
     if stations is not None:
         from scipy.spatial import cKDTree
@@ -241,6 +244,12 @@ def recovery(m, stations=None, grid=None):
         distance, _ = cKDTree((coords - origin) * scale).query((m[:, :2] - origin) * scale)
         spacing = min(grid["dvzd"] * scale[0], grid["dvxd"] * scale[1])
         covered &= distance <= 0.5 * spacing
+    return covered
+
+
+def recovery(m, stations=None, grid=None):
+    """Per depth of model_rows m: nodes counted (counted), correlation and slope of recovered on true dVs."""
+    covered = counted(m, stations, grid)
     rows = []
     for zk in np.unique(np.round(m[:, 2], 4)):
         k = (np.abs(m[:, 2] - zk) < 1e-4) & covered

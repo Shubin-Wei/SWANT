@@ -224,10 +224,12 @@ Results in `5_joint/data`: `vs_model.csv` (one Vs), `anisotropic_model.csv` (Vsv
 
 ## checker
 
+Options of the command: `--size KM` (required: a checkerboard only speaks for its own cell size, so test several; at least twice the grid spacing of `swant inv`), `--flip-depth KM` (the sign of the pattern reverses below) and `--joint` (test `swant joint` with patterns in Vsv and Vsh/Vsv, in one and in the other; run it with the Rayleigh waves' configuration after `swant inv` of both waves; results in `5_checker_joint_<size>km`). See [methods, section 7](methods.md#7-resolution-test-swant-checker).
+
 | Key | Default | Meaning and basis |
 |---|---|---|
-| `amplitude` | 0.1 | ±10 % of the starting model |
-| `noise` | `auto` | per period and velocity kind, the robust standard deviation of the residuals of the 3-D model (1.4826 MAD, s) (Rawlinson & Spakman 2016: noise like the data); or a number in seconds |
+| `amplitude` | 0.1 | ±10 % of the starting model; with `--joint` also of Vsh/Vsv = 1 (Hu, Yao & Huang 2020 used 8 % of anisotropy), the same for both so that the leakage reads as a share |
+| `noise` | `auto` | per period and velocity kind, the robust standard deviation of the residuals of the 3-D model (1.4826 MAD, s) (Rawlinson & Spakman 2016: noise like the data); with `--joint` of each wave's own inversion; or a number in seconds |
 
 ## plots, cores
 

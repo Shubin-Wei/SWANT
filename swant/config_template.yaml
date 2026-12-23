@@ -116,7 +116,7 @@ joint:
 # Step 5 — checkerboard resolution test
 checker:
   # ADVANCED — noise and amplitude; choose cell size >= twice the inversion grid spacing
-  amplitude: 0.1                # fractional perturbation of starting model (+/-10%)
+  amplitude: 0.1                # fractional perturbation of starting model (+/-10%); --joint: of Vsh/Vsv too
   noise: auto                   # auto: robust residual spread per period (s); or standard deviation in seconds
 
 # REVIEW — computing resources
