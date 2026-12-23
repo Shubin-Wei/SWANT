@@ -82,7 +82,7 @@ print(len(table), at.sum(), np.median(table["c_kms"][at]).round(3))
 142261 2947 1.882
 ```
 
-One row per pair and frequency with an accepted phase (`c_kms`) or group velocity (`u_kms`); the one not accepted is NaN. Rejected values and their reasons are in `measurements.h5` ([parameters](parameters.md)).
+One row per pair and frequency with an accepted phase (`c_kms`) or group velocity (`u_kms`); the one not accepted is NaN. Rejected values and their reasons are in `measurements.h5` ([files](files.md)).
 
 ```python
 ref = api.read_reference(cfg)

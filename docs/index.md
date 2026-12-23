@@ -18,6 +18,7 @@ SWANT (*Surface-Wave Ambient Noise Tomography*) turns continuous seismic records
 | look up a setting, or see why it has its default value | [Parameters](parameters.md) |
 | prepare the input files, or read the results | [Input and output files](files.md) |
 | understand what a step computes, and how far to trust it | [Methods](methods.md) |
+| call the steps from Python | [Python interface](api.md) |
 | see results next to the true answer | [Gallery](gallery.md) |
 
 ## The commands
@@ -77,6 +78,7 @@ Joint inversion <tutorial/joint_inversion>
 parameters
 init_rules
 files
+api
 ```
 
 ```{toctree}

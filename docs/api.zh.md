@@ -12,7 +12,7 @@ SWANT 的主要用法是命令行加配置文件（见[教程](tutorial.zh.md)�
 | `read_dispersion(source)` | `swant disp` 接受的相速度和群速度 |
 | `read_reference(source)` | `swant disp` 的参考曲线 |
 | `read_model(source, joint=False)` | `swant inv` 或 `swant joint` 的三维模型 |
-| `measure_dispersion(ccf, fs, distance, freqs, c_ref, ...)` | 一个台站对的相速度和群速度 |
+| `measure_dispersion(ccf, fs, distance, freqs, c_ref, ...)` | 一个台对的相速度和群速度 |
 | `fj_spectrum(ccf, fs, distance, freqs, velocities, ...)` | 一组互相关的 F-J 谱 |
 | `phase_velocity(depth, vs, periods, ...)`、`group_velocity(...)` | 一维模型的瑞雷波或 Love 波速度 |
 
@@ -67,9 +67,9 @@ print(pairs["sta1"][0], pairs["sta2"][0], pairs["dist_km"][0].round(3))
 SY.S001 SY.S002 1.17
 ```
 
-- `ccf[i]` 是台站对 `pairs[i]` 在各时延 `lag`（s）上的互相关。**正时延是从台站 1（`sta1`）传向台站 2（`sta2`）的波**，负时延是从台站 2 传向台站 1 的波。
+- `ccf[i]` 是台对 `pairs[i]` 在各时延 `lag`（s）上的互相关。**正时延是从台站 1（`sta1`）传向台站 2（`sta2`）的波**，负时延是从台站 2 传向台站 1 的波。
 - 这里的互相关是 C 本身，不是它的导数（格林函数为 −dC/dt），分量为垂直分量。Love 波的 `ccf` 是切向分量，`ccf_rr` 是径向分量；其他情况下 `ccf_rr` 为 `None`。
-- `pairs["count"]` 是叠加的段数；0 表示该台站对没有数据，互相关为零。
+- `pairs["count"]` 是叠加的段数；0 表示该台对没有数据，互相关为零。
 - 全部互相关会读进内存。
 
 ```python
@@ -82,7 +82,7 @@ print(len(table), at.sum(), np.median(table["c_kms"][at]).round(3))
 142261 2947 1.882
 ```
 
-每个台站对、每个频率一行，相速度（`c_kms`）和群速度（`u_kms`）至少有一个被接受；没有接受的那个为 NaN。被剔除的数值和原因在 `measurements.h5` 里（见[参数](parameters.zh.md)）。
+每个台对、每个频率一行，相速度（`c_kms`）和群速度（`u_kms`）至少有一个被接受；没有接受的那个为 NaN。被剔除的数值和原因在 `measurements.h5` 里（见[输入与输出文件](files.zh.md)）。
 
 ```python
 ref = api.read_reference(cfg)
@@ -112,7 +112,7 @@ print(depth[k], vs[:, :, k][seen].min(), vs[:, :, k][seen].max())
 - 用 Love 波反演时，`vs_kms` 是 Vsh。
 - 用瑞雷波的配置调用 `api.read_model(cfg, joint=True)`，读的是 `swant joint` 的模型：`vsv_kms`、`vsh_kms`、两者之比 `vsh_vsv`、`vs_voigt_kms`、`anisotropy_percent`、`dws_rayleigh` 和 `dws_love`。
 
-## 一个台站对，一个台阵
+## 一个台对，一个台阵
 
 ```python
 i = np.flatnonzero(pairs["dist_km"] > 8)[0]
@@ -131,7 +131,7 @@ print(ok.sum(), m.frequency[ok][:3], m.c[ok][:3].round(3))
 - 参考相速度用来确定整周数，误差要在 `disp.reference_error` 左右以内。不给 `u_ref` 时，用由 `c_ref` 算出的群速度。
 - `c` 和 `u` 保留了被剔除的数值，只使用 `reason` 和 `reason_u` 为 0 的部分。`swant.dispersion.reason_names` 给出原因的名称。
 - `config` 提供 `disp` 一节的设置和波的类型；不给时用默认设置，按瑞雷波测量。
-- `swant disp` 还会比较各子叠加（jackknife）和不同台站对，因此接受的频率会有出入，一般更少；参考曲线相同时数值本身相同，只有打开 `disp.direction_correction` 时例外，它会除去偏差。测线，或者用三维模型作参考时，每个台站对有自己的参考曲线（`measurements.h5` 里的 `c_ref`、`u_ref`）。
+- `swant disp` 还会比较各子叠加（刀切）和不同台对，因此接受的频率会有出入，一般更少；参考曲线相同时数值本身相同，只有打开 `disp.direction_correction` 时例外，它会除去偏差。测线，或者用三维模型作参考时，每个台对有自己的参考曲线（`measurements.h5` 里的 `c_ref`、`u_ref`）。
 
 ```python
 c = np.arange(0.5, 4, 0.01)
@@ -144,7 +144,7 @@ print(image.shape, c[image.argmax(axis=1)].round(2))
 (3, 350) [2.5  1.4  1.06]
 ```
 
-每个频率一行，每个速度一列，沿频散曲线数值大；高阶模式更强的频率，最大值落在高阶的曲线上。数值没有归一化。Love 波要给切向互相关，并用 `ccf_rr=` 给径向互相关。这个变换需要许多距离不同的台站对。
+每个频率一行，每个速度一列，沿频散曲线数值大；高阶模式更强的频率，最大值落在高阶的曲线上。数值没有归一化。Love 波要给切向互相关，并用 `ccf_rr=` 给径向互相关。这个变换需要许多距离不同的台对。
 
 ## 一维模型
 

@@ -18,6 +18,7 @@ SWANT（*Surface-Wave Ambient Noise Tomography*，面波背景噪声成像）把
 | 查某个设置，或它为什么取这个默认值 | [参数](parameters.zh.md) |
 | 准备输入文件，或读懂结果文件 | [输入与输出文件](files.zh.md) |
 | 弄清每一步算的是什么、能信到什么程度 | [方法](methods.zh.md) |
+| 在 Python 里调用各步 | [Python 接口](api.zh.md) |
 | 看结果与真值的对比 | [示例图库](gallery.zh.md) |
 
 ## 命令一览
@@ -77,6 +78,7 @@ Love 波 <tutorial/love_waves.zh>
 parameters.zh
 init_rules.zh
 files.zh
+api.zh
 ```
 
 ```{toctree}
