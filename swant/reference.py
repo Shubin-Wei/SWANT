@@ -223,7 +223,9 @@ def build(cfg, X, dist, freqs, log=print, coords=None, n_cores=1, fj_image=None,
                    dist.min())
             )  # fmt: skip
         fj_label = "Modified F-J spectrum" if np.iscomplexobj(X) else "F-J spectrum"
-        fj_label += " of the Love waves (TT and RR)" if love else ""
+        if love:
+            both = " of the Love waves (TT and RR)"
+            fj_label += both if X.shape[-1] == 2 else " of TT alone, for the figure (Rayleigh waves not taken out)"
         log(
             "%s: %d pairs (up to %g km: disp.fj_max_distance_km), %d frequencies, velocities %.3g-%.3g km/s"
             % (fj_label, near.sum(), dist[near].max(), len(freqs), c_scan[0], c_scan[-1])

@@ -1,4 +1,5 @@
-"""Step 2 (swant cc): cross-correlation of every station pair, day by day, and the stack.
+"""Step 2 (swant cc): cross-correlation of every station pair, day by day, and the stack.  With correlations.folder the
+correlations are read from files instead: swant.read_correlations.
 
 Input: the cleaned days of swant clean (1_clean/data/days), without the stations of data.exclude_stations and the days
 outside data.start_date / end_date.  For every day:
@@ -38,7 +39,6 @@ With data.wave: love, ccf is TT and ccf_rr the same for RR, in both; attribute w
 
 import glob
 import hashlib
-import json
 import os
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -48,10 +48,9 @@ import numpy as np
 from scipy.ndimage import uniform_filter1d
 
 from . import cc_kernel as K
-from . import clean, geo, horizontals, resources, stations
+from . import clean, geo, horizontals, read_correlations, resources, stack, stations
 from . import config as C
 from . import records as R
-from .spectral_lines import apply_notches, median_spectrum, report_spectral_lines, spectral_diagnostics
 from .step import Step, data_dir, need
 
 DAY_FORMAT = 5  # recompute earlier days: whitening width follows the segment's frequency spacing
@@ -431,6 +430,8 @@ def _cleaned(cfg):
 
 
 def run(cfg):
+    if cfg["correlations"]["folder"]:
+        return read_correlations.run(cfg)
     C.check_cc(cfg)
     # the checks of the settings against swant clean's results before the step starts: a mistake leaves the results
     # and figures of the last swant cc as they are
@@ -525,56 +526,20 @@ def run(cfg):
         method = cfg["cc"]["stack_method"]
         step.say("stacking %d days (%s)" % (len(files), method))
         ccf, cnt, weights, down, active = stack_days(files, iu.size, ncomp * nlag, method, n_cores)
-        ccf, rr = ccf[:, :nlag], ccf[:, nlag:]
+        ccf, rr = ccf[:, :nlag], (None if turn is None else ccf[:, nlag:])
         if method == "robust" and active:
             step.say(
                 "robust stack: %d of %d sub-stacks with data down-weighted (%.1f %%)"
                 % (down, active, 100 * down / active)
             )
-        valid = cnt > 0
-        if not valid.any():
+        if not (cnt > 0).any():
             raise R.DataError(
                 "no selected pair has a common usable segment. Check cc.segment_s, gaps in 1_clean, flat "
                 "records and the cc.max_over_std rejection rates"
             )
-        freqs, med, bg, lines = spectral_diagnostics(ccf[valid], fs, opt["fmin"], opt["fmax"])
-        notches = [(float(fc), float(hw)) for fc, hw in (cfg["cc"]["notch_hz"] or [])]
-        report_spectral_lines(step, lines, freqs[1] - freqs[0], notches)
-        if notches:
-            ccf = apply_notches(ccf, fs, notches)
-            rr = apply_notches(rr, fs, notches) if turn is not None else rr
-            step.say(
-                "zero-phase notches applied (%d): %s"
-                % (len(notches), ", ".join("%.3g+-%.2g Hz" % (fc, hw) for fc, hw in notches))
-            )
-            step.number("notches_hz", [[round(fc, 4), round(hw, 4)] for fc, hw in notches])
-        with h5py.File(step.path("stack.h5.tmp"), "w") as h:
-            spectrum = h.create_group("spectrum")
-            spectrum["frequency_hz"] = freqs
-            spectrum["median_before"] = med
-            spectrum["background"] = bg
-            spectrum["lines"] = np.asarray(lines).reshape(-1, 3)
-            if notches:
-                spectrum["median_after"] = median_spectrum(ccf[valid])
-            h["ccf"] = ccf
-            if turn is not None:
-                h["ccf_rr"] = rr
-                h.attrs["wave"] = "love"
-            h["count"] = cnt
-            if weights is not None:
-                h["weights"] = weights  # [sub-stack of the days in order, pair]: count x Huber weight
-            h["sta1"] = np.array([names[i] for i in iu], "S")
-            h["sta2"] = np.array([names[j] for j in ju], "S")
-            for key, idx in (("1", iu), ("2", ju)):
-                h["lon" + key] = np.array([coords[names[i]]["lon"] for i in idx])
-                h["lat" + key] = np.array([coords[names[i]]["lat"] for i in idx])
-            h["dist_km"] = dist
-            h["az_deg"] = az
-            h["days"] = np.array([os.path.basename(f) for f in files], "S")
-            h.attrs.update(opt)
-            h.attrs["stack_method"] = method
-            h.attrs["notches_hz"] = json.dumps(notches)
-        os.replace(step.path("stack.h5.tmp"), step.path("stack.h5"))
+        pairs = stack.pair_table(names, coords, iu, ju, dist, az)
+        days = [os.path.basename(f) for f in files]
+        stack.write(cfg, step, ccf, rr, cnt, weights, pairs, days, opt | {"stack_method": method})
         with_data = int((cnt > 0).sum())
         step.number("stations", len(names))
         step.number("pairs", int(iu.size))

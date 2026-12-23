@@ -72,6 +72,27 @@ B(**p**, f) = Re Σ_ij C_ij(f) exp(i2πf **p**·(x_j − x_i))，
 
 时频相位加权叠加（tf-PWS，Schimmel et al. 2011）会随数据改变波形。稳健叠加采用标量权重，保持每个子叠加的波形，再由加权结果测量相位。
 
+### 读入现成的互相关（`correlations.folder`）
+
+公开数据集常常只给互相关，不给连续记录。设了 `correlations.folder`，`swant cc` 就从 SAC 文件（每个台对一个文件）读互相关，不再自己计算（`swant/read_correlations.py`），后面各步不变。文件头的写法同 [EarthScope 的 ANCC 产品](https://ds.iris.edu/ds/products/ancc/)和 NoisePy（Jiang & Denolle 2020）：`evla evlo` 和 `stla stlo` 是第一个台和第二个台的位置，`b` 是第一个采样点的时延，正时延是从第一个台传到第二个台的波。参数见 [correlations](parameters.zh.md#correlations代替第-1-步)。
+
+**相位约定**：外行波写成 exp[−i(kr − ωt)] 时，互相关 C 在正时延的远场相位是 −(kr − π/4)。文件里存的可能是 C、−C、dC/dt 或 −dC/dt，最后一种就是经验格林函数（Yao et al. 2006）。把后三种当成 C，相位分别差 180°、90°、−90°；台距为 r 个波长时，速度误差约为 1/(2r) 或 1/(4r)，2 个波长处差四分之一周期就是 12 %。SWANT 按 `correlations.convention` 写明的约定把每个文件换成 C：改正负号；导数则把频谱除以 iω。单边文件（`b = 0`）先补成双边，±C 按偶函数补，导数按奇函数补。
+
+**用数据核对**（`swant/phase_convention.py`）：约定由用户写明，程序不猜，但可以量出来，因为台距各不相同的许多台对能把固定相位和速度分开：Lin et al.（2008，第 4.2 节）就用三个台的组合求出了互相关共有的相位。SWANT 用相移法（Park et al. 1998）。设 φⱼ 为台对 j 在某个频率的相位，H 为第 5 节的外行波（H₀⁽²⁾；Love 波为 H₀⁽²⁾ − H₂⁽²⁾），
+
+S(c) = Σⱼ exp(iφⱼ) · conj[H(ωrⱼ/c)] / |H|
+
+不论各台对共有的相位是多少，|S| 都在相速度处最大，而那里 S 的相位就是共有的相位，对 C 为 0。
+
+- 用 2–7 个波长的台对，至少 20 个（7 个波长是 Park 2011 建议的最远偏移距）；在互相关频带内最多取 24 个频率。
+- S 明显超出偶然的频率才算数（n 个相位的 Rayleigh 检验：exp(−nR²) < 0.01 / 试过的速度个数，R = |S|/n）。
+- 每个频率的权重为 1/(σ² + 0.1²)。速度和共有相位是一条直线的斜率和截距，所以 σ² = −2 ln R · [1 +（x 的均值 / x 的标准差）²]/n，x = kr；加上 0.1 弧度，是为了不让一两个频率说了算。
+- 各频率一致（Rayleigh 检验，p < 0.01），且加权平均离某种约定不到 22.5° 时，才认为数据是这种约定；否则日志写明数据定不下来。
+
+先对两支的平均（`swant disp` 测的就是它）这样做；定不下来时，再对两支之差的一半做：C 是时延的偶函数，它的导数是奇函数，奇偶性读错的文件会在这里显出来。量到的相位写在日志和 `2_cc/figures/phase_convention.png` 里。与写明的约定不符时，`swant cc` 和 `swant disp` 都给出 WARNING，计算仍按写明的约定进行。核对需要清楚的基阶面波：信号弱、横向变化大或 2–7 个波长的台对太少时定不下来。
+
+**缺少的内容**：没有子叠加，因此没有 c 和 U 的折刀误差，`disp.max_jackknife_rel` 不起作用，也没有随时间变化的图。互相关之前的处理（白化、仪器响应）无从检查。用差分求出的导数相位不变，但高频变弱（中心差分为 sin(ωΔt)/(ωΔt)），还原成 C 后仍是如此，靠近采样率一半的频率上 c 会有小的变化。只有 TT、没有 RR 的 Love 波不能用 F-J 参考曲线（第 5 节），`disp.reference` 须设为 `model` 或 `file`。
+
 ## 4. 参考曲线（`swant disp` 前半）
 
 参考曲线限定可测量的频率、群到时搜索范围和相位整周数的起点。参考群速度不准时，搜索窗和所选到时可能偏移，影响测量结果。F-J 参考随频率上升时 SWANT 会警告，提示可能的拾取错误。参考来源有三种（`disp.reference`），均为文献常用方法：
@@ -193,7 +214,7 @@ Love 波的质点沿水平方向、垂直于传播方向振动，因此用两个
 
    I(ω, c) = ∫ [TT J₁′(kr) + RR J₁(kr)/(kr)] r dr ∝ P_L δ(k − k_L)/k，  k = ω/c，
 
-   只含 Love 波，TT 和 RR 中的 Rayleigh 波相互抵消（多分量 F-J：Hu et al. 2020）。只用 TT 时，在高于 Rayleigh 波频散曲线的速度上留有一片宽的 Rayleigh 波能量。在 50 台的合成互相关上，用 TT 和 RR 时没有一个频率的最高峰偏离 Love 波真值 5 % 以上；只用 TT 时，Rayleigh 波功率为 Love 波的 1、4、16 倍，偏离的频率分别占 0、12、60 %。用 `mfj` 时，因果谱的虚部乘以 Y₀、Y₂ 的同样组合后加入（Luo et al. 2022）。测线的局部参考用同一个积分。`disp.reference: model` 由模型预测 Love 波。
+   只含 Love 波，TT 和 RR 中的 Rayleigh 波相互抵消（多分量 F-J：Hu et al. 2020）。只用 TT 时，在高于 Rayleigh 波频散曲线的速度上留有一片宽的 Rayleigh 波能量。在 50 台的合成互相关上，用 TT 和 RR 时没有一个频率的最高峰偏离 Love 波真值 5 % 以上；只用 TT 时，Rayleigh 波功率为 Love 波的 1、4、16 倍，偏离的频率分别占 0、12、60 %。用 `mfj` 时，因果谱的虚部乘以 Y₀、Y₂ 的同样组合后加入（Luo et al. 2022）。测线的局部参考用同一个积分。`disp.reference: model` 由模型预测 Love 波。从文件读入 TT 而没有 RR 时，必须用它或给一条曲线（第 3 节）。
 5. **两台法测量**用 TT。J₀ − J₂ 的远场相位与 J₀ 相同，上面第 5 步的 π/4 不变，但下一项是 +7/(8kr)，不是 −1/(8kr)，因此有限距离改正用 H₀⁽²⁾ − H₂⁽²⁾ = 2 H₁⁽²⁾′ 代替 H₀⁽²⁾。不改正时，c 在 2 个波长处偏低 0.55 %，3 个波长处偏低 0.25 %；Xie et al. (2023) 讨论了水平分量的这种偏差。这一步没有去除 TT 中的 Rayleigh 波：两种波功率相同时，2 个波长处最多使 c 改变约 0.6 %，Rayleigh 波更强时更大（功率为 Love 波 4 倍的合成互相关：c 的误差中位数在 2–2.5 个波长处为 0.8 %，3–4 个波长 0.6 %，4–6 个波长 0.24 %）。需要时把 `disp.min_wavelengths` 提高到 4。
 
 **Love 波不能用的功能。** `disp.direction_correction` 会报错：噪声不均匀时，与路径斜交的 Rayleigh 波也进入 TT，只用 TT 分不开两者。不画 `noise_direction.png`：各台对的横向不同，整个台阵的 TT 互相关合不成一个波束。
@@ -428,6 +449,8 @@ MSE 是一种波相对残差的稳健加权均方，除以各自的数据个数�
 - Nocedal, J., & Wright, S. J. (2006). *Numerical Optimization* (2nd ed.). Springer.
 - Owen, A. B. (2007). The pigeonhole bootstrap. *The Annals of Applied Statistics*, 1, 386–411. [doi:10.1214/07-AOAS122](https://doi.org/10.1214/07-AOAS122)
 - Paige, C. C., & Saunders, M. A. (1982). LSQR: an algorithm for sparse linear equations and sparse least squares. *ACM TOMS*, 8, 43–71. [doi:10.1145/355984.355989](https://doi.org/10.1145/355984.355989)
+- Park, C. (2011). Imaging dispersion of MASW data — full vs. selective offset scheme. *JEEG*, 16, 13–23. [doi:10.2113/JEEG16.1.13](https://doi.org/10.2113/JEEG16.1.13)
+- Park, C. B., Miller, R. D., & Xia, J. (1998). Imaging dispersion curves of surface waves on multi-channel record. *SEG Technical Program Expanded Abstracts*, 17, 1377–1380. [doi:10.1190/1.1820161](https://doi.org/10.1190/1.1820161)
 - Pasquet, S., & Bodet, L. (2017). SWIP: an integrated workflow for surface-wave dispersion inversion and profiling. *Geophysics*, 82(6), WB47–WB61. [doi:10.1190/geo2016-0625.1](https://doi.org/10.1190/geo2016-0625.1)
 - Pavlis, G. L., & Vernon, F. L. (2010). Array processing of teleseismic body waves with the USArray. *Computers & Geosciences*, 36, 910–920. [doi:10.1016/j.cageo.2009.10.008](https://doi.org/10.1016/j.cageo.2009.10.008)
 - Rawlinson, N., & Sambridge, M. (2005). The fast marching method: an effective tool for tomographic imaging and tracking multiple phases in complex layered media. *Exploration Geophysics*, 36, 341–350. [doi:10.1071/EG05341](https://doi.org/10.1071/EG05341)

@@ -88,10 +88,11 @@ LOVE = (_derivative(j0, j1), _derivative(y0, y1)), (_over_x(j1), _over_x(y1))
 
 
 def components(X):
-    """Spectra [pair] of vertical correlations, or [pair, 2] of TT and RR -> [(spectra [pair], J, Y), ...]."""
+    """Spectra [pair] of vertical correlations, or [pair, 2] of TT and RR, [pair, 1] of TT alone (the Rayleigh waves in
+    it stay) -> [(spectra [pair], J, Y), ...]."""
     if X.ndim == 1:
         return [(X, j0, y0)]
-    return [(X[:, c], *LOVE[c]) for c in range(2)]
+    return [(X[:, c], *LOVE[c]) for c in range(X.shape[1])]
 
 
 def mfj_integral(X_cos, X_sin, r, k, bessel=j0, neumann=y0):

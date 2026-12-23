@@ -173,7 +173,8 @@ def read_csv(path):
 
 
 def used(cfg):
-    """The stations of swant cc and the steps after it: those of the cleaned days (1_clean/data/stations_used.csv)
-    without data.exclude_stations."""
-    sta = read_csv(data_dir(cfg, "1_clean", "stations_used.csv"))
+    """The stations of swant cc and the steps after it: those of the cleaned days (1_clean/data/stations_used.csv), or
+    of the correlations read from files (2_cc/data), without data.exclude_stations."""
+    folder = "2_cc" if cfg["correlations"]["folder"] else "1_clean"
+    sta = read_csv(data_dir(cfg, folder, "stations_used.csv"))
     return {k: v for k, v in sta.items() if k not in set(cfg["data"]["exclude_stations"])}

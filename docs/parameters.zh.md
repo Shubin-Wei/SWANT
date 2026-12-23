@@ -72,6 +72,26 @@ init 选择台站日数最多的一段连续 UTC 日期，逐日计数的分母�
 
 测 Love 波（`--wave love`）时，init 用同样的剪切波速，但不乘 0.9：0.15–3.5 km/s；最远台对超过 100 km 时为 2.5–4.8 km/s。Love 波的速度介于各层中最低的剪切波速与下伏介质的剪切波速之间。
 
+## correlations（代替第 1 步）
+
+只在读入现成的互相关时用，原理见[方法第 3 节](methods.zh.md#读入现成的互相关correlationsfolder)。`swant init` 用 `--correlations 目录` 代替 `--raw 目录`；填好 `convention` 后从 `swant cc` 开始。`cc` 一节只有 `fmin_hz`、`fmax_hz`、`maxlag_s`、`max_distance_km`、`notch_hz` 起作用。
+
+| 键 | 默认 | 含义与依据 |
+|---|---|---|
+| `folder` | `null` | SAC 文件所在目录，可有多层子目录：ZZ；`wave: love` 时为 TT。`null`：由 `data.raw_dir` 的记录计算互相关 |
+| `folder_rr` | `null` | `wave: love` 时 RR 互相关的目录，F-J 参考曲线要用；TT、RR 缺一个的台对不用。`null`：`disp.reference` 须设为 `model` 或 `file` |
+| `convention` | 必填 | 文件里存的是什么：`C`（互相关）、`minus_C`、`dC/dt` 或 `minus_dC/dt`（经验格林函数，Yao et al. 2006）。程序用数据核对，不符时给出 WARNING，但不自动改 |
+| `positive_lag` | `evla_to_stla` | 正时延的波往哪边走；相反时写 `stla_to_evla`。只决定 `noise_direction.png` 的方向和哪一支叫正支，速度不变 |
+
+对文件的要求：
+
+- 每个台对一个文件，一个目录只放一种分量。同一台对的相同文件只用一份；同一台对有两个不同的互相关时停止。
+- `evla evlo stla stlo`：程序按位置在 `data.station_file` 中找台站，允许偏差为该台到最近邻台距离的十分之一；不用文件头里的台名。台站不在表中的文件不用，个数写入日志。
+- `b`：第一个采样点的时延（设了 `o` 时从 `o` 起算），且零时延处须有采样点。`b` < 0 为双边；`b` = 0 为单边或折叠后的互相关，两支都用它。
+- 采样率一致。最短的文件限制 `cc.maxlag_s`。
+
+NoisePy 和 ANCC 的文件符合这些要求。MSNoise 导出的文件头里没有位置和台名，须先补上四个坐标和 `b`，例如用 ObsPy 的 `SACTrace`。
+
 ## clean（第 1 步）
 
 | 键 | 默认 | 含义与依据 |

@@ -21,10 +21,17 @@ PATH_KEYS = [
     ("data", "raw_dir"),
     ("data", "station_file"),
     ("data", "response"),
+    ("correlations", "folder"),
+    ("correlations", "folder_rr"),
     ("disp", "reference_file"),
     ("inv", "start_model_file"),
     ("joint", "love_config"),
 ]
+
+
+# what correlations read from files hold, and the turn (degrees) that puts on the phase of an arrival at positive lags
+# exp(-i (k r - w t)), against the cross-correlation C itself (Yao et al. 2006: the Green's function is -dC/dt)
+CONVENTIONS = {"C": 0, "minus_C": 180, "dC/dt": 90, "minus_dC/dt": -90}
 
 
 class ConfigError(ValueError):
@@ -240,6 +247,8 @@ def check_samples(cfg, fs):
 
 def check_clean(cfg):
     """Settings of swant clean; the correlation band is needed only to remove responses (the pre-filter)."""
+    if cfg["correlations"]["folder"]:
+        raise ConfigError("correlations.folder is set: there are no records to clean, start with `swant cc`")
     require(cfg, "output_dir", "data.raw_dir", "data.station_file", "clean.fs_hz")
     _check_array(cfg)
     if float(cfg["clean"]["fs_hz"]) <= 0:
@@ -275,6 +284,12 @@ def check_cc(cfg):
         raise ConfigError("cc.max_over_std must be >= 0 (0: no segment left out for its amplitude)")
     if c["stack_method"] not in ("robust", "linear"):
         raise ConfigError("cc.stack_method must be robust or linear")
+    _check_stack(cfg)
+
+
+def _check_stack(cfg):
+    """The settings of the stack, computed or read: pairs and notches."""
+    c = cfg["cc"]
     if c["max_distance_km"] is not None and float(c["max_distance_km"]) <= 0:
         raise ConfigError("cc.max_distance_km must be positive (or null: all pairs)")
     nh = c["notch_hz"]
@@ -283,6 +298,26 @@ def check_cc(cfg):
             raise ConfigError("cc.notch_hz must be null or a list of [f_Hz, half_width_Hz] pairs")
         if not all(float(fc) > 0 and float(hw) > 0 for fc, hw in nh):
             raise ConfigError("cc.notch_hz: frequencies and half-widths must be positive")
+
+
+def check_correlations(cfg):
+    """Settings of swant cc when it reads correlations from files."""
+    e = cfg["correlations"]
+    require(cfg, "output_dir", "data.station_file", "data.velocity_range_kms", "cc.fmin_hz", "cc.fmax_hz")
+    if e["convention"] not in CONVENTIONS:
+        raise ConfigError(
+            "correlations.convention must be one of %s: what was done to the cross-correlation C before it was written"
+            " (docs/parameters.md). A wrong one shifts every travel time by a quarter or half a period; it is not guessed"
+            % ", ".join(CONVENTIONS)
+        )
+    if e["positive_lag"] not in ("evla_to_stla", "stla_to_evla"):
+        raise ConfigError("correlations.positive_lag must be evla_to_stla or stla_to_evla")
+    if e["folder_rr"] and cfg["data"]["wave"] != "love":
+        raise ConfigError("correlations.folder_rr is for Love waves (data.wave: love)")
+    _check_array(cfg)
+    check_velocity_range(cfg)
+    _check_band(cfg)
+    _check_stack(cfg)
 
 
 def check_velocity_range(cfg):
@@ -295,6 +330,10 @@ def check_vp_vs(cfg):
     r = cfg["inv"]["vp_vs_ratio"]
     if r is not None and not float(r) >= math.sqrt(2):
         raise ConfigError("inv.vp_vs_ratio must be at least 1.414 (a Poisson ratio >= 0), or null: Brocher (2005)")
+
+
+def _only_tt(cfg):
+    return cfg["correlations"]["folder"] and not cfg["correlations"]["folder_rr"]
 
 
 def check_disp(cfg):
@@ -325,6 +364,12 @@ def check_disp(cfg):
         )
     if d["branch"] not in ("symmetric", "stronger"):
         raise ConfigError("disp.branch must be symmetric or stronger")
+    if d["reference"] == "fj" and cfg["data"]["wave"] == "love" and _only_tt(cfg):
+        raise ConfigError(
+            "no radial-radial correlations (correlations.folder_rr): the F-J spectrum of the transverse ones alone also"
+            " holds the Rayleigh waves and can follow them, so it is no reference. Give one: disp.reference: model with"
+            " the Vs model of the Rayleigh waves (a copy of their 4_inv/data/start_model.csv), or file with a curve"
+        )
     if d["reference"] != "fj" and not d["reference_file"]:
         raise ConfigError("disp.reference = %s needs disp.reference_file" % d["reference"])
     if d["reference"] != "fj" and not os.path.isfile(d["reference_file"]):

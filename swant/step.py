@@ -66,10 +66,23 @@ INPUTS = {  # the settings each step's results depend on: a change makes them ou
 }
 
 
+def chain(cfg, folder):
+    """The folders of the steps up to folder, in order; correlations read from files need no swant clean."""
+    steps = list(STEPS)[: list(STEPS).index(folder) + 1]
+    return [f for f in steps if f != "1_clean"] if cfg["correlations"]["folder"] else steps
+
+
 def step_inputs(cfg, folder):
     """INPUTS[folder]; swant disp with a model reference also depends on inv.vp_vs_ratio (the reference's phase
-    velocities), and the channels of swant clean on data.wave."""
+    velocities), the channels of swant clean on data.wave, and correlations read from files on the settings of
+    swant.read_correlations."""
     out = dict(INPUTS.get(folder, {}))
+    if folder == "2_cc" and cfg["correlations"]["folder"]:
+        return {
+            "data": ["station_file", "wave", "exclude_stations"],
+            "correlations": None,
+            "cc": ["fmin_hz", "fmax_hz", "maxlag_s", "max_distance_km", "notch_hz"],
+        }
     if folder == "1_clean" and cfg["data"]["wave"] == "love":
         out["data"] = [k for k in out["data"] if k != "channel"] + ["horizontal_channels"]
     if folder == "3_disp" and cfg["disp"]["reference"] == "model":
@@ -93,18 +106,18 @@ def files_sha1(files):
 def input_files(cfg, folder="1_clean"):
     """SHA-1 of the files a step reads besides the configuration: edited in place under the same name, they make its
     results out of date.  swant clean: the station table and the response files (its station coordinates are used by
-    the later steps); swant disp: a model or curve reference."""
+    the later steps; swant cc where it reads the correlations); swant disp: a model or curve reference."""
     from .waveforms import response_files
 
     d = cfg["data"]
     out = {}
     if folder == "3_disp" and cfg["disp"]["reference"] != "fj":
         out["disp.reference_file"] = files_sha1([cfg["disp"]["reference_file"]])
-    if folder != "1_clean":
+    if folder != ("2_cc" if cfg["correlations"]["folder"] else "1_clean"):
         return out
     if d["station_file"]:  # (the later steps do not need the settings of swant clean)
         out["data.station_file"] = files_sha1([d["station_file"]])
-    if d["response"]:
+    if d["response"] and folder == "1_clean":
         out["data.response"] = files_sha1(response_files(d["response"]))
     return out
 
@@ -167,7 +180,7 @@ class Step:
         self.numbers = {}
         self.status, self.started, self.finished = "running", _now(), None
         self.environment = _environment()
-        before = list(STEPS)[: list(STEPS).index(folder)] if folder in STEPS else list(STEPS)  # 5_checker: all
+        before = chain(cfg, folder)[:-1] if folder in STEPS else chain(cfg, "4_inv")  # 5_checker: all
         self.upstream = {f: _finished(cfg, f) for f in before}
         self.folder = folder
         self.files = input_files(cfg, folder)
@@ -290,9 +303,8 @@ def need(cfg, folder, *parts):
     each after the one before it, with the settings of the present configuration; otherwise a message which step to
     run (again)."""
     path = data_dir(cfg, folder, *parts)
-    chain = list(STEPS)[: list(STEPS).index(folder) + 1]
     started = None  # of the later step of the chain
-    for f in reversed(chain):
+    for f in reversed(chain(cfg, folder)):
         run = "run `swant %s`" % STEPS[f]
         params = os.path.join(cfg["output_dir"], f, "params.yaml")
         if not os.path.exists(params):

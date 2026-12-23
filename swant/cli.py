@@ -12,6 +12,7 @@ from . import __version__
 STEPS = """steps (inspect each step's log and figures; see docs/tutorial.md):
   swant download -o DIR --start DAY --end DAY --network NET     (optional) open records from data centres
   swant init -o CONFIG --raw DIR --stations FILE --out DIR [--velocity SLOW FAST]
+             (--correlations DIR instead of --raw: correlations computed elsewhere, then swant cc without swant clean)
   swant clean -c CONFIG               station-days cleaned and decimated    -> OUT/1_clean
   swant cc -c CONFIG                  cross-correlation and stack           -> OUT/2_cc
   swant disp -c CONFIG                phase and group velocities            -> OUT/3_disp
@@ -73,7 +74,12 @@ def main(argv=None):
     d.add_argument("--list", action="store_true", help="only list the stations and the estimated size")
     i = sub.add_parser("init", help="write a configuration with the values suggested for an array")
     i.add_argument("-o", "--config", required=True, help="new configuration file to write")
-    i.add_argument("--raw", required=True, help="folder of the continuous records")
+    source = i.add_mutually_exclusive_group(required=True)
+    source.add_argument("--raw", help="folder of the continuous records")
+    source.add_argument(
+        "--correlations",
+        help="folder of correlations computed elsewhere (SAC, one file per pair): ZZ, or TT with --wave love",
+    )
     i.add_argument("--stations", required=True, help="station table")
     i.add_argument("--out", required=True, help="output folder")
     i.add_argument("--response", help="response file or folder (data.response), e.g. of swant download")
@@ -198,6 +204,11 @@ def _run(a):
     if a.cmd == "init":
         from . import init
 
+        if a.correlations:
+            init.from_correlations(
+                a.config, a.correlations, a.stations, a.out, a.velocity, a.cores, array=a.array, wave=a.wave
+            )
+            return 0
         init.run(
             a.config,
             a.raw,

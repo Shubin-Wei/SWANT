@@ -72,6 +72,27 @@ summed over 16 frequencies of each sub-band and all pairs with data. The polar p
 
 Phase-weighted stacking in the time–frequency domain (tf-PWS, Schimmel et al. 2011) changes the waveform according to the data. The robust stack uses scalar weights that preserve each sub-stack waveform, and dispersion measurements use the phase of the resulting weighted average.
 
+### Correlations computed elsewhere (`correlations.folder`)
+
+Published data sets often hold correlations, not records. With `correlations.folder`, `swant cc` reads them from SAC files, one per station pair, instead of computing them (`swant/read_correlations.py`); the later steps are the same. The header follows [EarthScope's ANCC product](https://ds.iris.edu/ds/products/ancc/) and NoisePy (Jiang & Denolle 2020): `evla evlo` and `stla stlo` hold the first and the second station, `b` is the lag of the first sample, and positive lags are waves from the first to the second. Parameters: [correlations](parameters.md#correlations-instead-of-step-1).
+
+**Conventions.** For an outgoing wave exp[−i(kr − ωt)] the correlation C has the far-field phase −(kr − π/4) at positive lags. Files hold C, −C, dC/dt or −dC/dt; the last is the empirical Green's function (Yao et al. 2006). Taken for C, these shift the phase by 180, 90 or −90°: at r wavelengths a velocity error of about 1/(2r) or 1/(4r), 12 % for a quarter of a period at 2 wavelengths. SWANT turns every file into C as `correlations.convention` states: a sign, and for a derivative the division of the spectrum by iω. One-sided files (`b = 0`) are extended first, evenly for ±C and oddly for the derivatives.
+
+**Check against the data** (`swant/phase_convention.py`). The convention is stated by the user and never guessed, but it can be measured, because pairs at many distances separate a constant phase from the velocity: Lin et al. (2008, sect. 4.2) find the phase common to their correlations from triples of stations. SWANT uses the phase-shift method (Park et al. 1998). With φⱼ the phase of pair j at one frequency and H the outgoing wave of section 5 (H₀⁽²⁾; for Love waves H₀⁽²⁾ − H₂⁽²⁾),
+
+S(c) = Σⱼ exp(iφⱼ) · conj[H(ωrⱼ/c)] / |H|
+
+has its largest modulus at the phase velocity, whatever phase the pairs share, and there its phase is that shared phase: 0 for C.
+
+- Pairs 2–7 wavelengths long, at least 20 (7: the farthest offsets recommended by Park 2011); up to 24 frequencies of the correlation band.
+- A frequency counts when S is beyond chance (Rayleigh test of the n phases: exp(−nR²) < 0.01 / number of velocities tried, R = |S|/n).
+- Its weight is 1/(σ² + 0.1²). Velocity and shared phase are slope and intercept of a straight line, so σ² = −2 ln R · [1 + (mean x / sd x)²]/n with x = kr; the 0.1 rad keep one or two frequencies from deciding alone.
+- The data name a convention when the frequencies agree (Rayleigh test, p < 0.01) and their weighted mean is within 22.5° of it. Otherwise the log says that they do not decide.
+
+This is done for the average of the two lag branches, which `swant disp` measures, and, when that does not decide, for half their difference: C is even in the lag and its derivative odd, so a file read with the wrong parity shows there. The log and `2_cc/figures/phase_convention.png` give the phase. Another convention than the stated one gives a WARNING in `swant cc` and again in `swant disp`; the steps go on with the stated one. The check needs a clear fundamental mode: with weak signals, strong lateral variation or few pairs of 2–7 wavelengths it does not decide.
+
+**What is missing.** There are no sub-stacks: no jackknife errors of c and U, `disp.max_jackknife_rel` is left out, and there are no figures over time. Processing before the correlation (whitening, response) cannot be checked. A derivative made by differences keeps the phase but damps high frequencies, sin(ωΔt)/(ωΔt) for central ones, and this stays in C: with little left near half the sampling rate, c moves slightly. Love waves without the RR correlations have no F-J reference (section 5): `disp.reference` must then be `model` or `file`.
+
 ## 4. Reference curve (`swant disp`, part 1)
 
 The reference defines the frequencies eligible for measurement, the group-arrival search window and the phase cycle-count anchor. Measured velocities depend on selected arrivals, which can shift if the reference group velocity is inaccurate. Rising F-J reference velocities trigger a warning because they can indicate erroneous ridge picks. The three reference sources follow common practice in the literature (`disp.reference`):
@@ -193,7 +214,7 @@ Love waves move the ground horizontally across their direction of travel, so the
 
    I(ω, c) = ∫ [TT J₁′(kr) + RR J₁(kr)/(kr)] r dr ∝ P_L δ(k − k_L)/k,  k = ω/c,
 
-   contains the Love waves only; the Rayleigh parts of TT and RR cancel (multicomponent F-J: Hu et al. 2020). TT alone keeps a broad Rayleigh contribution at velocities above the Rayleigh curve. On synthetic correlations of 50 stations the highest peak was off the true Love velocity by more than 5 % at none of the frequencies with TT and RR, and with TT alone at 0, 12 and 60 % of them for Rayleigh waves of 1, 4 and 16 times the power of the Love waves. With `mfj` the imaginary part of the causal spectra is added with the same combinations of Y₀ and Y₂ (Luo et al. 2022). The local references of a line use the same integral. `disp.reference: model` predicts Love waves of the model.
+   contains the Love waves only; the Rayleigh parts of TT and RR cancel (multicomponent F-J: Hu et al. 2020). TT alone keeps a broad Rayleigh contribution at velocities above the Rayleigh curve. On synthetic correlations of 50 stations the highest peak was off the true Love velocity by more than 5 % at none of the frequencies with TT and RR, and with TT alone at 0, 12 and 60 % of them for Rayleigh waves of 1, 4 and 16 times the power of the Love waves. With `mfj` the imaginary part of the causal spectra is added with the same combinations of Y₀ and Y₂ (Luo et al. 2022). The local references of a line use the same integral. `disp.reference: model` predicts Love waves of the model. It, or a curve, is required when TT correlations are read from files without RR (section 3).
 5. **Two-station measurement**, on TT. The far-field phase of J₀ − J₂ is that of J₀, so π/4 in step 5 above stays, but the next term is +7/(8kr) instead of −1/(8kr). The finite-distance correction therefore uses H₀⁽²⁾ − H₂⁽²⁾ = 2 H₁⁽²⁾′ in place of H₀⁽²⁾. Without it c would be low by 0.55 % at 2 wavelengths and 0.25 % at 3; Xie et al. (2023) describe this bias of horizontal components. The Rayleigh part of TT is not removed here: at 2 wavelengths it can shift c by up to about 0.6 % for equal powers, more where Rayleigh waves are stronger (synthetic correlations with 4 times the power of the Love waves: median error of c 0.8 % at 2–2.5 wavelengths, 0.6 % at 3–4, 0.24 % at 4–6). Raise `disp.min_wavelengths` to 4 where that matters.
 
 **Not available for Love waves.** `disp.direction_correction` is refused: with uneven noise the energy of Rayleigh waves crossing the path at an angle also enters TT, and TT alone cannot separate the two. `noise_direction.png` is not drawn: the transverse direction differs from pair to pair, and the TT correlations of an array do not form one beam.
@@ -450,6 +471,8 @@ against their known answers by `examples/scripts/score.py`:
 - Nocedal, J., & Wright, S. J. (2006). *Numerical Optimization* (2nd ed.). Springer.
 - Owen, A. B. (2007). The pigeonhole bootstrap. *The Annals of Applied Statistics*, 1, 386–411. [doi:10.1214/07-AOAS122](https://doi.org/10.1214/07-AOAS122)
 - Paige, C. C., & Saunders, M. A. (1982). LSQR: an algorithm for sparse linear equations and sparse least squares. *ACM TOMS*, 8, 43–71. [doi:10.1145/355984.355989](https://doi.org/10.1145/355984.355989)
+- Park, C. (2011). Imaging dispersion of MASW data — full vs. selective offset scheme. *JEEG*, 16, 13–23. [doi:10.2113/JEEG16.1.13](https://doi.org/10.2113/JEEG16.1.13)
+- Park, C. B., Miller, R. D., & Xia, J. (1998). Imaging dispersion curves of surface waves on multi-channel record. *SEG Technical Program Expanded Abstracts*, 17, 1377–1380. [doi:10.1190/1.1820161](https://doi.org/10.1190/1.1820161)
 - Pasquet, S., & Bodet, L. (2017). SWIP: an integrated workflow for surface-wave dispersion inversion and profiling. *Geophysics*, 82(6), WB47–WB61. [doi:10.1190/geo2016-0625.1](https://doi.org/10.1190/geo2016-0625.1)
 - Pavlis, G. L., & Vernon, F. L. (2010). Array processing of teleseismic body waves with the USArray. *Computers & Geosciences*, 36, 910–920. [doi:10.1016/j.cageo.2009.10.008](https://doi.org/10.1016/j.cageo.2009.10.008)
 - Rawlinson, N., & Sambridge, M. (2005). The fast marching method: an effective tool for tomographic imaging and tracking multiple phases in complex layered media. *Exploration Geophysics*, 36, 341–350. [doi:10.1071/EG05341](https://doi.org/10.1071/EG05341)

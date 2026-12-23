@@ -31,7 +31,7 @@ from collections import defaultdict
 import numpy as np
 
 from . import config as C
-from . import geo, horizontals, resources, stations, waveforms
+from . import geo, horizontals, read_correlations, resources, stations, waveforms
 from . import records as R
 
 SUBSTACKS = (24, 12, 8, 6, 4, 3, 2, 1)  # whole divisors of a day: the sub-stacks of every day line up
@@ -263,6 +263,74 @@ def longest_pair_km(table):
     return float(np.max(geo.geodesic_km(lon[iu], lat[iu], lon[ju], lat[ju])[0]))
 
 
+def default_velocity(love, regional):
+    if love:
+        return LOVE_REGIONAL if regional else LOVE_DEFAULT
+    return REGIONAL_VELOCITY if regional else DEFAULT_VELOCITY
+
+
+def _check_arguments(path, array, vrange):
+    if array not in ("areal", "line"):
+        raise ValueError("array must be areal or line")
+    if vrange is not None and not 0 < vrange[0] < vrange[1]:
+        raise ValueError("--velocity SLOW FAST: 0 < SLOW < FAST (km/s)")
+    if os.path.exists(path):  # an edited configuration, or an input given as -o by mistake
+        raise ValueError("%s exists: swant init writes a new file; give another name or remove it" % path)
+
+
+def from_correlations(path, folder, station_file, out_dir, vrange=None, n_cores=None, array="areal", wave="rayleigh"):
+    """swant init --correlations: the configuration for correlations read from files (swant.read_correlations)."""
+    _check_arguments(path, array, vrange)
+    table = stations.read_table(station_file)
+    files, _ = read_correlations.read_files(folder)
+    fs, one_sided, L = read_correlations.first_lag(files)
+    names = sorted(table)
+    ends = read_correlations.match(files, names, table)
+    used = {names[k]: table[names[k]] for k in np.unique(ends[(ends >= 0).all(axis=1)])}
+    if len(used) < 2:
+        raise R.DataError(
+            "no file of %s is between two stations of %s (evla, evlo, stla, stlo)" % (folder, station_file)
+        )
+    rmax = longest_pair_km(used)
+    regional = rmax > REGIONAL_KM
+    rule = "given" if vrange else "not given: the default of swant init for %s waves" % wave.capitalize()
+    vrange = vrange or default_velocity(wave == "love", regional)
+    sug, _ = suggest(used, [fs], vrange)
+    lag, why = sug["cc.maxlag_s"]
+    band = "; narrow it to the band the correlations were made in"
+    sug = {
+        "data.velocity_range_kms": ([float(v) for v in vrange], rule),
+        "cc.fmin_hz": (sug["cc.fmin_hz"][0], sug["cc.fmin_hz"][1] + band),
+        "cc.fmax_hz": (_down3(0.4 * fs), "0.4 x the sampling rate of the files, %g Hz%s" % (fs, band)),
+        "cc.maxlag_s": (lag, why) if lag <= L / fs else (L / fs, "all the files hold; %g s would be: %s" % (lag, why)),
+    }
+    values = {
+        "output_dir": os.path.abspath(out_dir),
+        "cores": "auto" if n_cores is None else n_cores,
+        "data.station_file": os.path.abspath(station_file),
+        "data.array": array,
+        "data.wave": wave,
+        "correlations.folder": os.path.abspath(folder),
+    }
+    write(path, values | {k: v for k, (v, _) in sug.items()}, {k: r for k, (_, r) in sug.items()})
+    print(
+        "%d SAC files at %g Hz, %s, lags to %g s; %d stations of the table, longest pair %.3f km"
+        % (len(files), fs, "one-sided" if one_sided else "two-sided", L / fs, len(used), rmax)
+    )
+    for k, (v, why) in sug.items():
+        print("  %s = %s   (%s)" % (k, v, why))
+    print("written: %s" % path)
+    print(
+        "Fill in correlations.convention (%s): what the files hold.%s\n"
+        "Review the velocity range and the band. When ready: swant cc -c %s"
+        % (
+            ", ".join(C.CONVENTIONS),
+            " Give the RR correlations in correlations.folder_rr if you have them." if wave == "love" else "",
+            path,
+        )
+    )
+
+
 def run(
     path,
     raw_dir,
@@ -280,12 +348,7 @@ def run(
     if love:
         channel = tuple(horizontal or C.defaults()["data"]["horizontal_channels"])
     given = vrange is not None
-    if array not in ("areal", "line"):
-        raise ValueError("array must be areal or line")
-    if given and not 0 < vrange[0] < vrange[1]:
-        raise ValueError("--velocity SLOW FAST: 0 < SLOW < FAST (km/s)")
-    if os.path.exists(path):  # an edited configuration, or an input given as -o by mistake
-        raise ValueError("%s exists: swant init writes a new file; give another name or remove it" % path)
+    _check_arguments(path, array, vrange)
 
     if response and not os.path.exists(response):
         raise ValueError("--response: %s not found" % response)
@@ -329,10 +392,7 @@ def run(
     rates = sorted({r[0]["fs"] for r in recs.values()})
     regional = not given and longest_pair_km({n: table[n] for n in recs}) > REGIONAL_KM
     if not given:
-        if love:
-            vrange = LOVE_REGIONAL if regional else LOVE_DEFAULT
-        else:
-            vrange = REGIONAL_VELOCITY if regional else DEFAULT_VELOCITY
+        vrange = default_velocity(love, regional)
     sug, geom = suggest({n: table[n] for n in recs}, rates, vrange)
     if not given:
         sug["data.velocity_range_kms"] = (

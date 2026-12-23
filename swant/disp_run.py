@@ -26,7 +26,7 @@ import h5py
 import numpy as np
 
 from . import config as C
-from . import disp_pairs, disp_qc, fj, ftan, noise_direction, reference, resources
+from . import disp_pairs, disp_qc, fj, ftan, noise_direction, read_correlations, reference, resources
 from . import dispersion as D
 from .signal import grid_freqs
 from .step import Step, data_dir, need
@@ -110,8 +110,11 @@ def run(cfg):
     stack = need(cfg, "2_cc", "stack.h5")
     with h5py.File(stack, "r") as h:  # the days of this stack
         day_files = [data_dir(cfg, "2_cc", "days", d) for d in h["days"][:].astype(str)]
+        stated, shown = h.attrs.get("convention"), h.attrs.get("data_convention")
+        parts = [k for k in ("ccf", "ccf_rr") if k in h]
     nsub = sum(_n_substacks(f) for f in day_files)
-    if nsub < 3 and cfg["disp"]["max_jackknife_rel"] is not None:  # before the step: its last results stay
+    # before the step: its last results stay (no day files: correlations read from files)
+    if day_files and nsub < 3 and cfg["disp"]["max_jackknife_rel"] is not None:
         raise C.ConfigError(
             "%d sub-stacks: the jackknife needs at least 3; use shorter cc.substack_hours (and run "
             "swant cc again) or set disp.max_jackknife_rel to null" % nsub
@@ -119,6 +122,8 @@ def run(cfg):
     with Step(cfg, "3_disp", ["data", "disp", "cores"]) as step:
         n_cores, how = resources.cores(cfg["cores"])
         step.say("cores: %d (%s)" % (n_cores, how))
+        if shown and shown != stated:
+            step.say(read_correlations.mismatch(stated, shown))
         freqs = measurement_band(cfg, step)
         step.say("measurement frequencies: %d, %g-%g Hz on the 1-2-5 grid" % (len(freqs), freqs[0], freqs[-1]))
         with h5py.File(stack, "r") as h:
@@ -140,9 +145,8 @@ def run(cfg):
         need_spectra = cached_fj is None or reference.local_windows(cfg)
         X = None
         if need_spectra:
-            parts = ("ccf", "ccf_rr") if cfg["data"]["wave"] == "love" else ("ccf",)
             X = [fj.stack_spectra(stack, use, freqs, analytic=(fj_method == "mfj"), key=key) for key in parts]
-            X = np.stack(X, axis=-1) if len(X) > 1 else X[0]
+            X = np.stack(X, axis=-1) if cfg["data"]["wave"] == "love" else X[0]
         ref = reference.build(cfg, X, dist, freqs, step.say, coords, n_cores, fj_image=cached_fj, use=use)
         reference.write_csv(step.path("reference.csv"), ref)
         st = os.stat(stack)
@@ -194,6 +198,9 @@ def run(cfg):
             )
         step.say("measuring %d pairs, %d with data (%d jackknife groups: the sub-stacks)" % (len(cnt), len(use), nsub))
         p = settings(cfg)
+        if not day_files:
+            step.say("correlations read from files, without sub-stacks: no errors of c and U, no jackknife criterion")
+            p["max_jackknife_rel"] = None
         vel = [float(v) for v in cfg["data"]["velocity_range_kms"]][::-1]
         c_ref, u_ref = ref.get("pair_c", ref["c"]), ref.get("pair_u", ref["u"])
         m = disp_pairs.measure_all(stack, day_files, freqs, c_ref, u_ref, p, vel, n_cores, step.say)

@@ -27,6 +27,7 @@ noise_direction.png where the noise comes from: the beam power of the correlatio
                     ring means noise from all directions.  A line array cannot tell the two sides of the line apart
                     (the figure is symmetric about it).  Not drawn for Love waves: the transverse direction differs
                     from pair to pair, so that the correlations are not those of one record per station.
+                    Not drawn for correlations read from files (correlations.folder), which have no sub-stacks.
 With data.wave: love every figure shows the transverse-transverse correlations (ccf of stack.h5).
 Up to 1 Hz (style.PERIOD_HZ) the bands are named, and the spectrum drawn, by period, otherwise by frequency.
 In ccf_time_*.png the lag axis ends a little after the slowest velocity reaches the pair's distance.
@@ -174,7 +175,7 @@ def make(cfg, step):
     with h5py.File(step.path("stack.h5"), "r") as h:
         fs, maxlag = float(h.attrs["fs"]), float(h.attrs["maxlag"])
         fmin, fmax = float(h.attrs["fmin"]), float(h.attrs["fmax"])
-        cnt, dist = h["count"][:], h["dist_km"][:]
+        cnt, dist, has_days = h["count"][:], h["dist_km"][:], h["days"].size > 0
         idx = np.where(cnt > 0)[0]
         if idx.size:
             spectrum_figure(h, step, fmin, fmax, dpi)
@@ -255,6 +256,8 @@ def make(cfg, step):
         cfg["data"]["array"] == "areal" and cfg["data"]["wave"] == "rayleigh"
     ):  # a line resolves only the slowness along it
         noise_direction(step, beam.bands_power(step.path("stack.h5"), idx, bs, v_slow), dpi)
+    if not has_days:  # correlations read from files
+        return
     mid = bs[len(bs) // 2]
     q = idx[np.argsort(dist[idx])]
     best = cnt[q] >= 0.8 * cnt[q].max()  # among the pairs recorded about as long as the best ones

@@ -12,7 +12,7 @@ def test_stations_after_swant_cc_leave_out_the_excluded(tmp_path):
         str(tmp_path / "1_clean" / "data" / "stations_used.csv"),
         {n: dict(lon=100.0 + k, lat=30.0, elev=0.0) for k, n in enumerate(("XX.A1", "XX.A2", "XX.A3"))},
     )
-    cfg = {"output_dir": str(tmp_path), "data": {"exclude_stations": ["XX.A2"]}}
+    cfg = {"output_dir": str(tmp_path), "data": {"exclude_stations": ["XX.A2"]}, "correlations": {"folder": None}}
     assert sorted(stations.used(cfg)) == ["XX.A1", "XX.A3"]
 
 
@@ -652,9 +652,9 @@ def test_example_configuration_is_complete_and_valid():
     with open(path) as fh:
         example = yaml.safe_load(fh)
     defaults = config.defaults()
-    assert example.keys() == defaults.keys()
+    assert example.keys() == defaults.keys() - {"correlations"}  # optional: the example starts from records
     for key, values in defaults.items():
-        if isinstance(values, dict):
+        if isinstance(values, dict) and key in example:
             assert example[key].keys() == values.keys()
     cfg = config.load(path)
     assert set(cfg) - {"_file"} == set(defaults)
@@ -667,7 +667,13 @@ def test_a_step_logs_its_errors_and_traceback_and_keeps_its_constants(tmp_path):
 
     from swant.step import Step
 
-    cfg = {"output_dir": str(tmp_path), "_file": "my.yaml", "data": {}, "disp": {"reference": "fj"}}
+    cfg = {
+        "output_dir": str(tmp_path),
+        "_file": "my.yaml",
+        "data": {},
+        "disp": {"reference": "fj"},
+        "correlations": {"folder": None},
+    }
     with pytest.raises(ValueError) as e:
         with Step(cfg, "3_disp", ["data"]):
             print("a warning", file=sys.stderr)
@@ -696,6 +702,7 @@ def test_a_result_is_used_only_after_its_steps_finished_in_order_with_the_presen
         "clean": {},
     }
     cfg["cc"] = {"fmax_hz": 4.0}
+    cfg["correlations"] = {"folder": None}
 
     def run(folder, sec, fail=False):
         with Step(cfg, folder, ["data", sec]) as s:
@@ -963,6 +970,7 @@ def test_checker_average_recovery_and_line_phases(tmp_path, monkeypatch):
         (ds_src / "MOD").write_text("")
         (ds_src / "DSurfTomo.in").write_text("")
         cfg = {
+            "correlations": {"folder": None},
             "_file": str(out / "config.yaml"),
             "output_dir": str(out),
             "data": {"array": array_kind, "wave": "rayleigh", "horizontal_channels": ["*N", "*E"]},

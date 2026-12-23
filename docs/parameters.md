@@ -72,6 +72,26 @@ Init otherwise defaults to 0.15–3.2 km/s (using approximate bounds from the cl
 
 For Love waves (`--wave love`) init takes the same shear velocities without the factor 0.9: 0.15–3.5 km/s, and 2.5–4.8 km/s for a longest pair above 100 km. A Love wave travels at a velocity between the lowest shear velocity of the layers and that of the ground below them.
 
+## correlations (instead of step 1)
+
+Only for correlations computed elsewhere; the principles are in [methods section 3](methods.md#correlations-computed-elsewhere-correlationsfolder). `swant init --correlations DIR` replaces `--raw DIR`; fill in `convention`, then start with `swant cc`. Of `cc`, only `fmin_hz`, `fmax_hz`, `maxlag_s`, `max_distance_km` and `notch_hz` apply.
+
+| Key | Default | Meaning and basis |
+|---|---|---|
+| `folder` | `null` | folder of the SAC files, at any depth: ZZ, or TT with `wave: love`. `null`: correlate the records of `data.raw_dir` |
+| `folder_rr` | `null` | `wave: love`: folder of the RR correlations, for the F-J reference; pairs with only one of TT and RR are left out. `null`: `disp.reference` must be `model` or `file` |
+| `convention` | required | what the files hold: `C` (cross-correlation), `minus_C`, `dC/dt`, or `minus_dC/dt` (empirical Green's function, Yao et al. 2006). Checked against the data; a mismatch gives a WARNING and changes nothing |
+| `positive_lag` | `evla_to_stla` | the way of the waves at positive lags; `stla_to_evla` for the opposite. It decides the direction in `noise_direction.png` and which branch is called positive; the velocities do not change |
+
+What the files need:
+
+- One file per pair and one component per folder. Copies of a pair count once; two different correlations of one pair stop the step.
+- `evla evlo stla stlo`: a station is recognised by its position in `data.station_file`, within a tenth of the distance to its nearest neighbour; names in the header are not used. Files of stations not in the table are left out and counted in the log.
+- `b`: the lag of the first sample (counted from `o` when that is set), with a sample at lag 0. `b` < 0: two-sided; `b` = 0: one-sided or folded, used for both branches.
+- One sampling rate. The shortest file limits `cc.maxlag_s`.
+
+NoisePy and ANCC files have this header. MSNoise exports have neither positions nor names in the header: set the four positions and `b` first, e.g. with ObsPy's `SACTrace`.
+
 ## clean (step 1)
 
 | Key | Default | Meaning and basis |
