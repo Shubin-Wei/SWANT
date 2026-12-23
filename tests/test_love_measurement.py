@@ -225,13 +225,19 @@ def test_turned_records_to_tt_and_rr(tmp_path, monkeypatch):
     north, east, inventory = _records(tmp_path)
     with pytest.raises(records.DataError, match="not known: XX.A DP1, XX.A DP2, XX.B DP1.*azimuth"):
         clean.run(_config(tmp_path))
-    # azimuths alone: responses are tested with the vertical component
+    # azimuths alone, without responses; a channel that is not in the file is told before any record is read
     from swant import waveforms
 
-    monkeypatch.setattr(waveforms, "remove_response", lambda tr, inv, band: tr)
+    inventory.select(station="[AB]").write(str(tmp_path / "part.xml"), format="STATIONXML")
+    with monkeypatch.context() as m:
+        m.setattr(waveforms, "read_day", None)
+        with pytest.raises(records.DataError, match="no channel for 2 channels: XX.C..DP. on 2024-01-01"):
+            clean.run(_config(tmp_path, response="part.xml"))
     inventory.write(str(tmp_path / "resp.xml"), format="STATIONXML")
     cfg = _config(tmp_path, response="resp.xml")
     clean.run(cfg)
+    log = (tmp_path / "out" / "1_clean" / "log.txt").read_text()
+    assert "not removed (" in log and "only the directions of the channels" in log and "the response file: 3" in log
     assert "DP1+DP2" in (tmp_path / "out" / "1_clean" / "data" / "stations_used.csv").read_text()
     day = str(tmp_path / "out" / "1_clean" / "data" / "days" / "2024-01-01.h5")
     names, x, ok, _ = clean.load_day(day)

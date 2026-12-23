@@ -140,7 +140,7 @@ def _one_day(t0):
     name = R.day_name(t0)
     path = os.path.join(G["out_dir"], name + ".h5")
     want = sorted(s for s, rows in recs.items() if any(r["end"] > t0 and r["start"] < t0 + R.DAY for r in rows))
-    band = tuple(opt["prefilter_hz"]) if G.get("inv") is not None else None
+    band = tuple(opt["prefilter_hz"]) or None
     src = _sources(recs, want, t0, opt["fs"], band)
     if _reusable(path, opt, src):
         with h5py.File(path, "r") as h:
@@ -277,7 +277,8 @@ def run(cfg):
             "selected dates (record headers): cleaned days about %.3g GB (%d station-days at %g Hz)"
             % (len(station_days) * R.DAY * fs * 4 * (1 + love) / 1e9, len(station_days), fs)
         )
-        selected = init.within(recs, int(days[0] // R.DAY), int(days[-1] // R.DAY))
+        span = int(days[0] // R.DAY), int(days[-1] // R.DAY)
+        selected = init.within(recs, *span)
         common, per_day = init.common_hours(selected, sorted(selected))
         overlap = init.overlap_hours(common)
         sub = cfg["cc"]["substack_hours"]
@@ -289,6 +290,11 @@ def run(cfg):
         if lag is not None and sub in init.SUBSTACKS:
             _, gb = init.substack_estimate(overlap, per_day, sub, (1 + love) * (2 * int(round(lag * fs)) + 1))
             step.say("  estimated size of 2_cc/data/days: %.3g GB" % gb)
+        if inv is not None:
+            if not waveforms.has_responses(inv):
+                opt["prefilter_hz"] = []
+            chosen = [selected] + ([init.within(second, *span)] if love else [])
+            waveforms.check_responses([r for part in chosen for rs in part.values() for r in rs], inv)
         if love:
             unknown = horizontals.without_azimuth(recs, second, inv)
             if unknown:
@@ -297,9 +303,7 @@ def run(cfg):
                     "StationXML file (data.response) or as cmpaz in the SAC headers; only codes ending in N and E "
                     "tell it by themselves" % ", ".join(unknown)
                 )
-            oriented, lines = horizontals.orientation(
-                selected, init.within(second, int(days[0] // R.DAY), int(days[-1] // R.DAY)), inv
-            )
+            oriented, lines = horizontals.orientation(selected, init.within(second, *span), inv)
             for line in lines:
                 step.say(line)
         off = [
@@ -318,13 +322,18 @@ def run(cfg):
             % (
                 "removed (%s), pre-filter flat over cc.fmin_hz-cc.fmax_hz %s Hz"
                 % (cfg["data"]["response"], opt["prefilter_hz"])
-                if inv
-                else "not removed (data.response is empty: the same instrument is assumed everywhere)"
+                if opt["prefilter_hz"]
+                else "not removed (%s: the same instrument is assumed everywhere)"
+                % (
+                    "%s has none, only the directions of the channels" % cfg["data"]["response"]
+                    if inv
+                    else "data.response is empty"
+                )
             )
         )
         raw_fs = max(r[0]["fs"] for r in recs.values())
         day_bytes = len(names) * R.DAY * opt["fs"] * (9 if love else 5)  # the cleaned day (4 + 1 bytes per sample)
-        day_bytes += READ_THREADS * waveforms.read_bytes(raw_fs, opt["fs"], inv is not None)
+        day_bytes += READ_THREADS * waveforms.read_bytes(raw_fs, opt["fs"], bool(opt["prefilter_hz"]))
         nproc = resources.parallel(len(days), n_cores, day_bytes * 1.5)
         threads = min(READ_THREADS, max(1, n_cores // nproc))  # stations read at once in a day
         step.say(

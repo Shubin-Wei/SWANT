@@ -14,6 +14,7 @@ import numpy as np
 
 from . import geo
 from . import records as R
+from .waveforms import channel_epochs
 
 NAMED = {"N": 0.0, "E": 90.0}
 MIN_ANGLE = 30.0  # degrees between the two channels: closer, north and east amplify their noise twofold and more
@@ -57,20 +58,7 @@ def _sensor(r):
 # ----------------------------------------------------------------------------------------------------- north and east
 def _epochs(rows, inv):
     """Epochs of the channel in the response files -> [(start, end, azimuth or None)] (timestamps)."""
-    if inv is None:
-        return []
-    r = rows[0]
-    sel = inv.select(network=r["network"], station=r["station"], location=r["location"], channel=r["channel"])
-    return [
-        (
-            ch.start_date.timestamp if ch.start_date else -np.inf,
-            ch.end_date.timestamp if ch.end_date else np.inf,
-            ch.azimuth,
-        )
-        for net in sel
-        for sta in net
-        for ch in sta
-    ]
+    return [(a, b, ch.azimuth) for a, b, ch in channel_epochs(rows[0], inv)] if inv is not None else []
 
 
 def azimuths(rows, inv, t0, n, fs):

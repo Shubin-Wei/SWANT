@@ -12,7 +12,7 @@ import os
 
 import numpy as np
 
-from .records import DAY, DataError, read_quiet
+from .records import DAY, DataError, day_name, read_quiet
 
 
 # -------------------------------------------------------------------------------------------------- the responses
@@ -39,6 +39,55 @@ def load_responses(path):
             "data.response: no file under %s is a response file ObsPy reads: %s" % (path, "; ".join(bad[:3]))
         )
     return inv
+
+
+def channel_epochs(row, inv):
+    """Epochs of the channel of an index row in the response files -> [(start, end, channel)] (timestamps)."""
+    sel = inv.select(network=row["network"], station=row["station"], location=row["location"], channel=row["channel"])
+    return [
+        (
+            ch.start_date.timestamp if ch.start_date else -np.inf,
+            ch.end_date.timestamp if ch.end_date else np.inf,
+            ch,
+        )
+        for net in sel
+        for sta in net
+        for ch in sta
+    ]
+
+
+def _has_response(channel):
+    r = channel.response
+    return r is not None and bool(r.response_stages or r.instrument_polynomial)
+
+
+def has_responses(inv):
+    """False for a StationXML with the directions of the channels alone (FDSN level "channel": Response is optional)."""
+    return any(_has_response(ch) for net in inv for sta in net for ch in sta)
+
+
+def check_responses(rows, inv):
+    """Stop where the response files do not have the channel of an index row, or its response when they have responses,
+    at the start or the end of the row."""
+    needed = has_responses(inv)
+    epochs, bad = {}, {}
+    for r in rows:
+        name = "%(network)s.%(station)s.%(location)s.%(channel)s" % r
+        if name not in epochs:
+            epochs[name] = [(a, b) for a, b, ch in channel_epochs(r, inv) if _has_response(ch) or not needed]
+        for t in (r["start"], r["end"] - 1.0 / r["fs"]):
+            if not any(a <= t <= b for a, b in epochs[name]):
+                bad.setdefault(name, day_name(t))
+    if bad:
+        raise DataError(
+            "data.response has no %s for %d channels: %s%s"
+            % (
+                "response" if needed else "channel",
+                len(bad),
+                ", ".join("%s on %s" % it for it in list(bad.items())[:5]),
+                " ..." if len(bad) > 5 else "",
+            )
+        )
 
 
 def response_taper_s(band):
@@ -231,7 +280,7 @@ def read_day(rows, t0, fs, inv=None, band=None, rejected=None):
     raw data within the guard of read_margin were all present (the low-pass needs them).  Only the records within the
     station's time at its place are read (swant.stations: moved), before anything else is done with them.  A record of
     a sensor pointing down is multiplied by -1, file by file (points_down); with inv, each epoch of the response file
-    uses its own orientation and response (response_epochs). Non-finite values are gaps before overlaps are merged.
+    uses its own orientation and, with band (the pre-filter band), its response is removed (response_epochs). Non-finite values are gaps before overlaps are merged.
     rejected, when provided, collects the reasons pieces were discarded."""
     import obspy
     from scipy.signal import butter
@@ -242,7 +291,7 @@ def read_day(rows, t0, fs, inv=None, band=None, rejected=None):
     if q is None:
         raise DataError("raw sampling rate %g Hz is not a whole multiple of clean.fs_hz = %g Hz" % (raw_fs, fs))
     nout = int(round(DAY * fs))
-    pad, guard, extra = read_margin(raw_fs, fs, band if inv is not None else None)
+    pad, guard, extra = read_margin(raw_fs, fs, band)
     want = (rows[0]["network"], rows[0]["station"], rows[0]["location"], rows[0]["channel"])
     on, off = rows[0].get("on", -np.inf), rows[0].get("off", np.inf)  # the station's time at this place
     r0, r1 = max(t0 - extra, on), min(t0 + DAY + extra, off)
@@ -274,16 +323,16 @@ def read_day(rows, t0, fs, inv=None, band=None, rejected=None):
     q1 = first_stage(q)
     pieces = []
     for tr in merge_on_grid(st, t0, raw_fs, rejected) if len(st) else []:
-        for p in [tr] if inv is None else response_epochs(tr, inv):
+        for p in [tr] if band is None else response_epochs(tr, inv):
             if p.stats.npts <= 2 * guard + 1:
                 rejected.add("records too short")
                 continue
             k0 = int(round((p.stats.starttime.timestamp - t0) * raw_fs))
-            if inv is not None:
+            if band is not None:
                 k0 = _first_decimation(p, k0, q1, sos, pad, t0)
                 remove_response(p, inv, band)
             pieces.append((k0, np.asarray(p.data, np.float64)))
-    if inv is not None:  # from here on, the records at the rate of the first stage
+    if band is not None:  # from here on, the records at the rate of the first stage
         raw_fs, q = raw_fs / q1, q // q1
         pad, guard, _ = read_margin(raw_fs, fs, band)
     lo = np.ceil((on - t0) * raw_fs)  # the raw samples within the station's time at this place, [lo, hi)
@@ -308,7 +357,7 @@ def read_day(rows, t0, fs, inv=None, band=None, rejected=None):
         lo = max(0, r0 - pad - guard)
         hi = min(d.size, (j1 - 1) * q - a + 1 + pad + guard)
         x = d[lo:hi] - _median(d)
-        z = _decimate(x, q, sos, pad, r0 - lo) if inv is None else x[r0 - lo :: q]  # low-passed before the response
+        z = _decimate(x, q, sos, pad, r0 - lo) if band is None else x[r0 - lo :: q]  # low-passed before the response
         y[j0 : j0 + min(z.size, j1 - j0)] = z[: j1 - j0]
         g0 = max(j0, -(-(a + guard) // q))
         g1 = min(j1, (a + d.size - 1 - guard) // q + 1)

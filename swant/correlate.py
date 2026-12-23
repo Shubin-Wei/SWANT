@@ -441,7 +441,7 @@ def run(cfg):
     if cfg["data"]["response"]:
         with h5py.File(sources[0], "r") as h:
             pre = list(h.attrs["prefilter_hz"])
-        if not pre or pre[0] > cfg["cc"]["fmin_hz"] + 1e-9 or pre[1] < cfg["cc"]["fmax_hz"] - 1e-9:
+        if pre and (pre[0] > cfg["cc"]["fmin_hz"] + 1e-9 or pre[1] < cfg["cc"]["fmax_hz"] - 1e-9):
             raise R.DataError(
                 "the responses were removed with a pre-filter flat over %s Hz, not the whole "
                 "correlation band: run `swant clean` again" % pre
