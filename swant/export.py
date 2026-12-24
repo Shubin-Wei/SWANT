@@ -11,7 +11,7 @@ import os
 import h5py
 import numpy as np
 
-from .step import need
+from .step import chain, need, other_versions
 
 
 def run(cfg, out_dir, min_count=1):
@@ -23,6 +23,8 @@ def run(cfg, out_dir, min_count=1):
         # the pairs of an earlier export that this one leaves out would stay beside its files
         raise FileExistsError("%s holds SAC files already: give a new folder" % out_dir)
     os.makedirs(out_dir, exist_ok=True)
+    if note := other_versions(cfg, chain(cfg, "2_cc")):
+        print(note)
     n = 0
     with h5py.File(stack, "r") as h:
         fs = float(h.attrs["fs"])

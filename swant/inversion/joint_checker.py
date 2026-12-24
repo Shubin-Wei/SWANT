@@ -24,7 +24,7 @@ import os
 import numpy as np
 
 from .. import resources
-from ..step import STEPS, Step, _finished
+from ..step import Step
 from . import checker, joint_run
 from . import project as P
 from .joint import INNER, JointInversion
@@ -49,8 +49,7 @@ def run(cfg, size, flip=None):
     data, projects, _, _, sigma = joint_run.open_runs(cfg, love)
     c = projects[0].control
     checker.check_size(size, c.dvxd)
-    with Step(cfg, folder(size, flip), ["data", "inv", "joint", "checker", "cores"]) as step:
-        step.upstream["love"] = {f: _finished(love, f) for f in STEPS}
+    with Step(cfg, folder(size, flip), ["data", "inv", "joint", "checker", "cores"], love) as step:
         n_cores, how = resources.cores(cfg["cores"])
         step.say("cores: %d (%s)" % (n_cores, how))
         g = {k: float(getattr(c, k)) for k in ("goxd", "gozd", "dvxd", "dvzd")}

@@ -159,14 +159,38 @@ def _environment():
     return out
 
 
-def _finished(cfg, folder):
-    """When the step in folder finished (its params.yaml), or why there is no such time."""
+def _record(cfg, folder):
+    """The params.yaml of the step in folder, {} without one."""
     path = os.path.join(cfg["output_dir"], folder, "params.yaml")
     if not os.path.exists(path):
-        return "not run"
+        return {}
     with open(path) as fh:
-        rec = yaml.safe_load(fh)
+        return yaml.safe_load(fh)
+
+
+def _finished(cfg, folder):
+    """When the step in folder finished (its params.yaml), or why there is no such time."""
+    rec = _record(cfg, folder)
+    if not rec:
+        return "not run"
     return rec.get("finished") if rec.get("status") == "finished" else rec.get("status", "unknown")
+
+
+def other_versions(cfg, folders):
+    """A note that the results in folders were made by another version of SWANT than this one, "" if none was.  They
+    are used all the same: what changed between the versions, and whether it matters, is in the release notes."""
+    made = {f: _record(cfg, f) for f in folders}
+    other = [
+        "%s by %s" % (f, rec.get("swant_version", "a version before SWANT"))
+        for f, rec in made.items()
+        if rec and rec.get("swant_version") != __version__
+    ]
+    if not other:
+        return ""
+    return (
+        "NOTE: results of another version in %s (%s) are used by swant %s; to have all from one version run these steps"
+        " again (what changed: the release notes)" % (cfg["output_dir"], ", ".join(other), __version__)
+    )
 
 
 class Step:
@@ -174,9 +198,11 @@ class Step:
 
     with Step(cfg, "1_clean", ["data", "clean"]) as s:
         s.dir, s.fig(name), s.derive(key, value, rule), s.constant(key, value, basis), s.say(text), s.number(key, value)
+
+    love: the configuration of the Love waves, whose results a joint step uses too.
     """
 
-    def __init__(self, cfg, folder, sections):
+    def __init__(self, cfg, folder, sections, love=None):
         self.cfg = cfg
         self.dir = os.path.join(cfg["output_dir"], folder)
         self.figures = os.path.join(self.dir, "figures")
@@ -188,7 +214,10 @@ class Step:
         self.status, self.started, self.finished = "running", _now(), None
         self.environment = _environment()
         before = chain(cfg, folder)[:-1] if folder in STEPS else chain(cfg, "4_inv")  # 5_checker: all
+        self.uses = [(cfg, before)] + ([(love, chain(love, "4_inv"))] if love else [])
         self.upstream = {f: _finished(cfg, f) for f in before}
+        if love:
+            self.upstream["love"] = {f: _finished(love, f) for f in self.uses[1][1]}
         self.folder = folder
         self.files = input_files(cfg, folder)
 
@@ -209,6 +238,9 @@ class Step:
             % (__version__, os.path.basename(self.dir), datetime.date.today().isoformat(), self.cfg["_file"])
         )
         self._write_params()
+        for cfg, folders in self.uses:
+            if note := other_versions(cfg, folders):
+                self.say(note)
         return self
 
     def __exit__(self, kind, value, tb):
@@ -321,7 +353,8 @@ def need(cfg, folder, *parts):
         if rec.get("status") != "finished":
             raise StepError("the last `swant %s` did not finish (%s): %s again" % (STEPS[f], params, run))
         changed = [
-            "%s.%s%s" % (sec, k, "" if k in rec.get(sec, {}) else " (not recorded then)")  # a setting of a later version
+            "%s.%s%s"
+            % (sec, k, "" if k in rec.get(sec, {}) else " (not recorded then)")  # a setting of a later version
             for sec, keys in step_inputs(cfg, f).items()
             for k in (keys or cfg[sec])
             if rec.get(sec, {}).get(k) != _plain(cfg[sec][k])

@@ -12,6 +12,7 @@ The modules of the steps are imported by the functions that need them.
 """
 
 import os
+import warnings
 from typing import NamedTuple
 
 import numpy as np
@@ -188,11 +189,15 @@ _STEPS = {
 
 def _result(source, folder, name):
     """The result file source itself, or that of the run of a configuration, when it is up to date (step.need)."""
-    from .step import need
+    from .step import chain, need, other_versions
 
     if not isinstance(source, dict) and str(source).endswith(os.path.splitext(name)[1]):
         return source
-    return need(_config(source), folder, name)
+    cfg = _config(source)
+    path = need(cfg, folder, name)
+    if note := other_versions(cfg, chain(cfg, folder)):
+        warnings.warn(note, stacklevel=3)
+    return path
 
 
 def read_correlations(source):

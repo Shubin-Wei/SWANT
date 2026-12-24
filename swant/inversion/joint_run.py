@@ -25,7 +25,7 @@ from dataclasses import replace
 import numpy as np
 
 from .. import resources
-from ..step import STEPS, Step, StepError, _finished, data_dir, need
+from ..step import Step, StepError, data_dir, need
 from . import dsurf_input
 from . import project as P
 from . import start_model as S
@@ -109,8 +109,7 @@ def run(cfg):
 
     love = C.check_joint(cfg)
     data, projects, lowest, separate, sigma = open_runs(cfg, love)
-    with Step(cfg, FOLDER, ["data", "inv", "joint", "cores"]) as step:
-        step.upstream["love"] = {f: _finished(love, f) for f in STEPS}
+    with Step(cfg, FOLDER, ["data", "inv", "joint", "cores"], love) as step:
         n_cores, how = resources.cores(cfg["cores"])
         step.say("cores: %d (%s)" % (n_cores, how))
         c = projects[0].control

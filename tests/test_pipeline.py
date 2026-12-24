@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 import yaml
 
-from swant import clean, config, correlate, disp_run, export, spectral_lines
+from swant import __version__, api, clean, config, correlate, disp_run, export, spectral_lines
 from swant.correlate import pairs_of
 from swant.inversion import checker
 from swant.inversion import run as inv
@@ -437,6 +437,21 @@ def test_the_array_layout_a_starting_model_edited_in_place_and_the_source_of_the
     _finish(_config(tmp_path, correlations=dict(folder="sac")), "2_cc")  # read from files, beside an old 1_clean
     with pytest.raises(StepError, match="correlations.folder changed since `swant cc`"):
         need(_config(tmp_path), "2_cc")
+
+
+def test_results_of_another_version_are_named_once_and_used(tmp_path, capsys):
+    cfg = _config(tmp_path)
+    _finish(cfg, "1_clean", "2_cc")
+    assert "another version" not in capsys.readouterr().out
+    params = tmp_path / "out" / "1_clean" / "params.yaml"
+    params.write_text(params.read_text().replace("swant_version: " + __version__, "swant_version: 3.0.0"))
+    _finish(cfg, "2_cc")
+    log = (tmp_path / "out" / "2_cc" / "log.txt").read_text()
+    assert log.count("results of another version") == 1 and "(1_clean by 3.0.0) are used by swant " in log
+    assert need(cfg, "2_cc")
+    (tmp_path / "out" / "2_cc" / "data" / "stack.h5").touch()
+    with pytest.warns(UserWarning, match=r"1_clean by 3.0.0"), pytest.raises(OSError):  # (an empty stack.h5)
+        api.read_correlations(cfg)
 
 
 def _chain_config(tmp, **inv_settings):
