@@ -24,8 +24,8 @@ from dataclasses import dataclass
 
 import numpy as np
 from scipy.sparse import bmat, csr_matrix
-from threadpoolctl import threadpool_limits
 
+from ..resources import one_blas_thread
 from . import dsurf_input, dsurf_kernels, dsurf_main, dsurf_system
 from .dsurf_forward import SYNTHETIC_DICING, forward
 from .least_squares import solve
@@ -167,7 +167,7 @@ class JointInversion:
             changes.append(((gamma * vsv)[INNER], gamma[INNER] * update[0] + vsv[INNER] * update[1]))
         return min(dsurf_main.limited(d, np.clip(v + d, c.minvel, c.maxvel) != v) for v, d in changes)
 
-    @threadpool_limits.wrap(limits=1, user_api="blas")  # as dsurf_main.run
+    @one_blas_thread  # as dsurf_main.run
     def invert(self, vsv, gamma=None, smooth_gamma=None):
         """At most control.maxiter updates from the model vsv, and gamma when it is given (free, with its
         Regularization) -> (vsv, gamma, predictions, number of updates).  self.end: why it ended (dsurf_main.ending)."""

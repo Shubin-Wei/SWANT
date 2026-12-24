@@ -8,7 +8,8 @@ inversion use one forward calculation.
 """
 
 import numpy as np
-from threadpoolctl import threadpool_limits
+
+from ..resources import one_blas_thread
 
 MAX_PERIODS = 80  # NP of surfdisp96
 MAX_LAYERS = 200  # NL of refineGrid2LayerMdl: every node interval becomes minthk + 1 sublayers
@@ -142,7 +143,7 @@ def love_half_space(lam, v, group, depth):
     return float(np.exp(y.mean() + exponent * (np.log(max(divisor * depth, lam[k].max())) - x.mean())))
 
 
-@threadpool_limits.wrap(limits=1, user_api="blas")  # as dsurf_main.run
+@one_blas_thread  # as dsurf_main.run
 def invert1d(T, d, z, log=print, group=False, vp_vs=0.0, wave="rayleigh"):
     """Gauss-Newton on m = ln Vs of the node model at depths z fitting the velocities d at periods T (phase
     velocities, or group velocities where group is True).

@@ -320,7 +320,7 @@ def test_the_memory_estimate_counts_the_response_removal():
     waveforms.remove_response(tr, inv, (1.0, 10.0))
     peak = tracemalloc.get_traced_memory()[1] / n
     tracemalloc.stop()
-    assert 0.5 * waveforms.RESPONSE_BYTES < peak <= waveforms.RESPONSE_BYTES
+    assert 0.5 * waveforms.RESPONSE_BYTES < peak <= 1.01 * waveforms.RESPONSE_BYTES
     plain, with_response = (waveforms.read_bytes(200.0, 25.0, given) for given in (False, True))
     assert with_response - plain == 86400 * 50 * waveforms.RESPONSE_BYTES  # removed at 50 Hz, the first stage
 

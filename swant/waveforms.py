@@ -141,7 +141,9 @@ def remove_response(tr, inv, band):
 
 # ----------------------------------------------------------------------------------------------- one station-day
 READ_BYTES = 24  # per raw sample: the float64 copies of a station-day while it is read and decimated
-RESPONSE_BYTES = 96  # per sample beside its record: Trace.remove_response (FFT of twice the length, response spectrum)
+# Per sample beside its record: Trace.remove_response (FFT of twice the length, response spectrum); 104 with numpy 1.26
+# and scipy 1.12, 72 with numpy 2.5 and scipy 1.18.
+RESPONSE_BYTES = 104
 
 
 def read_bytes(raw_fs, fs, response):

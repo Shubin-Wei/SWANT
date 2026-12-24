@@ -7,6 +7,7 @@ parallel is also limited so that its estimated memory stays within half of the a
 
 import contextlib
 import ctypes
+import functools
 import math
 import os
 import signal
@@ -79,6 +80,20 @@ def limit_threads(n=1):
     from threadpoolctl import threadpool_limits
 
     threadpool_limits(n)
+
+
+def one_blas_thread(function):
+    """Decorator: the BLAS libraries run on one thread during the call.  They are looked up at every call;
+    threadpool_limits.wrap looks once, at import, and misses those loaded later (scipy from PyPI brings its own)."""
+
+    @functools.wraps(function)
+    def limited(*args, **kwargs):
+        from threadpoolctl import threadpool_limits
+
+        with threadpool_limits(1, "blas"):
+            return function(*args, **kwargs)
+
+    return limited
 
 
 def _worker_start(initializer, initargs):
