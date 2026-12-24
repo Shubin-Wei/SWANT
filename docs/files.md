@@ -58,7 +58,7 @@ output/<step>/log.txt      progress, warnings and summaries
 output/<step>/data/        results:
   1_clean   days/*.h5, stations_used.csv, availability.csv, record_index.csv
   2_cc      stack.h5, days/*.h5
-  3_disp    dispersion.csv, measurements.h5, reference.csv, median_vs_reference.csv, fj.h5
+  3_disp    dispersion.csv, measurements.h5, reference.csv, reference_check.csv, median_vs_reference.csv, fj.h5
   4_inv     vs_model.csv, start_model.csv, start_fit.csv, residuals.csv, dsurftomo/
   5_lcurve  lcurve.csv
   5_resolution  resolution.csv, depth_kernels.csv, centre_kernels.h5

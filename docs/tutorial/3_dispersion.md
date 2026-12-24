@@ -43,6 +43,7 @@ Inspect the following in `output/3_disp/` in order.
    - If the ridge breaks up or becomes spatially aliased (as above 2 Hz in panel b), restrict `disp.fj_band_hz` to the clear band. A line-array alias warning in the log helps choose this limit. If no reliable ridge exists, [supply a trusted model or curve](reference_update.md).
    - Rerun dispersion after changing the reference and inspect the figure again. See [methods, section 4](../methods/4_reference.md) for reference construction.
 
+   `figures/reference_check.png` compares the reference with the curve integrated from the measured group velocities ([methods, section 4](../methods/4_reference.md)). After a warning in the log, look at the ridge at the frequencies named; no warning does not prove the reference right.
 2. **`figures/phase_curves.png`, `figures/group_curves.png`** — Look for coherent curves, a plausible median and sufficient pair counts (lower panel) in the target band. Large deviations from the reference or abrupt jumps may indicate phase-cycle errors. Check the 16–84% range and `data/median_vs_reference.csv` against the reference. Smooth curves close to the reference can still contain cycle errors.
 
 3. **`figures/rejections.png`** — Inspect the dominant rejection causes (dark grey is the accepted share). The plot assigns each pair with correlation data to one category per frequency and velocity type; log counts include all flagged causes.

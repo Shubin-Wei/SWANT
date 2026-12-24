@@ -43,6 +43,7 @@ swant disp -c my.yaml
    - 若基阶脊中断或出现空间假频（如图 b 的 2 Hz 以上），将 `disp.fj_band_hz` 限于清晰频段。测线的空间假频提示也可用于选频；无可靠基阶脊时，[提供可信的模型或曲线](reference_update.zh.md)。
    - 修改参考设置后重跑频散并核对图。参考构建原理见[方法第 4 节](../methods/4_reference.zh.md)。
 
+   `figures/reference_check.png` 把参考曲线与由实测群速度积分得到的曲线放在一起比较（[方法第 4 节](../methods/4_reference.zh.md)）。日志有警告时，到所列频率上查看脊；没有警告不等于参考一定正确。
 2. **`figures/phase_curves.png`、`figures/group_curves.png`** —— 目标频带内应有连贯曲线、合理的中位数及足够台对（下方台对数图）。偏离参考很大或突然跳变可能是整周数错误；对比 16–84% 范围及 `data/median_vs_reference.csv`。接近参考的光滑曲线也可能存在整周数错误。
 
 3. **`figures/rejections.png`** —— 检查主要剔除原因（深灰色为通过比例）。图把每个有互相关的台对在各频率、各速度类型下归为一项；日志统计所有适用原因。
