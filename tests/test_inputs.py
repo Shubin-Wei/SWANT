@@ -750,6 +750,7 @@ def test_a_step_logs_its_errors_and_traceback_and_keeps_its_constants(tmp_path):
         "_file": "my.yaml",
         "data": {},
         "disp": {"reference": "fj"},
+        "inv": {"start_model_file": None},
         "correlations": {"folder": None},
     }
     with pytest.raises(ValueError) as e:
