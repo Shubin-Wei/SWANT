@@ -179,9 +179,9 @@ def test_an_lsmr_that_stops_at_its_iteration_limit_is_reported(tmp_path, monkeyp
     assert timings[0]["lsmr_istop"] == 7 and "LSMR stopped before converging after 1 iterations" in screen.getvalue()
 
 
-def test_an_update_that_overshoots_is_halved(tmp_path, monkeypatch):
-    """An update eight times too long raises the objective: it is halved until it lowers it; one of the wrong sign
-    never does, and the model stays."""
+def test_an_update_that_overshoots_is_shortened(tmp_path, monkeypatch):
+    """An update eight times too long raises the objective: it is shortened until it lowers it; one of the wrong sign
+    (as the bounds of Vs can make it) is not tried, and the model stays."""
     from swant.inversion import least_squares
 
     def scaled(factor):
@@ -198,7 +198,36 @@ def test_an_update_that_overshoots_is_halved(tmp_path, monkeypatch):
     monkeypatch.setattr(dsurf_main, "solve", scaled(-1))
     screen = io.StringIO()
     assert dsurf_main.run(folder, "DSurfTomo.in", kernels=k, screen=screen)[0]["step"] == 0
-    assert screen.getvalue().count("does not lower the objective") == dsurf_main.MAX_HALVINGS + 1
+    assert screen.getvalue().count("computing sensitivity matrix") == 1
+    assert "at the starting model the bounds of Vs leave no update that lowers" in screen.getvalue()
+
+
+def test_the_shorter_step_is_the_minimum_of_the_parabola():
+    f = lambda s: 3 * (s - 0.3) ** 2  # slope at 0: -1.8
+    step, expected = dsurf_main.shorter(1.0, -1.8, f(1) - f(0))
+    assert step == pytest.approx(0.3) and expected == pytest.approx(f(0) - f(0.3))
+    assert dsurf_main.shorter(0.5, -1.8, f(0.5) - f(0))[0] == pytest.approx(0.25)  # at most half of the last
+    assert dsurf_main.shorter(1.0, -1.8, 100.0)[0] == pytest.approx(0.1)  # at least a tenth
+
+
+def test_the_iterations_end_after_an_update_that_brings_or_can_bring_too_little(tmp_path, monkeypatch):
+    folder = project(tmp_path, iterations=5)
+    k = fake_kernels(folder)
+
+    def run(*objectives):
+        values = iter(objectives)
+        monkeypatch.setattr(dsurf_main, "_objective", lambda *a: next(values))
+        screen = io.StringIO()
+        return dsurf_main.run(folder, "DSurfTomo.in", kernels=k, screen=screen)[-1], screen.getvalue()
+
+    f = 1e-2  # an objective that the update promises to lower by much more than CONVERGED
+    last, text = run(f, 0.9999 * f)  # it brings less: the update is kept, and is the last
+    assert last["promised"] > 0.01 and last["step"] == 1 and last["end"] == "converged after 1 updates"
+    assert " converged: the update lowered the objective by 0.01 %" in text
+    last, text = run(f, 1e6)  # the parabola through this trial expects nothing of a shorter one: the model stays
+    assert last["step"] == 0 and last["end"] == "converged after 0 updates"
+    assert text.count("computing sensitivity matrix") == 2  # of the starting model and of the trial
+    assert (folder / "residualFirst.dat").read_text() == (folder / "residualLast.dat").read_text()
 
 
 def test_the_iterations_end_when_the_next_update_promises_too_little(tmp_path, monkeypatch):
@@ -265,6 +294,7 @@ def test_the_log_tells_how_the_iterations_ended(tmp_path, monkeypatch):
 
     ending = dsurf_main.ending
     assert ending(4, 6, 1e-4, None) == "converged after 4 updates"
+    assert ending(4, 6, 0.2, 1e-4) == "converged after 4 updates"
     assert "the model is the one it started from" in ending(0, 6, 0.2, None)
     assert ending(3, 6, 0.2, None) == (
         "NOT CONVERGED: after 3 updates none lowers the objective, though the next one promised 20 %"

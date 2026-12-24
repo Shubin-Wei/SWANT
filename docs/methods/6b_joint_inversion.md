@@ -27,7 +27,7 @@ The partials split in the same way: the term in u² belongs to Vsh, the one in u
 
 ## Misfit
 
-Each iteration is that of the [direct 3-D inversion](6_inversion.md#direct-3-d-inversion) (a full update can overshoot, because the travel times are not linear in the model; the log then says `update x 1 does not lower the objective: half of it is tried`, which is part of the search and not an error), with one factor limiting the changes of Vsv and Vsh to 0.5 km/s and both kept within the Vs bounds (the log counts the nodes at them), for
+Each iteration is that of the [direct 3-D inversion](6_inversion.md#direct-3-d-inversion) (a full update can overshoot, because the travel times are not linear in the model; the log then says `update x 1 does not lower the objective` and a shorter one is tried, which is part of the search and not an error), with one factor limiting the changes of Vsv and Vsh to 0.5 km/s and both kept within the Vs bounds (the log counts the nodes at them), for
 
 ```math
 \begin{aligned}

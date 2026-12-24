@@ -283,16 +283,16 @@ def test_the_projects_share_the_grid_and_a_half_space_the_love_waves_need(tmp_pa
     assert lowest > 2.4 and first.vs[-1].min() >= np.float32(lowest)
 
 
-def test_the_log_says_what_follows_an_update_that_does_not_lower_the_objective(tmp_path, monkeypatch):
+def test_the_inversion_ends_when_no_shorter_update_can_lower_the_objective(tmp_path, monkeypatch):
     paths, _ = folders(tmp_path)
     lines = []
     j = JointInversion(read(paths), (1, 1), 2, say=lines.append)
-    values = iter(range(1, 100))  # every update raises the objective
+    values = iter([1.0, 1e6])  # the first update raises the objective far more than its slope would lower it
     monkeypatch.setattr(j, "objective", lambda *a: next(values))
     vs, _, _, updates = j.invert(j.start)
-    assert updates == 0 and vs is j.start
-    lines = [s.split(": ")[1] for s in lines if "does not lower the objective" in s]
-    assert lines == ["half of it is tried"] * dsurf_main.MAX_HALVINGS + ["the model is kept"]
+    assert updates == 0 and vs is j.start and j.end == "converged after 0 updates"
+    assert ["does not lower the objective" in s for s in lines[-2:]] == [True, False]
+    assert "converged: a shorter update would lower the objective by" in lines[-1]
 
 
 def test_the_synthetic_times_are_those_of_swant_checker(tmp_path):

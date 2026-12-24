@@ -57,8 +57,9 @@ periods), except where SWANT 2.0.1 changes the method on purpose: steps 4, 6, 7a
       itnlim = 400, localSize = 10, 469-489);
    h. mean, std and rms of the weighted residuals of this iteration's
       starting model, screen and log (491-516), min/max of dv (513-516);
-   i. SWANT: the update of i is halved while it does not lower the objective, and the iterations end when it
-      would lower it by less than ``CONVERGED`` (``_iteration``; why they ended: ``ending``);
+   i. SWANT: the update of i is shortened while it does not lower the objective, and the iterations end when an
+      update lowers it, or can be expected to, by less than ``CONVERGED`` (``_iteration``; why they ended:
+      ``ending``);
       dv scaled to at most 0.5 km/s (``limited``), added to the interior Vs above the last
       depth, Vs clipped to [Minvel, Maxvel] (518-532);
    j. ``<input>Measure.dat.iterNNN`` (534-543).
@@ -101,11 +102,13 @@ from .model_regularization import Regularization, smoothing_scale
 F = np.float32
 # main.f90 lines 521-526: largest velocity change per iteration, km/s; SWANT: the whole update is scaled to it (limited).
 MAX_STEP = F(0.5)
-# SWANT: backtracking line search of the update, as in SimPEG (Cockett et al. 2015; simpeg/optimization.py): the step is
-# halved until the objective falls by this fraction of what its slope promises (Armijo's condition).
+# SWANT: backtracking line search of the update, the step shortened (``shorter``) until the objective falls by this
+# fraction of what its slope promises (Armijo's condition).
 SUFFICIENT_DECREASE = 1e-4
-MAX_HALVINGS = 4  # SimPEG: up to 10 trials; each costs a forward calculation
-CONVERGED = 1e-3  # expected decrease, relative to the objective, below which the iterations end
+MAX_SHORTER = 4  # shorter steps tried; each costs a forward calculation
+# Decrease of the objective, relative to it, below which the iterations end: the decrease an update brought (as pyGIMLi,
+# frameworks/inversion.py, dPhi, there 1 %) or the largest one that can still be expected of it.
+CONVERGED = 1e-3
 # Seed of the stand-in noise generator (step 6); not gfortran's stream.
 NOISE_SEED = 0
 # SWANT: noise of the synthetic travel times per period, in seconds (lines "period_s sigma_s"); see synthetic_data.
@@ -355,12 +358,12 @@ def run(
         out.say(*_stage(c))
         state = predict(seconds)
         for it in range(1, c.maxiter + 1):
-            state, following, accepted = _iteration(
+            state, following, go_on = _iteration(
                 out, directory, inputfile, project, obst, maxvp, it, predict, state, seconds, reg, write_iterations
             )
             timings.append(seconds)
             seconds = following
-            if not accepted:
+            if not go_on:
                 break
         updates = sum(t["step"] > 0 for t in timings)
         timings[-1]["without_mode"] = seconds.get("without_mode", timings[-1]["without_mode"])  # of the final model
@@ -394,10 +397,24 @@ def limited(update, moves):
     return min(1.0, float(MAX_STEP) / max(np.abs(update[moves]).max(initial=0.0), 1e-30))
 
 
+def shorter(step, slope, rise):
+    """The next step to try after one that did not lower the objective enough -> (step, the decrease to expect of it).
+    slope: gradient x full update (< 0), rise: the objective after the step minus before it.  The step to the minimum of
+    the parabola through the objective and its slope at 0 and the objective at step (Nocedal & Wright 2006, sect. 3.5;
+    scipy.optimize, scalar_search_armijo), between a tenth and half of the last one (Numerical Recipes, lnsrch).  At that minimum the decrease is
+    -slope x step / 2; no step along this update lowers the parabola by more."""
+    best = -slope * step**2 / (2 * (rise - slope * step))
+    return min(max(best, 0.1 * step), 0.5 * step), -slope * best / 2
+
+
 def ending(updates, limit, promised, gained):
-    """Why the iterations ended, for the log.  promised: the decrease the last update should bring, gained: what it
-    brought (fractions of the objective; None: it was not made)."""
-    if promised < CONVERGED:
+    """Why the iterations ended, for the log.  promised: the decrease to expect of the last update, gained: what it
+    brought (fractions of the objective; None: it was not made).  promised None: no step points downhill, because the
+    bounds of Vs cut the update."""
+    after = "after %d updates" % updates if updates else "at the starting model"
+    if promised is None:
+        return "NOT CONVERGED: %s the bounds of Vs leave no update that lowers the objective" % after
+    if promised < CONVERGED or (gained is not None and gained < CONVERGED):
         return "converged after %d updates" % updates
     if gained is None:
         why = "after %d updates none lowers the objective" % updates if updates else "no update lowers the objective"
@@ -464,10 +481,11 @@ def _objective(obst, dsyn, weight, reg, inner):
 
 def _iteration(out, directory, inputfile, project, obst, maxvp, it, predict, state, seconds, reg, write_iterations):
     """One update of the model from state (_predict of the present model) -> (state of the new model, its forward
-    seconds, whether an update was accepted).  The Gauss-Newton update is halved until it lowers the objective
-    enough (Armijo's condition; Nocedal & Wright 2006, sect. 3.1): a full step can overshoot, because the travel times
-    are not linear in Vs and the rays move.  No update is tried when the decrease it promises, half of gradient x
-    update (the Newton decrement; Boyd & Vandenberghe 2004, sect. 9.5.1), is below CONVERGED x the objective."""
+    seconds, whether to go on).  The Gauss-Newton update is shortened until it lowers the objective enough (Armijo's
+    condition; Nocedal & Wright 2006, sect. 3.1): a full step can overshoot, because the travel times are not linear in Vs
+    and the rays move.  The iterations end when an update lowers the objective by less than CONVERGED x the objective,
+    or, before it is tried or tried shorter, when no more can be expected of it: half of gradient x update (the Newton
+    decrement; Boyd & Vandenberghe 2004, sect. 9.5.1) for the full step, then the minimum of shorter()."""
     c, m = project.control, project.measurements
     dall = len(obst)
     dsyn, weight, cbst, rows, cols, values = state
@@ -505,40 +523,50 @@ def _iteration(out, directory, inputfile, project, obst, maxvp, it, predict, sta
     step = dv.reshape(old.shape)
     step = step * F(limited(step, np.clip(old + step, F(c.minvel), F(c.maxvel)) != old))
     before = _objective(obst, dsyn, weight, reg, old)
-    for halving in range(MAX_HALVINGS + 1):
-        inner = np.minimum(np.maximum(old + step * F(0.5**halving), F(c.minvel)), F(c.maxvel))
+    length, seconds["step"], seconds["gained"], seconds["promised"] = 1.0, 0.0, None, None
+    for _ in range(MAX_SHORTER + 1):
+        inner = np.minimum(np.maximum(old + step * F(length), F(c.minvel)), F(c.maxvel))
         change = (inner - old).ravel().astype(np.float64)
         slope = -2.0 * float(rhs[a_rows].astype(np.float64) @ (a_values * change[a_cols]))  # gradient x change
-        if halving == 0:
-            seconds["promised"], seconds["gained"] = abs(slope) / 2 / before, None
-        if halving == 0 and abs(slope) / 2 < CONVERGED * before:
-            out.say(" converged: the next update would lower the objective by %.2g %%" % (50 * abs(slope) / before))
-            seconds["step"] = 0.0
-            return state, {}, False
+        if slope >= 0:  # cut at the bounds of Vs: it cannot lower the objective
+            length *= 0.5
+            continue
+        if seconds["promised"] is None:  # of the parabola with its minimum at the full update
+            seconds["promised"] = -slope * (1 - length / 2) / before
+            if seconds["promised"] < CONVERGED:
+                out.say(
+                    " converged: the next update would lower the objective by %.2g %%" % (100 * seconds["promised"])
+                )
+                return state, {}, False
         project.vs[:-1, 1:-1, 1:-1] = inner
         out.say(*_stage(c))
         following = {}
         try:
-            state = predict(following)
+            new = predict(following)
         except dsurf_kernels.NoVelocity as exc:  # e.g. a Love wave faster than the half-space: an infinite objective
-            out.say(" update x %g does not lower the objective: %s" % (0.5**halving, exc))
-            accepted = False
+            out.say(" update x %.2g does not lower the objective: %s" % (length, exc))
+            length *= 0.5
             continue
-        after = _objective(obst, state[0], weight, reg, inner)
-        accepted = after <= before + SUFFICIENT_DECREASE * slope and slope < 0
-        if accepted:
-            seconds["gained"] = 1 - after / before
+        after = _objective(obst, new[0], weight, reg, inner)
+        if after <= before + SUFFICIENT_DECREASE * slope:
+            state, seconds["step"], seconds["gained"] = new, length, 1 - after / before
             break
-        out.say(" update x %g does not lower the objective" % 0.5**halving)
-    seconds["step"] = 0.5**halving if accepted else 0.0
-    if not accepted:  # a minimum within the accuracy of the forward: keep the model
+        out.say(" update x %.2g does not lower the objective" % length)
+        length, expected = shorter(length, slope / length, after - before)
+        if expected < CONVERGED * before:
+            seconds["promised"] = expected / before
+            out.say(" converged: a shorter update would lower the objective by %.2g %%" % (100 * expected / before))
+            break
+    if seconds["gained"] is None:  # a minimum within the accuracy of the forward: keep the model
         project.vs[:-1, 1:-1, 1:-1] = old
-        state = predict(following)
+        following = {}
+    elif seconds["gained"] < CONVERGED:
+        out.say(" converged: the update lowered the objective by %.2g %%" % (100 * seconds["gained"]))
     if write_iterations:
         _write_lines(
             directory / ("%sMeasure.dat.iter%03d" % (inputfile, it)), model_lines(c, project.depths, project.vs)
         )
-    return state, following, accepted
+    return state, following, seconds["gained"] is not None and seconds["gained"] >= CONVERGED
 
 
 def _finish(out, directory, inputfile, project, true_vs):

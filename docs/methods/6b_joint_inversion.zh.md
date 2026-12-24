@@ -27,7 +27,7 @@
 
 ## 目标函数
 
-每轮迭代与[三维直接反演](6_inversion.zh.md#三维直接反演)相同（走时与模型不是线性关系，整步更新可能走过头，这时日志写 `update x 1 does not lower the objective: half of it is tried`，即改试一半，这是搜索步长的正常过程，不是出错），Vsv 和 Vsh 的改变量按同一比例限制在 0.5 km/s 以内，两者都限制在 Vs 上下限之间（日志给出碰到上下限的节点数），求
+每轮迭代与[三维直接反演](6_inversion.zh.md#三维直接反演)相同（走时与模型不是线性关系，整步更新可能走过头，这时日志写 `update x 1 does not lower the objective`，并改试较短的一步，这是搜索步长的正常过程，不是出错），Vsv 和 Vsh 的改变量按同一比例限制在 0.5 km/s 以内，两者都限制在 Vs 上下限之间（日志给出碰到上下限的节点数），求
 
 ```math
 \begin{aligned}
