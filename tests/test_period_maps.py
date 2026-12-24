@@ -23,8 +23,8 @@ def gradient(tmp_path_factory):
     for i, j in zip(*np.triu_indices(len(x), 1)):
         d = np.hypot(x[i] - x[j], y[i] - y[j])
         time = np.arccosh(1 + (g * d) ** 2 / (2 * v[i] * v[j])) / g
-        records.append(dict(sta1=places[i], sta2=places[j], values={("phase", 2.0): d / time}))
-    v0 = float(np.median([r["values"]["phase", 2.0] for r in records]))
+        records.append(dict(sta1=places[i], sta2=places[j], on_map={("phase", 2.0): d / time}))
+    v0 = float(np.median([r["on_map"]["phase", 2.0] for r in records]))
     pdir = str(tmp_path_factory.mktemp("maps") / "work")
     inv = dict(damping=0.01, iterations=20, outlier_mad=3.0)
     updates = period_maps.invert(pdir, records, "phase", 2.0, v0, P.grid(places, 1.0), inv, 0.1, "rayleigh", 2)

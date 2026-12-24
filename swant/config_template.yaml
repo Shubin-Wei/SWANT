@@ -26,6 +26,8 @@ data:
   # wave: love — the two horizontal channels; codes ending in 1 and 2 need azimuths (StationXML or SAC cmpaz)
   horizontal_channels: ["*[N1]", "*[E2]"]
   response: null                # response file/folder; supply for mixed instruments (StationXML, RESP, dataless SEED)
+  # Steep ground: NetCDF grid of elevations in metres (GMT) that holds all stations; velocities then along the ground
+  topography: null
   start_date: null              # first UTC day (YYYY-MM-DD); null: from first record
   end_date: null                # last UTC day; null: to last record
   exclude_stations: []          # full station names to omit (quote numeric names)

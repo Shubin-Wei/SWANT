@@ -68,6 +68,7 @@ class Control:
     threshold: np.float32 = F32(0)
     periods_rg: np.ndarray = field(default_factory=lambda: np.zeros(0))  # real*8 periods of group velocity
     wave: str = "rayleigh"  # rayleigh | love: a project holds one of them
+    topography: dict | None = None  # SWANT: lat, lon, metric [kmax, 3, lat, lon] of topography.npz (dsurf_terrain)
 
     @property
     def kmax(self):
@@ -131,7 +132,16 @@ def read_control(path):
         threshold,
         group,
         wave,
+        _topography(Path(path).with_name("topography.npz")),
     )
+
+
+def _topography(path):
+    """What project.write_topography left next to DSurfTomo.in, None without it."""
+    if not path.exists():
+        return None
+    with np.load(path) as f:
+        return {k: f[k] for k in f.files}
 
 
 def colatitude_radians(lat):

@@ -30,6 +30,8 @@ The root search steps 0.0005 km/s (DSurfTomo: 0.005). Where two modes come close
 
 For the analytical kernels, define the decay above the deepest layer slower than phase velocity c as D = Σ k h √(1 − (c/Vs)²), summing over faster layers above it (k = 2π/(T c), using the flattened layers). If D > 7.5 for any period (either phase root for U), or an analytical partial fails, recompute the column kernels by centred Vs differences at ±0.5 %, including the Vp and density dependence.
 
+With `data.topography` the wave fronts and rays run over the ground ([section 5](5_dispersion.md#steep-ground-datatopography)). `dsurftomo/surfdata.dat` then holds the distance on the map over the travel time, and `dsurftomo/topography.npz` the slopes; the original DSurfTomo does not read the second file.
+
 ## Attenuation
 
 With `inv.qs` the dispersion caused by attenuation is taken out of the velocities before the inversion. The wave speeds of a layer grow with frequency as V(f) = V(f₀)(1 + e), e = ln(f/f₀)/(πQ) (Liu et al. 1976), f₀ = `inv.qs_reference_hz`. Where e is the same in all layers and for P and S waves, all speeds at the frequency f are multiplied by one number; with the frequency divided by it, the wavelengths and the wave equation stay the same. So with f′ = f/(1 + e), exactly,

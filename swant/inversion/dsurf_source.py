@@ -15,13 +15,14 @@ from numba import njit
 
 from .dsurf_bspline import bsplrefine
 from .dsurf_fmm import bilinear, travel
+from .dsurf_terrain import slow_from_source
 
 RECEIVER_OUTSIDE = 2
 SOURCE_CELL_OUTSIDE = 3
 
 
 @njit(cache=True)
-def source_fields(F, x, z, velv, veln, gox, goz, dvx, dvz, earth, gdx, gdz, sgdl, sgs, rx=None, rz=None):
+def source_fields(F, x, z, velv, veln, gox, goz, dvx, dvz, earth, gdx, gdz, sgdl, sgs, rx=None, rz=None, metric=None):
     """Coarse and refined first-arrival fields of one source.
 
     Returns (status, ttn, ttnr, nstsr, goxr, gozr, dnxr, dnzr). The refined
@@ -30,6 +31,7 @@ def source_fields(F, x, z, velv, veln, gox, goz, dvx, dvz, earth, gdx, gdz, sgdl
     rx, rz (SWANT): the receivers of this source.  The coarse march then stops once it has done every node that
     srtimes and rpaths read for them (travel's `need`, with a margin of two cell diagonals at the slowest
     velocity); the coarse field is not complete beyond, and must not be read for other receivers.
+    metric (SWANT): the topography at the coarse nodes (dsurf_terrain); veln is then the slowed map w already.
     """
     nnz = veln.shape[0] - 1
     nnx = veln.shape[1] - 1
@@ -56,6 +58,8 @@ def source_fields(F, x, z, velv, veln, gox, goz, dvx, dvz, earth, gdx, gdz, sgdl
     gorx = gox + dnx * F(vnl - 1)
     gorz = goz + dnz * F(vnt - 1)
     velr = bsplrefine(F, velv, gdx, gdz, sgdl, vnl, vnr, vnt, vnb)
+    if metric is not None:
+        velr = slow_from_source(F, velr, metric, x, z, gorx, gorz, drnx, drnz, gox, goz, dnx, dnz)
     ttnr = np.zeros((nrnz + 1, nrnx + 1), dtype=F)
     nstsr = np.full((nrnz + 1, nrnx + 1), -1, dtype=np.int64)
     capacity = (nrnz + 1) * (nrnx + 1) + 1

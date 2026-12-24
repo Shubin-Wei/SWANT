@@ -6,6 +6,9 @@ the same project can also be run with the original DSurfTomo:
                  sorted periods of each kind (from 1); the phase blocks come first, as CalSurfG visits them
   DSurfTomo.in   grid, regularization, velocity bounds, iterations, periods, synthetic flag, noise, rejection k
   MOD            the depth nodes, then for every depth ny lines of nx Vs (here a laterally uniform 1-D model)
+  topography.npz with data.topography only (SWANT; the original DSurfTomo does not read it): the metric of the ground
+                 for every period block (swant.topography); the velocities of surfdata.dat are then the distance on
+                 the map over the travel time
   MOD.true       resolution test only: the true model, MOD without its depth line
 
 Grid (x = latitude from north to south, y = longitude from west to east, as DSurfTomo): the stations with data plus
@@ -13,11 +16,15 @@ a margin of 3 cells on each side; DSurfTomo neither updates nor writes the outer
 """
 
 import math
+import os
+import shutil
 from collections import defaultdict
 
 import numpy as np
 
 from ..signal import on_grid
+from ..step import data_dir
+from ..topography import read
 
 KM_PER_DEG = 2 * np.pi * 6371.0 / 360.0  # on DSurfTomo's sphere
 MARGIN_CELLS = 3
@@ -25,6 +32,10 @@ MAX_PERIODS = 60  # NP of DSurfTomo's CalSurfG
 WAVES = {"rayleigh": 2, "love": 1}  # wavetp of surfdata.dat (DSurfTomo main.f90)
 VS = {"rayleigh": "Vs", "love": "Vsh"}  # what each wave measures: Love waves only the SH velocity
 KINDS = {"phase": ("c_kms", 0), "group": ("u_kms", 1)}
+GROUND = {
+    "phase": "stretch_c",
+    "group": "stretch_u",
+}  # columns of dispersion.csv with data.topography (swant.topography)
 
 
 def vp_vs(cfg):
@@ -65,8 +76,8 @@ def inversion_freqs(freqs_available, every=INV_EVERY):
 
 def records(table, data="phase", only=None):
     """Rows of 3_disp/data/dispersion.csv -> (records [dict(sta1=(lat, lon), sta2, values {(kind, period): v},
-    index {(k, period index): v})], periods {kind: sorted periods}, merged) for the kinds of inv.data; only: {kind:
-    periods kept} (None: all the frequencies of the inversion grid, INV_EVERY).
+    on_map: dist_km over the travel time, the same without topography, index: on_map as {(k, period index): v})],
+    periods {kind: sorted periods}, merged) for the kinds of inv.data; only: {kind: periods kept} (None: all the frequencies of the inversion grid, INV_EVERY).
 
     The pairs are told apart by their station names.  DSurfTomo knows a station by its coordinates only: the pairs
     between the same two places (two stations at one place) become one record holding the mean of their
@@ -79,12 +90,13 @@ def records(table, data="phase", only=None):
         keep = np.isin(np.round(table["period_s"], 6), list(all_only))
     for kind in kinds(data):
         col = table[KINDS[kind][0]]
+        ground = table[GROUND[kind]] if GROUND[kind] in table.dtype.names else np.ones(len(col))
         for i in np.where(keep & np.isfinite(col))[0]:
             key = (table["sta1"][i], table["sta2"][i])
             place[key] = ((table["lat1"][i], table["lon1"][i]), (table["lat2"][i], table["lon2"][i]))
             t = round(float(table["period_s"][i]), 6)
             if only is None or t in only[kind]:
-                by[key][(kind, t)] = float(col[i])
+                by[key][(kind, t)] = float(col[i]), float(ground[i])
     same = defaultdict(list)
     for key in sorted(by):
         same[tuple(sorted(place[key]))].append(key)
@@ -95,15 +107,18 @@ def records(table, data="phase", only=None):
             for kt, v in by[key].items():
                 vals[kt].append(v)
         merged += sum(len(v) - 1 for v in vals.values())
-        joined.append((place[keys[0]], {kt: float(np.mean(v)) for kt, v in vals.items()}))
-    periods = {kind: sorted({t for _, v in joined for (k, t) in v if k == kind}) for kind in kinds(data)}
+        mean = {kt: float(np.mean([a for a, _ in v])) for kt, v in vals.items()}
+        joined.append((place[keys[0]], mean, {kt: mean[kt] / vals[kt][0][1] for kt in mean}))
+    periods = {kind: sorted({t for _, v, _ in joined for (k, t) in v if k == kind}) for kind in kinds(data)}
     if sum(len(p) for p in periods.values()) > MAX_PERIODS:
         raise RuntimeError(
             "%d periods; DSurfTomo takes at most %d: narrow the measurement band (disp.fmin_hz, fmax_hz)"
             % (sum(len(p) for p in periods.values()), MAX_PERIODS)
         )
     idx = {(kind, t): (KINDS[kind][1], n + 1) for kind, ps in periods.items() for n, t in enumerate(ps)}
-    recs = [dict(sta1=a, sta2=b, values=v, index={idx[kt]: c for kt, c in v.items()}) for (a, b), v in joined]
+    recs = [
+        dict(sta1=a, sta2=b, values=v, on_map=m, index={idx[kt]: c for kt, c in m.items()}) for (a, b), v, m in joined
+    ]
     return recs, periods, merged
 
 
@@ -143,6 +158,33 @@ def grid(points, spacing_km):
     return dict(
         nx=nx, ny=ny, goxd=max(lats) + MARGIN_CELLS * dvx, gozd=min(lons) - MARGIN_CELLS * dvz, dvxd=dvx, dvzd=dvz
     )
+
+
+def write_topography(pdir, cfg, g, periods):
+    """With data.topography, topography.npz: the metric of the ground [block, 3, lat, lon] (south-south, south-east,
+    east-east) at the nodes of the propagation grid, for every period block (periods {kind: periods}); wavelengths from
+    the reference curve of swant disp, as the lengths there."""
+    if not cfg["data"]["topography"]:
+        return
+    from .dsurf_forward import GDX, GDZ
+
+    topography = read(cfg["data"]["topography"])
+    curve = np.genfromtxt(data_dir(cfg, "3_disp", "reference.csv"), delimiter=",", skip_header=2, usecols=(1, 2))
+    curve = curve[np.isfinite(curve[:, 1])][::-1]  # by increasing period
+    wavelengths = [(kind, t * np.interp(t, *curve.T)) for kind in KINDS for t in periods.get(kind, [])]
+    lat = g["goxd"] - np.arange((g["nx"] - 3) * GDX + 1) * g["dvxd"] / GDX
+    lon = g["gozd"] + np.arange((g["ny"] - 3) * GDZ + 1) * g["dvzd"] / GDZ
+    at = np.meshgrid(lat, lon, indexing="ij")
+    m = np.array([topography.at(topography.metric(w, kind), at[1], at[0]) for kind, w in wavelengths])
+    m = np.stack([m[:, 2], -m[:, 1], m[:, 0]], axis=1).astype(np.float32)
+    np.savez(os.path.join(pdir, "topography.npz"), lat=lat, lon=lon, metric=m)
+
+
+def copy_data(src, pdir):
+    """The data and the starting model of the project src for another inversion of them in pdir."""
+    for f in ("surfdata.dat", "MOD", "topography.npz"):
+        if os.path.exists(os.path.join(src, f)):
+            shutil.copy(os.path.join(src, f), pdir)
 
 
 def node_coords(g):

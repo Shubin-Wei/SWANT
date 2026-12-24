@@ -85,8 +85,7 @@ def run(cfg, size, flip_depth=None, joint=False):
         if os.path.isdir(pdir):
             shutil.rmtree(pdir)
         os.makedirs(pdir)
-        for f in ("surfdata.dat", "MOD"):
-            shutil.copy(os.path.join(src, f), pdir)
+        P.copy_data(src, pdir)
         pr = dsurf_input.read_project(src)
         c = pr.control
         g = dict(nx=c.nx, ny=c.ny, goxd=float(c.goxd), gozd=float(c.gozd), dvxd=float(c.dvxd), dvzd=float(c.dvzd))

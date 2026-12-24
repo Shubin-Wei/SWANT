@@ -235,6 +235,7 @@ def run(cfg):
         g = P.grid(info["stations"], spacing)
         P.write_control(os.path.join(pdir, "DSurfTomo.in"), g, len(z), info["nsrc"], inv, periods, wave=wave)
         P.write_model(os.path.join(pdir, "MOD"), z, vs, g)
+        P.write_topography(pdir, cfg, g, periods)
         step.say(
             "grid: %d x %d nodes (latitude x longitude) every %.3g km, %d depth nodes; %d travel times"
             % (g["nx"], g["ny"], spacing, len(z), info["travel_times"])

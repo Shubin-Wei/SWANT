@@ -21,6 +21,7 @@ PATH_KEYS = [
     ("data", "raw_dir"),
     ("data", "station_file"),
     ("data", "response"),
+    ("data", "topography"),
     ("correlations", "folder"),
     ("correlations", "folder_rr"),
     ("disp", "reference_file"),

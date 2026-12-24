@@ -201,11 +201,12 @@ def local_windows(cfg):
     return cfg["data"]["array"] == "line" and d["reference"] == "fj" and d["fj_window_wavelengths"] is not None
 
 
-def build(cfg, X, dist, freqs, log=print, coords=None, n_cores=1, fj_image=None, use=None):
+def build(cfg, X, dist, freqs, log=print, coords=None, n_cores=1, fj_image=None, use=None, stretch=None):
     """-> dict(freqs, c, u, fj_image, fj_c, fj_picks, fj_ridge, fj_points, fj_guides, source); with a 3-D model, or the
     local spectra of a line (swant.local_reference; X and the indices use of the pairs with data are needed), also
     pair_c, pair_u [pairs of the stack, nf] (c, u: their medians over the pairs).  X: the spectra of the pairs with
-    data (fj.stack_spectra), at distances dist; not needed with fj_image (the image of fj.h5)."""
+    data (fj.stack_spectra), at distances dist; not needed with fj_image (the image of fj.h5).  stretch [pair with data,
+    nf]: the distances on the ground over dist (swant.topography)."""
     d = cfg["disp"]
     love = cfg["data"]["wave"] == "love"
     c_scan = scan_velocities(cfg["data"]["velocity_range_kms"])
@@ -230,7 +231,13 @@ def build(cfg, X, dist, freqs, log=print, coords=None, n_cores=1, fj_image=None,
             "%s: %d pairs (up to %g km: disp.fj_max_distance_km), %d frequencies, velocities %.3g-%.3g km/s"
             % (fj_label, near.sum(), dist[near].max(), len(freqs), c_scan[0], c_scan[-1])
         )
-        img = fj.image(X[near], dist[near], freqs, c_scan, log)
+        if stretch is None:
+            img = fj.image(X[near], dist[near], freqs, c_scan, log)
+        else:
+            ground = dist[near, None] * stretch[near]
+            img = np.concatenate(
+                [fj.image(X[near][:, [k]], ground[:, k], freqs[[k]], c_scan) for k in range(len(freqs))]
+            )
     band = d["fj_band_hz"]
     points = d["fj_points"]
     smoothness = d["fj_smoothness"]
@@ -276,7 +283,7 @@ def build(cfg, X, dist, freqs, log=print, coords=None, n_cores=1, fj_image=None,
     )
     if local_windows(cfg):
         pair_c = local_reference.pair_curves(
-            X, dist, coords, use, freqs, c, out["u"], c_scan, float(d["fj_window_wavelengths"]), log
+            X, dist, coords, use, freqs, c, out["u"], c_scan, float(d["fj_window_wavelengths"]), log, stretch
         )
         pair_u = np.array([group_velocity(freqs, row) for row in pair_c])
         c = np.median(pair_c, axis=0)

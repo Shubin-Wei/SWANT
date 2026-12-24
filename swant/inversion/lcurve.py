@@ -109,8 +109,7 @@ def run(cfg, weights=None):
             if os.path.isdir(pdir):
                 shutil.rmtree(pdir)
             os.makedirs(pdir)
-            for f in ("surfdata.dat", "MOD"):
-                shutil.copy(os.path.join(src, f), pdir)
+            P.copy_data(src, pdir)
             inv = dict(cfg["inv"], vs_min=float(c.minvel), vs_max=float(c.maxvel), weight=w, damping=float(c.damp))
             inv.update(iterations=c.maxiter, outlier_mad=float(c.threshold))
             periods = dict(phase=list(c.periods_rc), group=list(c.periods_rg))

@@ -12,7 +12,8 @@ import yaml
 
 from swant import __version__, api, clean, config, correlate, disp_run, export, redraw, spectral_lines
 from swant.correlate import pairs_of
-from swant.inversion import checker
+from swant.geo import km_per_degree
+from swant.inversion import checker, project
 from swant.inversion import run as inv
 from swant.plotting import gmt
 from swant.signal import grid_freqs
@@ -570,6 +571,48 @@ def test_correlations_to_velocity_maps(correlations, array):
         assert abs(np.median(v[:, :, k]) / C_TRUE(1 / period) - 1) < 0.02
     with pytest.raises(ValueError, match="no love velocity"):
         api.read_maps(str(out / "data" / "maps.csv"), "love")
+
+
+def test_distances_along_an_inclined_ground(correlations, tmp_path):
+    from scipy.io import netcdf_file
+
+    cfg = _chain_config(correlations)
+    cfg["output_dir"] = str(correlations / "out")
+    lon, lat = 117.0 + np.arange(-6, 18) / 85.0, 40.0 + np.arange(-6, 18) / 111.0
+    kx, ky = km_per_degree(lat.mean())
+    with netcdf_file(tmp_path / "ground.nc", "w") as f:
+        for name, v in (("lon", lon), ("lat", lat)):
+            f.createDimension(name, len(v))
+            f.createVariable(name, "d", (name,))[:] = v
+        z = f.createVariable("z", "d", ("lat", "lon"))
+        z[:] = 1000 * (0.2 * (lon - 117.0) * kx + 0.15 * (lat[:, None] - 40.0) * ky)
+    table = []
+    for ground in (None, str(tmp_path / "ground.nc")):
+        cfg["data"]["topography"] = ground
+        _finish(cfg, "1_clean", "2_cc")
+        disp_run.run(cfg)
+        table.append(inv.read_table(str(correlations / "out" / "3_disp" / "data" / "dispersion.csv"), ("sta1", "sta2")))
+    level, inclined = table
+    d = np.c_[(inclined["lon2"] - inclined["lon1"]) * kx, (inclined["lat2"] - inclined["lat1"]) * ky]
+    stretch = np.sqrt(1 + (d @ [0.2, 0.15]) ** 2 / (d**2).sum(axis=1))
+    np.testing.assert_allclose(
+        inclined["stretch_c"], stretch, rtol=2e-3
+    )  # the smoothed plane bends at the edge of the grid
+    np.testing.assert_allclose(inclined["stretch_u"], stretch, rtol=4e-3)
+    records = project.records(inclined)[0]
+    on_map = {(r["sta1"], r["sta2"], *k): v for r in records for k, v in r["on_map"].items()}
+    plain = {(r["sta1"], r["sta2"], *k): v for r in project.records(level)[0] for k, v in r["values"].items()}
+    both = on_map.keys() & plain.keys()  # the same correlations: the same distance on the map over the time
+    assert len(both) > 0.9 * len(plain)
+    np.testing.assert_allclose([on_map[k] for k in both], [plain[k] for k in both], rtol=5e-3)
+    cfg["data"]["topography"] = str(tmp_path / "small.nc")
+    with netcdf_file(tmp_path / "small.nc", "w") as f:
+        for name, v in (("lon", lon[:9]), ("lat", lat)):
+            f.createDimension(name, len(v))
+            f.createVariable(name, "d", (name,))[:] = v
+        f.createVariable("z", "d", ("lat", "lon"))[:] = 0.0
+    with pytest.raises(config.ConfigError, match="does not reach all stations"):
+        disp_run.run(cfg)
 
 
 def test_pairs_without_data_are_not_measured_nor_counted(correlations, tmp_path):

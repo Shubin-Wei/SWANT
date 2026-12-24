@@ -24,7 +24,11 @@ A slow basin leaves a weak false low beneath it (−3 to −4 % below the −30 
 
 ## Topography
 
-Topography is ignored: distances are on the ellipsoid. Over steep terrain the path along the surface is longer than that distance, and the measured velocities are lower than those of the ground by the same ratio, potentially a few percent where the path crosses steep slopes.
+Without `data.topography` distances are on the ellipsoid. Over steep terrain the path along the ground is longer than that, and the measured velocities are too low by the same ratio: 1.5 % (phase) and 2.1 % (group) in the median, more than 3.7 % and 4.9 % on one path in twenty, on a synthetic array in mountains with a root-mean-square slope of 0.3 (17°). With the elevations the errors were those on level ground ([section 5](5_dispersion.md#steep-ground-datatopography)).
+
+The waves follow only relief longer than about 2.5 wavelengths. Shorter relief scatters them, which can slow them down or speed them up; it is left out. In simulations of the elastic wave equation over 20 km of rough ground (rms slope 0.25) it changed the phase by the equivalent of 0.01–0.2 km, up to 1 % of the path, at wavelengths of 1.5–2.6 km, and by up to 0.5 km where the undulations are about two wavelengths long and scatter much of the wave into the ground. The effect grows with the square of the slope, so at slopes of 0.1 it is six times smaller. `swant disp` prints an upper limit for the array. To correct it as well, the complete wave field over the terrain must be simulated.
+
+Depths in the model are below the smoothed ground, not below sea level.
 
 ## Vp/Vs and density
 

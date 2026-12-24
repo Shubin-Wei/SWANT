@@ -49,7 +49,10 @@ STEPS = {
         "disp_run:run",
         "plotting.disp_figures:make",
         "phase and group velocities",
-        inputs={"data": ["velocity_range_kms", "array"], "disp": None},  # array: a line has a reference per pair
+        inputs={
+            "data": ["velocity_range_kms", "array", "topography"],
+            "disp": None,
+        },  # array: a line has a reference per pair
     ),
     "sources": Info(
         "5_sources",

@@ -119,6 +119,30 @@ Values are rejected (reason `source_direction`) where the synthetic correlation 
 
 On synthetic plane-wave correlations of 100 stations over a medium with lateral structure and two modes, the median bias over 15° of path azimuth was at most 0.04 % for energy varying smoothly by a factor of about 4.5 (0.4 % on paths of 2–3 wavelengths), and 6.0 % with 80 % of the energy from a 45° sector; the correction left 0.03 % (0.12 %) and 1.4 %, and reduced the values off by half a cycle or more in the second case from 4.3 to 2.3 %. With even energy it changed nothing (median error 0.19 % in both). On correlations made by `swant cc` from simulated records (80 % of the sources in a 45° sector, the others all around the array, layered medium) the energy peaked in that sector but only at 2–4 times its mean, the bias was small to begin with, and the median error of c was about 0.33 % with and without the correction: it matters when nearly all of the energy comes from one or two sectors. It multiplies the time of `swant disp` by about two to five.
 
+## Steep ground (`data.topography`)
+
+A surface wave follows the ground where the ground is smooth at the scale of the wavelength. With an elevation grid in `data.topography`, distances are measured along the ground, for every pair and frequency (`swant/topography.py`). As Hao et al. (2024) and their program SurfATT do, the elevation h is first smoothed with a Gaussian of the standard deviation 2.5 λ/(2π), λ the wavelength of the reference curve; the factor 2.5 comes from the simulations of Köhler et al. (2012). A step (dx, dy) on the map then has the length
+
+```math
+ds^2 = dx^2 + dy^2 + \left(\frac{\partial h}{\partial x}dx + \frac{\partial h}{\partial y}dy\right)^2
+```
+
+The phase time is the integral of ds/c. The group time is the derivative of the phase with respect to the angular frequency, and because the smoothing changes with the frequency it has a second term. With M the integrand of the lengthening, ∂h/∂xᵢ ∂h/∂xⱼ, the group time is the integral of 1/U over the lengths computed with M − dM/d ln λ, derived here for small slopes; the group velocity itself does not enter.
+
+`swant disp` uses these lengths along the straight path in the F-J spectrum and for c and U; `dispersion.csv` gains the columns `stretch_c` and `stretch_u`, length on the ground over `dist_km`. `swant inv` and `swant maps` trace the rays over the ground: the eikonal equation on the map then becomes elliptically anisotropic, |∇T|² − (∇h·∇T)²/(1 + |∇h|²) = 1/c², and is solved by fast marching with the direction of ∇T from a first march (`swant/inversion/dsurf_terrain.py`). On an inclined plane, and against shortest paths found by direct minimisation on rough ground with rms slopes up to 0.2, the times are as accurate as on level ground (largest error 0.4–0.7 % with nodes 1 km apart).
+
+On synthetic correlations of 49 stations in mountains (rms slope 0.3) above a layered model:
+
+| | Phase velocity, median error | Group velocity, median error |
+|---|---|---|
+| distances on the map | −1.5 % | −2.1 % |
+| distances on the ground | −0.01 % | +0.3 % |
+| the same model under level ground | −0.1 % | +0.1 % |
+
+The inverted Vs with the ground distances is, in the median at every depth, within 0.1 % of that of the level array; with map distances it was up to 2.9 % lower above 0.7 km, and its scatter below the stations up to four times larger. What the smoothing leaves out is in [Limits](8_limits.md#topography).
+
+The grid is a NetCDF file as GMT writes it, for example `gmt grdcut @earth_relief_01s -R105/105.4/34.8/35.2 -Gelevation.nc`. It must hold all stations and should reach two of the longest wavelengths beyond them.
+
 ## Rejected values
 
 Every rejected value keeps its reasons (bit masks `reason` and `reason_u` in `measurements.h5`; names in `swant.dispersion.REASONS`). `median_vs_reference.csv` compares median accepted velocities with the reference. Large or abrupt departures warrant checking the reference and cycle tracking; a small deviation alone is insufficient evidence of accuracy.

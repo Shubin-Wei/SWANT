@@ -38,6 +38,7 @@
 - Haney, M. M., & Tsai, V. C. (2020). Perturbational and nonperturbational inversion of Love-wave velocities. *Geophysics*, 85(1), F19–F26. [doi:10.1190/geo2018-0882.1](https://doi.org/10.1190/geo2018-0882.1)
 - Hansen, P. C. (1992). Analysis of discrete ill-posed problems by means of the L-curve. *SIAM Review*, 34, 561–580. [doi:10.1137/1034115](https://doi.org/10.1137/1034115)
 - Hansen, P. C., & O'Leary, D. P. (1993). The use of the L-curve in the regularization of discrete ill-posed problems. *SIAM J. Sci. Comput.*, 14, 1487–1503. [doi:10.1137/0914086](https://doi.org/10.1137/0914086)
+- Hao, S., Chen, J., Xu, M., & Tong, P. (2024). Topography-incorporated adjoint-state surface wave traveltime tomography: method and a case study in Hawaii. *JGR Solid Earth*, 129, e2023JB027454. [doi:10.1029/2023JB027454](https://doi.org/10.1029/2023JB027454)
 - Hayashi, K., & Suzuki, H. (2004). CMP cross-correlation analysis of multi-channel surface-wave data. *Exploration Geophysics*, 35, 7–13. [doi:10.1071/EG04007](https://doi.org/10.1071/EG04007)
 - Herrin, E., & Goforth, T. (1977). Phase-matched filters: application to the study of Rayleigh waves. *BSSA*, 67, 1259–1275.
 - Herrmann, R. B. (2013). Computer programs in seismology: an evolving tool for instruction and research. *SRL*, 84, 1081–1088. [doi:10.1785/0220110096](https://doi.org/10.1785/0220110096)
@@ -47,6 +48,7 @@
 - Inston, H. H., Marshall, P. D., & Blamey, C. (1971). Optimization of filter bandwidth in spectral analysis of wavetrains. *Geophys. J. R. Astron. Soc.*, 23, 243–250. [doi:10.1111/j.1365-246X.1971.tb01815.x](https://doi.org/10.1111/j.1365-246X.1971.tb01815.x)
 - Jiang, C., & Denolle, M. A. (2020). NoisePy: a new high-performance Python tool for ambient-noise seismology. *SRL*, 91, 1853–1866. [doi:10.1785/0220190364](https://doi.org/10.1785/0220190364)
 - Julià, J., Ammon, C. J., Herrmann, R. B., & Correig, A. M. (2000). Joint inversion of receiver function and surface wave dispersion observations. *GJI*, 143, 99–112. [doi:10.1046/j.1365-246x.2000.00217.x](https://doi.org/10.1046/j.1365-246x.2000.00217.x)
+- Köhler, A., Weidle, C., & Maupin, V. (2012). On the effect of topography on surface wave propagation in the ambient noise frequency range. *Journal of Seismology*, 16, 221–231. [doi:10.1007/s10950-011-9264-5](https://doi.org/10.1007/s10950-011-9264-5)
 - Levshin, A. L., & Ritzwoller, M. H. (2001). Automated detection, extraction, and measurement of regional surface waves. *PAGEOPH*, 158, 1531–1545.
 - Levshin, A. L., Barmin, M. P., Ritzwoller, M. H., & Trampert, J. (2005). Minor-arc and major-arc global surface wave diffraction tomography. *Physics of the Earth and Planetary Interiors*, 149, 205–223. [doi:10.1016/j.pepi.2004.10.006](https://doi.org/10.1016/j.pepi.2004.10.006)
 - Levshin, A. L., Pisarenko, V. F., & Pogrebinsky, G. A. (1972). On a frequency-time analysis of oscillations. *Annales de Géophysique*, 28, 211–218.

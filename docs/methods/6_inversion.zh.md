@@ -30,6 +30,8 @@ Vp 和密度由 Vs 按 Brocher（2005）换算，或 Vp = `inv.vp_vs_ratio` × V
 
 解析核判据：在低于相速度 c 的最深层之上，对各高速层（展平后）求衰减 D = Σ k h √(1 − (c/Vs)²)，k = 2π/(T c)。任一周期（群速度取两相速度根中较大衰减）的 D > 7.5，或解析偏导失效时，整列深度核用 Vs 的 ±0.5 % 中心差分重算，包含 Vp 和密度对 Vs 的依赖。
 
+设了 `data.topography` 时，波前和射线沿地面传播（[第 5 节](5_dispersion.zh.md#陡峭地形datatopography)）。这时 `dsurftomo/surfdata.dat` 中是平面图上的距离除以走时，坡度在 `dsurftomo/topography.npz` 中；原版 DSurfTomo 不读后一个文件。
+
 ## 衰减
 
 设置 `inv.qs` 后，反演前先从速度里去掉衰减造成的频散。一层里的波速随频率按 V(f) = V(f₀)(1 + e) 增大，e = ln(f/f₀)/(πQ)（Liu et al. 1976），f₀ 为 `inv.qs_reference_hz`。各层、P 波和 S 波的 e 都相同时，频率 f 上所有波速同乘一个数；把频率也除以这个数，波长和波动方程都不变。因此取 f′ = f/(1 + e)，严格地有

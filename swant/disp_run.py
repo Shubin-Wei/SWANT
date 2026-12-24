@@ -10,7 +10,9 @@ Results in OUTPUT/3_disp/data (the figures in OUTPUT/3_disp/figures):
                            disp.direction_correction direction_bias (c is already divided by 1 + it) and
                            noise_energy [frequency, noise_azimuth_deg: where the noise comes from], mean 1
   dispersion.csv           the accepted values, one row per pair and frequency where c or U was accepted (the other
-                           left empty when rejected): the input of `swant inv`
+                           left empty when rejected): the input of `swant inv`; with data.topography the
+                           velocities are those along the ground, and stretch_c, stretch_u the lengths there over
+                           dist_km for the phase and the group (swant.topography)
   median_vs_reference.csv  per frequency: accepted pairs, their median c and U, and the reference
   reference_check.csv      the reference against the phase velocity integrated from the measured group velocities
                            (swant.reference_check); no rows when too few pairs have both velocities
@@ -28,7 +30,18 @@ import h5py
 import numpy as np
 
 from . import config as C
-from . import disp_pairs, disp_qc, fj, ftan, noise_direction, read_correlations, reference, reference_check, resources
+from . import (
+    disp_pairs,
+    disp_qc,
+    fj,
+    ftan,
+    noise_direction,
+    read_correlations,
+    reference,
+    reference_check,
+    resources,
+    topography,
+)
 from . import dispersion as D
 from .signal import grid_freqs
 from .step import Step, data_dir, need
@@ -73,6 +86,7 @@ def _reusable_fj(path, stack_path, freqs, c_scan, max_dist, fj_method="fj"):
         with h5py.File(path, "r") as h:
             same = (
                 h.attrs.get("fj_format") == FJ_FORMAT
+                and "topography" not in h.attrs
                 and h.attrs.get("fj_method", "fj") == fj_method
                 and h.attrs.get("stack_size") == st.st_size
                 and h.attrs.get("stack_mtime") == st.st_mtime_ns
@@ -144,12 +158,27 @@ def run(cfg):
         fj_method = cfg["disp"]["fj_method"]
         c_scan = reference.scan_velocities(cfg["data"]["velocity_range_kms"])
         cached_fj = _reusable_fj(fj_path, stack, freqs, c_scan, cfg["disp"]["fj_max_distance_km"], fj_method)
-        need_spectra = cached_fj is None or reference.local_windows(cfg)
+        ground = topography.read(cfg["data"]["topography"]) if cfg["data"]["topography"] else None
+        if ground and not ground.holds(*(np.r_[coords[k + "1"], coords[k + "2"]] for k in ("lon", "lat"))):
+            raise C.ConfigError("data.topography does not reach all stations")
+        need_spectra = cached_fj is None or reference.local_windows(cfg) or ground
         X = None
         if need_spectra:
             X = [fj.stack_spectra(stack, use, freqs, analytic=(fj_method == "mfj"), key=key) for key in parts]
             X = np.stack(X, axis=-1) if cfg["data"]["wave"] == "love" else X[0]
         ref = reference.build(cfg, X, dist, freqs, step.say, coords, n_cores, fj_image=cached_fj, use=use)
+        if ground:
+            stretch_c, stretch_u = topography.stretches(ground, coords, freqs, ref["c"])
+            if cfg["disp"]["reference"] == "fj":  # that one, with the distances on the map, gave the wavelengths
+                ref = reference.build(cfg, X, dist, freqs, step.say, coords, n_cores, use=use, stretch=stretch_c[use])
+            omitted = ground.lengthening(ground.metric(0.0), coords) - stretch_c.min(axis=1)
+            step.say(
+                "topography: paths longer on the ground by %.2f %% (median), %.2f %% at most; the relief too short for "
+                "the waves to follow is left out and can bias a velocity by up to %.2f %% (median path), %.2f %% (roughest "
+                "path), either way" % tuple(100 * v for v in (
+                    np.median(stretch_c[use]) - 1, stretch_c[use].max() - 1, np.median(omitted[use]), omitted[use].max()
+                ))
+            )  # fmt: skip
         reference.write_csv(step.path("reference.csv"), ref)
         st = os.stat(stack)
         md = cfg["disp"]["fj_max_distance_km"]
@@ -161,6 +190,8 @@ def run(cfg):
             h.attrs["stack_size"] = st.st_size
             h.attrs["stack_mtime"] = st.st_mtime_ns
             h.attrs["fj_max_distance_km"] = -1.0 if md is None else float(md)
+            if ground:
+                h.attrs["topography"] = cfg["data"]["topography"]
         os.replace(fj_path + ".tmp", fj_path)
         defined = np.isfinite(ref["c"])
         step.say(
@@ -206,11 +237,16 @@ def run(cfg):
             p["max_jackknife_rel"] = None
         vel = [float(v) for v in cfg["data"]["velocity_range_kms"]][::-1]
         c_ref, u_ref = ref.get("pair_c", ref["c"]), ref.get("pair_u", ref["u"])
-        m = disp_pairs.measure_all(stack, day_files, freqs, c_ref, u_ref, p, vel, n_cores, step.say)
+        # the pairs are measured with their distances on the map: with topography, against the velocities on the map
+        c_map, u_map = (c_ref / stretch_c, u_ref / stretch_u) if ground else (c_ref, u_ref)
+        m = disp_pairs.measure_all(stack, day_files, freqs, c_map, u_map, p, vel, n_cores, step.say)
         energy = None
         if p["direction_correction"]:
             step.say("bias of the phase velocities by the source direction, from the correlations")
-            energy = noise_direction.correct(m, stack, coords, dist_all, freqs, c_ref, u_ref, p, n_cores, step.say)
+            energy = noise_direction.correct(m, stack, coords, dist_all, freqs, c_map, u_map, p, n_cores, step.say)
+        if ground:
+            m.update(c=m["c"] * stretch_c, sigma=m["sigma"] * stretch_c, stretch_c=stretch_c)
+            m.update(u=m["u"] * stretch_u, u_sigma=m["u_sigma"] * stretch_u, stretch_u=stretch_u)
         if p["tomographic_qc"]:
             step.say("phase travel-time quality control against smooth dispersion maps")
             disp_qc.reject_phase_outliers(m, coords, dist_all, freqs, p["min_points"])
@@ -321,12 +357,13 @@ def _f(x, fmt="%.5f"):
 def write_table(path, ok, ok_u, m, freqs, sta1, sta2, coords, dist):
     """One row per pair and frequency with an accepted c or U; a rejected one is left empty."""
     with open(path, "w") as fh:
-        fh.write("sta1,sta2,lon1,lat1,lon2,lat2,dist_km,frequency_hz,period_s,c_kms,sigma_kms,u_kms,u_sigma_kms,snr\n")
+        fh.write("sta1,sta2,lon1,lat1,lon2,lat2,dist_km,frequency_hz,period_s,c_kms,sigma_kms,u_kms,u_sigma_kms,snr")
+        fh.write(",stretch_c,stretch_u\n" if "stretch_c" in m else "\n")
         for q, k in zip(*np.where(ok | ok_u)):
             c, sg = (m["c"][q, k], m["sigma"][q, k]) if ok[q, k] else (np.nan, np.nan)
             u, us = (m["u"][q, k], m["u_sigma"][q, k]) if ok_u[q, k] else (np.nan, np.nan)
             fh.write(
-                "%s,%s,%.6f,%.6f,%.6f,%.6f,%.4f,%.6f,%.6f,%s,%s,%s,%s,%.2f\n"
+                "%s,%s,%.6f,%.6f,%.6f,%.6f,%.4f,%.6f,%.6f,%s,%s,%s,%s,%.2f"
                 % (
                     sta1[q],
                     sta2[q],
@@ -344,6 +381,7 @@ def write_table(path, ok, ok_u, m, freqs, sta1, sta2, coords, dist):
                     m["snr"][q, k],
                 )
             )
+            fh.write(",%.6f,%.6f\n" % (m["stretch_c"][q, k], m["stretch_u"][q, k]) if "stretch_c" in m else "\n")
 
 
 def write_medians(path, ok, ok_u, m, freqs, ref):

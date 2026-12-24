@@ -28,6 +28,7 @@ import numpy as np
 from numba import njit
 
 from .dsurf_bspline import basis
+from .dsurf_terrain import at, raised, stretch
 
 RECEIVER_OUTSIDE = 2
 NOT_REACHED = 3  # SWANT: the ray did not reach the source within nnx x nnz steps (DSurfTomo returns its partial ray)
@@ -100,8 +101,11 @@ def rpaths(
     gozr,
     dnxr,
     dnzr,
+    metric=None,
 ):
-    """Accumulate d(time)/d(velocity vertex) of one receiver into fdm (zeroed here). Returns status."""
+    """Accumulate d(time)/d(velocity vertex) of one receiver into fdm (zeroed here). Returns status.
+
+    metric (SWANT): the topography at the coarse nodes (dsurf_terrain), which turns the ray and lengthens its steps."""
     nnz = veln.shape[0] - 1
     nnx = veln.shape[1] - 1
     isx = int((scx - goxr) / dnxr) + 1
@@ -151,6 +155,11 @@ def rpaths(
             dtz = ttn[ipz + 1, ipx] - ttn[ipz, ipx]
             dtz = dtz + ttn[ipz + 1, ipx + 1] - ttn[ipz, ipx + 1]
             dtz = dtz / (two_earth * math.sin(rgx) * dnz)
+        length = dpl
+        if metric is not None:
+            xx, xz, zz = at(F, metric, rgx, rgz, gox, goz, dnx, dnz)
+            dtx, dtz = raised(xx, xz, zz, dtx, dtz)
+            length = F(dpl * stretch(xx, xz, zz, dtx, dtz))
         rd1 = math.sqrt(dtx * dtx + dtz * dtz)
         nx_ = rgx - dpl * dtx / (earth * rd1)
         nz_ = rgz - dpl * dtz / (earth * math.sin(rgx) * rd1)
@@ -198,7 +207,7 @@ def rpaths(
             dvz,
             gdx,
             gdz,
-            dpl,
+            length,
             vrat,
             chp,
             vi,
@@ -215,6 +224,9 @@ def rpaths(
     if sw == 1 and seg > F(0.0):
         jsx = min(max(int((scx - gox) / dnx) + 1, 1), nnx - 1)
         jsz = min(max(int((scz - goz) / dnz) + 1, 1), nnz - 1)
+        if metric is not None:
+            xx, xz, zz = at(F, metric, rgx, rgz, gox, goz, dnx, dnz)
+            seg = F(seg * stretch(xx, xz, zz, scx - rgx, (scz - rgz) * math.sin(rgx)))
         _segment(
             F,
             rgx,

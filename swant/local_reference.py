@@ -49,31 +49,34 @@ def _weights(dist):
     return (0.5 * (np.r_[step, 0.0] + np.r_[0.0, step]) / count)[inv]
 
 
-def node_spectra(X, dist, first, second, nodes, freqs, wavelengths, c_scan, n_wavelengths):
+def node_spectra(X, dist, first, second, nodes, freqs, wavelengths, c_scan, n_wavelengths, stretch=None):
     """Modified or classic F-J spectra (X complex or real) of the windows centred on the nodes, moved inwards at the
-    ends of the line -> [node, frequency, velocity], each row scaled to its largest value."""
+    ends of the line -> [node, frequency, velocity], each row scaled to its largest value.  stretch [pair, frequency]:
+    the distances on the ground over dist (swant.topography)."""
     lo, hi = np.minimum(first, second), np.maximum(first, second)
     ends = lo.min(), hi.max()
     order = np.argsort(dist, kind="stable")
     X, dist, lo, hi = X[order], dist[order], lo[order], hi[order]
+    ground = None if stretch is None else dist[:, None] * stretch[order]
     out = np.zeros((len(nodes), len(freqs), len(c_scan)))
     for k, f in enumerate(freqs):
         width = n_wavelengths * wavelengths[k]
         reach = max(width, dist[min(MIN_PAIRS, len(dist)) - 1]) * (1 + 1e-6)
         n = int(np.searchsorted(dist, reach, side="right"))
-        kr = np.outer(dist[:n], 2 * np.pi * f / c_scan)
+        r = dist if ground is None else ground[:, k]
+        kr = np.outer(r[:n], 2 * np.pi * f / c_scan)
         kernel = 0.0
         for x, bessel, neumann in fj.components(X[:n, k]):  # one, or TT and RR of Love waves
-            kernel = kernel + (x.real * dist[:n])[:, None] * bessel(kr)
+            kernel = kernel + (x.real * r[:n])[:, None] * bessel(kr)
             if np.iscomplexobj(X):
-                kernel += (x.imag * dist[:n])[:, None] * neumann(kr)
+                kernel += (x.imag * r[:n])[:, None] * neumann(kr)
         for i, x in enumerate(nodes):
             start = min(max(x - width / 2, ends[0]), max(ends[0], ends[1] - width))
             rows = np.flatnonzero((lo[:n] >= start - 1e-6) & (hi[:n] <= start + width + 1e-6))
             if rows.size < MIN_PAIRS:
                 rows = np.sort(np.argsort(np.abs(0.5 * (lo[:n] + hi[:n]) - x), kind="stable")[:MIN_PAIRS])
             if rows.size > 1:
-                image = np.maximum(_weights(dist[rows]) @ kernel[rows], 0.0)
+                image = np.maximum(_weights(r[rows]) @ kernel[rows], 0.0)
                 out[i, k] = image / (image.max() or 1.0)
     return out
 
@@ -102,10 +105,10 @@ def path_average(first, second, nodes, curves):
     return out
 
 
-def pair_curves(X, dist, coords, use, freqs, c_ref, u_ref, c_scan, n_wavelengths, log=print):
+def pair_curves(X, dist, coords, use, freqs, c_ref, u_ref, c_scan, n_wavelengths, log=print, stretch=None):
     """Reference phase velocity [pair of the stack, frequency] of a line.  X, dist: spectra (fj.stack_spectra) and
     distances of the pairs `use` (those with data); c_ref, u_ref: the array's curve, NaN where it is not defined, and
-    so is the result; a node without a ridge takes the array's curve."""
+    so is the result; a node without a ridge takes the array's curve.  stretch: see node_spectra."""
     first, second = positions(coords)
     sites = np.unique(np.round(np.r_[first, second], 6))
     spacing = NODE_SPACINGS * np.median(np.diff(sites))
@@ -113,7 +116,10 @@ def pair_curves(X, dist, coords, use, freqs, c_ref, u_ref, c_scan, n_wavelengths
     defined = np.flatnonzero(np.isfinite(c_ref) & np.isfinite(u_ref))
     f = freqs[defined]
     curve = hold_group_velocity(f, c_ref[defined], u_ref[defined])
-    images = node_spectra(X[:, defined], dist, first[use], second[use], nodes, f, curve / f, c_scan, n_wavelengths)
+    images = node_spectra(
+        X[:, defined], dist, first[use], second[use], nodes, f, curve / f, c_scan, n_wavelengths,
+        None if stretch is None else stretch[:, defined],
+    )  # fmt: skip
     curves = node_curves(images, c_scan, f, curve[0])
     log(
         "local F-J reference: windows of %g wavelengths at %d nodes %.3g km apart; ridge followed at %.0f %% of the "

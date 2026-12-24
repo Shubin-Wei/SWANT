@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 import numba
 import numpy as np
 from numba import njit, prange
+from scipy.ndimage import map_coordinates
 from scipy.sparse import csr_matrix
 
 from . import dsurf_kernels
@@ -29,6 +30,7 @@ from .dsurf_kernels import Kernels  # noqa: F401  (re-exported for callers)
 from .dsurf_rays import rpaths
 from .dsurf_rows import FTOL, assemble
 from .dsurf_source import source_fields, srtimes
+from .dsurf_terrain import slow_from_source, slow_from_times
 
 # Fixed in CalSurfG: grid dicing, source-grid dicing and extent, Earth radius (km).
 GDX = GDZ = 8
@@ -71,6 +73,59 @@ def grid_constants(control, real):
     return dvx, dvz, gox, goz
 
 
+@njit(cache=True)
+def _source(F, sx, sz, rx, rz, velv, veln, gox, goz, dvx, dvz, earth, dicing, derivatives, times, fdm, metric):
+    """Times and derivatives of one source's receivers -> status.  metric: the topography at the nodes of veln, or None."""
+    gdx, gdz, sgdl, sgs = dicing
+    dnx = dvx / F(gdx)
+    dnz = dvz / F(gdz)
+    w = veln  # what the march sees
+    if metric is not None:
+        w = slow_from_source(F, veln, metric, sx, sz, gox, goz, dnx, dnz, gox, goz, dnx, dnz)
+        first = source_fields(F, sx, sz, velv, w, gox, goz, dvx, dvz, earth, gdx, gdz, sgdl, sgs, rx, rz, metric)
+        if first[0] == 0:
+            w = slow_from_times(F, veln, w, metric, first[1], sx, sz, gox, goz, dnx, dnz, sgs)
+    st, ttn, ttnr, nstsr, goxr, gozr, dnxr, dnzr = source_fields(
+        F, sx, sz, velv, w, gox, goz, dvx, dvz, earth, gdx, gdz, sgdl, sgs, rx, rz, metric
+    )
+    if st != 0:
+        return st
+    status = 0
+    for r in range(rx.size):
+        st, t = srtimes(F, sx, sz, rx[r], rz[r], ttn, w, gox, goz, dnx, dnz, earth)
+        times[r] = t
+        if st == 0 and derivatives:
+            st = rpaths(
+                F,
+                sx,
+                sz,
+                rx[r],
+                rz[r],
+                fdm[r],
+                ttn,
+                veln,
+                gox,
+                goz,
+                dnx,
+                dnz,
+                dvx,
+                dvz,
+                gdx,
+                gdz,
+                earth,
+                ttnr,
+                nstsr,
+                goxr,
+                gozr,
+                dnxr,
+                dnzr,
+                metric,
+            )
+        if st != 0:
+            status = st
+    return status
+
+
 @njit(cache=True, parallel=True)
 def _fields(
     F,
@@ -93,51 +148,39 @@ def _fields(
     times,
     fdm,
     status,
+    metric=None,
 ):
-    """All sources in parallel; dicing = (gdx, gdz, sgdl, sgs). Each source owns its fields and heap."""
-    gdx, gdz, sgdl, sgs = dicing
-    dnx = dvx / F(gdx)
-    dnz = dvz / F(gdz)
+    """All sources in parallel; dicing = (gdx, gdz, sgdl, sgs). Each source owns its fields and heap.
+    metric: the topography at the nodes of veln, per map (dsurf_terrain)."""
     for s in prange(sx.size):
         k = svel[s]
-        r0, r1 = first[s], first[s] + count[s]
-        st, ttn, ttnr, nstsr, goxr, gozr, dnxr, dnzr = source_fields(
-            F, sx[s], sz[s], velv[k], veln[k], gox, goz, dvx, dvz, earth, gdx, gdz, sgdl, sgs, rx[r0:r1], rz[r0:r1]
-        )
+        r = slice(first[s], first[s] + count[s])
+        d = r if derivatives else slice(0, 0)
+        grid = gox, goz, dvx, dvz, earth, dicing, derivatives
+        if metric is None:
+            st = _source(F, sx[s], sz[s], rx[r], rz[r], velv[k], veln[k], *grid, times[r], fdm[d], None)
+        else:
+            st = _source(F, sx[s], sz[s], rx[r], rz[r], velv[k], veln[k], *grid, times[r], fdm[d], metric[k])
         if st != 0:
             status[s] = st
-            continue
-        for r in range(first[s], first[s] + count[s]):
-            st, t = srtimes(F, sx[s], sz[s], rx[r], rz[r], ttn, veln[k], gox, goz, dnx, dnz, earth)
-            times[r] = t
-            if st == 0 and derivatives:
-                st = rpaths(
-                    F,
-                    sx[s],
-                    sz[s],
-                    rx[r],
-                    rz[r],
-                    fdm[r],
-                    ttn,
-                    veln[k],
-                    gox,
-                    goz,
-                    dnx,
-                    dnz,
-                    dvx,
-                    dvz,
-                    gdx,
-                    gdz,
-                    earth,
-                    ttnr,
-                    nstsr,
-                    goxr,
-                    gozr,
-                    dnxr,
-                    dnzr,
-                )
-            if st != 0:
-                status[s] = st
+
+
+def terrain(control, blocks, dicing, real):
+    """The metric of the topography of the period blocks (0-based) at the nodes of the propagation grid -> [block, 3,
+    nnz + 1, nnx + 1] (dsurf_terrain), None without topography."""
+    t = control.topography
+    if t is None:
+        return None
+    nnx, nnz = (control.nx - 3) * dicing + 1, (control.ny - 3) * dicing + 1
+    lat = control.goxd - np.arange(nnx) * control.dvxd / dicing
+    lon = control.gozd + np.arange(nnz) * control.dvzd / dicing
+    i, j = ((v - t[k][0]) / (t[k][1] - t[k][0]) for v, k in ((lat, "lat"), (lon, "lon")))
+    at = np.meshgrid(j, i, indexing="ij")[::-1]
+    out = np.zeros((len(blocks), 3, nnz + 1, nnx + 1), real)
+    for n, k in enumerate(blocks):
+        for c in range(3):
+            out[n, c, 1:, 1:] = map_coordinates(t["metric"][k, c], at, order=1, mode="nearest")
+    return out
 
 
 def source_blocks(count, row_bytes, limit=None):
@@ -207,6 +250,7 @@ def forward(project, real=np.float32, workers=1, kernels=None, derivatives=True,
     velv[:] = kernels.phase[used].astype(np.float32)  # velv = real(pv)
     veln = np.stack([gridder(real, velv[i], dicing, dicing) for i in range(len(used))])
     dvx, dvz, gox, goz = grid_constants(c, real)
+    metric = terrain(c, used, dicing, real)
     nvz, nvx = c.ny - 2, c.nx - 2
     times = np.zeros(len(rows), real)
     status = np.zeros(len(first), np.int64)
@@ -244,6 +288,7 @@ def forward(project, real=np.float32, workers=1, kernels=None, derivatives=True,
                 times[r0:r1],
                 fdm,
                 status[s0:s1],
+                metric,
             )
             seconds["fields_and_rays"] += time.perf_counter() - start
             bad = np.flatnonzero(status)

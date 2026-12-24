@@ -56,17 +56,19 @@ def map_kernels(depths, vs):
     return Kernels(vs[:1].astype(np.float64), partials)
 
 
-def invert(pdir, records, kind, period, v0, grid, inv, weight, wave, workers):
+def invert(pdir, records, kind, period, v0, grid, inv, weight, wave, workers, cfg=None):
     """Invert the travel times of one period for its map -> number of updates; the project stays in pdir."""
     os.makedirs(pdir)
     code = P.KINDS[kind][1]
-    rows = [dict(r, index={(code, 1): r["values"][kind, period]}) for r in records if (kind, period) in r["values"]]
+    rows = [dict(r, index={(code, 1): r["on_map"][kind, period]}) for r in records if (kind, period) in r["on_map"]]
     info = P.write_surfdata(rows, os.path.join(pdir, "surfdata.dat"), wave)
     settings = dict(inv, weight=weight, vs_min=v0 / WIDEST, vs_max=v0 * WIDEST)
     P.write_control(
         os.path.join(pdir, "DSurfTomo.in"), grid, len(DEPTHS), info["nsrc"], settings, {kind: [period]}, wave=wave
     )
     P.write_model(os.path.join(pdir, "MOD"), DEPTHS, np.full(len(DEPTHS), v0), grid)
+    if cfg:
+        P.write_topography(pdir, cfg, grid, {kind: [period]})
     return dsurf_main.run(
         pdir,
         workers=workers,
@@ -169,9 +171,9 @@ def run(cfg, weight=None):
 
 def one_map(step, records, kind, period, v0, grid, stations, line, workers):
     """Invert one period -> its rows of maps.csv and fit.csv."""
-    pdir, inv = step.path("work"), step.cfg["inv"]
+    pdir, inv, wave = step.path("work"), step.cfg["inv"], step.cfg["data"]["wave"]
     clear(pdir)
-    updates = invert(pdir, records, kind, period, v0, grid, inv, inv["weight"], step.cfg["data"]["wave"], workers)
+    updates = invert(pdir, records, kind, period, v0, grid, inv, inv["weight"], wave, workers, step.cfg)
     lon, lat, v0, v, dws = velocities(pdir)
     spacing = grid["dvxd"] * P.KM_PER_DEG
     nodes = under_array(lon, lat, stations, line, spacing)
