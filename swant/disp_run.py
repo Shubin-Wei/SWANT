@@ -12,6 +12,8 @@ Results in OUTPUT/3_disp/data (the figures in OUTPUT/3_disp/figures):
   dispersion.csv           the accepted values, one row per pair and frequency where c or U was accepted (the other
                            left empty when rejected): the input of `swant inv`
   median_vs_reference.csv  per frequency: accepted pairs, their median c and U, and the reference
+  reference_check.csv      the reference against the phase velocity integrated from the measured group velocities
+                           (swant.reference_check); no rows when too few pairs have both velocities
 The log compares the accepted phase velocities with those of the dispersion.csv of the previous run (if any).
 """
 
@@ -26,7 +28,7 @@ import h5py
 import numpy as np
 
 from . import config as C
-from . import disp_pairs, disp_qc, fj, ftan, noise_direction, read_correlations, reference, resources
+from . import disp_pairs, disp_qc, fj, ftan, noise_direction, read_correlations, reference, reference_check, resources
 from . import dispersion as D
 from .signal import grid_freqs
 from .step import Step, data_dir, need
@@ -231,6 +233,9 @@ def run(cfg):
         change = against_previous(step.path("dispersion.csv"), ok, m["c"], freqs, sta1, sta2, dist_all)
         write_table(step.path("dispersion.csv"), ok, ok_u, m, freqs, sta1, sta2, coords, dist_all)
         med = write_medians(step.path("median_vs_reference.csv"), ok, ok_u, m, freqs, ref)
+        check = reference_check.compare(freqs, c_ref, u_ref, m["c"], ok, m["u"], ok_u)
+        reference_check.write_csv(step.path("reference_check.csv"), check)
+        reference_check.report(check, p["reference_error"], step.say)
         counts = D.reason_counts(m["reason"][cnt > 0])
         counts_u = D.reason_counts(m["reason_u"][cnt > 0])
         step.say("rejected phase velocities (a value can have several reasons): %s" % _reasons(counts))
@@ -255,9 +260,12 @@ def run(cfg):
                 " a cycle; %d new, %d no longer accepted" % (both, moved, 100 * moved / max(1, both), new, gone)
             )
             step.number("phase velocities moved by more than half a cycle since the previous run", moved)
-        from .plotting import disp_figures
+        from .plotting import disp_figures, reference_check_figure
 
         disp_figures.make(cfg, step, ref, m, ok, ok_u, freqs, dist_all, sta1, sta2)
+        if len(check):
+            path = step.path("reference_check.csv")
+            reference_check_figure.draw(path, step.fig("reference_check"), int(cfg["plots"]["dpi"]))
 
 
 def station_spacing(coords):

@@ -1,0 +1,80 @@
+"""The reference curve checked against the measured group velocities (swant disp).
+
+The phase slowness follows from the group slowness by integration from an anchor frequency f_a (Bensen et al. 2007,
+eq. 8):  f s_c(f) = f_a s_c(f_a) + integral of s_u df.  s_u is at every frequency the median over the pairs of their
+measured group slowness, taken as the difference from the pair's reference: the pairs measured change with frequency,
+and where each has its own reference (disp.fj_window_wavelengths, 3-D models) the differences between the pairs stay
+out of the integral.  The anchor is the lowest frequency with enough pairs, where one cycle more or less changes the
+velocity most and a wrong count is least likely; s_c(f_a) is the median measured there.  The group velocities hold no
+information on s_c(f_a) (Boschi et al. 2013, section 3.1): a reference that has put the measured phase velocities on
+its own wrong cycle, f / c off by a constant, is not found; one with a wrong shape is.
+
+Limit of the difference: the error of a single pair, half the 16-84 % range of the pairs, is carried through the same
+integral as if it had the same sign at every frequency, the upper bound of the propagated error.  Beyond it the
+reference is off by more than the pairs differ from each other.  The cycle count allows for an error of the reference
+of disp.reference_error (swant.dispersion, step 5), and a pair can be off it by the difference and the limit together:
+the warning is given where the difference is beyond the limit and the two together are beyond disp.reference_error.
+Nothing measured is changed.
+"""
+
+import numpy as np
+from scipy.integrate import cumulative_trapezoid
+
+from .reference import group_velocity
+from .signal import runs_of
+
+MIN_PAIRS = 10  # at each frequency, as for the median deviation of median_vs_reference.csv
+COLUMNS = ("frequency_hz", "c_ref_kms", "c_from_group_kms", "median_c_kms", "difference_percent", "limit_percent")
+
+
+def _median_and_error(x, ok):
+    """Median over the accepted pairs and half their 16-84 % range, per frequency; NaN below MIN_PAIRS."""
+    out = np.full((2, x.shape[1]), np.nan)
+    for k in np.flatnonzero(ok.sum(axis=0) >= MIN_PAIRS):
+        lo, mid, hi = np.percentile(x[ok[:, k], k], [16, 50, 84])
+        out[:, k] = mid, 0.5 * (hi - lo)
+    return out
+
+
+def compare(freqs, c_ref, u_ref, c, ok, u, ok_u):
+    """c, u [pair, frequency] with their accepted values ok, ok_u, against the reference c_ref, u_ref [frequency], or
+    [pair, frequency] with one per pair -> array [frequency, COLUMNS] from the anchor up, at the frequencies with
+    enough group velocities (linear in f across a gap: a wrong reference can lose the arrivals there); no rows when
+    there are fewer than two.  With one reference per pair, c_ref_kms is their median."""
+    dc, dc_err = _median_and_error(1 / c - 1 / c_ref, ok)
+    du, du_err = _median_and_error(1 / u - 1 / u_ref, ok_u)
+    use = np.flatnonzero(np.isfinite(du))
+    use = use[np.cumsum(np.isfinite(dc[use])) > 0]  # from the first frequency with enough phase velocities too
+    if len(use) < 2:
+        return np.empty((0, len(COLUMNS)))
+    c_all = np.median(np.atleast_2d(c_ref), axis=0)
+    su = du + 1 / group_velocity(freqs, c_all)  # with one reference: the median measured group slowness
+    f, a, s_ref = freqs[use], use[0], 1 / c_all[use]
+    s = (f[0] * (s_ref[0] + dc[a]) + cumulative_trapezoid(su[use], f, initial=0)) / f
+    err = (f[0] * dc_err[a] + cumulative_trapezoid(du_err[use], f, initial=0)) / f
+    return np.c_[f, 1 / s_ref, 1 / s, 1 / (s_ref + dc[use]), 100 * (s / s_ref - 1), 100 * err / s]
+
+
+def report(table, reference_error, say):
+    """One log line, or a warning with the frequencies where the reference is off too far (see above)."""
+    if not len(table):
+        say("reference not checked against the group velocities: too few pairs with both velocities")
+        return
+    f, _, _, _, diff, limit = table.T
+    allowed = np.maximum(limit, 100 * reference_error - limit)
+    k = int(np.argmax(np.abs(diff) / allowed))
+    text = "reference against the measured group velocities, integrated from %.4g Hz: %+.1f %% at %.4g Hz (allowed %.1f %%)"
+    text %= (f[0], diff[k], f[k], allowed[k])
+    beyond = runs_of(np.abs(diff) > allowed)
+    if beyond:
+        bands = ", ".join("%.4g" % f[a] if b - a == 1 else "%.4g-%.4g" % (f[a], f[b - 1]) for a, b in beyond)
+        say(
+            "WARNING: %s; more than allowed at %s Hz, where the reference may be on another mode or off the ridge: "
+            "see figures/reference_check.png and figures/fj_reference.png" % (text, bands)
+        )
+    else:
+        say(text)
+
+
+def write_csv(path, table):
+    np.savetxt(path, table, fmt="%.6f,%.5f,%.5f,%.5f,%.2f,%.2f", header=",".join(COLUMNS), comments="")
