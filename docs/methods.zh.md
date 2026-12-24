@@ -28,7 +28,7 @@ F-J 谱、基阶的拾取、测线的局部参考、用模型作参考：[第 4 
 
 ## 6. 三维反演（`swant inv`）
 
-周期、深度、起始模型、正演、反演及其正则化：[第 6 页](methods/6_inversion.zh.md)。瑞雷波与 Love 波联合反演、径向各向异性：[第 6b 页](methods/6b_joint_inversion.zh.md)。
+周期、深度、起始模型、正演、反演及其正则化：[第 6 页](methods/6_inversion.zh.md)。瑞雷波与 Love 波联合反演、径向各向异性：[第 6b 页](methods/6b_joint_inversion.zh.md)。各周期的相速度、群速度分布图：[第 6c 页](methods/6c_period_maps.zh.md)。
 
 ## 7. 分辨率检验（`swant checker`）
 

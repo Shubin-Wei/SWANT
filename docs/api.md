@@ -2,7 +2,7 @@
 
 [中文](api.zh.md) | English
 
-The commands with a configuration file are the main way to use SWANT ([tutorial](tutorial.md)). The ten functions of `swant.api` are for scripts and notebooks: run a step, read its results as NumPy arrays, or measure and compute single curves. They call the code of the commands, so they give the same numbers.
+The commands with a configuration file are the main way to use SWANT ([tutorial](tutorial.md)). The eleven functions of `swant.api` are for scripts and notebooks: run a step, read its results as NumPy arrays, or measure and compute single curves. They call the code of the commands, so they give the same numbers.
 
 | Function | What it does |
 |---|---|
@@ -12,6 +12,7 @@ The commands with a configuration file are the main way to use SWANT ([tutorial]
 | `read_dispersion(source)` | accepted phase and group velocities of `swant disp` |
 | `read_reference(source)` | reference curve of `swant disp` |
 | `read_model(source, joint=False)` | 3-D model of `swant inv` or `swant joint` |
+| `read_maps(source, velocity="phase")` | velocity maps of `swant maps` |
 | `measure_dispersion(ccf, fs, distance, freqs, c_ref, ...)` | phase and group velocities of one station pair |
 | `fj_spectrum(ccf, fs, distance, freqs, velocities, ...)` | F-J spectrum of a set of correlations |
 | `phase_velocity(depth, vs, periods, ...)`, `group_velocity(...)` | Rayleigh or Love velocities of a 1-D model |
@@ -54,7 +55,7 @@ api.run("checker", cfg, size=5)  # also flip_depth=..., joint=True
 
 ## Results
 
-The first argument of the `read_*` functions is a configuration or a result file (`stack.h5`, `dispersion.csv`, `reference.csv`, `vs_model.csv`). With a configuration they check, as the steps do, that the results belong to its present settings; a file is read as it is.
+The first argument of the `read_*` functions is a configuration or a result file (`stack.h5`, `dispersion.csv`, `reference.csv`, `vs_model.csv`, `maps.csv`). With a configuration they check, as the steps do, that the results belong to its present settings; a file is read as it is.
 
 ```python
 lag, ccf, pairs, fs, ccf_rr = api.read_correlations(cfg)

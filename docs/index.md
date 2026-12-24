@@ -95,6 +95,7 @@ Overview <methods>
 5b. Love waves <methods/5b_love_waves>
 6. 3-D inversion <methods/6_inversion>
 6b. Joint inversion <methods/6b_joint_inversion>
+6c. Velocity maps <methods/6c_period_maps>
 7. Resolution <methods/7_resolution>
 8. Limits <methods/8_limits>
 9. Accuracy <methods/9_accuracy>

@@ -2,7 +2,7 @@
 
 中文 | [English](api.md)
 
-SWANT 的主要用法是命令行加配置文件（见[教程](tutorial.zh.md)）。`swant.api` 里的十个函数供脚本和 notebook 使用：运行一步、把结果读成 NumPy 数组，或者单独测量、计算一条曲线。它们调用的就是命令所用的代码，数值相同。
+SWANT 的主要用法是命令行加配置文件（见[教程](tutorial.zh.md)）。`swant.api` 里的十一个函数供脚本和 notebook 使用：运行一步、把结果读成 NumPy 数组，或者单独测量、计算一条曲线。它们调用的就是命令所用的代码，数值相同。
 
 | 函数 | 作用 |
 |---|---|
@@ -12,6 +12,7 @@ SWANT 的主要用法是命令行加配置文件（见[教程](tutorial.zh.md)�
 | `read_dispersion(source)` | `swant disp` 接受的相速度和群速度 |
 | `read_reference(source)` | `swant disp` 的参考曲线 |
 | `read_model(source, joint=False)` | `swant inv` 或 `swant joint` 的三维模型 |
+| `read_maps(source, velocity="phase")` | `swant maps` 的速度分布图 |
 | `measure_dispersion(ccf, fs, distance, freqs, c_ref, ...)` | 一个台对的相速度和群速度 |
 | `fj_spectrum(ccf, fs, distance, freqs, velocities, ...)` | 一组互相关的 F-J 谱 |
 | `phase_velocity(depth, vs, periods, ...)`、`group_velocity(...)` | 一维模型的瑞雷波或 Love 波速度 |
@@ -54,7 +55,7 @@ api.run("checker", cfg, size=5)  # also flip_depth=..., joint=True
 
 ## 读取结果
 
-`read_*` 函数的第一个参数是配置，或者一个结果文件（`stack.h5`、`dispersion.csv`、`reference.csv`、`vs_model.csv`）。给配置时，与各步骤一样，会先检查结果是否由现在的设置算出；给文件时直接读取。
+`read_*` 函数的第一个参数是配置，或者一个结果文件（`stack.h5`、`dispersion.csv`、`reference.csv`、`vs_model.csv`、`maps.csv`）。给配置时，与各步骤一样，会先检查结果是否由现在的设置算出；给文件时直接读取。
 
 ```python
 lag, ccf, pairs, fs, ccf_rr = api.read_correlations(cfg)

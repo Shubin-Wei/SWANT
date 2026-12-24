@@ -95,6 +95,7 @@ api.zh
 5b. Love 波 <methods/5b_love_waves.zh>
 6. 三维反演 <methods/6_inversion.zh>
 6b. 联合反演 <methods/6b_joint_inversion.zh>
+6c. 速度分布图 <methods/6c_period_maps.zh>
 7. 分辨率 <methods/7_resolution.zh>
 8. 局限 <methods/8_limits.zh>
 9. 准确度 <methods/9_accuracy.zh>

@@ -79,8 +79,9 @@ The maps of the synthetic examples against the true maps, with the settings of t
 | | phase | 1–2.5 s | 1.5–4.9 % | 2.1–4.9 % | 4–10 % |
 | | group | 0.2–1.33 s | 0.8–12 % | 7–27 % | 5–30 % |
 | Love, 36 stations, weight 0.15 | phase | 0.5–2 s | 2.0–5.4 % | 0.6–5.9 % | 14–53 % |
+| | group | 0.56–1.33 s | 3.3–5.4 % | 0.3–3.9 % | 17–44 % |
 
-The large errors of a few nodes are at the edges of the basin and in the fault zone, whose velocity steps the maps smooth, and in the basin where few rays pass. With a weight of 0.2 instead of 1.0 the medians of the areal phase maps at 1–2.5 s fall from 2.0–2.8 % to 1.1–1.3 %, and those at 0.2–0.33 s rise from 0.5 % to 0.6–0.9 %. The 36 stations are too few for the shortest Love waves: at 0.5 s their map is less right than one velocity.
+The large errors of a few nodes are at the edges of the basin and in the fault zone, whose velocity steps the maps smooth, and in the basin where few rays pass. With a weight of 0.2 instead of 1.0 the medians of the areal phase maps at 1–2.5 s fall from 2.0–2.8 % to 1.1–1.3 %, and those at 0.2–0.33 s rise from 0.5 % to 0.6–0.9 %. **Some maps were no better than one velocity in the median error:** the phase velocity of the areal array at 2–2.5 s and its group velocity at 1.33–2 s, the line at 1 s (phase) and 1.33 s (group), and of the 36 stations with Love waves the phase velocity at 0.5, 0.67 and 2 s and the group velocity except at 1 s. These are the periods with the fewest pairs, or the shortest ones of a sparse array. The maps still show the strong anomalies: the error below which 95 % of the nodes lie is smaller than that of one velocity at every period of the areal array and the line's phase velocity.
 
 On three months of records of a regional array of 68 stations about 60 km apart, the phase velocity maps at 10–25 s differ from those of Ekström (2017), measured from ten years of records with another method, by −0.3 to +0.1 % in the median and scatter by 0.8–1.1 %, with correlations of 0.89–0.92.
 

@@ -41,7 +41,9 @@ swant disp -c my.yaml
 
      用自己图上的 [频率 Hz, 相速度 km/s] 替换上述坐标。红色加号为引导点，实心圆为吸附峰。若吸附到其他脊，将引导点移到基阶的清晰峰附近。
    - 若基阶脊中断或出现空间假频（如图 b 的 2 Hz 以上），将 `disp.fj_band_hz` 限于清晰频段。测线的空间假频提示也可用于选频；无可靠基阶脊时，[提供可信的模型或曲线](reference_update.zh.md)。
-   - 修改参考设置后重跑频散并核对图。参考构建原理见[方法第 4 节](../methods/4_reference.zh.md)。
+   - 修改参考设置后重跑频散并核对图。参考构建想在反演深度之前先看实测速度的分布图，可运行 `swant maps`（[方法第 6c 节](../methods/6c_period_maps.zh.md)），这一步可选。
+
+原理见[方法第 4 节](../methods/4_reference.zh.md)。
 
    `figures/reference_check.png` 把参考曲线与由实测群速度积分得到的曲线放在一起比较（[方法第 4 节](../methods/4_reference.zh.md)）。日志有警告时，到所列频率上查看脊；没有警告不等于参考一定正确。
 2. **`figures/phase_curves.png`、`figures/group_curves.png`** —— 目标频带内应有连贯曲线、合理的中位数及足够台对（下方台对数图）。偏离参考很大或突然跳变可能是整周数错误；对比 16–84% 范围及 `data/median_vs_reference.csv`。接近参考的光滑曲线也可能存在整周数错误。

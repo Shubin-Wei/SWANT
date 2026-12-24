@@ -28,7 +28,7 @@ Filters, group arrival, phase, cycle count, error, quality control, correction f
 
 ## 6. 3-D inversion (`swant inv`)
 
-Periods, depths, starting model, forward calculation, the inversion and its regularization: [page 6](methods/6_inversion.md). Rayleigh and Love waves together, radial anisotropy: [page 6b](methods/6b_joint_inversion.md).
+Periods, depths, starting model, forward calculation, the inversion and its regularization: [page 6](methods/6_inversion.md). Rayleigh and Love waves together, radial anisotropy: [page 6b](methods/6b_joint_inversion.md). Phase and group velocity maps of single periods: [page 6c](methods/6c_period_maps.md).
 
 ## 7. Resolution test (`swant checker`)
 

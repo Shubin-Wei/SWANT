@@ -68,4 +68,6 @@ When comparing reruns, the line `against the previous dispersion.csv` reports ne
 
 Continue when the reference, dispersion curves and coverage are suitable for inversion. `data/dispersion.csv` contains pair-frequency rows with at least one accepted velocity; rejected velocity fields are blank. `measurements.h5` stores the measurements and rejection flags, and `reference.csv` records the reference.
 
+To see the measured velocities as maps before any inversion for depth, run `swant maps` ([methods section 6c](../methods/6c_period_maps.md)); this is optional.
+
 The principles are in [methods section 4](../methods/4_reference.md) (reference curve) and [methods section 5](../methods/5_dispersion.md) (measurement).
