@@ -90,6 +90,7 @@ from pathlib import Path
 
 import numba
 import numpy as np
+from threadpoolctl import threadpool_limits
 
 from . import dsurf_format as fmt
 from . import dsurf_input, dsurf_kernels, dsurf_system
@@ -279,6 +280,9 @@ def _set_threads(workers):
     numba.set_num_threads(max(1, min(workers, numba.config.NUMBA_NUM_THREADS)))
 
 
+# The parallel work is numba's (workers).  LSMR's vector operations through a BLAS library with a thread per CPU took many
+# times longer than with one, and ignored the setting cores.
+@threadpool_limits.wrap(limits=1, user_api="blas")
 def run(
     directory=".",
     inputfile="DSurfTomo.in",

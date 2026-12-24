@@ -98,6 +98,33 @@ def test_one_vs_from_two_copies_of_a_wave_is_the_model_of_swant_inv(tmp_path):
     assert wave_shares((0.01, 0.01)).tolist() == [0.5, 0.5] and np.allclose(wave_shares((1, 2)), (0.8, 0.2))
 
 
+def test_the_inversions_use_one_blas_thread_and_restore_the_others(tmp_path, monkeypatch):
+    from threadpoolctl import threadpool_info, threadpool_limits
+
+    from swant.inversion import joint, start_model
+
+    def threads():
+        return {i["num_threads"] for i in threadpool_info() if i["user_api"] == "blas"}
+
+    seen = []
+
+    def noted(name, function):
+        return lambda *a, **k: (seen.append((name, threads())), function(*a, **k))[1]
+
+    (rayleigh, love), _ = folders(tmp_path, iterations=1)
+    for name, module in (("inv", dsurf_main), ("joint", joint)):
+        monkeypatch.setattr(module, "solve", noted(name, module.solve))
+    monkeypatch.setattr(np.linalg, "lstsq", noted("start", np.linalg.lstsq))
+    with threadpool_limits(2, "blas"):
+        dsurf_main.run(rayleigh, "DSurfTomo.in", screen=io.StringIO())
+        j = JointInversion(read((rayleigh, love)), (1, 1), 2, **QUIET)
+        j.invert(j.start)
+        t = np.array([0.3, 0.5, 0.8])
+        start_model.invert1d(t, np.array([2.0, 2.2, 2.4]), np.array([0.0, 0.3, 0.8]), log=lambda text: None)
+        assert threads() == {2}
+    assert {name for name, _ in seen} == {"inv", "joint", "start"} and all(n == {1} for _, n in seen)
+
+
 def configs(tmp_path, love=None, rayleigh=None):
     """Configuration files of the two waves; love, rayleigh: {section: settings} to change."""
     for wave, other in (("love", love), ("rayleigh", rayleigh)):
