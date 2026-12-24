@@ -304,7 +304,7 @@ def read_model(source, joint=False):
         ``vs_model.csv`` or ``anisotropic_model.csv``.
     joint : bool
         With a configuration (that of the Rayleigh waves): the model of ``swant joint`` with Vsv and Vsh/Vsv, not that
-        of ``swant inv``.  Run ``swant joint`` again after ``swant inv``: this order is not checked.
+        of ``swant inv``.  A warning says when one of the two waves was inverted again after ``swant joint``.
 
     Returns
     -------
@@ -322,13 +322,20 @@ def read_model(source, joint=False):
     --------
     >>> lon, lat, depth, values = read_model("my.yaml")
     """
+    from . import config as C
+    from .inversion import joint_run
     from .inversion.project import grid_model
-    from .step import data_dir, need
+    from .step import chain, data_dir, need, other_versions
 
     if joint:
         cfg = _config(source)
         need(cfg, "4_inv")
         path = data_dir(cfg, "5_joint", "anisotropic_model.csv")
+        love = C.check_joint(cfg)
+        folders = [*chain(cfg, "4_inv"), "5_joint"]
+        notes = joint_run.outdated_note(cfg, love), other_versions(cfg, folders)
+        for note in filter(None, notes):
+            warnings.warn(note, stacklevel=2)
     else:
         path = _result(source, "4_inv", "vs_model.csv")
     table = np.genfromtxt(path, delimiter=",", names=True)

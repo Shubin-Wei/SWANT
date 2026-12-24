@@ -25,7 +25,7 @@ from dataclasses import replace
 import numpy as np
 
 from .. import resources
-from ..step import Step, StepError, data_dir, need
+from ..step import Step, StepError, _finished, _record, data_dir, need
 from . import dsurf_input
 from . import project as P
 from . import start_model as S
@@ -87,6 +87,50 @@ def open_runs(cfg, love):
     return data, projects, lowest, separate, [weighted_rms(*a) for a in separate]
 
 
+def outdated(cfg, love):
+    """Why the results of swant joint do not belong to the present inversions of the two waves and settings of joint;
+    [] when they do, or without any."""
+    rec = _record(cfg, FOLDER)
+    if not rec:
+        return []
+    out = [] if rec["status"] == "finished" else ["the last `swant joint` did not finish"]
+    used = rec["upstream"]
+    for wave, c, times in (("Rayleigh", cfg, used), ("Love", love, used["love"])):
+        if times[INV_DIR] != _finished(c, INV_DIR):
+            out.append("`swant inv` of the %s waves ran after it" % wave)
+    changed = ["joint." + k for k in ("gamma_weight", "gamma_damping") if rec["joint"][k] != cfg["joint"][k]]
+    return out + (["%s changed" % ", ".join(changed)] if changed else [])
+
+
+def outdated_note(cfg, love):
+    if not (why := outdated(cfg, love)):
+        return ""
+    return "NOTE: the results in %s are out of date (%s): run `swant joint` again" % (FOLDER, "; ".join(why))
+
+
+def other_start(cfg, love):
+    """A warning when the Love waves were given depth nodes or a starting model, those of the Rayleigh waves
+    (docs/methods/6_inversion.md), and the Rayleigh waves have been inverted again since with others; "" otherwise."""
+    given = [k for k in ("depths_km", "start_model_file") if love["inv"][k]]
+    if not given or _finished(cfg, INV_DIR) < _record(love, INV_DIR)["started"]:
+        return ""
+    projects = [dsurf_input.read_project(os.path.join(data_dir(c, INV_DIR), PROJECT)) for c in (cfg, love)]
+    (z, vs), (z_love, vs_love) = [(p.depths, p.vs[:, 0, 0]) for p in projects]
+    other = dict(
+        depths_km=not np.array_equal(z, z_love),
+        start_model_file=not np.allclose(np.interp(z_love, z, vs), vs_love, rtol=0, atol=2e-5),  # MOD has 5 decimals
+    )
+    other = ["inv." + k for k in given if other[k]]
+    if not other:
+        return ""
+    return (
+        "WARNING: `swant inv` of the Rayleigh waves ran after that of the Love waves, whose %s no longer agree with it."
+        " swant joint takes the depth nodes and the starting model of the Rayleigh waves for both, but the weight of the"
+        " Love waves comes from their own inversion: give them the present %s and run their `swant inv` again"
+        % (" and ".join(other), os.path.join(cfg["output_dir"], INV_DIR, "data", "start_model.csv"))
+    )
+
+
 def nodes(c):
     """Longitudes and latitudes (north to south) of the inverted nodes."""
     return float(c.gozd) + np.arange(c.ny - 2) * float(c.dvzd), float(c.goxd) - np.arange(c.nx - 2) * float(c.dvxd)
@@ -112,6 +156,8 @@ def run(cfg):
     with Step(cfg, FOLDER, ["data", "inv", "joint", "cores"], love) as step:
         n_cores, how = resources.cores(cfg["cores"])
         step.say("cores: %d (%s)" % (n_cores, how))
+        if note := other_start(cfg, love):
+            step.say(note)
         c = projects[0].control
         for p in projects:
             t = p.control.periods_rc

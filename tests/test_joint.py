@@ -8,7 +8,7 @@ import pytest
 import yaml
 
 pytest.importorskip("numba")
-from swant import cli, config  # noqa: E402
+from swant import api, cli, config  # noqa: E402
 from swant.inversion import checker, dsurf_input, dsurf_main, joint_checker, joint_run  # noqa: E402
 from swant.inversion.joint import INNER, JointInversion, wave_shares  # noqa: E402
 from swant.step import Step, StepError  # noqa: E402
@@ -199,6 +199,53 @@ def test_the_command_writes_both_models_and_their_fit(tmp_path):
     changed = configs(tmp_path, love=dict(inv=dict(weight=0.3)))
     with pytest.raises(StepError, match=r"inv.weight changed since `swant inv` ran.*love.yaml"):
         joint_run.run(changed)
+
+
+def again(cfg):
+    """swant inv run again, with the same result."""
+    with Step(cfg, "4_inv", ["data", "inv"]):
+        pass
+
+
+def test_a_wave_inverted_again_makes_the_joint_model_out_of_date(tmp_path, recwarn):
+    cfg = configs(tmp_path)
+    finished_inversions(tmp_path, cfg)
+    love = config.load(cfg["joint"]["love_config"])
+    assert joint_run.outdated_note(cfg, love) == ""  # no swant joint yet
+    joint_run.run(cfg)
+    api.read_model(cfg, joint=True)
+    assert joint_run.outdated(cfg, love) == [] and not [w for w in recwarn if "5_joint" in str(w.message)]
+    again(love)
+    with pytest.warns(UserWarning, match=r"5_joint are out of date \(`swant inv` of the Love waves ran after it\)"):
+        api.read_model(cfg, joint=True)
+    again(cfg)
+    cfg["joint"]["gamma_weight"] = 0.3
+    assert [s.split()[-6:-4] for s in joint_run.outdated(cfg, love)[:2]] == [["the", "Rayleigh"], ["the", "Love"]]
+    assert joint_run.outdated(cfg, love)[2] == "joint.gamma_weight changed"
+    joint_run.run(cfg)
+    assert joint_run.outdated(cfg, love) == []
+
+
+def test_love_waves_given_the_nodes_of_an_earlier_rayleigh_inversion_are_named(tmp_path):
+    start = tmp_path / "start.csv"
+    given = dict(inv=dict(start_model_file="start.csv", depths_km=[0.0, 1.0]))
+    start.write_text("0 1\n")
+    cfg = configs(tmp_path, love=given)
+    finished_inversions(tmp_path, cfg)
+    love = config.load(cfg["joint"]["love_config"])
+    mod = tmp_path / "out_rayleigh" / "4_inv" / "data" / "dsurftomo" / "MOD"
+    (tmp_path / "out_love" / "4_inv" / "data" / "dsurftomo" / "MOD").write_text(mod.read_text())
+    again(love)
+    assert joint_run.other_start(cfg, love) == ""
+    again(cfg)
+    assert joint_run.other_start(cfg, love) == ""  # again, with the same nodes and starting model
+    first = mod.read_text().split()[len(dsurf_input.read_project(mod.parent).depths)]  # the first velocity
+    mod.write_text(mod.read_text().replace(first, "%.5f" % (float(first) + 0.01)))
+    joint_run.run(cfg)
+    log = (tmp_path / "out_rayleigh" / "5_joint" / "log.txt").read_text()
+    assert "whose inv.start_model_file no longer agree with it" in log
+    love["inv"].update(start_model_file=None, depths_km=None)  # their own: nothing to agree with
+    assert joint_run.other_start(cfg, love) == ""
 
 
 def test_the_projects_share_the_grid_and_a_half_space_the_love_waves_need(tmp_path):

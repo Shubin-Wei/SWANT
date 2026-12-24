@@ -52,6 +52,9 @@ def run(cfg, size, flip=None):
     with Step(cfg, folder(size, flip), ["data", "inv", "joint", "checker", "cores"], love) as step:
         n_cores, how = resources.cores(cfg["cores"])
         step.say("cores: %d (%s)" % (n_cores, how))
+        for note in (joint_run.other_start(cfg, love), joint_run.outdated_note(cfg, love)):
+            if note:
+                step.say(note)
         g = {k: float(getattr(c, k)) for k in ("goxd", "gozd", "dvxd", "dvzd")}
         g.update(nx=c.nx, ny=c.ny)
         amplitude = float(cfg["checker"]["amplitude"])

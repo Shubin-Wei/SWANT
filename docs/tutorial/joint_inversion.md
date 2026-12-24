@@ -24,7 +24,7 @@ swant joint -c my.yaml
 swant checker -c my.yaml --size 2 --joint
 ```
 
-The grid, depths, starting model and smoothing of Vs are those of the Rayleigh waves. The checkerboard runs the joint inversion three times on an areal array and twelve times on a line.
+The grid, depths, starting model and smoothing of Vs are those of the Rayleigh waves. After running `swant inv` of either wave again, run `swant joint` again; its log warns when the Love waves were inverted with the depth nodes and starting model of an earlier inversion of the Rayleigh waves. The checkerboard runs the joint inversion three times on an areal array and twelve times on a line.
 
 ## Look at the results in this order
 
