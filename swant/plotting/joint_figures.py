@@ -18,11 +18,14 @@ pattern_<case>.png  the input and the recovered perturbations of both parameters
                 a line array (GMT)
 """
 
+import re
+
 import numpy as np
 from scipy.interpolate import RegularGridInterpolator
 from scipy.ndimage import binary_closing
 
 from .. import geo
+from ..inversion.joint_checker import CASES, PARAMETERS
 from . import inv_figures as F
 from . import maps, style
 from .style import plt
@@ -35,11 +38,11 @@ SERIES = (
 )
 
 
-def make(cfg, step, pdir, table):
+def make(cfg, step):
     style.apply()
     dpi = int(cfg["plots"]["dpi"])
-    fit(table, step.fig("fit"), dpi)
-    sta = F.surfdata_stations(pdir)
+    fit(_table(step.path("fit.csv")), step.fig("fit"), dpi)
+    sta = F.inversion_stations(cfg)
     one, two = (
         np.genfromtxt(step.path(name), delimiter=",", names=True) for name in ("vs_model.csv", "anisotropic_model.csv")
     )
@@ -49,6 +52,10 @@ def make(cfg, step, pdir, table):
         draw(cfg, step, one, two, sta, dpi)
     except Exception as exc:
         step.say("  figures of the models not drawn: %s: %s" % (type(exc).__name__, exc))
+
+
+def _table(path):
+    return np.genfromtxt(path, delimiter=",", names=True, dtype=None, encoding="utf-8")
 
 
 def _grid(a, column):
@@ -63,11 +70,11 @@ def _limit(gamma):
 def fit(table, out, dpi):
     fig, axes = plt.subplots(2, 2, figsize=(9.6, 6.6), sharey="row", sharex="col", layout="constrained")
     for wave, (ax, bx), label in zip(("rayleigh", "love"), axes.T, "ab"):
-        rows = [r for r in table if r["wave"] == wave and r["period_s"] != "all"]
-        f = 1 / np.array([r["period_s"] for r in rows])
+        rows = table[(table["wave"] == wave) & (table["period_s"] != "all")]
+        f = 1 / rows["period_s"].astype(float)
         for name, text, color, marker in SERIES:
             for q, kind in ((ax, "rms_"), (bx, "mean_")):
-                q.plot(style.abscissa(f), [r[kind + name] for r in rows], marker + "-", color=color, ms=5.5, label=text)
+                q.plot(style.abscissa(f), rows[kind + name], marker + "-", color=color, ms=5.5, label=text)
         ax.set_title("(%s) %s waves" % (label, wave.title()), loc="left", fontsize=13)
         bx.axhline(0, color="0.6", lw=0.8, zorder=0)
         style.freq_axis(bx, f, top=False)
@@ -159,32 +166,35 @@ def line(cfg, step, one, two, sta, dpi):
     style.save(fig, step.fig("anisotropy"), dpi)
 
 
-def checker(cfg, step, tables, results, sta, flip):
-    """tables: {case: columns of model_<case>.csv}; results: {case: [phase, parameter, depth, column]} (joint_checker)."""
+def checker(cfg, step):
+    """The figures of swant checker --joint."""
     style.apply()
-    recovery(results, flip, step.fig("recovery"), int(cfg["plots"]["dpi"]))
+    flip = re.search(r"_flip(.+)km$", step.folder)
+    flip = float(flip[1]) if flip else None
+    recovery(_table(step.path("recovery.csv")), flip, step.fig("recovery"), int(cfg["plots"]["dpi"]))
+    sta = F.inversion_stations(cfg)
     draw = pattern_line if cfg["data"]["array"] == "line" else pattern_maps
-    for case, m in tables.items():
+    for case in CASES:
+        m = np.loadtxt(step.path("model_%s.csv" % case), delimiter=",", skiprows=1, ndmin=2)
         try:
             draw(cfg, step, "pattern_" + case, m, sta, flip)
         except Exception as exc:
             step.say("  figures/pattern_%s.png not drawn: %s: %s" % (case, type(exc).__name__, exc))
 
 
-def recovery(results, flip, out, dpi):
+def recovery(table, flip, out, dpi):
     fig, axes = plt.subplots(1, 3, figsize=(10.4, 4.6), sharex=True, sharey=True, layout="constrained")
     titles = ("(a) Pattern in both", "(b) Pattern in Vsv only", "(c) Pattern in Vsh/Vsv only")
-    has = ((True, True), (True, False), (False, True))
-    for ax, runs, title, true in zip(axes, results.values(), titles, has):
+    for ax, (case, true), title in zip(axes, CASES.items(), titles):
         for value in (0, 1):
             ax.axvline(value, color="0.6", lw=0.8, zorder=0)
         if flip is not None:
             ax.axhline(flip, color="0.6", lw=0.8, ls=":", zorder=0)
-        for i, (name, color, marker) in enumerate((("Vsv", "k", "s"), ("Vsh/Vsv", style.RED, "o"))):
-            depth, slope = runs[0, i, :, 0], runs[:, i, :, 3]
-            ax.plot(slope.mean(0), depth, marker + ("-" if true[i] else "--"), color=color, ms=5.5, label=name)
-            if len(slope) > 1:
-                ax.fill_betweenx(depth, slope.min(0), slope.max(0), color=color, alpha=0.15, lw=0)
+        for (parameter, name), pattern, color, marker in zip(PARAMETERS.items(), true, ("k", style.RED), "so"):
+            t = table[(table["case"] == case) & (table["parameter"] == parameter)]
+            ax.plot(t["slope"], t["depth_km"], marker + ("-" if pattern else "--"), color=color, ms=5.5, label=name)
+            if np.any(t["slope_min"] < t["slope_max"]):  # more than one phase of the pattern
+                ax.fill_betweenx(t["depth_km"], t["slope_min"], t["slope_max"], color=color, alpha=0.15, lw=0)
         ax.set_title(title, loc="left", fontsize=13)
     axes[0].set_ylabel("Depth (km)")
     axes[0].invert_yaxis()

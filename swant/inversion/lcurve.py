@@ -23,13 +23,14 @@ import numpy as np
 
 from .. import resources
 from ..step import Step, data_dir, need
+from ..steps import STEPS
 from . import dsurf_input
 from . import project as P
 from .model_regularization import VERTICAL_RATIO, smoothing_operator, smoothing_scale
 from .run import DIR as INV_DIR
 from .run import PROJECT
 
-FOLDER = "5_lcurve"
+FOLDER = STEPS["lcurve"].folder
 LARGEST_ANGLE = 157.5  # degrees, 7 pi / 8: a blunter bend is no corner (Castellanos et al. 2002)
 WEIGHTS = (0.02, 0.05, 0.1, 0.2, 0.5, 1.0, 2.0)  # a factor of 2-2.5 apart over two decades around the default 0.15
 
@@ -84,11 +85,11 @@ def corner(angles):
     return int(np.nanargmin(angles)) if (angles < LARGEST_ANGLE).any() else None
 
 
-def run(cfg, weights=WEIGHTS):
+def run(cfg, weights=None):
     from .. import config as C
 
     C.check_inv(cfg)
-    weights = sorted(float(w) for w in weights)
+    weights = sorted(float(w) for w in (WEIGHTS if weights is None else weights))
     if len(set(weights)) < 3 or not 0 < weights[0] <= weights[-1] < np.inf or len(set(weights)) < len(weights):
         raise C.ConfigError("swant lcurve --weights: at least three different positive weights")
     src = data_dir(cfg, INV_DIR, PROJECT)
@@ -155,4 +156,4 @@ def run(cfg, weights=WEIGHTS):
             step.number("weight at the corner", "none")
         from ..plotting import inv_figures
 
-        inv_figures.lcurve(a, k, off, step.fig("lcurve"), int(cfg["plots"]["dpi"]))
+        inv_figures.lcurve(cfg, step)

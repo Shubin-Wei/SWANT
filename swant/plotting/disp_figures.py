@@ -20,6 +20,8 @@ pair_<pair>.png       three pairs (short, middle, long path): the correlation me
 Up to 1 Hz (style.PERIOD_HZ) the figures are drawn against period, otherwise against frequency.
 """
 
+import json
+
 import h5py
 import numpy as np
 from scipy.signal import butter, resample, sosfiltfilt
@@ -28,7 +30,7 @@ from .. import disp_pairs, ftan
 from .. import dispersion as D
 from ..signal import analytic_bank, branches, grid_step, sample_at_times
 from ..step import data_dir
-from . import style
+from . import reference_check_figure, style
 from .style import plt
 
 # colours of the rejection reasons, in the order of dispersion.REASONS without no_data
@@ -48,7 +50,27 @@ REASON_COLOURS = (
 REASON_NAMES = {"path_short": "Path too short", "snr": "Low SNR", "jackknife": "Jackknife scatter"}
 
 
-def make(cfg, step, ref, m, ok, ok_u, freqs, dist, sta1, sta2):
+def read(cfg, step):
+    """The files of swant disp -> (ref: the dict of swant.reference.build, m: the arrays of measurements.h5)."""
+    d = cfg["disp"]
+    table = np.genfromtxt(step.path("reference.csv"), delimiter=",", skip_header=1, names=True)
+    points = d["fj_points"] if d["reference"] == "fj" else None
+    ref = dict(c=table["c_ref_kms"], u=table["u_ref_kms"], fj_points=points)
+    ref["fj_ridge"] = bool(points or d["fj_smoothness"])
+    with h5py.File(step.path("fj.h5"), "r") as h:
+        ref.update(freqs=h["freqs"][:], fj_c=h["c"][:], fj_image=h["image"][:], fj_picks=h["picks"][:])
+        ref["fj_guides"] = json.loads(h.attrs.get("guides", "null"))
+    with h5py.File(step.path("measurements.h5"), "r") as h:
+        m = {k: h[k][()] for k in h}
+    if m["c_ref"].ndim == 2:  # a reference per pair
+        ref.update(pair_c=m["c_ref"], pair_u=m["u_ref"])
+    return ref, m
+
+
+def make(cfg, step):
+    ref, m = read(cfg, step)
+    freqs, dist, sta1, sta2 = m["freqs"], m["dist_km"], m["sta1"].astype(str), m["sta2"].astype(str)
+    ok, ok_u = D.accepted(m["reason"], m["c"]), D.accepted(m["reason_u"], m["u"])
     style.apply()
     dpi = int(cfg["plots"]["dpi"])
     vrange = [float(v) for v in cfg["data"]["velocity_range_kms"]]
@@ -80,6 +102,7 @@ def make(cfg, step, ref, m, ok, ok_u, freqs, dist, sta1, sta2):
                 pair(cfg, step, q, "%s_%s" % (sta1[q], sta2[q]), float(dist[q]), freqs, ref, m, ok, ok_u, vrange, dpi)
             except Exception as exc:  # a figure must not stop the step
                 step.say("  figure of %s_%s not drawn: %s" % (sta1[q], sta2[q], exc))
+    reference_check_figure.make(cfg, step)
 
 
 def fj_reference(ref, med, vrange, out, dpi, label="Phase"):

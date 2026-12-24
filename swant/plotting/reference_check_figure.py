@@ -8,8 +8,14 @@ from . import style
 from .style import plt
 
 
+def make(cfg, step):
+    table = np.genfromtxt(step.path("reference_check.csv"), delimiter=",", skip_header=1, ndmin=2)
+    if table.size:  # empty: too few group velocities for the check
+        draw(table, step.fig("reference_check"), int(cfg["plots"]["dpi"]))
+
+
 def draw(table, out, dpi):
-    f, c_ref, c_group, c_med, diff, limit = np.loadtxt(table, delimiter=",", skiprows=1).T
+    f, c_ref, c_group, c_med, diff, limit = table.T
     style.apply()
     x = style.abscissa(f)
     fig, (ax, bx) = plt.subplots(

@@ -234,7 +234,7 @@ def run(cfg):
         results(pdir, step.data, z, vs, step)
         from ..plotting import inv_figures
 
-        inv_figures.make(cfg, step, pdir)
+        inv_figures.make(cfg, step)
         if os.path.isdir(os.path.join(cfg["output_dir"], "5_joint")):
             step.say("NOTE: the results in 5_joint are of an earlier inversion: run `swant joint` again")
 

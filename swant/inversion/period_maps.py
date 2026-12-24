@@ -37,13 +37,14 @@ from threadpoolctl import threadpool_limits
 
 from .. import geo, resources
 from ..step import Step, need
+from ..steps import STEPS
 from . import dsurf_input, dsurf_main
 from . import project as P
 from .dsurf_kernels import Kernels
 from .resolution import final_system, horizontal_centre, horizontal_resolution
 from .run import grid_spacing, inversion_curve, measurements, residual_table
 
-FOLDER = "5_maps"
+FOLDER = STEPS["maps"].folder
 DEPTHS = np.array([0.0, 1.0])  # the inverted layer and the fixed half-space, which no ray sees
 WIDEST = 10.0  # the velocities stay between v0 / WIDEST and v0 x WIDEST, only to keep them positive
 

@@ -15,6 +15,12 @@ from .style import plt
 LABEL = {"C": "$C$", "minus_C": "$-C$", "dC/dt": "d$C$/d$t$", "minus_dC/dt": "$-$d$C$/d$t$"}
 
 
+def make(cfg, step):
+    freqs, phase, weight = np.loadtxt(step.path("phase_convention.csv"), delimiter=",", skiprows=1, ndmin=2).T
+    stated, dpi = cfg["correlations"]["convention"], int(cfg["plots"]["dpi"])
+    draw(step.fig("phase_convention"), freqs, phase, weight, stated, dpi)
+
+
 def draw(out, freqs, phase, weight, stated, dpi):
     """phase (degrees), weight: phase_convention.common_phase at freqs."""
     style.apply()

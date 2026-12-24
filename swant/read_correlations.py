@@ -201,10 +201,14 @@ def check_convention(cfg, step, ccf, dist, attrs):
         " what is stated; +-90 or 180: another convention), from %d of %d frequencies"
         % (stated, m["angle"], np.isfinite(m["phase"]).sum(), m["freqs"].size)
     )
-    from .plotting import convention_figure
-
-    figure = step.fig("phase_convention")
-    convention_figure.draw(figure, m["freqs"], m["phase"], m["weight"], stated, int(cfg["plots"]["dpi"]))
+    np.savetxt(
+        step.path("phase_convention.csv"),
+        np.c_[m["freqs"], m["phase"], m["weight"]],
+        fmt="%.6g",
+        delimiter=",",
+        header="frequency_hz,phase_degrees,weight",
+        comments="",
+    )
     if m["odd"]:
         step.say(
             "WARNING: read as %s, the two lag branches have opposite signs and cancel in the average that swant disp"

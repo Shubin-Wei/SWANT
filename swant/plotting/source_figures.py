@@ -18,6 +18,10 @@ INSIDE, BESIDE = "#d62728", "#7b3294"
 COLUMNS = 4  # of bands side by side
 
 
+def make(cfg, step):
+    draw(step.path(), step.fig("sources"), int(cfg["plots"]["dpi"]))
+
+
 def draw(data, out, dpi):
     bands, sources = (
         np.genfromtxt(os.path.join(data, name + ".csv"), delimiter=",", names=True, dtype=None, encoding=None, ndmin=1)

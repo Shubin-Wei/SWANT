@@ -14,7 +14,7 @@ Results in OUTPUT/5_checker_joint_<size>km[_flip<depth>km]/data (OUTPUT: that of
                     near the stations, mean of the four phases): correlation of the recovered perturbation with the
                     pattern; slope, the share of the amplitude a that comes back: 1 is right for a parameter that has
                     the pattern, 0 for one that has not, where it is the share leaked from the other; rms_error_percent
-                    of recovered - true
+                    of recovered - true; slope_min, slope_max over the phases
   model_<case>.csv  lon, lat, depth, true and recovered perturbation of Vsv (% of the starting model) and gamma (% of 1), DWS of each wave
                     (a line array: the unshifted pattern)
 """
@@ -76,7 +76,7 @@ def run(cfg, size, flip=None):
         )
         j = JointInversion(projects, sigma, n_cores, P.vp_vs(cfg), step.say)
         near = dict(stations=stations, grid=g) if is_line else {}
-        tables, results = {}, {}
+        results = {}
         for case, has in CASES.items():
             runs = []
             for k, shift in enumerate(shifts):
@@ -86,13 +86,12 @@ def run(cfg, size, flip=None):
                 j.say = lambda text: None  # the iterations of the first inversion only
                 runs.append(recovery(m, near))
                 if k == 0:
-                    tables[case] = m
                     formats = ["%.6f", "%.6f", "%.4f", *["%.3f"] * 4, "%.6g", "%.6g"]
                     np.savetxt(step.path("model_%s.csv" % case), m, formats, ",", header=HEADER, comments="")
             results[case] = np.array(runs)  # [phase, parameter, depth, column]
             report(step, case, results[case])
         write_recovery(step, results)
-        joint_figures.checker(cfg, step, tables, results, stations, flip)
+        joint_figures.checker(cfg, step)
         step.say(
             "NOTE: the test uses the inversion's own forward calculation and takes the ground to be as the theory of"
             " swant joint assumes; wrong azimuths, higher modes and directional noise do not show in it (methods, section 7)"
@@ -150,8 +149,10 @@ def report(step, case, runs):
 
 def write_recovery(step, results):
     with open(step.path("recovery.csv"), "w") as fh:
-        fh.write("case,parameter,depth_km,nodes_with_data,correlation,slope,rms_error_percent\n")
+        fh.write("case,parameter,depth_km,nodes_with_data,correlation,slope,rms_error_percent,slope_min,slope_max\n")
         for case, runs in results.items():
-            for parameter, table in zip(PARAMETERS, runs.mean(axis=0)):
+            slopes = runs[:, :, :, 3]
+            tables = np.dstack([runs.mean(axis=0), slopes.min(axis=0), slopes.max(axis=0)])
+            for parameter, table in zip(PARAMETERS, tables):
                 for row in table:
-                    fh.write("%s,%s,%.4f,%d,%.3f,%.3f,%.3f\n" % (case, parameter, *row))
+                    fh.write("%s,%s,%.4f,%d,%.3f,%.3f,%.3f,%.3f,%.3f\n" % (case, parameter, *row))

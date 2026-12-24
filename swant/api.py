@@ -1,6 +1,6 @@
 """The public Python functions of SWANT (docs/api.md):
 
-  load_config, run                                           a configuration, and one step run from a script
+  load_config, run, redraw                                   a configuration, one step run from a script, its figures
   read_correlations, read_dispersion, read_reference,
   read_model, read_maps                                      the results of the steps as NumPy arrays
   measure_dispersion, fj_spectrum                            one pair, or an array, measured from its correlations
@@ -20,6 +20,7 @@ import numpy as np
 __all__ = [
     "load_config",
     "run",
+    "redraw",
     "read_correlations",
     "read_dispersion",
     "read_reference",
@@ -139,83 +140,37 @@ def run(step, config, **options):
     --------
     >>> run("checker", "my.yaml", size=5)
     """
-    if step not in _STEPS:
-        raise ValueError("step must be one of %s: %r" % (", ".join(_STEPS), step))
-    _STEPS[step](_config(config), **options)
+    from .steps import STEPS, function
+
+    if step not in STEPS:
+        raise ValueError("step must be one of %s: %r" % (", ".join(STEPS), step))
+    function(STEPS[step].run)(_config(config), **options)
 
 
-def _clean(cfg):
-    from . import clean
+def redraw(config, steps=None):
+    """Draw the figures of finished steps again from their result files, as the command ``swant figures`` does.
 
-    clean.run(cfg)
+    Parameters
+    ----------
+    config : str, path-like or dict
+        Configuration file, or what `load_config` returned; the section ``plots`` may differ from that of the run.
+    steps : sequence of str
+        Names as for `run`; default all finished steps, those with results that are out of date left out with a message.
 
+    Raises
+    ------
+    swant.step.StepError
+        A step of ``steps`` has no finished results, or they are out of date.
 
-def _cc(cfg):
-    from . import correlate
+    Examples
+    --------
+    >>> cfg = load_config("my.yaml")
+    >>> cfg["plots"]["slice_depths_km"] = [0.5, 1, 2]
+    >>> redraw(cfg, ["inv"])
+    """
+    from . import redraw as figures
 
-    correlate.run(cfg)
-
-
-def _disp(cfg):
-    from . import disp_run
-
-    disp_run.run(cfg)
-
-
-def _sources(cfg):
-    from . import noise_sources
-
-    noise_sources.run(cfg)
-
-
-def _inv(cfg):
-    from .inversion import run
-
-    run.run(cfg)
-
-
-def _joint(cfg):
-    from .inversion import joint_run
-
-    joint_run.run(cfg)
-
-
-def _checker(cfg, size, flip_depth=None, joint=False):
-    from .inversion import checker, joint_checker
-
-    (joint_checker if joint else checker).run(cfg, size, flip_depth)
-
-
-def _resolution(cfg, nodes=500):
-    from .inversion import resolution
-
-    resolution.run(cfg, nodes)
-
-
-def _lcurve(cfg, weights=None):
-    from .inversion import lcurve
-
-    lcurve.run(cfg, lcurve.WEIGHTS if weights is None else weights)
-
-
-def _maps(cfg, weight=None):
-    from .inversion import period_maps
-
-    period_maps.run(cfg, weight)
-
-
-_STEPS = {
-    "clean": _clean,
-    "cc": _cc,
-    "disp": _disp,
-    "sources": _sources,
-    "inv": _inv,
-    "joint": _joint,
-    "checker": _checker,
-    "resolution": _resolution,
-    "lcurve": _lcurve,
-    "maps": _maps,
-}
+    figures.run(_config(config), steps)
 
 
 def _result(source, folder, name):

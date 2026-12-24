@@ -63,8 +63,15 @@ def noise_file(cfg, src, dst):
     return sd
 
 
-def run(cfg, size, flip=None):
+def run(cfg, size, flip_depth=None, joint=False):
+    """joint: the test of swant joint (joint_checker)."""
     from .. import config as C
+    from . import joint_checker
+
+    if joint:
+        joint_checker.run(cfg, size, flip_depth)
+        return
+    flip = flip_depth
 
     C.check_checker(cfg, size, flip)
     src = data_dir(cfg, INV_DIR, PROJECT)
@@ -86,11 +93,12 @@ def run(cfg, size, flip=None):
         z = np.asarray(pr.depths, float)
         vs1d = np.asarray(pr.vs[:, 0, 0], float)
         amp = float(cfg["checker"]["amplitude"])
-        from ..plotting import inv_figures
+        from ..plotting import checker_figures
+        from ..plotting.inv_figures import surfdata_stations
         from ..plotting.maps import section_lines
 
         is_line = cfg["data"]["array"] == "line"
-        stations = inv_figures.surfdata_stations(src)
+        stations = surfdata_stations(src)
         lines = section_lines(stations, line=is_line)
         inv = dict(
             cfg["inv"],
@@ -153,7 +161,6 @@ def run(cfg, size, flip=None):
                     header="lon,lat,depth_km,true_dvs_percent,dvs_percent,dws",
                     comments="",
                 )
-                inv_figures.checker(cfg, step, pdir, z, vs1d)
         if is_line:
             rec, r_rng, sl_rng = average_recovery(recs)
             step.say(
@@ -186,6 +193,7 @@ def run(cfg, size, flip=None):
             "approximation do not show in it (methods, section 7)"
         )
         shutil.rmtree(pdir)
+        checker_figures.make(cfg, step)
 
 
 def check_size(size, dvxd):

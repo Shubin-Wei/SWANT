@@ -1,5 +1,4 @@
-"""Command line: swant download | init | clean | cc | disp | sources | maps | inv | lcurve | resolution | checker | joint | export-sac |
-check.
+"""Command line: swant download | init | the steps of swant.steps | figures | export-sac | check.
 
 Run the steps one at a time and look at each step's log and figures before the next one (docs/tutorial.md).
 """
@@ -9,25 +8,31 @@ import signal
 import sys
 
 from . import __version__
+from .steps import STEPS
 
-STEPS = """steps (inspect each step's log and figures; see docs/tutorial.md):
+
+def required(info):
+    """The options a command cannot do without, for the list of commands."""
+    return ["%s %s" % (flag, a["metavar"]) for flag, a in info.options if a.get("required")]
+
+
+EPILOG = """steps (inspect each step's log and figures; see docs/tutorial.md):
   swant download -o DIR --start DAY --end DAY --network NET     (optional) open records from data centres
   swant init -o CONFIG --raw DIR --stations FILE --out DIR [--velocity SLOW FAST]
              (--correlations DIR instead of --raw: correlations computed elsewhere, then swant cc without swant clean)
-  swant clean -c CONFIG               station-days cleaned and decimated    -> OUT/1_clean
-  swant cc -c CONFIG                  cross-correlation and stack           -> OUT/2_cc
-  swant disp -c CONFIG                phase and group velocities            -> OUT/3_disp
-  swant sources -c CONFIG             (optional) local noise sources        -> OUT/5_sources
-  swant maps -c CONFIG                (optional) velocity maps per period   -> OUT/5_maps
-  swant inv -c CONFIG                 starting model and 3-D inversion      -> OUT/4_inv
-  swant lcurve -c CONFIG              optional smoothing-weight sweep       -> OUT/5_lcurve
-  swant resolution -c CONFIG          averaging kernels of the final model   -> OUT/5_resolution
-  swant checker -c CONFIG --size KM   checkerboard resolution test          -> OUT/5_checker_*
-  swant joint -c RAYLEIGH_CONFIG      Rayleigh + Love waves: Vsv, Vsh/Vsv   -> OUT/5_joint
-                                      (its checkerboard test: swant checker --joint)
+%s
+  swant figures -c CONFIG             draw the figures of the finished steps again
 Set inv.weight after lcurve and rerun inv before resolution and checker.
-Choose a checkerboard cell size at least twice the inversion grid spacing.
-"""
+Choose a checkerboard cell size (checker --size) at least twice the inversion grid spacing.
+swant joint takes the configuration of the Rayleigh waves; its checkerboard test: swant checker --joint.
+""" % "\n".join(
+    "  %-34s  %-36s -> OUT/%s" % (" ".join(["swant", name, "-c CONFIG", *required(info)]), info.text, info.folder)
+    for name, info in STEPS.items()
+)
+CONFIG_HELP = {
+    None: "configuration file (swant init writes one)",
+    "joint": "configuration of the Rayleigh waves; joint.love_config names the other",
+}
 
 
 class Terminated(KeyboardInterrupt):
@@ -43,7 +48,7 @@ def main(argv=None):
     p = argparse.ArgumentParser(
         prog="swant",
         description="SWANT, Surface-Wave Ambient Noise Tomography: local dense arrays to regional networks.",
-        epilog=STEPS,
+        epilog=EPILOG,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     p.add_argument("--version", action="version", version="swant %s" % __version__)
@@ -117,56 +122,19 @@ def main(argv=None):
     i.add_argument(
         "--cores", type=int, default=None, help="cores for reading the record headers and later steps (default: auto)"
     )
-    for name, text in (
-        ("clean", "step 1: clean the records"),
-        ("cc", "step 2: cross-correlation"),
-        ("disp", "step 3: phase and group velocities"),
-        ("sources", "local sources of the noise inside or beside the array (after disp)"),
-        ("inv", "step 4: 3-D inversion"),
-    ):
-        s = sub.add_parser(name, help=text)
-        s.add_argument("-c", "--config", required=True, help="configuration file (swant init writes one)")
+    for name, info in STEPS.items():
+        s = sub.add_parser(name, help=info.text)
+        s.add_argument("-c", "--config", required=True, help=CONFIG_HELP.get(name, CONFIG_HELP[None]))
+        for flag, arguments in info.options:
+            s.add_argument(flag, **arguments)
         s.add_argument("--cores", type=int, default=None, help="override cores from the configuration")
-    m = sub.add_parser("maps", help="phase and group velocity maps of every period, from the results of swant disp")
-    m.add_argument("-c", "--config", required=True, help="configuration file (swant init writes one)")
-    m.add_argument("--weight", type=float, default=None, help="smoothing weight (default: inv.weight)")
-    m.add_argument("--cores", type=int, default=None, help="override cores from the configuration")
-    k = sub.add_parser("checker", help="checkerboard resolution test of the inversion")
-    k.add_argument("-c", "--config", required=True, help="configuration file (swant init writes one)")
-    k.add_argument(
-        "--size", type=float, required=True, help="cell size (km), at least twice the inversion grid spacing"
+    f = sub.add_parser("figures", help="draw the figures of finished steps again, e.g. after a change of plots.*")
+    f.add_argument("-c", "--config", required=True, help=CONFIG_HELP[None])
+    f.add_argument(
+        "--steps", nargs="+", choices=STEPS, help="only those of these steps (default: of all finished ones)"
     )
-    k.add_argument(
-        "--flip-depth", type=float, default=None, help="reverse the pattern sign at and below this depth (km)"
-    )
-    k.add_argument(
-        "--joint",
-        action="store_true",
-        help="test swant joint: patterns in Vsv and Vsh/Vsv, in Vsv only and in Vsh/Vsv only; run with the configuration of"
-        " the Rayleigh waves after swant inv of both waves",
-    )
-    k.add_argument("--cores", type=int, default=None, help="override cores from the configuration")
-    r = sub.add_parser("resolution", help="spatial resolution (averaging kernels) of the final model")
-    r.add_argument("-c", "--config", required=True, help="configuration file (swant init writes one)")
-    r.add_argument("--nodes", type=int, default=500, help="model nodes evaluated at most (default 500)")
-    r.add_argument("--cores", type=int, default=None, help="override cores from the configuration")
-    j = sub.add_parser("joint", help="joint inversion of Rayleigh and Love waves for Vsv and Vsh/Vsv")
-    j.add_argument(
-        "-c", "--config", required=True, help="configuration of the Rayleigh waves; joint.love_config names the other"
-    )
-    j.add_argument("--cores", type=int, default=None, help="override cores from the configuration")
-    w = sub.add_parser("lcurve", help="L-curve of the smoothing weight inv.weight")
-    w.add_argument("-c", "--config", required=True, help="configuration file (swant init writes one)")
-    w.add_argument(
-        "--weights",
-        type=float,
-        nargs="+",
-        default=None,
-        help="at least three distinct positive weights (default 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2)",
-    )
-    w.add_argument("--cores", type=int, default=None, help="override cores from the configuration")
     e = sub.add_parser("export-sac", help="write the stacked correlations as SAC files")
-    e.add_argument("-c", "--config", required=True, help="configuration file (swant init writes one)")
+    e.add_argument("-c", "--config", required=True, help=CONFIG_HELP[None])
     e.add_argument("-o", "--out", required=True, help="folder for the SAC files")
     sub.add_parser("check", help="check that the programs SWANT needs are installed")
     a = p.parse_args(argv)
@@ -240,6 +208,10 @@ def _run(a):
         from . import export
 
         export.run(cfg, a.out)
+    elif a.cmd == "figures":
+        from . import redraw
+
+        redraw.run(cfg, a.steps)
     else:
         from . import api
 

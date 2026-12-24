@@ -1,4 +1,4 @@
-"""Figures of step 4 (4_inv/figures) and of the resolution test (5_checker_*/figures):
+"""Figures of swant inv (4_inv/figures) and swant lcurve (5_lcurve/figures):
 
 start_model.png  what the 3-D inversion starts from: (a) the average measured curve and that of the 1-D starting model
                  (they should agree); (b) the starting model and the final 3-D model (median and 16-84 % of the nodes
@@ -14,8 +14,7 @@ slices.png       Vs at the slice depths (plots.slice_depths_km), each with its o
 section_A.png    Vs along the two principal directions of the station distribution through its centre, one figure
 section_B.png    each (a line array: section_A.png along the line), with contours, the relief along the line and the stations near it (GMT)
 (data.wave: love: the velocity is labelled Vsh)
-checker.png      the input checkerboard and the recovered one at the slice depths; a line array: along the line
-                 (GMT)
+lcurve.png       the residual against the roughness of the final model for every weight of swant lcurve
 """
 
 import glob
@@ -25,6 +24,9 @@ import numpy as np
 
 from .. import geo
 from ..inversion.project import VS, grid_model
+from ..inversion.run import PROJECT
+from ..step import data_dir
+from ..steps import STEPS
 from . import maps, style
 from .style import plt
 
@@ -49,7 +51,13 @@ def surfdata_stations(pdir):
     return {k: dict(lon=float(lo), lat=float(la)) for k, (lo, la) in enumerate(sorted(pts))}
 
 
-def make(cfg, step, pdir):
+def inversion_stations(cfg):
+    """The stations of the inversion of swant inv."""
+    return surfdata_stations(data_dir(cfg, STEPS["inv"].folder, PROJECT))
+
+
+def make(cfg, step):
+    pdir = step.path(PROJECT)
     style.apply()
     dpi = int(cfg["plots"]["dpi"])
     vs_name = VS[cfg["data"]["wave"]]
@@ -205,10 +213,14 @@ def _smooth(x, y):
     return np.exp(t), PchipInterpolator(np.log(x[i]), y[i])(t)
 
 
-def lcurve(a, k, off, out, dpi):
-    """The L-curve: rms roughness against rms residual (rows of lcurve.csv: weight, residual, roughness, kept) on
-    logarithmic axes, each point labelled with its weight, the corner k marked, the points off the trade-off (off:
-    left out of the corner search) grey."""
+def lcurve(cfg, step):
+    """The L-curve: rms roughness against rms residual (lcurve.csv) on logarithmic axes, each point labelled with its
+    weight, the corner marked, the points off the trade-off (left out of the corner search) grey."""
+    from ..inversion.lcurve import corner, dominated
+
+    a = np.loadtxt(step.path("lcurve.csv"), delimiter=",", skiprows=1, ndmin=2)
+    k, off = corner(a[:, 4]), dominated(a[:, 1], a[:, 2])
+    style.apply()
     fig, ax = plt.subplots(figsize=(5.5, 4.5))
     ax.loglog(100 * a[:, 1], 100 * a[:, 2], "-", color="0.6", lw=1.0)
     ax.loglog(100 * a[~off, 1], 100 * a[~off, 2], "-o", color="k", ms=5, lw=1.2)
@@ -229,7 +241,7 @@ def lcurve(a, k, off, out, dpi):
     ax.set_xlabel("rms relative travel-time residual of the final model (%)")
     ax.set_ylabel("rms relative roughness of the model (%)")
     ax.set_title("L-curve of inv.weight", loc="left", fontsize=13)
-    style.save(fig, out, dpi)
+    style.save(fig, step.fig("lcurve"), int(cfg["plots"]["dpi"]))
 
 
 def residuals(pdir, out, dpi):
@@ -426,80 +438,3 @@ def paths(cfg, pdir, sta, out, log=print):
         cv.fig.plot(data=path, pen="%gp,black" % pen, transparency=tr, region=R, projection=J)
 
     maps.panels(cfg, [None] * len(pick), labels, sta, out, ncol=3, show_stations=True, overlay=overlay, log=log)
-
-
-def checker(cfg, step, pdir, z, vs1d):
-    true = np.loadtxt(os.path.join(pdir, "Vs_model.real"), ndmin=2)
-    syn = np.loadtxt(os.path.join(pdir, "DSurfTomo.inSyn.dat"), ndmin=2)
-    dep = np.unique(np.round(syn[:, 2], 4))
-    zs = slice_depths(cfg, dep)[: MAX_SLICES - 1]
-    layers, labels = [], []
-
-    def lay(a, zk):
-        m = np.abs(a[:, 2] - zk) < 1e-4
-        b = np.interp(zk, z, vs1d)
-        return a[m, 0], a[m, 1], 100 * (a[m, 3] / b - 1)
-
-    inputs, seen = [], []
-    for zk in zs:  # one input panel per distinct pattern (two when the sign is reversed below a depth)
-        v = lay(true, zk)[2]
-        if not any(np.corrcoef(v, s0)[0, 1] > 0.9 for s0 in seen):
-            seen.append(v)
-            inputs.append(zk)
-    zs = zs[: 4 * int(np.ceil((len(zs) + len(inputs)) / 4)) - len(inputs)] if len(zs) + len(inputs) > 4 else zs
-    for i, zk in enumerate(inputs):
-        layers.append(lay(true, zk))
-        labels.append("Input" if len(inputs) == 1 else "Input, %g km" % zk)
-    for zk in zs:
-        layers.append(lay(syn, zk))
-        labels.append("%g km" % zk)
-    amp = 100 * float(cfg["checker"]["amplitude"])
-    r = 5 * np.ceil(amp / 5)
-    sta = surfdata_stations(pdir)
-    is_line = cfg["data"]["array"] == "line"
-    label = "@~D@~%s (%%)" % VS[cfg["data"]["wave"]]
-    lines = maps.section_lines(sta, line=is_line)
-    if is_line:  # a line array: the input and the recovered checkerboard along the line
-
-        def pct(a):
-            return grid_model(np.c_[a[:, :3], 100 * (a[:, 3] / np.interp(a[:, 2], z, vs1d) - 1)])
-
-        pct_true, pct_syn = pct(true), pct(syn)
-        lines = [maps.clip_section_line(ln, pct_true[0], pct_true[1]) for ln in lines]
-        try:
-            maps.sections(
-                cfg,
-                [pct_true, pct_syn],
-                sta,
-                lines * 2,
-                (-r, r),
-                step.fig("checker"),
-                zmax=dep[-1],
-                cpt=maps.G.CHECK_CPT,
-                reverse=True,
-                label=label,
-                contours=False,
-                titles=["Input", "Recovered"],
-                log=step.say,
-            )
-        except Exception as exc:
-            step.say("  figures/checker.png (line sections) not drawn: %s: %s" % (type(exc).__name__, exc))
-        return
-    try:
-        maps.panels(
-            cfg,
-            layers,
-            labels,
-            sta,
-            step.fig("checker"),
-            maps.G.CHECK_CPT,
-            (-r, r),
-            "a%gf%g" % (r / 2, r / 10),
-            label,
-            ncol=4,
-            show_stations=True,
-            reverse=True,
-            log=step.say,
-        )
-    except Exception as exc:
-        step.say("  figures/checker.png (depth maps) not drawn: %s: %s" % (type(exc).__name__, exc))

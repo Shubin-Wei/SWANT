@@ -44,6 +44,7 @@ from threadpoolctl import threadpool_limits
 
 from .. import resources
 from ..step import Step, data_dir, need
+from ..steps import STEPS
 from . import dsurf_input, dsurf_main
 from . import project as P
 from .block_solver import GridCholesky
@@ -51,7 +52,7 @@ from .model_regularization import Regularization, smoothing_scale
 from .run import DIR as INV_DIR
 from .run import PROJECT
 
-FOLDER = "5_resolution"
+FOLDER = STEPS["resolution"].folder
 NODES = 500  # nodes evaluated at most, by default
 COLUMNS = 1000  # right-hand sides of one sparse solution
 
@@ -291,7 +292,7 @@ def run(cfg, nodes=NODES):
                 "  depth %.3g km: horizontal resolution %.3g km, kernel %.3g km beside the node, "
                 "centred at %.3g km depth, %.3g km thick, sum %.2f (medians)" % tuple(row)
             )
-        resolution_figure.draw(step.path(), stations, step.fig("resolution"), int(cfg["plots"]["dpi"]))
+        resolution_figure.make(cfg, step)
 
 
 def by_depth(table):

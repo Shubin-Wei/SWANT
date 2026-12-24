@@ -1,0 +1,71 @@
+"""The figures of finished steps drawn again from their result files (swant figures), by the functions the steps
+themselves call (swant.steps, Info.figures): for a change of plots.*, or of the program that draws."""
+
+import os
+import shutil
+
+from .step import Step, StepError, _finished, _record, need
+from .steps import STEPS, function, of
+
+
+def finished(cfg, name):
+    """The folders of a step with finished results; a checkerboard has one for each size."""
+    folders = [f for f in sorted(os.listdir(cfg["output_dir"])) if f.startswith(STEPS[name].folder)]
+    return [f for f in folders if _record(cfg, f).get("status") == "finished"]
+
+
+def check(cfg, folder):
+    """StepError when the results in folder do not belong to the present settings or to the results they were made from."""
+    info = STEPS[of(folder)]
+    if info.inputs:
+        need(cfg, folder)
+        return
+    before = STEPS[info.after].folder
+    need(cfg, before)
+    if _record(cfg, folder)["upstream"].get(before) != _finished(cfg, before):
+        raise StepError("`swant %s` ran after `swant %s`: run `swant %s` again" % (info.after, of(folder), of(folder)))
+
+
+def draw(cfg, folder):
+    step = Step(cfg, folder, [])
+    step.say("figures of %s" % step.dir)
+    kept, step.figures = step.figures, step.figures + ".new"  # the old figures stay until the new ones are complete
+    shutil.rmtree(step.figures, ignore_errors=True)
+    os.makedirs(step.figures)
+    try:
+        function(STEPS[of(folder)].figures)(cfg, step)
+        os.makedirs(kept, exist_ok=True)
+        for name in os.listdir(kept):
+            if name.endswith((".png", ".pdf")):
+                os.remove(os.path.join(kept, name))
+        for name in os.listdir(step.figures):
+            os.replace(os.path.join(step.figures, name), os.path.join(kept, name))
+    except FileNotFoundError as exc:
+        made = _record(cfg, folder).get("swant_version", "before SWANT")
+        raise StepError(
+            "%s (the results are of version %s, which may not have written it): run `swant %s` again"
+            % (str(exc).rstrip("."), made, of(folder))
+        ) from exc
+    finally:
+        shutil.rmtree(step.figures)
+
+
+def run(cfg, steps=None):
+    """steps: names of STEPS, whose results must be up to date; None: every finished step, a note for those that are
+    not."""
+    if unknown := set(steps or ()) - set(STEPS):
+        raise ValueError("no step %s: one of %s" % (", ".join(sorted(unknown)), ", ".join(STEPS)))
+    if not os.path.isdir(cfg["output_dir"]):
+        raise StepError("%s not found: no results to draw" % cfg["output_dir"])
+    for name in steps or STEPS:
+        folders = finished(cfg, name)
+        if steps and not folders:
+            raise StepError("no finished results of `swant %s` in %s" % (name, cfg["output_dir"]))
+        for folder in folders:
+            try:
+                check(cfg, folder)
+                draw(cfg, folder)
+            except StepError as exc:
+                if steps:
+                    raise
+                print("figures of %s left as they are: %s" % (folder, exc))

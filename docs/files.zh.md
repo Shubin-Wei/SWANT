@@ -56,18 +56,20 @@ output/<步骤>/figures/     诊断图
 output/<步骤>/params.yaml  设置、推导值及依据
 output/<步骤>/log.txt      进度、警告、汇总
 output/<步骤>/data/        结果：
-  1_clean   days/*.h5, stations_used.csv, availability.csv, record_index.csv
-  2_cc      stack.h5, days/*.h5
-  3_disp    dispersion.csv, measurements.h5, reference.csv, reference_check.csv, median_vs_reference.csv, fj.h5
-  4_inv     vs_model.csv, start_model.csv, start_fit.csv, residuals.csv, dsurftomo/
-  5_lcurve  lcurve.csv
-  5_sources  bands.csv, sources.csv, affected_paths.csv, maps.h5
-  5_maps    maps.csv, fit.csv, stations.csv
-  5_resolution  resolution.csv, depth_kernels.csv, centre_kernels.h5
+  1_clean             days/*.h5, stations_used.csv, availability.csv, record_index.csv
+  2_cc                stack.h5, days/*.h5
+  3_disp              dispersion.csv, measurements.h5, reference.csv, reference_check.csv,
+                      median_vs_reference.csv, fj.h5
+  4_inv               vs_model.csv, start_model.csv, start_fit.csv, residuals.csv, dsurftomo/
+  5_sources           bands.csv, sources.csv, affected_paths.csv, maps.h5
+  5_maps              maps.csv, fit.csv, stations.csv
+  5_lcurve            lcurve.csv
+  5_resolution        resolution.csv, depth_kernels.csv, centre_kernels.h5
   5_checker_<size>km  model.csv, recovery.csv
+  5_joint             vs_model.csv, anisotropic_model.csv, fit.csv
 ```
 
-采用 model/file 参考时，`3_disp/data/reference_input_*` 保存输入副本。棋盘使用 `--flip-depth` 时目录另加 `_flip<depth>km` 后缀。主要数组为 HDF5，表格为 CSV；`swant export-sac` 可导出叠加后的互相关。`4_inv/data/dsurftomo/` 为 DSurfTomo 格式工程。
+采用 model/file 参考时，`3_disp/data/reference_input_*` 保存输入副本。从文件读入互相关时另有 `2_cc/data/phase_convention.csv`。棋盘使用 `--flip-depth` 时目录另加 `_flip<depth>km` 后缀。主要数组为 HDF5，表格为 CSV；`swant export-sac` 可导出叠加后的互相关。`4_inv/data/dsurftomo/` 为 DSurfTomo 格式工程。
 
 ### `1_clean`
 

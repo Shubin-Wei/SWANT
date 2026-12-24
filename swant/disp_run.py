@@ -155,6 +155,7 @@ def run(cfg):
         md = cfg["disp"]["fj_max_distance_km"]
         with h5py.File(fj_path + ".tmp", "w") as h:
             h["freqs"], h["c"], h["image"], h["picks"] = freqs, ref["fj_c"], ref["fj_image"], ref["fj_picks"]
+            h.attrs["guides"] = json.dumps(ref["fj_guides"], default=float)
             h.attrs["fj_format"] = FJ_FORMAT
             h.attrs["fj_method"] = fj_method
             h.attrs["stack_size"] = st.st_size
@@ -260,12 +261,9 @@ def run(cfg):
                 " a cycle; %d new, %d no longer accepted" % (both, moved, 100 * moved / max(1, both), new, gone)
             )
             step.number("phase velocities moved by more than half a cycle since the previous run", moved)
-        from .plotting import disp_figures, reference_check_figure
+        from .plotting import disp_figures
 
-        disp_figures.make(cfg, step, ref, m, ok, ok_u, freqs, dist_all, sta1, sta2)
-        if len(check):
-            path = step.path("reference_check.csv")
-            reference_check_figure.draw(path, step.fig("reference_check"), int(cfg["plots"]["dpi"]))
+        disp_figures.make(cfg, step)
 
 
 def station_spacing(coords):

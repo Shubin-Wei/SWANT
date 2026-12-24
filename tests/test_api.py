@@ -45,13 +45,16 @@ def test_a_step_is_the_one_of_the_command(chain, monkeypatch):
     assert cli.main(["disp", "-c", str(path)]) == 0 and table.read_bytes() == first
     api.run("inv", path)  # after swant disp again
     calls = []
-    monkeypatch.setattr(checker, "run", lambda *a: calls.append(("checker", *a[1:])))
-    monkeypatch.setattr(joint_checker, "run", lambda *a: calls.append(("joint", *a[1:])))
-    cli.main(["checker", "-c", str(path), "--size", "4", "--flip-depth", "0.7"])
-    api.run("checker", path, size=4, flip_depth=0.7)
+    monkeypatch.setattr(joint_checker, "run", lambda cfg, *a: calls.append(a))
     cli.main(["checker", "-c", str(path), "--size", "4", "--joint"])
     api.run("checker", api.load_config(path), size=4, joint=True)
-    assert calls == [("checker", 4, 0.7)] * 2 + [("joint", 4, None)] * 2
+    assert calls == [(4, None)] * 2
+    monkeypatch.setattr(
+        checker, "run", lambda cfg, size, flip_depth, joint=False: calls.append((size, flip_depth, joint))
+    )
+    cli.main(["checker", "-c", str(path), "--size", "4", "--flip-depth", "0.7"])
+    api.run("checker", path, size=4, flip_depth=0.7)
+    assert calls[2:] == [(4, 0.7, False)] * 2
     with pytest.raises(ValueError, match="step must be one of clean, cc"):
         api.run("invert", path)
     with pytest.raises(TypeError, match="size"):
@@ -86,7 +89,7 @@ def test_the_results_are_read_as_written(chain):
 
 def test_settings_from_python_are_checked_as_those_of_the_file(tmp_path, monkeypatch):
     given = []
-    monkeypatch.setitem(api._STEPS, "disp", given.append)
+    monkeypatch.setattr("swant.disp_run.run", given.append)
     (tmp_path / "my.yaml").write_text("output_dir: out\n")
     cfg = api.load_config(tmp_path / "my.yaml")
     api.run("disp", cfg)

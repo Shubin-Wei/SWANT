@@ -440,4 +440,4 @@ def run(cfg):
         step.number("median hours per station", round(float(np.median([total[s] for s in used])), 1) if used else 0)
         from .plotting import clean_figures
 
-        clean_figures.make(cfg, step, table)
+        clean_figures.make(cfg, step)

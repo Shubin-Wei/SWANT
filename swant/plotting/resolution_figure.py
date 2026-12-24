@@ -18,9 +18,14 @@ from scipy.ndimage import map_coordinates
 from .. import geo
 from ..inversion.resolution import horizontal_centre
 from . import style
+from .inv_figures import inversion_stations
 from .style import plt
 
 MARK = "#d62728"  # the node
+
+
+def make(cfg, step):
+    draw(step.path(), inversion_stations(cfg), step.fig("resolution"), int(cfg["plots"]["dpi"]))
 
 
 def draw(data, stations, out, dpi):

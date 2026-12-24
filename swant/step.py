@@ -20,7 +20,8 @@ import traceback
 
 import yaml
 
-from . import __version__, lock
+from . import __version__, lock, steps
+from .steps import CHAIN
 
 
 class _Tee:
@@ -49,38 +50,17 @@ def data_dir(cfg, folder, *parts):
     return os.path.join(cfg["output_dir"], folder, "data", *parts)
 
 
-STEPS = {"1_clean": "clean", "2_cc": "cc", "3_disp": "disp", "4_inv": "inv"}  # folder: command, in order
-INPUTS = {  # the settings each step's results depend on: a change makes them out of date
-    "1_clean": {
-        "data": [
-            "raw_dir",
-            "station_file",
-            "channel",
-            "response",
-        ],  # the day and station selection may narrow: _widened
-        "clean": None,  # None: the whole section
-    },
-    "2_cc": {
-        "data": ["response", "start_date", "end_date", "exclude_stations"],
-        "correlations": ["folder"],  # null: computed from the cleaned days, not read
-        "cc": None,
-    },
-    "3_disp": {"data": ["velocity_range_kms", "array"], "disp": None},  # array: a line has a reference per pair
-    "4_inv": {"data": ["array"], "inv": None},
-}
-
-
 def chain(cfg, folder):
     """The folders of the steps up to folder, in order; correlations read from files need no swant clean."""
-    steps = list(STEPS)[: list(STEPS).index(folder) + 1]
-    return [f for f in steps if f != "1_clean"] if cfg["correlations"]["folder"] else steps
+    folders = list(CHAIN)[: list(CHAIN).index(folder) + 1]
+    return [f for f in folders if f != "1_clean"] if cfg["correlations"]["folder"] else folders
 
 
 def step_inputs(cfg, folder):
-    """INPUTS[folder]; swant disp with a model reference also depends on inv.vp_vs_ratio (the reference's phase
+    """Info.inputs of the step; swant disp with a model reference also depends on inv.vp_vs_ratio (the reference's phase
     velocities), the channels of swant clean on data.wave, and correlations read from files on the settings of
     swant.read_correlations."""
-    out = dict(INPUTS.get(folder, {}))
+    out = dict(steps.STEPS[steps.of(folder)].inputs or {})
     if folder == "2_cc" and cfg["correlations"]["folder"]:
         return {
             "data": ["station_file", "wave", "exclude_stations"],
@@ -213,8 +193,8 @@ class Step:
         self.numbers = {}
         self.status, self.started, self.finished = "running", _now(), None
         self.environment = _environment()
-        last = "3_disp" if folder in ("5_sources", "5_maps") else "4_inv"  # 5_checker: all
-        before = chain(cfg, folder)[:-1] if folder in STEPS else chain(cfg, last)
+        after = steps.STEPS[steps.of(folder)].after
+        before = chain(cfg, steps.STEPS[after].folder) if after else []
         self.uses = [(cfg, before)] + ([(love, chain(love, "4_inv"))] if love else [])
         self.upstream = {f: _finished(cfg, f) for f in before}
         if love:
@@ -367,7 +347,7 @@ def need(cfg, folder, *parts):
     path = data_dir(cfg, folder, *parts)
     started = None  # of the later step of the chain
     for f in reversed(chain(cfg, folder)):
-        run = "run `swant %s`" % STEPS[f]
+        run = "run `swant %s`" % CHAIN[f]
         params = os.path.join(cfg["output_dir"], f, "params.yaml")
         if not os.path.exists(params):
             raise StepError("%s not found: %s first" % (params, run))
@@ -375,8 +355,8 @@ def need(cfg, folder, *parts):
             rec = yaml.safe_load(fh)
         if rec.get("status") != "finished":
             if who := lock.holders(os.path.join(os.path.dirname(params), "log.txt")):
-                raise StepError("`swant %s` is still running: %s" % (STEPS[f], who))
-            raise StepError("the last `swant %s` did not finish (%s): %s again" % (STEPS[f], params, run))
+                raise StepError("`swant %s` is still running: %s" % (CHAIN[f], who))
+            raise StepError("the last `swant %s` did not finish (%s): %s again" % (CHAIN[f], params, run))
         changed = [
             "%s.%s%s"
             % (sec, k, "" if k in rec.get(sec, {}) else " (not recorded then)")  # a setting of a later version
@@ -392,10 +372,10 @@ def need(cfg, folder, *parts):
         was = rec.get("input_files_sha1", {})
         changed += ["%s (its contents)" % k for k, v in input_files(cfg, f).items() if k in was and was[k] != v]
         if changed:
-            raise StepError("%s changed since `swant %s` ran: %s again" % (", ".join(changed), STEPS[f], run))
+            raise StepError("%s changed since `swant %s` ran: %s again" % (", ".join(changed), CHAIN[f], run))
         if started is not None and rec["finished"] > started:
-            raise StepError("`swant %s` ran after the steps that use its results: run them again" % STEPS[f])
+            raise StepError("`swant %s` ran after the steps that use its results: run them again" % CHAIN[f])
         started = rec["started"]
     if not os.path.exists(path):
-        raise StepError("%s not found: run `swant %s`" % (path, STEPS[folder]))
+        raise StepError("%s not found: run `swant %s`" % (path, CHAIN[folder]))
     return path

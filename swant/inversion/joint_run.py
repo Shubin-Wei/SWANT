@@ -26,6 +26,7 @@ import numpy as np
 
 from .. import resources
 from ..step import Step, StepError, _finished, _record, data_dir, need
+from ..steps import STEPS
 from . import dsurf_input
 from . import project as P
 from . import start_model as S
@@ -33,7 +34,7 @@ from .joint import INNER, JointInversion, relative_rms
 from .run import DIR as INV_DIR
 from .run import PROJECT, at_limits, note_without_mode, read_table
 
-FOLDER = "5_joint"
+FOLDER = STEPS["joint"].folder
 WAVES = ("rayleigh", "love")
 MODELS = {"alone": "each wave alone", "one_vs": "one Vs", "anisotropic": "Vsv and Vsh/Vsv"}
 
@@ -217,7 +218,7 @@ def run(cfg):
                     " clipped there (inv.vs_min_kms, inv.vs_max_kms)"
                     % (at[0], m[INNER].size, name, c.minvel, at[1], c.maxvel)
                 )
-        joint_figures.make(cfg, step, os.path.join(data[0], PROJECT), table)
+        joint_figures.make(cfg, step)
 
 
 def gamma_terms(cfg):

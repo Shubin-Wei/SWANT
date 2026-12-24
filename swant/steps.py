@@ -1,0 +1,148 @@
+"""The steps of SWANT, registered in one place: the command line (swant.cli), swant.api, the checks that results are up
+to date (swant.step) and `swant figures` read them here.
+
+A step is added by one entry: its function run(cfg, **options) writes into the folder, inside `with Step(cfg, folder,
+sections)`, and make(cfg, step) of its figure module draws from the files there and nothing else.
+"""
+
+from importlib import import_module
+from typing import NamedTuple
+
+
+class Info(NamedTuple):
+    folder: str  # in output_dir; the checkerboards add their size
+    after: str | None  # the step whose results it uses
+    run: str  # module:function, called with the configuration and the options
+    figures: str  # module:function, called with the configuration and the Step
+    text: str
+    options: tuple = ()  # of the command: (flag, arguments of argparse); in Python the name with "_"
+    inputs: dict | None = None  # {section: keys, None: all}: settings that make the results out of date when changed
+
+
+STEPS = {
+    "clean": Info(
+        "1_clean",
+        None,
+        "clean:run",
+        "plotting.clean_figures:make",
+        "station-days cleaned and decimated",
+        inputs={
+            "data": ["raw_dir", "station_file", "channel", "response"],  # days and stations may narrow: step._widened
+            "clean": None,
+        },
+    ),
+    "cc": Info(
+        "2_cc",
+        "clean",
+        "correlate:run",
+        "plotting.cc_figures:make",
+        "cross-correlation and stack",
+        inputs={
+            "data": ["response", "start_date", "end_date", "exclude_stations"],
+            "correlations": ["folder"],  # null: computed from the cleaned days, not read
+            "cc": None,
+        },
+    ),
+    "disp": Info(
+        "3_disp",
+        "cc",
+        "disp_run:run",
+        "plotting.disp_figures:make",
+        "phase and group velocities",
+        inputs={"data": ["velocity_range_kms", "array"], "disp": None},  # array: a line has a reference per pair
+    ),
+    "sources": Info(
+        "5_sources",
+        "disp",
+        "noise_sources:run",
+        "plotting.source_figures:make",
+        "(optional) local noise sources",
+    ),
+    "maps": Info(
+        "5_maps",
+        "disp",
+        "inversion.period_maps:run",
+        "plotting.maps_figures:make",
+        "(optional) velocity maps per period",
+        (("--weight", dict(type=float, help="smoothing weight (default: inv.weight)")),),
+    ),
+    "inv": Info(
+        "4_inv",
+        "disp",
+        "inversion.run:run",
+        "plotting.inv_figures:make",
+        "starting model and 3-D inversion",
+        inputs={"data": ["array"], "inv": None},
+    ),
+    "lcurve": Info(
+        "5_lcurve",
+        "inv",
+        "inversion.lcurve:run",
+        "plotting.inv_figures:lcurve",
+        "(optional) smoothing-weight sweep",
+        (
+            (
+                "--weights",
+                dict(
+                    type=float,
+                    nargs="+",
+                    help="at least three distinct positive weights (default 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2)",
+                ),
+            ),
+        ),
+    ),
+    "resolution": Info(
+        "5_resolution",
+        "inv",
+        "inversion.resolution:run",
+        "plotting.resolution_figure:make",
+        "averaging kernels of the final model",
+        (("--nodes", dict(type=int, default=500, help="model nodes evaluated at most (default 500)")),),
+    ),
+    "checker": Info(
+        "5_checker",
+        "inv",
+        "inversion.checker:run",
+        "plotting.checker_figures:make",
+        "checkerboard resolution test",
+        (
+            (
+                "--size",
+                dict(
+                    type=float,
+                    required=True,
+                    metavar="KM",
+                    help="cell size (km), at least twice the inversion grid spacing",
+                ),
+            ),
+            ("--flip-depth", dict(type=float, help="reverse the pattern sign at and below this depth (km)")),
+            (
+                "--joint",
+                dict(
+                    action="store_true",
+                    help="test swant joint: patterns in Vsv and Vsh/Vsv, in Vsv only and in Vsh/Vsv only; run with the "
+                    "configuration of the Rayleigh waves after swant inv of both waves",
+                ),
+            ),
+        ),
+    ),
+    "joint": Info(
+        "5_joint",
+        "inv",
+        "inversion.joint_run:run",
+        "plotting.joint_figures:make",
+        "Rayleigh + Love waves: Vsv, Vsh/Vsv",
+    ),
+}
+CHAIN = {s.folder: name for name, s in STEPS.items() if s.inputs}  # the steps every result rests on, in order
+
+
+def of(folder):
+    """The step that writes a folder."""
+    return next(name for name, s in STEPS.items() if folder == s.folder or folder.startswith(s.folder + "_"))
+
+
+def function(entry):
+    """module:function of STEPS, imported only now: a step needs no other step's modules."""
+    module, name = entry.split(":")
+    return getattr(import_module("swant." + module), name)

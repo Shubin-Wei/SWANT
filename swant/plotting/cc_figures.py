@@ -31,11 +31,8 @@ noise_direction.png where the noise comes from: the beam power of the correlatio
 With data.wave: love every figure shows the transverse-transverse correlations (ccf of stack.h5).
 Up to 1 Hz (style.PERIOD_HZ) the bands are named, and the spectrum drawn, by period, otherwise by frequency.
 In ccf_time_*.png the lag axis ends a little after the slowest velocity reaches the pair's distance.
-
-Redraw them from an existing 2_cc:  python -m swant.plotting.cc_figures -c config.yaml [-o folder]
 """
 
-import argparse
 import json
 import math
 import os
@@ -51,7 +48,7 @@ from .. import beam
 from ..disp_pairs import branch_snr
 from ..geo import nearest_neighbour_km, nice_number
 from ..signal import branches
-from . import style
+from . import convention_figure, style
 from .style import plt
 
 CHUNK = 2000  # pairs read and filtered at a time
@@ -172,6 +169,8 @@ def spectrum_figure(h, step, fmin, fmax, dpi):
 def make(cfg, step):
     style.apply()
     dpi = int(cfg["plots"]["dpi"])
+    if cfg["correlations"]["folder"]:
+        convention_figure.make(cfg, step)
     with h5py.File(step.path("stack.h5"), "r") as h:
         fs, maxlag = float(h.attrs["fs"]), float(h.attrs["maxlag"])
         fmin, fmax = float(h.attrs["fmin"]), float(h.attrs["fmax"])
@@ -517,27 +516,3 @@ def sub_stacks(step, p, name, d, xy, fs, maxlag, band, vel, period, dpi):
     ax1.xaxis.set_major_formatter(FuncFormatter(lambda x, _: ("%g" % x).replace("-", "\u2212")))
 
     style.save(fig, step.fig("ccf_time_" + name), dpi)
-
-
-def main(argv=None):
-    """Redraw the figures of an existing 2_cc (into 2_cc/figures, or the folder given)."""
-    from .. import config
-    from ..step import Step
-
-    p = argparse.ArgumentParser(prog="python -m swant.plotting.cc_figures", description=main.__doc__)
-    p.add_argument("-c", "--config", required=True)
-    p.add_argument("-o", "--out", help="folder of the figures (default: 2_cc/figures)")
-    a = p.parse_args(argv)
-    cfg = config.load(a.config)
-    step = Step(cfg, "2_cc", [])
-    if a.out:
-        step.figures = os.path.abspath(a.out)
-    os.makedirs(step.figures, exist_ok=True)
-    for name in os.listdir(step.figures):  # band names may differ from the earlier drawing
-        if name.startswith("ccf_") and name.endswith(".png"):
-            os.remove(os.path.join(step.figures, name))
-    make(cfg, step)
-
-
-if __name__ == "__main__":
-    main()

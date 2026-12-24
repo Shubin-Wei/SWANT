@@ -112,5 +112,5 @@ def test_inv_figures_make_logs_figure_name_and_exception_type(tmp_path, monkeypa
         raise ValueError("bad range")
 
     monkeypatch.setattr(inv_figures, "line_paths", fail_paths)
-    inv_figures.make(cfg, Step(), str(pdir))
+    inv_figures.make(cfg, Step())
     assert any("figures/paths.png (line paths and DWS) not drawn: ValueError: bad range" in m for m in said)

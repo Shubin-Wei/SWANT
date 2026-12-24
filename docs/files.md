@@ -56,18 +56,20 @@ output/<step>/figures/     diagnostic figures
 output/<step>/params.yaml  settings, derived values and their rules
 output/<step>/log.txt      progress, warnings and summaries
 output/<step>/data/        results:
-  1_clean   days/*.h5, stations_used.csv, availability.csv, record_index.csv
-  2_cc      stack.h5, days/*.h5
-  3_disp    dispersion.csv, measurements.h5, reference.csv, reference_check.csv, median_vs_reference.csv, fj.h5
-  4_inv     vs_model.csv, start_model.csv, start_fit.csv, residuals.csv, dsurftomo/
-  5_lcurve  lcurve.csv
-  5_sources  bands.csv, sources.csv, affected_paths.csv, maps.h5
-  5_maps    maps.csv, fit.csv, stations.csv
-  5_resolution  resolution.csv, depth_kernels.csv, centre_kernels.h5
+  1_clean             days/*.h5, stations_used.csv, availability.csv, record_index.csv
+  2_cc                stack.h5, days/*.h5
+  3_disp              dispersion.csv, measurements.h5, reference.csv, reference_check.csv,
+                      median_vs_reference.csv, fj.h5
+  4_inv               vs_model.csv, start_model.csv, start_fit.csv, residuals.csv, dsurftomo/
+  5_sources           bands.csv, sources.csv, affected_paths.csv, maps.h5
+  5_maps              maps.csv, fit.csv, stations.csv
+  5_lcurve            lcurve.csv
+  5_resolution        resolution.csv, depth_kernels.csv, centre_kernels.h5
   5_checker_<size>km  model.csv, recovery.csv
+  5_joint             vs_model.csv, anisotropic_model.csv, fit.csv
 ```
 
-With a model/file reference, `3_disp/data/reference_input_*` stores a copy of the input. With `--flip-depth`, the checkerboard folder gains a `_flip<depth>km` suffix. Main arrays are HDF5 and tables are CSV; `swant export-sac` exports the stacked correlations. `4_inv/data/dsurftomo/` is a DSurfTomo-format project.
+With a model/file reference, `3_disp/data/reference_input_*` stores a copy of the input. `2_cc/data/phase_convention.csv` is written when the correlations are read from files. With `--flip-depth`, the checkerboard folder gains a `_flip<depth>km` suffix. Main arrays are HDF5 and tables are CSV; `swant export-sac` exports the stacked correlations. `4_inv/data/dsurftomo/` is a DSurfTomo-format project.
 
 ### `1_clean`
 

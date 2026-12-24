@@ -11,12 +11,12 @@ Use this table to find the first step to rerun after changing settings, then run
 | Raw records, station table, channel, response, sampling rate, newly included uncleaned dates or stations | `swant clean` |
 | Correlation band outside the response-removal prefilter | `swant clean` |
 | Selected dates/stations within already cleaned data, any `cc.*` processing setting (within the removed response band, if applicable) | `swant cc` |
-| Velocity range alone, `data.array`, `disp.*` or its reference file | `swant disp` (redraw CC figures to update velocity guides) |
+| Velocity range alone, `data.array`, `disp.*` or its reference file | `swant disp` (`swant figures --steps cc` updates the velocity guides of the CC figures) |
 | `inv.vp_vs_ratio` when used by a model reference | `swant disp` |
 | Other `inv.*` settings or starting-model input | `swant inv` |
 | Checker pattern size, depth reversal, amplitude or noise | `swant checker` |
 | Number of nodes of the averaging kernels (`--nodes`) | `swant resolution` |
-| `plots.*` | Redraw CC or rerun the corresponding step if figures need updating |
+| `plots.*` | Nothing: `swant figures` draws the figures again |
 | `cores` | New value applies on subsequent runs |
 
 ## When a step stops
@@ -33,11 +33,12 @@ A step refuses to start while another run writes its folder, recomputes results 
 
 ## Export and redraw
 
-To export stacked correlations as SAC or redraw CC figures in a separate folder, run:
-
 ```bash
-swant export-sac -c my.yaml -o sac
-python -m swant.plotting.cc_figures -c my.yaml -o cc_redrawn
+swant export-sac -c my.yaml -o sac      # the stacked correlations as SAC files
+swant figures -c my.yaml                # the figures of all finished steps again
+swant figures -c my.yaml --steps inv    # only those of swant inv
 ```
+
+`swant figures` draws from the result files, so it takes seconds to minutes, changes no result and replaces the figures in place. Use it after a change of `plots.*` (depths of the slices, colour range of the sections, relief, resolution). Copy the folder `figures` first to keep the earlier ones. A step whose results are out of date is left as it is and named.
 
 See [parameters](../parameters.md) for settings and diagnostics, and [methods](../methods.md) for the assumptions and limits.

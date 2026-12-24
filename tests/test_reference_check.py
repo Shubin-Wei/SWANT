@@ -1,5 +1,7 @@
 """The reference curve against the phase velocity integrated from the group velocities (swant.reference_check)."""
 
+from types import SimpleNamespace
+
 import numpy as np
 
 from swant import reference_check
@@ -90,5 +92,6 @@ def test_the_figure_is_drawn_from_the_table(tmp_path):
     reference_check.write_csv(path, check(curve(F)))
     a = np.genfromtxt(path, delimiter=",", names=True)
     assert a.dtype.names == reference_check.COLUMNS and np.allclose(a["frequency_hz"], F)
-    reference_check_figure.draw(path, str(tmp_path / "f"), 60)
-    assert (tmp_path / "f.png").exists()
+    step = SimpleNamespace(path=lambda name: tmp_path / name, fig=lambda name: str(tmp_path / name))
+    reference_check_figure.make({"plots": {"dpi": 60}}, step)
+    assert (tmp_path / "reference_check.png").exists()

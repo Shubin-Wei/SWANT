@@ -2,12 +2,13 @@
 
 中文 | [English](api.md)
 
-SWANT 的主要用法是命令行加配置文件（见[教程](tutorial.zh.md)）。`swant.api` 里的十一个函数供脚本和 notebook 使用：运行一步、把结果读成 NumPy 数组，或者单独测量、计算一条曲线。它们调用的就是命令所用的代码，数值相同。
+SWANT 的主要用法是命令行加配置文件（见[教程](tutorial.zh.md)）。`swant.api` 里的十二个函数供脚本和 notebook 使用：运行一步、把结果读成 NumPy 数组，或者单独测量、计算一条曲线。它们调用的就是命令所用的代码，数值相同。
 
 | 函数 | 作用 |
 |---|---|
 | `load_config(path)` | 读配置文件并检查 |
 | `run(step, config, ...)` | 运行一步，与同名命令相同 |
+| `redraw(config, steps=None)` | 重画已完成步骤的图，与 `swant figures` 相同 |
 | `read_correlations(source)` | `swant cc` 叠加后的互相关 |
 | `read_dispersion(source)` | `swant disp` 接受的相速度和群速度 |
 | `read_reference(source)` | `swant disp` 的参考曲线 |

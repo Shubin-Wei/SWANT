@@ -1001,7 +1001,7 @@ def test_checker_average_recovery_and_line_phases(tmp_path, monkeypatch):
     from types import SimpleNamespace
 
     from swant.inversion import checker, dsurf_input, dsurf_main
-    from swant.plotting import inv_figures
+    from swant.plotting import checker_figures, inv_figures
 
     r1 = np.array([[0.0, 10, 0.2, 0.4], [0.5, 10, np.nan, np.nan]])
     r2 = np.array([[0.0, 10, 0.6, 0.8], [0.5, 10, np.nan, np.nan]])
@@ -1103,10 +1103,11 @@ def test_checker_average_recovery_and_line_phases(tmp_path, monkeypatch):
                 np.loadtxt(f"{pdir}/dws.txt")[:, 3],
             ],
         )
-        monkeypatch.setattr(inv_figures, "checker", lambda *a, _figs=figs, _calls=calls, **k: _figs.append(len(_calls)))
+        monkeypatch.setattr(checker_figures, "make", lambda cfg, step, _figs=figs: _figs.append(step.path("model.csv")))
         checker.run(cfg, 1.0)
         assert len(calls) == expected_calls
-        assert figs == [1]
+        drawn = np.loadtxt(figs[0], delimiter=",", skiprows=1)  # the pattern that is not shifted
+        assert len(figs) == 1 and np.allclose(drawn[:, 4], [0.1, -0.2, 0.3, 0.4, -0.4, 0.4])
         if array_kind == "line":
             assert len(set(calls)) == 4
             rec = np.loadtxt(out / "5_checker_1km" / "data" / "recovery.csv", delimiter=",", skiprows=1)

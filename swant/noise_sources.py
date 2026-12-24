@@ -51,8 +51,9 @@ from . import config as C
 from . import geo, resources
 from .dispersion import accepted
 from .step import Step, need
+from .steps import STEPS
 
-FOLDER = "5_sources"
+FOLDER = STEPS["sources"].folder
 TRIALS = 99
 MOST = 3  # sources given per band
 PER_WAVELENGTH = 8  # trial points per shortest wavelength: a focal spot is at least half a wavelength wide
@@ -433,7 +434,7 @@ def run(cfg):
             )
         from .plotting import source_figures
 
-        source_figures.draw(step.path(), step.fig("sources"), int(cfg["plots"]["dpi"]))
+        source_figures.make(cfg, step)
 
 
 def one_band(step, h, data, band, late, scatter, n_cores):

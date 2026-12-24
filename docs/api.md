@@ -2,12 +2,13 @@
 
 [中文](api.zh.md) | English
 
-The commands with a configuration file are the main way to use SWANT ([tutorial](tutorial.md)). The eleven functions of `swant.api` are for scripts and notebooks: run a step, read its results as NumPy arrays, or measure and compute single curves. They call the code of the commands, so they give the same numbers.
+The commands with a configuration file are the main way to use SWANT ([tutorial](tutorial.md)). The twelve functions of `swant.api` are for scripts and notebooks: run a step, read its results as NumPy arrays, or measure and compute single curves. They call the code of the commands, so they give the same numbers.
 
 | Function | What it does |
 |---|---|
 | `load_config(path)` | read and check a configuration file |
 | `run(step, config, ...)` | run one step, as the command of that name |
+| `redraw(config, steps=None)` | draw the figures of finished steps again, as `swant figures` |
 | `read_correlations(source)` | stacked correlations of `swant cc` |
 | `read_dispersion(source)` | accepted phase and group velocities of `swant disp` |
 | `read_reference(source)` | reference curve of `swant disp` |

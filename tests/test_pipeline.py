@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 import yaml
 
-from swant import __version__, api, clean, config, correlate, disp_run, export, spectral_lines
+from swant import __version__, api, clean, config, correlate, disp_run, export, redraw, spectral_lines
 from swant.correlate import pairs_of
 from swant.inversion import checker
 from swant.inversion import run as inv
@@ -96,11 +96,13 @@ def test_records_to_sac_with_responses_a_changed_setting_and_a_stopped_step(tmp_
         np.testing.assert_allclose(h["spectrum/median_after"][:], spectral_lines.median_spectrum(h["ccf"][:]))
         before = h["spectrum/median_before"][:]
         assert not np.array_equal(before, h["spectrum/median_after"][:])
-    from swant.plotting import cc_figures
-
-    redrawn = tmp_path / "cc_redrawn"
-    cc_figures.main(["-c", str(tmp_path / "config.yaml"), "-o", str(redrawn)])
-    assert (redrawn / "ccf_spectrum.png").is_file()
+    drawn = tmp_path / "out" / "2_cc" / "figures"
+    before = {p.name: p.read_bytes() for p in drawn.iterdir()}
+    (drawn / "ccf_time_of_an_earlier_run.png").touch()
+    (drawn / "notes.txt").touch()
+    redraw.run(narrow, ["cc"])
+    assert {p.name for p in drawn.iterdir()} == {*before, "notes.txt"}
+    assert (drawn / "ccf_spectrum.png").read_bytes() == before["ccf_spectrum.png"]
     table = tmp_path / "stations.csv"
     text = table.read_text()
     table.write_text(text.replace("117.000000", "117.020000"))  # a coordinate corrected in place
@@ -492,9 +494,26 @@ def test_correlations_to_a_model_and_a_checkerboard(correlations):
     with pytest.raises(config.ConfigError, match="twice the grid spacing"):  # before the step: no folder made
         checker.run(cfg, 2.0)
     assert not (tmp / "out" / "5_checker_2km").exists()
-    checker.run(cfg, 4.0, flip=0.7)
+    checker.run(cfg, 4.0, flip_depth=0.7)
     rec = np.loadtxt(tmp / "out" / "5_checker_4km_flip0.7km" / "data" / "recovery.csv", delimiter=",", skiprows=1)
     assert rec.shape == (3, 4) and (rec[:, 1] > 0).all()  # the inverted depths, all with data
+
+    drawn = {p: p.stat().st_mtime_ns for p in (tmp / "out").glob("*/figures/*.png")}
+    redraw.run(cfg)  # from the files alone: the same figures, all of them new
+    again = {p: p.stat().st_mtime_ns for p in (tmp / "out").glob("*/figures/*.png")}
+    folders = {p.parts[-3] for p in again}
+    assert {"3_disp", "4_inv", "5_resolution", "5_lcurve"} <= folders
+    assert {p for p in again if p.parts[-3] != "2_cc"} == drawn.keys()  # (2_cc: made without its step, no figures)
+    assert all(again[p] > drawn[p] for p in drawn)
+    with pytest.raises(StepError, match="no finished results of `swant maps`"):
+        redraw.run(cfg, ["maps"])
+    (tmp / "out" / "5_lcurve" / "data" / "lcurve.csv").unlink()  # as if made by a version without this file
+    with pytest.raises(StepError, match="lcurve.csv not found .*may not have written it.*run `swant lcurve`"):
+        redraw.run(cfg, ["lcurve"])
+    assert os.listdir(tmp / "out" / "5_lcurve" / "figures") == ["lcurve.png"]
+    inv.run(cfg)
+    with pytest.raises(StepError, match="`swant inv` ran after `swant lcurve`"):
+        redraw.run(cfg, ["lcurve"])
 
     assert "5_joint" not in (tmp / "out" / "4_inv" / "log.txt").read_text()
     (tmp / "out" / "5_joint").mkdir()  # of a swant joint after the first inversion

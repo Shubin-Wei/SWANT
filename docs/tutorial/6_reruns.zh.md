@@ -11,12 +11,12 @@
 | 原始记录、台站表、通道、响应、采样率、增加未清洗的日期或台站 | `swant clean` |
 | 互相关频带扩大到去响应预滤波平顶之外 | `swant clean` |
 | 缩小已清洗的日期/台站范围、`cc.*` 处理设置（若去响应，频带仍在预滤波范围内） | `swant cc` |
-| 仅改速度范围、`data.array`、`disp.*` 或其参考文件 | `swant disp`（重画 CC 图更新速度提示线） |
+| 仅改速度范围、`data.array`、`disp.*` 或其参考文件 | `swant disp`（互相关图上的速度提示线用 `swant figures --steps cc` 更新） |
 | 模型参考使用的 `inv.vp_vs_ratio` | `swant disp` |
 | 其他 `inv.*` 设置或起始模型输入 | `swant inv` |
 | 棋盘格宽、反号深度、振幅或噪声 | `swant checker` |
 | 平均核的节点数（`--nodes`） | `swant resolution` |
-| `plots.*` | 需更新图件时重绘 CC 或重跑相应步骤 |
+| `plots.*` | 不用重跑，用 `swant figures` 重画 |
 | `cores` | 后续运行采用新值 |
 
 ## 某一步中断时
@@ -33,11 +33,12 @@
 
 ## 导出与重画
 
-若需导出叠加互相关为 SAC，或将互相关图重画到独立目录，运行：
-
 ```bash
-swant export-sac -c my.yaml -o sac
-python -m swant.plotting.cc_figures -c my.yaml -o cc_redrawn
+swant export-sac -c my.yaml -o sac      # 叠加互相关导出为 SAC
+swant figures -c my.yaml                # 重画所有已完成步骤的图
+swant figures -c my.yaml --steps inv    # 只重画 swant inv 的图
 ```
+
+`swant figures` 直接从结果文件画图，几秒到几分钟，不改任何结果，新图替换原来的图。改了 `plots.*`（切片深度、剖面色标范围、地形、图的分辨率）之后用它。要保留旧图，先把 `figures` 文件夹复制出去。结果已过期的步骤不重画，并会写明是哪一步。
 
 各项设置和诊断见[参数](../parameters.zh.md)，原理和局限见[方法](../methods.zh.md)。
