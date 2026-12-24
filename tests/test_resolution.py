@@ -20,8 +20,9 @@ def _system(n=60, m=90, seed=1):
 def test_kernels_and_trace_are_those_of_the_inverse():
     g, p, data, prior = _system()
     inverse = np.linalg.inv(g.T @ g + p.T @ p)
-    kernels, trace = R.solve(data, prior, np.array([0, 17, 59]), (1, 10, 6), 2)
+    kernels, trace, gain = R.solve(data, prior, np.array([0, 17, 59]), (1, 10, 6), 2)
     np.testing.assert_allclose(kernels, (inverse @ g.T @ g)[[0, 17, 59]], atol=1e-10)
+    np.testing.assert_allclose(gain, (inverse @ g.T)[[0, 17, 59]], atol=1e-10)
     assert trace == pytest.approx(np.trace(inverse @ g.T @ g), rel=1e-9)
 
 
@@ -29,7 +30,7 @@ def test_a_noise_free_estimate_is_the_truth_averaged_with_the_kernels():
     g, p, data, prior = _system()
     truth = np.random.default_rng(2).normal(size=60)
     estimate = np.linalg.solve(g.T @ g + p.T @ p, g.T @ (g @ truth))
-    kernels, _ = R.solve(data, prior, np.arange(60), (1, 10, 6))
+    kernels, _, _ = R.solve(data, prior, np.arange(60), (1, 10, 6))
     np.testing.assert_allclose(kernels @ truth, estimate, atol=1e-10)
 
 

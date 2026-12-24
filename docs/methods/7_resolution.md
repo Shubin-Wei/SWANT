@@ -59,4 +59,38 @@ The figure shows kernels of three depths as a map and a section each (as Zaroli 
 
 On the line example (part 2) the final Vs differs from the true model by a median of 6.5 % at the nodes, and by 2.5 % from the true model averaged with the kernels: most of the difference is averaging. On the areal example the two numbers are 4.9 % and 1.1 %. The remainder contains the errors of the measurements ([section 8](8_limits.md)) and the linearization.
 
-A formal standard deviation, from (GᵀG + P)⁻¹ and the residuals, is not given: it takes the errors of the travel times for independent and unbiased, and on the line example (then with `inv.weight` 0.5) two of them covered the averaged truth at 50 % of the nodes instead of 95 %. Repeating the inversion on resampled stations (the pigeonhole bootstrap of Owen 2007) is not offered either: on the areal example, on a 0.4 km grid, two standard deviations covered 74 %. Most of the difference there remains when the measured velocities are replaced by the true ones, so it is a bias of the inversion that resampling cannot show.
+A formal standard deviation, from (GᵀG + P)⁻¹ and independent residuals, is not given: it takes the errors of the travel times for independent and unbiased, and on the line example (then with `inv.weight` 0.5) two of them covered the averaged truth at 50 % of the nodes instead of 95 %. Repeating the inversion on resampled stations (the pigeonhole bootstrap of Owen 2007) is not offered either: on the areal example, on a 0.4 km grid, two standard deviations covered 74 %. Most of the difference there remains when the measured velocities are replaced by the true ones, so it is a bias of the inversion that resampling cannot show.
+
+## Errors of Vs (`swant resolution --errors`)
+
+```bash
+swant resolution -c my.yaml --errors
+```
+
+adds to `resolution.csv` the standard deviation of Vs (`sd_percent`) and its five parts, and to the log their medians by depth. It is that of the model value about the true Vs *averaged with the averaging kernel*; structure smaller than the kernel is not an error in this sense. The last iteration is linear, so an error of the travel times, or of the calculated velocities, is carried to the model by the matrix (GᵀG + P)⁻¹Gᵀ, without repeating the inversion:
+
+| Part | What it is |
+|---|---|
+| `random` | the residuals after the inversion, grouped by station, so that the values of one pair and of one station may be correlated in any way (the variance for data in pairs of Aronow, Samii & Assenova 2015) |
+| `vp` | Vp differs from the relation used by its scatter in borehole logs, a factor of 1.25 − 0.0663 Vs (Vs in km/s; Nagashima & Kawase 2021), the same at all depths; Rayleigh waves only |
+| `steps` | between two depth nodes Vs may be a step at an unknown depth instead of a straight line |
+| `half_space` | the fixed half-space is off by the change of Vs over the last interval |
+| `linear` | what the linear averaging leaves out between the starting and the final model |
+
+The scatter of Vp is usually the largest part, and grows with depth. The step and half-space parts and the sum of the five as independent errors are our own derivation; we know of no earlier use.
+
+On synthetic data, share of the nodes where the averaged truth lies within one and two standard deviations (68 % and 95 % for independent, normally distributed errors), and the medians over the nodes:
+
+| Data | Difference | Standard deviation | Within 1 | Within 2 | Within 2, random part only |
+|---|---|---|---|---|---|
+| Areal example (0.4 km grid) | 1.2 % | 4.3 % | 76 % | 94 % | 34 % |
+| Line example | 2.5 % | 5.0 % | 75 % | 92 % | 35 % |
+| Areal array, compact bodies | 0.9 % | 3.5 % | 100 % | 100 % | 29 % |
+| Line, blocks with sharp sides | 1.2 % | 2.9 % | 75 % | 85 % | 52 % |
+| the same, Vp off Brocher's by ±0.32 and ±1.15 times its scatter | 2.4 % | 3.2 % | 67 % | 85 % | 30 % |
+
+In all but the last row the true Vp is Brocher's, so the `vp` part is too large there. Between blocks with sharp sides the estimate is too small in the uppermost 0.06 km (57–71 % within two). At the deepest nodes it is mostly too large. Errors that all pairs have in common are not in it: directional noise, a wrong reference, attenuation. 1 % in all velocities changed Vs by 0.6–0.9 % at most depths of a synthetic line, and by 2.6 % at its deepest node.
+
+## Comparing with a borehole or a layered model
+
+A long wave sees thin layers as one uniform medium whose shear stiffness is the mean of the reciprocals (Backus 1962), which lies below the arithmetic mean of Vs. Compared with the plain mean, a correct inverted model therefore looks too slow wherever Vs changes in steps. Average the *slowness* 1/Vs of the log over the depth range of the averaging kernel (its centre and thickness in `resolution.csv`), then take the reciprocal. On 40 columns of the areal example, with exact velocities, the median difference of the inverted Vs fell from 0.92 to 0.43 % and its mean from −0.6 to −0.2 %; on the noise-free areal array from 1.2 to 0.7 % (mean −1.5 to −1.1 %). On synthetic arrays with smoother structure it made no difference. The rest comes from the straight lines between nodes, the fixed half-space and the linearization, and is in the parts `steps`, `half_space` and `linear` above.

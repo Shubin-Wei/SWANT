@@ -30,6 +30,8 @@ Topography is ignored: distances are on the ellipsoid. Over steep terrain the pa
 
 By default Vp and density follow Brocher (2005). For very low Vs (0.25–0.4 km/s), Brocher's Vp/Vs is approximately 4.2–5.7. If the actual Vp/Vs is lower, predicted phase velocities and inferred Vs can be biased. For known dry shallow ground, a physically justified constant (e.g. 1.8) can be set with `inv.vp_vs_ratio`. It applies at all depths to the starting model, 3-D inversion, checkerboard and model references. Density continues to use the original Brocher Vp(Vs).
 
+In borehole logs Vp scatters about its relation with Vs by a factor of 1.05–1.25 (one standard deviation; Nagashima & Kawase 2021), and their mean relation lies within 6 % of Brocher's at Vs 0.4–1 km/s. In layered models such a scatter changed the phase velocities at 0.5–5 Hz by 0.4–9 % and the inverted Vs by less than 3 % in the uppermost 0.2 km but by up to 26 % between 0.3 and 1.6 km: Vp matters most for the deep part. `swant resolution --errors` includes it ([section 7](7_resolution.md#errors-of-vs-swant-resolution---errors)). A dry layer above a water table no deeper than 20 m changed the phase velocities by less than 1 %.
+
 ## Attenuation
 
 Rock and soil absorb energy, and waves of higher frequency then travel slightly faster. For body waves with a quality factor Q that does not depend on frequency ([Liu et al. 1976](https://doi.org/10.1111/j.1365-246X.1976.tb01261.x); Aki & Richards 2002, chapter 5)

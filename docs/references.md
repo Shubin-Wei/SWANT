@@ -4,6 +4,7 @@
 
 - Aki, K. (1957). Space and time spectra of stationary stochastic waves, with special reference to microtremors. *Bull. Earthq. Res. Inst.*, 35, 415–456.
 - Aki, K., & Richards, P. G. (2002). *Quantitative Seismology* (2nd ed.). University Science Books.
+- Aronow, P. M., Samii, C., & Assenova, V. A. (2015). Cluster–robust variance estimation for dyadic data. *Political Analysis*, 23, 564–577. [doi:10.1093/pan/mpv018](https://doi.org/10.1093/pan/mpv018)
 - Aster, R. C., Borchers, B., & Thurber, C. H. (2013). *Parameter Estimation and Inverse Problems* (2nd ed.). Academic Press.
 - Backus, G., & Gilbert, F. (1968). The resolving power of gross Earth data. *Geophysical Journal International*, 16, 169–205. [doi:10.1111/j.1365-246X.1968.tb00216.x](https://doi.org/10.1111/j.1365-246X.1968.tb00216.x)
 - Backus, G., & Gilbert, F. (1970). Uniqueness in the inversion of inaccurate gross Earth data. *Philosophical Transactions of the Royal Society A*, 266, 123–192. [doi:10.1098/rsta.1970.0005](https://doi.org/10.1098/rsta.1970.0005)
@@ -60,6 +61,7 @@
 - Moschetti, M. P., Ritzwoller, M. H., Lin, F.-C., & Yang, Y. (2010). Seismic evidence for widespread western-US deep-crustal deformation caused by extension. *Nature*, 464, 885–889. [doi:10.1038/nature08951](https://doi.org/10.1038/nature08951)
 - Lévêque, J.-J., Rivera, L., & Wittlinger, G. (1993). On the use of the checker-board test to assess the resolution of tomographic inversions. *GJI*, 115, 313–318.
 - Muir, J. B., Clayton, R. W., Tsai, V. C., & Brissaud, Q. (2022). Parsimonious velocity inversion applied to the Los Angeles Basin, CA. *JGR Solid Earth*, 127, e2021JB023103. [doi:10.1029/2021JB023103](https://doi.org/10.1029/2021JB023103)
+- Nagashima, F., & Kawase, H. (2021). The relationship between Vs, Vp, density and depth based on PS-logging data at K-NET and KiK-net sites. *Geophysical Journal International*, 225, 1467–1491. [doi:10.1093/gji/ggab037](https://doi.org/10.1093/gji/ggab037)
 - Nocedal, J., & Wright, S. J. (2006). *Numerical Optimization* (2nd ed.). Springer.
 - Owen, A. B. (2007). The pigeonhole bootstrap. *The Annals of Applied Statistics*, 1, 386–411. [doi:10.1214/07-AOAS122](https://doi.org/10.1214/07-AOAS122)
 - Paige, C. C., & Saunders, M. A. (1982). LSQR: an algorithm for sparse linear equations and sparse least squares. *ACM TOMS*, 8, 43–71. [doi:10.1145/355984.355989](https://doi.org/10.1145/355984.355989)

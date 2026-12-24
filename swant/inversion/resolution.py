@@ -21,11 +21,13 @@ Four numbers sum up a kernel, taken for the relative perturbation dVs / Vs0:
                           a centre off the depth of the node means that its value comes from another depth.
 
 The errors of the data are not in these numbers.  A standard deviation from H^-1 is left out on purpose: it takes the
-errors of the travel times for independent and unbiased, which those of the periods of one pair are not.
+errors of the travel times for independent and unbiased, which those of the periods of one pair are not.  With --errors
+model_errors gives one that does not.
 
 Results in OUTPUT/5_resolution/data (the figure in its figures/):
   resolution.csv   lon, lat, depth, Vs, horizontal resolution, centre offset, depth centre and thickness (km), sum of
-                   the kernel (1: a uniform perturbation is recovered in full; 0: the starting model)
+                   the kernel (1: a uniform perturbation is recovered in full; 0: the starting model); with --errors
+                   sd_percent, the standard deviation of Vs, and its parts (model_errors)
   depth_kernels.csv  a row per node depth: what each depth layer contributes to the value there, the kernel summed
                    horizontally (medians over the nodes; negative: the layer enters with the opposite sign)
   centre_kernels.h5  the kernels of every depth at the node nearest the centre of the array [node depth, depth, lon, lat]
@@ -45,7 +47,7 @@ from threadpoolctl import threadpool_limits
 from .. import resources
 from ..step import Step, data_dir, need
 from ..steps import STEPS
-from . import dsurf_input, dsurf_main
+from . import dsurf_input, dsurf_main, model_errors
 from . import project as P
 from .block_solver import GridCholesky
 from .model_regularization import Regularization, smoothing_scale
@@ -71,8 +73,9 @@ def _product(indptr, indices, data, x):
 
 def solve(data, prior, nodes, shape, workers=1, say=lambda text: None):
     """Data rows G and regularization rows (P = prior' prior), both csr, of the parameters [depth, y, x] of shape ->
-    (rows i of R [k, n] for the parameters i = nodes, trace of R)."""
-    data = data[np.diff(data.indptr) > 0]  # a row without derivatives resolves nothing
+    (rows i of R [k, n] for the parameters i = nodes, trace of R, the same rows of H^-1 G' [k, data])."""
+    used = np.diff(data.indptr) > 0  # a row without derivatives resolves nothing
+    data = data[used]
     m = data.shape[0]
     if 8 * m * m > 0.8 * (resources.available_memory() or np.inf):
         raise MemoryError("swant resolution: %d data need %.0f GB of memory" % (m, 8e-9 * m * m))
@@ -91,12 +94,14 @@ def solve(data, prior, nodes, shape, workers=1, say=lambda text: None):
         lower = cholesky(system, lower=True, overwrite_a=True, check_finite=False)
         gain = cho_solve((lower, True), w.T, check_finite=False)
         inverse, _ = dtrtri(lower, lower=1, overwrite_c=1)
-    return (data.T @ gain).T, m - float(np.sum(inverse**2))
+    of_all = np.zeros((len(nodes), len(used)))
+    of_all[:, used] = gain.T
+    return (data.T @ gain).T, m - float(np.sum(inverse**2)), of_all
 
 
 def final_system(pdir, workers, vp_vs=0.0, kernels=None):
     """The system of the model swant inv delivered -> (project with that model, starting Vs of the parameters, data
-    rows, regularization rows).  kernels: as in dsurf_main.run."""
+    rows, regularization rows, (travel times, Huber weights)).  kernels: as in dsurf_main.run."""
     from functools import partial
 
     from . import dsurf_kernels
@@ -117,7 +122,7 @@ def final_system(pdir, workers, vp_vs=0.0, kernels=None):
         vp_vs=vp_vs,
         wave=c.wave,
     )
-    _, weight, residual, rows, cols, values = dsurf_main._predict(
+    times, weight, residual, rows, cols, values = dsurf_main._predict(
         project, start.measurements.observed, workers, kernels, {}
     )
     m0 = start.vs[inner]
@@ -129,7 +134,7 @@ def final_system(pdir, workers, vp_vs=0.0, kernels=None):
     scale = np.sqrt(np.sum(weight.astype(np.float64) ** 2))  # as dsurf_main: the data term is a weighted mean
     data = csr_matrix((values / scale, (rows, cols)), shape=(residual.size, n))
     prior = csr_matrix((r_values, (r_rows, r_cols)), shape=(reg.row_count(), n))
-    return project, m0.ravel().astype(np.float64), data, prior
+    return project, m0.ravel().astype(np.float64), data, prior, (times, weight)
 
 
 @njit(cache=True, nogil=True)
@@ -224,7 +229,7 @@ def summarize(kernel, node, shape, xy, cells, depths, spacing):
     )
 
 
-def run(cfg, nodes=NODES):
+def run(cfg, nodes=NODES, errors=False):
     from .. import config as C
     from ..plotting import inv_figures, resolution_figure
 
@@ -238,7 +243,8 @@ def run(cfg, nodes=NODES):
         step.say("cores: %d (%s)" % (n_cores, how))
         dsurf_main._set_threads(n_cores)
         step.say("depth kernels and ray tracing in the final model")
-        project, m0, data, prior = final_system(src, n_cores, P.vp_vs(cfg))
+        system = final_system(src, n_cores, P.vp_vs(cfg))
+        project, m0, data, prior, _ = system
         c = project.control
         nz, ny, nx = c.nz - 1, c.ny - 2, c.nx - 2
         lon = float(c.gozd) + np.arange(ny) * float(c.dvzd)
@@ -251,7 +257,7 @@ def run(cfg, nodes=NODES):
         xy = np.c_[np.repeat(lon, nx) * kx, np.tile(lat, ny) * ky]
         depths = np.asarray(project.depths, float)
         edges = np.r_[0.0, 0.5 * (depths[:-1] + depths[1:])]
-        kernels, resolved = solve(data, prior, chosen, (nz, ny, nx), n_cores, step.say)
+        kernels, resolved, gain = solve(data, prior, chosen, (nz, ny, nx), n_cores, step.say)
         step.number("parameters", m0.size)
         step.number("parameters resolved by the data (trace of R)", round(resolved, 1))
         centre = nearest_column(chosen, xy, stations, ky, kx)
@@ -265,14 +271,21 @@ def run(cfg, nodes=NODES):
             k, j, i = np.unravel_index(node, (nz, ny, nx))
             rows.append((lon[j], lat[i], depths[k], project.vs[k, j + 1, i + 1], *shape))
         table = np.array(rows)
-        np.savetxt(
-            step.path("resolution.csv"),
-            table,
-            fmt=("%.6f", "%.6f", "%.4f", "%.5f", "%.4f", "%.4f", "%.4f", "%.4f", "%.4f"),
-            delimiter=",",
-            header="lon,lat,depth_km,vs_kms,horizontal_resolution_km,centre_offset_km,depth_centre_km,depth_thickness_km,kernel_sum",
-            comments="",
-        )
+        header = "lon,lat,depth_km,vs_kms,horizontal_resolution_km,centre_offset_km,depth_centre_km,depth_thickness_km,kernel_sum"
+        columns = table
+        if errors:
+            step.say("errors of Vs")
+            sd = 100 * model_errors.deviations(system, gain, n_cores, P.vp_vs(cfg)) / table[:, 3:4]
+            sd = np.c_[np.sqrt(np.sum(sd**2, axis=1)), sd]
+            columns = np.c_[table, sd]
+            header += ",sd_percent," + ",".join("sd_%s_percent" % p for p in model_errors.PARTS)
+            for z in np.unique(table[:, 2]):
+                step.say(
+                    "  depth %.3g km: standard deviation of Vs %.2g %% (random %.2g, Vp %.2g, steps %.2g, half-space %.2g,"
+                    " linearization %.2g; medians)" % (z, *np.median(sd[table[:, 2] == z], axis=0))
+                )
+        formats = ["%.6f", "%.6f", "%.4f", "%.5f"] + ["%.4f"] * (columns.shape[1] - 4)
+        np.savetxt(step.path("resolution.csv"), columns, formats, ",", header=header, comments="")
         layers = np.array([np.median(np.array(layers)[table[:, 2] == z], axis=0) for z in np.unique(table[:, 2])])
         np.savetxt(
             step.path("depth_kernels.csv"),

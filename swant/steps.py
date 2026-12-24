@@ -97,7 +97,10 @@ STEPS = {
         "inversion.resolution:run",
         "plotting.resolution_figure:make",
         "averaging kernels of the final model",
-        (("--nodes", dict(type=int, default=500, help="model nodes evaluated at most (default 500)")),),
+        (
+            ("--nodes", dict(type=int, default=500, help="model nodes evaluated at most (default 500)")),
+            ("--errors", dict(action="store_true", help="the standard deviation of Vs and its parts too")),
+        ),
     ),
     "checker": Info(
         "5_checker",

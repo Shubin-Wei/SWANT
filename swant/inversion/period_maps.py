@@ -97,7 +97,7 @@ def velocities(pdir):
 
 def resolution_matrix(pdir, workers):
     """R of the values at the nodes with respect to the coefficients of the true map, at the final map."""
-    project, _, data, prior = final_system(pdir, workers, kernels=map_kernels)
+    project, _, data, prior, _ = final_system(pdir, workers, kernels=map_kernels)
     normal = (data.T.astype(np.float64) @ data).toarray()
     prior = prior.astype(np.float64)
     with threadpool_limits(workers, "blas"):

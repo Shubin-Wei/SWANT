@@ -1,0 +1,82 @@
+"""The standard deviations of swant resolution --errors (swant.inversion.model_errors)."""
+
+import io
+
+import numpy as np
+
+from swant.inversion import dsurf_disp96 as D
+from swant.inversion import dsurf_kernels, dsurf_main
+from swant.inversion import model_errors as E
+from swant.inversion import resolution as R
+from tests.test_dsurf_forward import write_project
+
+DEPTHS = np.array([0, 0.05, 0.1, 0.2, 0.4, 0.8])
+VS = np.array([0.6, 0.9, 1.3, 1.8, 2.4, 3.0])
+
+
+class Control:
+    periods_all = periods_rc = np.array([0.2, 0.4, 0.8])
+    wave, minthk = "rayleigh", 3
+
+
+def velocity(depths, vs):
+    return dsurf_kernels.phase_velocities(depths, vs[:, None, None], Control.periods_all, 3)[:, 0, 0]
+
+
+def test_the_random_part_is_the_variance_by_station_and_by_pair():
+    rng = np.random.default_rng(1)
+    stations = np.array([(0, 1), (1, 0), (0, 2), (1, 2), (2, 3), (2, 3)])
+    x = rng.normal(size=(4, len(stations)))
+    direct = np.zeros(4)
+    for i, a in enumerate(stations):
+        for j, b in enumerate(stations):
+            direct += x[:, i] * x[:, j] * bool(set(a) & set(b))
+    pairs = sum(np.sum(x[:, list(k)], axis=1) ** 2 for k in ((0, 1), (2,), (3,), (4, 5)))
+    np.testing.assert_allclose(E.random_variance(x, stations), np.maximum(direct, pairs))
+
+
+def test_the_possible_steps_average_to_the_line_the_nodes_take():
+    profiles, hat = E.step_profiles(DEPTHS)
+    assert profiles.shape == (5, 4, 21)
+    np.testing.assert_allclose(profiles.mean(axis=1), 0, atol=1e-12)
+    np.testing.assert_allclose(hat @ DEPTHS, np.interp(np.arange(21) / 4, np.arange(6), DEPTHS))
+
+
+def test_the_changes_of_velocity_are_those_of_changed_models():
+    out = E.velocity_changes(DEPTHS, VS[:, None], Control, 1, 0.0)
+    c = velocity(DEPTHS, VS)
+    half = VS.copy()
+    half[-1] += 0.02
+    expected = (velocity(DEPTHS, half) - c) / 0.02 * (VS[-1] - VS[-2])
+    np.testing.assert_allclose(out["half_space"][0, :, 0], expected, rtol=0.03, atol=2e-3)  # other layers
+    v = VS.astype(np.float32)
+    vp, rho = D.brocher(v)
+    factor, both = (1.25 - 0.0663 * v).astype(np.float32), []
+    for p in (vp * factor, vp / factor):
+        n, *layers = D.refine(np.float32(3), DEPTHS.astype(np.float32), p, v, rho)
+        both.append(np.zeros(3))
+        D.surfdisp96(*layers, n, Control.periods_all, both[-1], 0, D._DC_FINE)
+    np.testing.assert_allclose(out["vp"][0, :, 0], (both[0] - both[1]) / 2, atol=1e-9)
+    assert (out["vp"] > 0).all()
+
+
+def test_the_derivatives_by_velocity_give_the_travel_times_of_a_changed_model(tmp_path):
+    folder = write_project(tmp_path / "project")
+    dsurf_main.run(folder, "DSurfTomo.in", screen=io.StringIO())
+    system = R.final_system(str(folder), 1)
+    project, m0, data, prior, _ = system
+    c = project.control
+    layers = c.nz - 1
+    maps, columns = E.by_velocity(project, data, 1)
+    change = np.random.default_rng(2).normal(size=m0.size // layers)  # of Vs, the same at all depths
+    vs = project.vs[:, 1:-1, 1:-1].reshape(len(project.depths), -1)[:, None, columns]
+    kernels = dsurf_kernels.depth_kernels(project.depths, vs, c.periods_all, c.minthk, interior_only=False).vs[
+        :, 0, :, :-1
+    ]
+    velocities = kernels.sum(axis=2) * change[columns]
+    np.testing.assert_allclose(maps @ velocities.ravel(), data @ np.tile(change, layers), rtol=1e-5, atol=1e-9)
+
+    nodes = np.arange(0, m0.size, 7)
+    _, _, gain = R.solve(data, prior, nodes, (layers, c.ny - 2, c.nx - 2))
+    sd = E.deviations(system, gain, 1)
+    assert sd.shape == (len(nodes), 5) and np.isfinite(sd).all() and (sd >= 0).all() and (sd[:, 1] > 0).any()

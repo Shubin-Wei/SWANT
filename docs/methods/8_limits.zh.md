@@ -30,6 +30,8 @@ SWANT 不对这类源做改正。`swant sources` 可以搜索这类源，并列�
 
 默认 Vp 和密度按 Brocher（2005）计算。当 Vs 很低（0.25–0.4 km/s）时，Brocher 的 Vp/Vs 约为 4.2–5.7。真实 Vp/Vs 更低时正演相速度和反演 Vs 可能有偏差。已知浅部干燥时，可按物理依据设置常比值（如 1.8）`inv.vp_vs_ratio`，在所有深度上用于起始模型、三维反演、棋盘和模型参考。密度仍由原 Brocher Vp(Vs) 计算。
 
+钻孔资料里 Vp 相对于它与 Vs 的关系有 1.05–1.25 倍的离散（一倍标准差；Nagashima & Kawase 2021），其平均关系在 Vs 0.4–1 km/s 处与 Brocher 相差 6 % 以内。在分层模型上，这样的离散使 0.5–5 Hz 的相速度变 0.4–9 %，反演的 Vs 在最上面 0.2 km 变化不到 3 %，在 0.3–1.6 km 最多变 26 %：Vp 主要影响深部。`swant resolution --errors` 已把它计入（[第 7 节](7_resolution.zh.md#vs-的误差swant-resolution---errors)）。水位不深于 20 m 时，水位以上的干层使相速度变化不到 1 %。
+
 ## 衰减
 
 岩土吸收能量，频率较高的波因此传播得略快。对体波，品质因子 Q 不随频率变化时（[Liu et al. 1976](https://doi.org/10.1111/j.1365-246X.1976.tb01261.x)；Aki & Richards 2002，第 5 章）
