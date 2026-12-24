@@ -5,4 +5,4 @@ disp:
   snr_min: 5            # each pair has the reference of its own part of the line (disp.fj_window_wavelengths)
 inv:
   grid_km: 0.4          # twice the station spacing; the automatic grid would be finer than the stations
-  weight: 0.5           # the corner of the L-curve (swant lcurve, 5_lcurve/figures/lcurve.png)
+  weight: 0.2           # the corner of the L-curve (swant lcurve, 5_lcurve/figures/lcurve.png)

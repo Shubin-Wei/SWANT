@@ -2,4 +2,4 @@
 plots:
   relief: null          # synthetic coordinates: no terrain
 inv:
-  weight: 1.0           # the sharpest bend of the L-curve (swant lcurve; 159 degrees, too blunt to be marked)
+  weight: 1.0           # the sharpest bend of the L-curve (swant lcurve; about 163 degrees, too blunt to be marked)
