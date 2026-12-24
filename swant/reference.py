@@ -121,26 +121,40 @@ def pair_curves(path, coords, freqs, n_cores=1, log=print, vp_vs=0.0, love=False
         "NOTE: a 3-D model as the reference: use it for one more swant disp at most; repeating swant inv and swant disp "
         "with each new model pulls the measurements towards the model (methods, section 4)"
     )
+    lon, lat, cols, node = model_columns(path)
+    jobs = [(cols[0], col, freqs, vp_vs, love) for col in cols[1]]
+    log("3-D reference: phase velocities of %d distinct model columns (%d nodes)" % (len(jobs), len(lon) * len(lat)))
+    c = np.array(per_column(_column_phase, jobs, n_cores))
+    log("3-D reference: slowness along the paths of %d pairs" % len(coords["lon1"]))
+    cp = 1.0 / along_paths(1.0 / c[node], lon, lat, coords)
+    return cp, np.array([group_velocity(freqs, row) for row in cp])
+
+
+def model_columns(path):
+    """vs_model.csv -> (longitudes, latitudes, (depths, distinct columns [n, depth]), index of the column of every node
+    [lon, lat])."""
     a = np.loadtxt(path, delimiter=",", skiprows=1, ndmin=2)
     lon, lat, dep = (np.unique(a[:, k]) for k in range(3))
     o = np.lexsort((a[:, 2], a[:, 1], a[:, 0]))
-    V = a[o, 3].reshape(len(lon), len(lat), len(dep))
-    cols, inv = np.unique(V.reshape(-1, len(dep)).astype(np.float32), axis=0, return_inverse=True)
-    jobs = [(dep, col, freqs, vp_vs, love) for col in cols]
-    log("3-D reference: phase velocities of %d distinct model columns (%d nodes)" % (len(cols), len(lon) * len(lat)))
-    if n_cores > 1:
-        from .resources import limit_threads, processes
+    cols, node = np.unique(a[o, 3].reshape(-1, len(dep)).astype(np.float32), axis=0, return_inverse=True)
+    return lon, lat, (dep, cols), np.ravel(node).reshape(len(lon), len(lat))
 
-        # one BLAS / OpenMP thread per worker (the workers share the cores), no more workers than columns
-        with processes(min(n_cores, len(jobs)), initializer=limit_threads, initargs=(1,)) as ex:
-            c = np.array(list(ex.map(_column_phase, jobs, chunksize=16)))
-    else:
-        c = np.array([_column_phase(j) for j in jobs])
-    S = (1.0 / c)[np.asarray(inv).ravel()].reshape(len(lon), len(lat), len(freqs))
+
+def per_column(function, jobs, n_cores):
+    if n_cores == 1:
+        return [function(j) for j in jobs]
+    from .resources import limit_threads, processes
+
+    # one BLAS / OpenMP thread per worker (the workers share the cores), no more workers than columns
+    with processes(min(n_cores, len(jobs)), initializer=limit_threads, initargs=(1,)) as ex:
+        return list(ex.map(function, jobs, chunksize=16))
+
+
+def along_paths(S, lon, lat, coords):
+    """Means of the node values S [lon, lat, n] (linear in between) along the straight lines of the pairs -> [pair, n]."""
     lo1, la1, lo2, la2 = (np.asarray(coords[k], float) for k in ("lon1", "lat1", "lon2", "lat2"))
-    log("3-D reference: slowness along the paths of %d pairs" % len(lo1))
     step = 0.5 * min(lon[1] - lon[0], lat[1] - lat[0])
-    cp = np.full((len(lo1), len(freqs)), np.nan)
+    out = np.empty((len(lo1), S.shape[2]))
     for q in range(len(lo1)):
         m = int(np.hypot(lo2[q] - lo1[q], la2[q] - la1[q]) / step) + 2
         s = (np.arange(m) + 0.5) / m
@@ -148,14 +162,14 @@ def pair_curves(path, coords, freqs, n_cores=1, log=print, vp_vs=0.0, love=False
         y = np.interp(la1[q] + s * (la2[q] - la1[q]), lat, np.arange(len(lat)))
         i, j = np.minimum(x.astype(int), len(lon) - 2), np.minimum(y.astype(int), len(lat) - 2)
         fx, fy = (x - i)[:, None], (y - j)[:, None]
-        sl = (
+        v = (
             (1 - fx) * (1 - fy) * S[i, j]
             + fx * (1 - fy) * S[i + 1, j]
             + (1 - fx) * fy * S[i, j + 1]
             + fx * fy * S[i + 1, j + 1]
         )
-        cp[q] = 1.0 / sl.mean(axis=0)
-    return cp, np.array([group_velocity(freqs, row) for row in cp])
+        out[q] = v.mean(axis=0)
+    return out
 
 
 def fj_picks(img, c_scan, freqs, points, band, vrange, smoothness=0.0):
