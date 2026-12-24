@@ -1,4 +1,5 @@
-"""Command line: swant download | init | clean | cc | disp | sources | inv | lcurve | resolution | checker | joint | export-sac | check.
+"""Command line: swant download | init | clean | cc | disp | sources | maps | inv | lcurve | resolution | checker | joint | export-sac |
+check.
 
 Run the steps one at a time and look at each step's log and figures before the next one (docs/tutorial.md).
 """
@@ -17,6 +18,7 @@ STEPS = """steps (inspect each step's log and figures; see docs/tutorial.md):
   swant cc -c CONFIG                  cross-correlation and stack           -> OUT/2_cc
   swant disp -c CONFIG                phase and group velocities            -> OUT/3_disp
   swant sources -c CONFIG             (optional) local noise sources        -> OUT/5_sources
+  swant maps -c CONFIG                (optional) velocity maps per period   -> OUT/5_maps
   swant inv -c CONFIG                 starting model and 3-D inversion      -> OUT/4_inv
   swant lcurve -c CONFIG              optional smoothing-weight sweep       -> OUT/5_lcurve
   swant resolution -c CONFIG          averaging kernels of the final model   -> OUT/5_resolution
@@ -125,6 +127,10 @@ def main(argv=None):
         s = sub.add_parser(name, help=text)
         s.add_argument("-c", "--config", required=True, help="configuration file (swant init writes one)")
         s.add_argument("--cores", type=int, default=None, help="override cores from the configuration")
+    m = sub.add_parser("maps", help="phase and group velocity maps of every period, from the results of swant disp")
+    m.add_argument("-c", "--config", required=True, help="configuration file (swant init writes one)")
+    m.add_argument("--weight", type=float, default=None, help="smoothing weight (default: inv.weight)")
+    m.add_argument("--cores", type=int, default=None, help="override cores from the configuration")
     k = sub.add_parser("checker", help="checkerboard resolution test of the inversion")
     k.add_argument("-c", "--config", required=True, help="configuration file (swant init writes one)")
     k.add_argument(

@@ -2,7 +2,7 @@
 
   load_config, run                                           a configuration, and one step run from a script
   read_correlations, read_dispersion, read_reference,
-  read_model                                                 the results of the steps as NumPy arrays
+  read_model, read_maps                                      the results of the steps as NumPy arrays
   measure_dispersion, fj_spectrum                            one pair, or an array, measured from its correlations
   phase_velocity, group_velocity                             Rayleigh and Love velocities of a 1-D model
 
@@ -24,6 +24,7 @@ __all__ = [
     "read_dispersion",
     "read_reference",
     "read_model",
+    "read_maps",
     "measure_dispersion",
     "fj_spectrum",
     "phase_velocity",
@@ -47,6 +48,15 @@ class Model(NamedTuple):
     lon: np.ndarray
     lat: np.ndarray
     depth: np.ndarray
+    values: dict
+
+
+class Maps(NamedTuple):
+    """Velocity maps of several periods (read_maps)."""
+
+    lon: np.ndarray
+    lat: np.ndarray
+    period: np.ndarray
     values: dict
 
 
@@ -104,7 +114,7 @@ def run(step, config, **options):
 
     Parameters
     ----------
-    step : {"clean", "cc", "disp", "sources", "inv", "joint", "checker", "resolution", "lcurve"}
+    step : {"clean", "cc", "disp", "sources", "maps", "inv", "joint", "checker", "resolution", "lcurve"}
         The step.
     config : str, path-like or dict
         Configuration file, or what `load_config` returned (``cfg["cores"] = 8`` in the place of ``--cores 8``).
@@ -114,6 +124,7 @@ def run(step, config, **options):
         - checker: ``size`` (km, required), ``flip_depth`` (km), ``joint`` (True: the test of ``swant joint``)
         - resolution: ``nodes`` (model nodes evaluated at most, default 500)
         - lcurve: ``weights`` (at least three smoothing weights)
+        - maps: ``weight`` (smoothing weight, default ``inv.weight``)
 
     Raises
     ------
@@ -187,6 +198,12 @@ def _lcurve(cfg, weights=None):
     lcurve.run(cfg, lcurve.WEIGHTS if weights is None else weights)
 
 
+def _maps(cfg, weight=None):
+    from .inversion import period_maps
+
+    period_maps.run(cfg, weight)
+
+
 _STEPS = {
     "clean": _clean,
     "cc": _cc,
@@ -197,6 +214,7 @@ _STEPS = {
     "checker": _checker,
     "resolution": _resolution,
     "lcurve": _lcurve,
+    "maps": _maps,
 }
 
 
@@ -350,6 +368,48 @@ def read_model(source, joint=False):
     nodes = [columns.pop(k) for k in ("lon", "lat", "depth_km")]
     grids = {k: grid_model(np.c_[(*nodes, v)]) for k, v in columns.items()}
     return Model(*next(iter(grids.values()))[:3], {k: g[3] for k, g in grids.items()})
+
+
+def read_maps(source, velocity="phase"):
+    """Read the velocity maps of ``swant maps`` as arrays.
+
+    Parameters
+    ----------
+    source : str, path-like or dict
+        A configuration (file, or from `load_config`), whose ``swant disp`` must be up to date, or a file ``maps.csv``.
+        Run ``swant maps`` again after ``swant disp``: this order is not checked.
+    velocity : {"phase", "group"}
+        The kind of velocity.
+
+    Returns
+    -------
+    Maps
+        Named tuple of ``lon`` [nlon], ``lat`` [nlat] and ``period`` [nperiod] (s), all increasing, and ``values``, a
+        dict of arrays [nlon, nlat, nperiod] by the names of the columns of the file: v_kms, dv_percent (change from
+        the median velocity of the pairs at that period), resolution_km and centre_offset_km (NaN outside the array),
+        dws (sum of the derivatives of the data; 0: no data).
+
+    Examples
+    --------
+    >>> lon, lat, period, values = read_maps("my.yaml", "group")
+    """
+    from .inversion.project import grid_model
+    from .inversion.run import read_table
+    from .step import chain, data_dir, need, other_versions
+
+    if isinstance(source, dict) or not str(source).endswith(".csv"):
+        cfg = _config(source)
+        need(cfg, "3_disp")
+        source = data_dir(cfg, "5_maps", "maps.csv")
+        if note := other_versions(cfg, [*chain(cfg, "3_disp"), "5_maps"]):
+            warnings.warn(note, stacklevel=2)
+    table = read_table(source, ("velocity",))
+    table = table[table["velocity"] == velocity]
+    if not len(table):
+        raise ValueError("no %s velocity in %s" % (velocity, source))
+    nodes = [table[k] for k in ("lon", "lat", "period_s")]
+    grids = {k: grid_model(np.c_[(*nodes, table[k])]) for k in table.dtype.names[4:]}
+    return Maps(*next(iter(grids.values()))[:3], {k: g[3] for k, g in grids.items()})
 
 
 def measure_dispersion(ccf, fs, distance, freqs, c_ref, u_ref=None, config=None):

@@ -93,9 +93,9 @@ def solve(data, prior, nodes, shape, workers=1, say=lambda text: None):
     return (data.T @ gain).T, m - float(np.sum(inverse**2))
 
 
-def final_system(pdir, workers, vp_vs=0.0):
+def final_system(pdir, workers, vp_vs=0.0, kernels=None):
     """The system of the model swant inv delivered -> (project with that model, starting Vs of the parameters, data
-    rows, regularization rows)."""
+    rows, regularization rows).  kernels: as in dsurf_main.run."""
     from functools import partial
 
     from . import dsurf_kernels
@@ -107,7 +107,7 @@ def final_system(pdir, workers, vp_vs=0.0):
     inner = (slice(None, -1), slice(1, -1), slice(1, -1))
     vs[inner] = final.reshape(vs[inner].shape)
     project = replace(start, vs=vs)
-    kernels = partial(
+    kernels = kernels or partial(
         dsurf_kernels.LazyKernels,
         periods=c.periods_all,
         minthk=c.minthk,
@@ -131,6 +131,18 @@ def final_system(pdir, workers, vp_vs=0.0):
     return project, m0.ravel().astype(np.float64), data, prior
 
 
+@njit(cache=True, nogil=True)
+def gaussian_misfit(kernel, distance, g):
+    """Sum of the squares of kernel - a exp(-distance^2 / 2 g^2) with the best a."""
+    square = product = norm = 0.0
+    for k in range(kernel.size):
+        shape = np.exp(-0.5 * (distance[k] / g) ** 2)
+        square += kernel[k] ** 2
+        product += shape * kernel[k]
+        norm += shape**2
+    return square - product**2 / norm
+
+
 def horizontal_resolution(kernel, distance, spacing):
     """Two standard deviations of the Gaussian a exp(-r^2 / 2 g^2) that fits the kernel at distances r (km) from its
     node; at least the grid spacing.  NaN where the kernel has no positive value at the node."""
@@ -140,8 +152,7 @@ def horizontal_resolution(kernel, distance, spacing):
         return np.nan
 
     def misfit(log_g):
-        shape = np.exp(-0.5 * (distance / np.exp(log_g)) ** 2)
-        return np.sum((kernel - shape * (shape @ kernel) / (shape @ shape)) ** 2)
+        return gaussian_misfit(kernel, distance, np.exp(log_g))
 
     # a coarse scan first: far from the width of the kernel the misfit is flat
     scan = np.linspace(np.log(0.25 * spacing), np.log(2 * distance.max()), 40)

@@ -56,6 +56,43 @@ def min_pairs(n_pairs):
     return int(max(5, min(50, n_pairs // 4)))
 
 
+def measurements(step, inv, disp):
+    """The accepted velocities within inv.band_hz -> (table, pairs that a period needs)."""
+    tab = read_table(disp)
+    if inv["band_hz"] is not None:
+        lo, hi = (float(f) for f in inv["band_hz"])
+        tab = tab[(tab["frequency_hz"] >= lo) & (tab["frequency_hz"] <= hi)]
+        step.say("inv.band_hz: the measurements at %g-%g Hz" % (lo, hi))
+    if tab.size == 0:
+        raise RuntimeError("%s has no accepted measurement%s" % (disp, " in inv.band_hz" * bool(inv["band_hz"])))
+    pairs = len({(r["lat1"], r["lon1"], r["lat2"], r["lon2"]) for r in tab})
+    return tab, step.derive(
+        "pairs per period, at least", min_pairs(pairs), "max(5, min(50, pairs / 4)) of %d pairs" % pairs
+    )
+
+
+def inversion_curve(tab, kind, need_pairs):
+    """The average curve of one kind of velocity at the periods inverted: rows (period, median velocity, pairs)."""
+    full = S.average_curve(np.round(tab["period_s"], 6), tab[P.KINDS[kind][0]], need_pairs)
+    periods = {round(float(1.0 / f), 6) for f in P.inversion_freqs(1.0 / full[:, 0], P.INV_EVERY)}
+    return full[[round(float(t), 6) in periods for t in full[:, 0]]]
+
+
+def grid_spacing(step, inv, tab, kind):
+    """inv.grid_km (km), or the rule from the wavelengths of one kind of velocity."""
+    if inv["grid_km"] is not None:
+        return float(inv["grid_km"])
+    col = tab[P.KINDS[kind][0]]  # every measured frequency, not only the periods used: independent
+    ok = np.isfinite(col)  # of the inversion grid
+    lam = float(np.median(col[ok] * tab["period_s"][ok]))
+    return step.derive(
+        "inv.grid_km",
+        nice_number(lam / 3, "down", ROUND),
+        "median wavelength of all measured values %.4g km / 3, rounded down to 1, 1.5, 2, 3, 4, 5, 7.5 x 10^k "
+        "(at least three nodes per wavelength)" % lam,
+    )
+
+
 def run(cfg):
     from .. import config as C
 
@@ -72,31 +109,15 @@ def run(cfg):
         constants(step, wave)
         n_cores, how = resources.cores(cfg["cores"])
         step.say("cores: %d (%s)" % (n_cores, how))
-        tab = read_table(disp)
-        if inv["band_hz"] is not None:
-            lo, hi = (float(f) for f in inv["band_hz"])
-            tab = tab[(tab["frequency_hz"] >= lo) & (tab["frequency_hz"] <= hi)]
-            step.say("inv.band_hz: the measurements at %g-%g Hz" % (lo, hi))
-        if tab.size == 0:
-            raise RuntimeError("%s has no accepted measurement%s" % (disp, " in inv.band_hz" * bool(inv["band_hz"])))
         all_kinds = P.kinds(inv["data"])
-        all_pairs = len({(r["lat1"], r["lon1"], r["lat2"], r["lon2"]) for r in tab}) if tab.size else 0
-        need_pairs = step.derive(
-            "pairs per period, at least", min_pairs(all_pairs), "max(5, min(50, pairs / 4)) of %d pairs" % all_pairs
-        )
+        tab, need_pairs = measurements(step, inv, disp)
         avgs, used = {}, {}
         for kind in all_kinds:
-            col = tab[P.KINDS[kind][0]]
-            ok_k = np.isfinite(col)
-            if not ok_k.any():
+            if not np.isfinite(tab[P.KINDS[kind][0]]).any():
                 raise RuntimeError("no %s-velocity measurements in %s" % (kind, disp))
-            full_avg = S.average_curve(np.round(tab["period_s"][ok_k], 6), col[ok_k], need_pairs)
-            if not len(full_avg):
+            avgs[kind] = inversion_curve(tab, kind, need_pairs)
+            if not len(avgs[kind]):
                 raise RuntimeError("no %s-velocity period has %d pairs" % (kind, need_pairs))
-            inv_f = P.inversion_freqs(1.0 / full_avg[:, 0], P.INV_EVERY)
-            inv_t = {round(float(1.0 / f), 6) for f in inv_f}
-            keep_rows = np.array([round(float(t), 6) in inv_t for t in full_avg[:, 0]])
-            avgs[kind] = full_avg[keep_rows]
             used[kind] = {round(float(t), 6) for t in avgs[kind][:, 0]}
         recs, periods, merged = P.records(tab, inv["data"], used)
         if merged:
@@ -168,18 +189,7 @@ def run(cfg):
             step.number("1-D fit rms (km/s)", round(float(np.sqrt(np.mean((d - pred) ** 2))), 4))
             step.number("1-D relative fit rms (%)", round(100 * float(np.sqrt(np.mean(((d - pred) / d) ** 2))), 3))
         np.savetxt(step.path("start_model.csv"), np.c_[z, vs], fmt="%.4f,%.5f", header="depth_km,vs_kms", comments="")
-        if inv["grid_km"] is not None:
-            spacing = float(inv["grid_km"])
-        else:
-            col = tab[P.KINDS[lam_kind][0]]  # every measured frequency, not only the periods used: independent
-            ok = np.isfinite(col)  # of the inversion grid
-            lam = float(np.median(col[ok] * tab["period_s"][ok]))
-            spacing = step.derive(
-                "inv.grid_km",
-                nice_number(lam / 3, "down", ROUND),
-                "median wavelength of all measured values %.4g km / 3, rounded down to 1, 1.5, 2, 3, 4, 5, 7.5 x 10^k "
-                "(at least three nodes per wavelength)" % lam,
-            )
+        spacing = grid_spacing(step, inv, tab, lam_kind)
         inv["vs_min"] = (
             inv["vs_min_kms"]
             if inv["vs_min_kms"] is not None

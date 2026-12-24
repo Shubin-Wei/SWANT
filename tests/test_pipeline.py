@@ -522,6 +522,36 @@ def test_correlations_to_a_model_and_a_checkerboard(correlations):
     assert "Vsh range of the model" in (tmp / "out" / "4_inv" / "log.txt").read_text()
 
 
+@pytest.mark.parametrize("array", ["areal", "line"])
+def test_correlations_to_velocity_maps(correlations, array):
+    from swant import api, cli
+
+    tmp = correlations
+    cfg = _chain_config(tmp)
+    cfg["data"]["array"] = array
+    cfg["output_dir"] = str(tmp / "out")
+    (tmp / "maps.yaml").write_text(yaml.safe_dump({k: v for k, v in cfg.items() if not k.startswith("_")}))
+    for folder, sec in (("1_clean", "clean"), ("2_cc", "cc")):
+        with Step(cfg, folder, ["data", sec]):
+            pass
+    disp_run.run(config.load(str(tmp / "maps.yaml")))
+    assert cli.main(["maps", "-c", str(tmp / "maps.yaml"), "--weight", "0.4"]) == 0
+    out = tmp / "out" / "5_maps"
+    assert "smoothing weight 0.4" in (out / "log.txt").read_text()
+    fit = inv.read_table(str(out / "data" / "fit.csv"), ("velocity",))
+    assert set(fit["velocity"]) == {"phase", "group"} and (fit["travel_times"] >= 9).all()
+    names = ["profile"] if array == "line" else ["velocity", "resolution"]
+    figures = ["%s_%s.png" % (kind, name) for kind in ("phase", "group") for name in names]
+    assert {p.name for p in (out / "figures").iterdir()} == {"fit.png", *figures}
+    maps = api.read_maps(str(tmp / "maps.yaml"))
+    v, across = maps.values["v_kms"], maps.values["resolution_km"]
+    assert v.shape == (len(maps.lon), len(maps.lat), len(maps.period)) and np.isfinite(across).any(axis=(0, 1)).all()
+    for k, period in enumerate(maps.period):  # a medium without lateral change
+        assert abs(np.median(v[:, :, k]) / C_TRUE(1 / period) - 1) < 0.02
+    with pytest.raises(ValueError, match="no love velocity"):
+        api.read_maps(str(out / "data" / "maps.csv"), "love")
+
+
 def test_pairs_without_data_are_not_measured_nor_counted(correlations, tmp_path):
     """The progress counted the pairs without data (no_data at once) with those measured: 36 / 36 for 31 measured."""
     import shutil
