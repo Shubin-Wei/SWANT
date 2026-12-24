@@ -56,7 +56,8 @@ output/<步骤>/figures/     诊断图
 output/<步骤>/params.yaml  设置、推导值及依据
 output/<步骤>/log.txt      进度、警告、汇总
 output/<步骤>/data/        结果：
-  1_clean             days/*.h5, stations_used.csv, availability.csv, record_index.csv
+  1_clean             days/*.h5, stations_used.csv, availability.csv, record_index.csv,
+                      input_files.csv
   2_cc                stack.h5, days/*.h5
   3_disp              dispersion.csv, measurements.h5, reference.csv, reference_check.csv,
                       median_vs_reference.csv, fj.h5

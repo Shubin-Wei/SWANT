@@ -1,6 +1,7 @@
 """Correlations computed elsewhere (correlations.folder): SAC files of the theory of isotropic noise, their conventions,
 lag branches and station pairs, and the steps from the files to dispersion."""
 
+import csv
 import os
 
 import h5py
@@ -13,7 +14,7 @@ from scipy.special import j0, jvp
 from swant import cli, config, init, read_correlations
 from swant.geo import geodesic_km
 from swant.records import DataError
-from swant.step import need
+from swant.step import StepError, need, other_files
 
 FS, LAG = 10.0, 400  # samples
 FREQS = np.fft.rfftfreq(4000, 1 / FS)
@@ -262,6 +263,30 @@ def test_init_writes_a_configuration_for_the_files(tmp_path, table, files, capsy
     assert cfg["cc"]["maxlag_s"] <= 40 and "Fill in correlations.convention" in capsys.readouterr().out
     with pytest.raises(ValueError, match="exists"):
         init.from_correlations(path, files, str(tmp_path / "stations.csv"), "o")
+
+
+def test_a_file_changed_after_it_was_read_makes_cc_old(tmp_path, table):
+    files = write(tmp_path / "zz", table)
+    path, out = settings(tmp_path, table, files)
+    cfg = config.load(path)
+    assert cli.main(["cc", "-c", path]) == 0
+    listed = list(csv.DictReader(open(out / "2_cc" / "data" / "input_files.csv")))
+    assert {r["used"] for r in listed} == {"1"} and other_files(cfg, ["2_cc"]) == ""
+    first = listed[0]["file"]
+    st = os.stat(first)
+    os.utime(first, ns=(st.st_atime_ns, st.st_mtime_ns + 1))
+    with pytest.raises(StepError, match=r"1 of the files it read .*changed since `swant cc` ran"):
+        need(cfg, "2_cc", "stack.h5")
+    os.utime(first, ns=(st.st_atime_ns, st.st_mtime_ns))
+    need(cfg, "2_cc", "stack.h5")
+    os.rename(first, os.path.join(files, "new.sac"))  # one gone, one new: the results stay in use
+    need(cfg, "2_cc", "stack.h5")
+    assert "swant cc` ran, files below its input folder: 1 added, 1 of the files used are gone" in other_files(
+        cfg, ["2_cc"]
+    )
+    os.rename(files, files + "_archive")  # nothing to compare with
+    need(cfg, "2_cc", "stack.h5")
+    assert other_files(cfg, ["2_cc"]) == ""
 
 
 def test_disp_needs_no_clean_and_a_changed_statement_makes_cc_old(tmp_path, table, files):

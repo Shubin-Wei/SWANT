@@ -19,6 +19,10 @@ Use this table to find the first step to rerun after changing settings, then run
 | `plots.*` | Nothing: `swant figures` draws the figures again |
 | `cores` | New value applies on subsequent runs |
 
+## Input files changed afterwards
+
+A step refuses results that no longer belong to their inputs. For the station table, the response files and the reference and starting models it compares the contents. The raw records, and correlations read from files (`correlations.folder`), are too large for that: it compares the size and modification time of every file used, listed in `input_files.csv` of `1_clean/data` or `2_cc/data`, as make, rsync and git do. A file rewritten with the same size and time is therefore not noticed, and one only touched or copied anew counts as changed; `swant clean` then reads again only the days it belongs to. Files that were added or are gone are mentioned in the log and the results are used; when the whole folder is gone (moved to an archive), nothing is compared.
+
 ## When a step stops
 
 Clean and CC reuse eligible completed days. Reruns replace step figures and results, append to the log and update `params.yaml`. Save earlier results before comparing settings. Success is marked by `status: finished` and `done in ...`. If a step stops, inspect its log and rerun. Worker exits report a signal or exit code and, during cleaning, the affected station-days. If `dmesg` confirms an out-of-memory kill, reduce `cores` before retrying.

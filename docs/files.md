@@ -56,7 +56,8 @@ output/<step>/figures/     diagnostic figures
 output/<step>/params.yaml  settings, derived values and their rules
 output/<step>/log.txt      progress, warnings and summaries
 output/<step>/data/        results:
-  1_clean             days/*.h5, stations_used.csv, availability.csv, record_index.csv
+  1_clean             days/*.h5, stations_used.csv, availability.csv, record_index.csv,
+                      input_files.csv
   2_cc                stack.h5, days/*.h5
   3_disp              dispersion.csv, measurements.h5, reference.csv, reference_check.csv,
                       median_vs_reference.csv, fj.h5

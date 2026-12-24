@@ -32,6 +32,8 @@ from time import monotonic
 
 import numpy as np
 
+from . import input_lists
+
 DAY = 86400.0
 READ_LOCK = Lock()  # ObsPy/libmseed installs process-global ctypes logging callbacks
 INDEX_PROGRESS_S = 60  # report progress even if no header has finished during this interval
@@ -51,12 +53,7 @@ INDEX_COLUMNS = [
 def find_files(raw_dir):
     if not raw_dir or not os.path.isdir(raw_dir):
         raise DataError("data.raw_dir %s is not a directory" % raw_dir)
-    raw_dir = os.path.abspath(raw_dir)
-    out = []
-    for root, dirs, files in os.walk(raw_dir, followlinks=True):
-        dirs[:] = sorted(d for d in dirs if not d.startswith("."))
-        out += [os.path.join(root, f) for f in sorted(files) if not f.startswith(".")]
-    return out
+    return input_lists.find_files(raw_dir)
 
 
 def read_quiet(path, **kw):
@@ -288,6 +285,12 @@ def _typed(r):
     for k in ("cmpinc", "cmpaz"):
         out[k] = float(r[k]) if r.get(k) not in ("", None) else ""
     return out
+
+
+def indexed_files(index_csv):
+    """{file: (size, mtime)} of every file of an index."""
+    with open(index_csv, newline="") as fh:
+        return {r["file"]: (int(r["size"]), int(r["mtime"])) for r in csv.DictReader(fh)}
 
 
 # ------------------------------------------------------------------------------------------------ the stations

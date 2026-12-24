@@ -14,7 +14,8 @@ one after its odd extension, as C is even and its derivative odd).  The phase of
 (swant.phase_convention): figures/phase_convention.png and the log, with a WARNING when it is not that of C.
 
 Results in OUTPUT/2_cc/data: stack.h5 as of swant.correlate, for the pairs that have a file (count 1; attributes
-convention and data_convention), and stations_used.csv.  There are no sub-stacks: swant disp gives no jackknife errors.
+convention and data_convention), stations_used.csv and input_files.csv (the files below the folders:
+swant.input_lists).  There are no sub-stacks: swant disp gives no jackknife errors.
 """
 
 import os
@@ -22,7 +23,7 @@ import os
 import numpy as np
 
 from . import config as C
-from . import geo, resources, stack, stations
+from . import geo, input_lists, resources, stack, stations
 from . import phase_convention as P
 from .records import DataError
 from .signal import branches, grid_freqs
@@ -55,22 +56,19 @@ def read_files(folder):
     if not os.path.isdir(folder):
         raise DataError("correlations: folder %s not found" % folder)
     out, other = [], []
-    for root, dirs, files in os.walk(folder):
-        dirs.sort()
-        for name in sorted(files):
-            path = os.path.join(root, name)
-            try:
-                t = SACTrace.read(path, checksize=True)
-            except (SacError, OSError, ValueError, IndexError):  # (IndexError: shorter than a SAC header)
-                other.append(path)
-                continue
-            place = t.evlo, t.evla, t.stlo, t.stla
-            if None in place:
-                raise DataError("%s: evla, evlo, stla, stlo (the positions of the two stations) are not set" % path)
-            if not np.isfinite(t.data).all():
-                raise DataError("%s: not every sample is a finite number" % path)
-            fs, lag0 = float("%.6g" % (1 / t.delta)), float(t.b) - float(t.o or 0.0)
-            out.append(dict(file=path, fs=fs, lag0=lag0, y=t.data, place=place, dist=t.dist))
+    for path in input_lists.find_files(folder):
+        try:
+            t = SACTrace.read(path, checksize=True)
+        except (SacError, OSError, ValueError, IndexError):  # (IndexError: shorter than a SAC header)
+            other.append(path)
+            continue
+        place = t.evlo, t.evla, t.stlo, t.stla
+        if None in place:
+            raise DataError("%s: evla, evlo, stla, stlo (the positions of the two stations) are not set" % path)
+        if not np.isfinite(t.data).all():
+            raise DataError("%s: not every sample is a finite number" % path)
+        fs, lag0 = float("%.6g" % (1 / t.delta)), float(t.b) - float(t.o or 0.0)
+        out.append(dict(file=path, fs=fs, lag0=lag0, y=t.data, place=place, dist=t.dist))
     if not out:
         raise DataError("no SAC file below %s" % folder)
     return out, other
@@ -247,6 +245,8 @@ def run(cfg):
         step.say(
             "correlations read from files, stated to be %s; positive lags %s" % (e["convention"], e["positive_lag"])
         )
+        folders = [folder for folder in (e["folder"], e["folder_rr"]) if folder]
+        files = {f: input_lists.signature(f) for folder in folders for f in input_lists.find_files(folder)}
         fs, one_sided, found = load(cfg, e["folder"], names, table, step.say)
         rr = None
         if e["folder_rr"]:
@@ -268,6 +268,8 @@ def run(cfg):
         pairs, iu, ju, dist, az = [p for p, k in zip(pairs, near) if k], iu[near], ju[near], dist[near], az[near]
         if not pairs:
             raise C.ConfigError("cc.max_distance_km %g km leaves no pair" % float(c["max_distance_km"]))
+        used = {sources[p][1] for sources in (found, rr) if sources is not None for p in pairs}
+        input_lists.write(step.path(input_lists.NAME), files, used)
         ccf = np.stack([found[p][0] for p in pairs])
         rr = None if rr is None else np.stack([rr[p][0] for p in pairs])
         count = np.any(ccf != 0, axis=1).astype(np.int64)

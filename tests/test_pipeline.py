@@ -111,6 +111,13 @@ def test_records_to_sac_with_responses_a_changed_setting_and_a_stopped_step(tmp_
     with pytest.raises(StepError, match=r"data.station_file \(its contents\) changed since `swant clean`"):
         export.run(narrow, str(tmp_path / "sac_ab2"))
     table.write_text(text)
+    record = tmp_path / "raw" / "A.mseed"  # used; the station of C.mseed is left out
+    before = record.stat()
+    os.utime(record, ns=(before.st_atime_ns, before.st_mtime_ns + 1))
+    with pytest.raises(StepError, match=r"1 of the files it read .*A.mseed\) changed since `swant clean` ran"):
+        need(narrow, "2_cc")
+    os.utime(record, ns=(before.st_atime_ns, before.st_mtime_ns))
+    need(narrow, "2_cc")
 
     cfg = _config(tmp_path, data=data, clean=dict(fs_hz=5), cc=dict(cc, max_distance_km=2.0))
     with pytest.raises(StepError, match="cc.max_distance_km.* changed since `swant cc` ran"):
@@ -156,6 +163,7 @@ def test_clean_stalled_progress_names_all_active_station_days(tmp_path, monkeypa
     )
     rows = [_row("XX", s, fs=1.0, start=T0, end=T0 + 2 * records.DAY) for s in ("A", "B", "C")]
     monkeypatch.setattr(records, "build_index", lambda *args, **kwargs: (rows, []))
+    monkeypatch.setattr(records, "indexed_files", lambda path: {})
     monkeypatch.setattr(clean_figures, "make", lambda *args: None)
     monkeypatch.setattr(clean.resources, "parallel", lambda *args: 2)  # two days, two readers each
     arrived = Barrier(5)
@@ -213,6 +221,7 @@ def test_clean_worker_death_reports_signal_and_station_day(tmp_path, monkeypatch
     (tmp_path / "stations.csv").write_text("network,station,longitude,latitude\nXX,A,100,30\nXX,B,100.1,30\n")
     rows = [_row("XX", s, fs=1.0, start=T0, end=T0 + records.DAY) for s in ("A", "B")]
     monkeypatch.setattr(records, "build_index", lambda *args, **kwargs: (rows, []))
+    monkeypatch.setattr(records, "indexed_files", lambda path: {})
 
     def read_day(rows, *args):
         os.kill(os.getpid(), signal.SIGTERM)

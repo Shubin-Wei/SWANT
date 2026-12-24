@@ -20,7 +20,7 @@ import traceback
 
 import yaml
 
-from . import __version__, lock, steps
+from . import __version__, input_lists, lock, steps
 from .steps import CHAIN
 
 
@@ -111,6 +111,30 @@ def input_files(cfg, folder="1_clean"):
     if d["response"] and folder == "1_clean":
         out["data.response"] = files_sha1(response_files(d["response"]))
     return out
+
+
+def files_read(cfg, folder):
+    """The files swant clean, or swant cc with correlations.folder, reads by the thousand, against those it read
+    (input_lists.compare); None for the other steps."""
+    e = cfg["correlations"]
+    if folder == "1_clean":
+        folders = [cfg["data"]["raw_dir"]]
+    elif folder == "2_cc" and e["folder"]:
+        folders = [f for f in (e["folder"], e["folder_rr"]) if f]
+    else:
+        return None
+    return input_lists.compare(data_dir(cfg, folder, input_lists.NAME), folders)
+
+
+def other_files(cfg, folders):
+    """A note that files were added to or are gone from those the results in folders were made from, "" if not."""
+    out = []
+    for folder in folders:
+        _, added, gone = files_read(cfg, folder) or ([], 0, 0)
+        what = ["%d %s" % (n, text) for n, text in ((added, "added"), (gone, "of the files used are gone")) if n]
+        if what:
+            out.append("since `swant %s` ran, files below its input folder: %s" % (CHAIN[folder], ", ".join(what)))
+    return "NOTE: %s; the results do not take account of it until it runs again" % "; ".join(out) if out else ""
 
 
 def _widened(cleaned, now):
@@ -245,7 +269,7 @@ class Step:
             % (__version__, os.path.basename(self.dir), datetime.date.today().isoformat(), self.cfg["_file"])
         )
         self._write_params()
-        for text in (note, *(other_versions(*used) for used in self.uses)):
+        for text in (note, *(f(*used) for used in self.uses for f in (other_versions, other_files))):
             if text:
                 self.say(text)
         return self
@@ -375,6 +399,9 @@ def need(cfg, folder, *parts):
         # (not recorded before SWANT 3.4.2, for swant disp before 3.6.0, for swant inv up to 3.11.0)
         was = rec.get("input_files_sha1", {})
         changed += ["%s (its contents)" % k for k, v in input_files(cfg, f).items() if k in was and was[k] != v]
+        if read := files_read(cfg, f):
+            if files := read[0]:
+                changed.append("%d of the files it read (their size or time, e.g. %s)" % (len(files), files[0]))
         if changed:
             raise StepError("%s changed since `swant %s` ran: %s again" % (", ".join(changed), CHAIN[f], run))
         if started is not None and rec["finished"] > started:

@@ -7,6 +7,7 @@ Nothing is discarded here for its amplitude: swant cc leaves out the segments wi
 
 Results in OUTPUT/1_clean/data (the figures in OUTPUT/1_clean/figures):
   record_index.csv     every raw record found (headers)
+  input_files.csv      every raw file with its size and modification time, and whether it was used (swant.input_lists)
   stations_used.csv    stations with records: coordinates, channel used, hours of cleaned data (and start, end: the
                        station's time at its place, when the table gives it).  With data.wave: love, the azimuths of the
                        two channels (more than one where they change) and where they come from
@@ -32,7 +33,7 @@ import h5py
 import numpy as np
 
 from . import config as C
-from . import horizontals, init, resources, stations, waveforms
+from . import horizontals, init, input_lists, resources, stations, waveforms
 from . import records as R
 from .step import Step, files_sha1
 
@@ -273,12 +274,18 @@ def run(cfg):
         opt = settings(cfg)
         inv = waveforms.load_responses(cfg["data"]["response"]) if cfg["data"]["response"] else None
         fs = opt["fs"]
+        span = int(days[0] // R.DAY), int(days[-1] // R.DAY)
+        selected = init.within(recs, *span)
+        parts = [selected, init.within(second, *span)] if love else [selected]
+        input_lists.write(
+            step.path(input_lists.NAME),
+            R.indexed_files(step.path("record_index.csv")),
+            {r["file"] for part in parts for rs in part.values() for r in rs},
+        )
         step.say(
             "selected dates (record headers): cleaned days about %.3g GB (%d station-days at %g Hz)"
             % (len(station_days) * R.DAY * fs * 4 * (1 + love) / 1e9, len(station_days), fs)
         )
-        span = int(days[0] // R.DAY), int(days[-1] // R.DAY)
-        selected = init.within(recs, *span)
         common, per_day = init.common_hours(selected, sorted(selected))
         overlap = init.overlap_hours(common)
         sub = cfg["cc"]["substack_hours"]
@@ -293,8 +300,7 @@ def run(cfg):
         if inv is not None:
             if not waveforms.has_responses(inv):
                 opt["prefilter_hz"] = []
-            chosen = [selected] + ([init.within(second, *span)] if love else [])
-            waveforms.check_responses([r for part in chosen for rs in part.values() for r in rs], inv)
+            waveforms.check_responses([r for part in parts for rs in part.values() for r in rs], inv)
         if love:
             unknown = horizontals.without_azimuth(recs, second, inv)
             if unknown:
