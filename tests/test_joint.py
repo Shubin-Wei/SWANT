@@ -235,6 +235,9 @@ def test_a_wave_inverted_again_makes_the_joint_model_out_of_date(tmp_path, recwa
     joint_run.run(cfg)
     api.read_model(cfg, joint=True)
     assert joint_run.outdated(cfg, love) == [] and not [w for w in recwarn if "5_joint" in str(w.message)]
+    (note,) = joint_run.notes_after(love)  # the log of swant inv of either wave
+    assert "out_rayleigh/5_joint are of an earlier inversion of these Love waves" in note
+    assert ["5_joint are of an earlier" in s for s in joint_run.notes_after(cfg)] == [True]
     again(love)
     with pytest.warns(UserWarning, match=r"5_joint are out of date \(`swant inv` of the Love waves ran after it\)"):
         api.read_model(cfg, joint=True)
@@ -263,7 +266,10 @@ def test_love_waves_given_the_nodes_of_an_earlier_rayleigh_inversion_are_named(t
     mod.write_text(mod.read_text().replace(first, "%.5f" % (float(first) + 0.01)))
     joint_run.run(cfg)
     log = (tmp_path / "out_rayleigh" / "5_joint" / "log.txt").read_text()
-    assert "whose inv.start_model_file no longer agree with it" in log
+    assert "inverted with inv.start_model_file other than that of the present" in log
+    assert log.split("WARNING: ")[1].split("\n")[0] in "".join(joint_run.notes_after(cfg))  # already after swant inv
+    again(love)  # with the old starting model once more
+    assert "inv.start_model_file" in joint_run.other_start(cfg, love)
     love["inv"].update(start_model_file=None, depths_km=None)  # their own: nothing to agree with
     assert joint_run.other_start(cfg, love) == ""
 

@@ -20,12 +20,14 @@ Results in OUTPUT/5_joint/data (OUTPUT: that of the Rayleigh waves; the figures 
 The last depth of both models is the fixed half-space.
 """
 
+import glob
 import os
 from dataclasses import replace
 
 import numpy as np
+import yaml
 
-from .. import resources
+from .. import config, resources
 from ..step import Step, StepError, _finished, _record, data_dir, need
 from ..steps import STEPS
 from . import dsurf_input, joint_resolution
@@ -111,10 +113,10 @@ def outdated_note(cfg, love):
 
 
 def other_start(cfg, love):
-    """A warning when the Love waves were given depth nodes or a starting model, those of the Rayleigh waves
-    (docs/methods/6_inversion.md), and the Rayleigh waves have been inverted again since with others; "" otherwise."""
+    """A warning when the Love waves were given depth nodes or a starting model (docs/methods/6_inversion.md) and these
+    are not those of the present inversion of the Rayleigh waves; "" otherwise."""
     given = [k for k in ("depths_km", "start_model_file") if love["inv"][k]]
-    if not given or _finished(cfg, INV_DIR) < _record(love, INV_DIR)["started"]:
+    if not given:
         return ""
     projects = [dsurf_input.read_project(os.path.join(data_dir(c, INV_DIR), PROJECT)) for c in (cfg, love)]
     (z, vs), (z_love, vs_love) = [(p.depths, p.vs[:, 0, 0]) for p in projects]
@@ -126,11 +128,35 @@ def other_start(cfg, love):
     if not other:
         return ""
     return (
-        "WARNING: `swant inv` of the Rayleigh waves ran after that of the Love waves, whose %s no longer agree with it."
+        "WARNING: the Love waves were inverted with %s other than that of the present inversion of the Rayleigh waves."
         " swant joint takes the depth nodes and the starting model of the Rayleigh waves for both, but the weight of the"
         " Love waves comes from their own inversion: give them the present %s and run their `swant inv` again"
         % (" and ".join(other), os.path.join(cfg["output_dir"], INV_DIR, "data", "start_model.csv"))
     )
+
+
+def notes_after(cfg):
+    """At the end of swant inv of one wave: what rests on its earlier inversion.  The configuration of the Rayleigh waves
+    names that of the Love waves; for the Love waves the joint results are looked for in the neighbouring output folders
+    (as swant.records.neighbour_indexes), by the configuration file they were made with."""
+    if cfg["data"]["wave"] == "love":
+        parent = glob.escape(os.path.dirname(os.path.abspath(cfg["output_dir"])))
+        for path in sorted(glob.glob(os.path.join(parent, "*", FOLDER, "params.yaml"))):
+            with open(path) as fh:
+                used = yaml.safe_load(fh)["joint"]["love_config"]
+            if os.path.realpath(used) == os.path.realpath(cfg["_file"]):
+                yield (
+                    "NOTE: the results in %s are of an earlier inversion of these Love waves: run `swant joint` again"
+                    " (with the configuration of the Rayleigh waves)" % os.path.dirname(path)
+                )
+        return
+    if os.path.isdir(os.path.join(cfg["output_dir"], FOLDER)):
+        yield "NOTE: the results in %s are of an earlier inversion: run `swant joint` again" % FOLDER
+    love = cfg["joint"]["love_config"]
+    if love and os.path.exists(love):
+        love = config.load(love)
+        if _record(love, INV_DIR).get("status") == "finished" and (note := other_start(cfg, love)):
+            yield note
 
 
 def nodes(c):
