@@ -3,7 +3,8 @@ message: "Please cite this software and the scientific methods listed in the doc
 title: "SWANT: Surface-Wave Ambient Noise Tomography"
 type: software
 authors:
-  - name: "SWANT contributors"
+  - family-names: "Wei"
+    given-names: "Shubin"
 repository-code: "https://github.com/Shubin-Wei/SWANT"
 license: MIT
 version: "3.11.0"
