@@ -12,6 +12,8 @@ conda activate swant
 swant check
 ```
 
+This takes about ten minutes, most of it the download. With a conda older than 23.10 finding the packages alone can take more than half an hour (`conda --version`): use `mamba env create -f environment.yml` instead, or update conda.
+
 `environment.yml` includes `pip -e .`, so creating the environment also installs SWANT in editable mode from the cloned repository. After activating the environment, run `command -v swant` and `swant --version` to check the launcher path and version. Run `python -c 'import swant; print(swant.__file__)'` to check the package location; it should point into the cloned checkout.
 
 ## Maps

@@ -12,6 +12,8 @@ conda activate swant
 swant check
 ```
 
+整个过程约十分钟，主要是下载。conda 低于 23.10 时（`conda --version`），光是求解依赖就可能超过半小时：改用 `mamba env create -f environment.yml`，或先升级 conda。
+
 `environment.yml` 已包含 `pip -e .`，创建环境时会从刚克隆的仓库以可编辑模式安装 SWANT。激活环境后，运行 `command -v swant` 和 `swant --version` 核对终端所用命令的路径及版本号。运行 `python -c 'import swant; print(swant.__file__)'` 核对 Python 实际导入的包所在位置，该路径应位于刚克隆的仓库内。
 
 ## 地图
