@@ -84,6 +84,42 @@ def test_the_results_are_read_as_written(chain):
         api.read_dispersion(cfg)
 
 
+def test_settings_from_python_are_checked_as_those_of_the_file(tmp_path, monkeypatch):
+    given = []
+    monkeypatch.setitem(api._STEPS, "disp", given.append)
+    (tmp_path / "my.yaml").write_text("output_dir: out\n")
+    cfg = api.load_config(tmp_path / "my.yaml")
+    api.run("disp", cfg)
+    assert given.pop() == cfg  # nothing changed: the same settings
+
+    cfg["disp"]["snr_mim"] = 5.0
+    with pytest.raises(ConfigError, match="unknown key 'disp.snr_mim'; did you mean 'snr_min'?"):
+        api.run("disp", cfg)
+    with pytest.raises(ConfigError, match="unknown key 'disp.snr_mim'"):
+        api.read_dispersion(cfg)
+    del cfg["disp"]["snr_mim"]
+    for section, key, value, message in (
+        ("disp", "snr_min", "high", "disp.snr_min must be finite numbers"),
+        ("data", "exclude_stations", "XX.A", "must be a list of station names"),
+        ("data", "start_date", "June", "must be a day"),
+    ):
+        with pytest.raises(ConfigError, match=message):
+            api.run("disp", cfg | {section: cfg[section] | {key: value}})
+    with pytest.raises(ConfigError, match="'inv' must be a mapping"):
+        api.run("disp", cfg | {"inv": 3})
+
+    cfg["cores"], cfg["inv"]["band_hz"] = np.int64(4), np.array([1.0, 3.0])  # NumPy values are taken
+    cfg["inv"]["start_model_file"] = "start.csv"  # from the folder of the file, as written in it
+    api.run("disp", cfg)
+    used = given.pop()
+    assert used["cores"] == 4 and used["inv"]["band_hz"] == [1.0, 3.0]
+    assert used["inv"]["start_model_file"] == str(tmp_path / "start.csv")
+    assert cfg["inv"]["start_model_file"] == "start.csv"  # the settings given are left as they are
+    monkeypatch.chdir(tmp_path)
+    api.run("disp", {"output_dir": "new"})  # without a file: the defaults, from the working folder
+    assert given.pop()["output_dir"] == str(tmp_path / "new")
+
+
 def test_a_joint_model_is_read_with_its_anisotropy(tmp_path):
     cfg = configs(tmp_path)
     finished_inversions(tmp_path, cfg)

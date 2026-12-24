@@ -36,7 +36,7 @@ print(cfg["data"]["velocity_range_kms"], cfg["disp"]["snr_min"])
 [0.8, 3.4] 10.0
 ```
 
-`load_config` returns a dictionary with the defaults filled in and absolute paths. Every function that takes a configuration accepts the file name or this dictionary, whose values may be changed first.
+`load_config` returns a dictionary with the defaults filled in and absolute paths. Every function that takes a configuration accepts the file name or this dictionary, whose values may be changed first. A changed dictionary is checked as the file is: a name that is not a setting, or a value of the wrong kind, is an error, and relative paths start from the folder of the file.
 
 ```python
 cfg["cores"] = 8  # as --cores 8

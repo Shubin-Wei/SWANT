@@ -158,6 +158,21 @@ def load(path):
             user = yaml.load(fh, Loader=_UniqueKeys) or {}
         except yaml.YAMLError as exc:
             raise ConfigError("%s is not valid YAML: %s" % (path, exc)) from exc
+    return complete(user, path)
+
+
+def from_dict(cfg):
+    """A configuration changed or made in Python -> a new one, checked as the file is: every key is one of the
+    template and holds the kind of value it needs, keys left out have their defaults, and relative paths start from the
+    folder of the file it was loaded from (without one, from the working folder)."""
+    from .step import _plain
+
+    cfg = _plain(cfg)  # NumPy numbers and arrays, tuples; a copy
+    return complete(cfg, cfg.pop("_file", "settings made in Python"))
+
+
+def complete(user, path):
+    """The settings of the file path (user) -> the configuration: defaults filled in, values checked, paths absolute."""
     cfg = _merge(defaults(), user)
     base = os.path.dirname(os.path.abspath(path))
     if cfg["plots"]["relief"] is not None and not isinstance(cfg["plots"]["relief"], str):

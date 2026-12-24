@@ -73,12 +73,14 @@ def load_config(path):
     -------
     dict
         The settings by section, e.g. ``cfg["cc"]["maxlag_s"]``: those left out of the file have their defaults, paths
-        are absolute.  Values may be changed before the configuration is given to the other functions.
+        are absolute.  Values may be changed before the configuration is given to the other functions, which check
+        them as those of the file.
 
     Raises
     ------
     swant.config.ConfigError
-        An unknown key or a value of the wrong kind.  What a step needs is checked when it runs.
+        An unknown key or a value of the wrong kind; the other functions raise it for a changed configuration.  What a
+        step needs is checked when it runs.
 
     Examples
     --------
@@ -90,7 +92,11 @@ def load_config(path):
 
 
 def _config(config):
-    return config if isinstance(config, dict) else load_config(config)
+    if not isinstance(config, dict):
+        return load_config(config)
+    from . import config as C
+
+    return C.from_dict(config)
 
 
 def run(step, config, **options):
