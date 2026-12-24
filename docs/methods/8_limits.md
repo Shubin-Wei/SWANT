@@ -48,7 +48,7 @@ For surface waves this is applied to Vp and Vs of every layer. On a uniform half
 | 50 | 1.5 % | 1.7–1.8 % |
 | 80 | 0.9 % | 1.0–1.1 % |
 
-(the range: Q of P waves twice that of S waves, or equal to it). SWANT computes dispersion for purely elastic layers and takes this part as structure, so Vs constrained by high frequencies comes out slightly too high relative to Vs constrained by low ones. On loose sediments, where Q is low, the effect is not negligible. The Vs obtained is that at the frequencies measured: it should lie below velocities from borehole logs or laboratory samples, which use much higher frequencies.
+(the range: Q of P waves twice that of S waves, or equal to it). By default SWANT computes dispersion for purely elastic layers and takes this part as structure, so Vs constrained by high frequencies comes out slightly too high relative to Vs constrained by low ones. On loose sediments, where Q is low, the effect is not negligible. Give the Q of S waves with `inv.qs`, a number or a profile, to take it out before the inversion ([section 6](6_inversion.md#attenuation)); SWANT does not measure Q, and a wrong Q leaves the corresponding part. The Vs obtained is then that at `inv.qs_reference_hz`; without `inv.qs` it is that at the frequencies measured. Either lies below velocities from borehole logs or laboratory samples, which use much higher frequencies.
 
 ## Rays of group travel times
 

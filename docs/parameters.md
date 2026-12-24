@@ -118,6 +118,8 @@ The formats of the reference files are in [Input files](files.md#reference-files
 | `data` | `phase` | travel times inverted: `phase`, `group` or `both` (phase and/or group velocities of `3_disp/data/dispersion.csv`, of the wave of `data.wave`; Love waves give Vsh, [methods section 6](methods/6_inversion.md)) |
 | `band_hz` | `null` | `[lo, hi]` Hz: only the measurements of `3_disp/data/dispersion.csv` in this band are inverted, e.g. to leave out frequencies with few pairs whose periods would set the depth nodes deeper than the data resolve (check the pairs per period in `4_inv/data/start_fit.csv` and the checkerboard); `null`: all |
 | `vp_vs_ratio` | `null` | Vp / Vs of the forward calculation (starting model, inversion, checkerboard, and a model reference of `swant disp`); `null`: Brocher (2005), which gives Vp/Vs about 4.2–5.7 at Vs 0.25–0.4 km/s as in water-saturated sediment; set it (e.g. 1.8) where the near surface is dry; the ratio must be at least √2 (nonnegative Poisson ratio) and applies throughout the model; density stays Brocher's ([methods section 8](methods/8_limits.md)) |
+| `qs` | `null` | quality factor Q of S waves: a number, or `[[depth_km, Q], ...]`, linear in between; the dispersion it causes is taken out of the velocities before the inversion ([methods section 6](methods/6_inversion.md#attenuation)); `null`: elastic. It is not applied to a model reference of `swant disp` or to `swant maps` |
+| `qs_reference_hz` | 1.0 | with `qs`: the frequency at which the resulting Vs holds |
 | `grid_km` | `null` | horizontal node spacing; `null`: median wavelength of all phase measurements in the inversion band (group wavelengths for group-only inversion) / 3 rounded down to 1, 1.5, 2, 3, 4, 5, 7.5 × 10^k (lateral resolution ≈ one wavelength, at least three nodes sample it) |
 | `depths_km` | `null` | depth nodes; `null`: wavelengths from median velocities over the inversion periods (phase if used, otherwise group); from 0 in steps of max(shortest λ/4, depth/4) to past half the longest λ (Foti et al. 2018 §4.2.3), at round depths ([methods section 6](methods/6_inversion.md)); the last node is a fixed half-space |
 | `start_model_file` | `null` | `depth_km Vs_km/s`, increasing depths from 0, positive Vs, reaching the deepest inversion node; `null`: 1-D inversion of the median curves. A supplied model leaves the start prediction column of `start_fit.csv` blank. Love waves: preferably the starting model of the Rayleigh waves of the array, with its depths in `depths_km` ([methods section 6](methods/6_inversion.md)) |
@@ -129,7 +131,7 @@ The formats of the reference files are in [Input files](files.md#reference-files
 
 ## joint (`swant joint`)
 
-Set in the configuration of the Rayleigh waves; needs a finished `swant inv` of both waves with `inv.data: phase` and the same `data.array` and `inv.vp_vs_ratio`. Grid, depth nodes, starting model, Vs smoothing, damping and bounds and the number of iterations are those of the Rayleigh waves' `inv`. See [methods, section 6b](methods/6b_joint_inversion.md).
+Set in the configuration of the Rayleigh waves; needs a finished `swant inv` of both waves with `inv.data: phase` and the same `data.array`, `inv.vp_vs_ratio`, `inv.qs` and `inv.qs_reference_hz`. Grid, depth nodes, starting model, Vs smoothing, damping and bounds and the number of iterations are those of the Rayleigh waves' `inv`. See [methods, section 6b](methods/6b_joint_inversion.md).
 
 | Key | Default | Meaning and basis |
 |---|---|---|

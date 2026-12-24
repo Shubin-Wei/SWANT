@@ -30,6 +30,18 @@ The root search steps 0.0005 km/s (DSurfTomo: 0.005). Where two modes come close
 
 For the analytical kernels, define the decay above the deepest layer slower than phase velocity c as D = Σ k h √(1 − (c/Vs)²), summing over faster layers above it (k = 2π/(T c), using the flattened layers). If D > 7.5 for any period (either phase root for U), or an analytical partial fails, recompute the column kernels by centred Vs differences at ±0.5 %, including the Vp and density dependence.
 
+## Attenuation
+
+With `inv.qs` the dispersion caused by attenuation is taken out of the velocities before the inversion. The wave speeds of a layer grow with frequency as V(f) = V(f₀)(1 + e), e = ln(f/f₀)/(πQ) (Liu et al. 1976), f₀ = `inv.qs_reference_hz`. Where e is the same in all layers and for P and S waves, all speeds at the frequency f are multiplied by one number; with the frequency divided by it, the wavelengths and the wave equation stay the same. So with f′ = f/(1 + e), exactly,
+
+```math
+c(f) = (1+e)\,c_0(f'),\qquad U(f) = \frac{(1+e)\,U_0(f')}{1-\frac{1}{1+e}\frac{\mathrm{d}e}{\mathrm{d}\ln f}}
+```
+
+c₀ and U₀ the velocities of the elastic medium with the speeds V(f₀). Each measured velocity is inverted as the elastic one at f′; the periods in the results of `4_inv` are therefore those of f′, a few percent from the measured ones. Where Q changes with depth, 1/Q is averaged for each period with the sensitivity of its phase velocity in the 1-D starting model (the log lists the averages).
+
+Against velocities calculated with the wave speeds of every layer at every frequency, on a model with Vs 0.5–3 km/s: with Q = 20 at all depths the effect is up to 4.8 % at 0.6–5 Hz and less than 0.01 % is left; with Q growing from 10 at the surface to 60 at 1 km it is up to 5.8 % (phase) and 8.7 % (group), and at most 0.2 % is left. With the Q of P waves twice that of S waves at most 0.14 % is left at 0.75–5 Hz (0.34 % at 0.5 Hz, Q = 20). In the inversion of a synthetic line with Q = 20 the change of Vs that attenuation causes fell from 3.1 to 0.7 % (median); with Q = 20 Vs from 2.5 to 0.7 %. What is left follows the 1-D starting model, which reacts to the small shift of the periods.
+
 ## Love waves
 
 With `data.wave: love` the same inversion takes Love-wave travel times and the unknown is Vsh, the velocity of horizontally polarized shear waves (the files keep the name `vs_kms`). Rayleigh and Love waves are inverted separately, one `output_dir` each; `swant joint` ([section 6b](6b_joint_inversion.md)) combines them. In an anisotropic medium Love waves depend on Vsv as well, so where Vsh and Vsv differ this inversion of Love waves alone gives a mixture of the two, not Vsh itself. What differs from Rayleigh waves:

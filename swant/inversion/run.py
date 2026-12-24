@@ -6,7 +6,8 @@
      pairs)) pairs, in the average curves and in the 3-D inversion);
   2. depth nodes (inv.depths_km, or the rule of start_model.depth_nodes) and the 1-D starting model (inv.
      start_model_file, or the 1-D inversion of the average curves, start_model.invert1d); wavelengths are taken
-     from the phase velocities, or from the group velocities when only these are used (velocity x period);
+     from the phase velocities, or from the group velocities when only these are used (velocity x period); with inv.qs the
+     dispersion that attenuation causes is taken out of the curves and of every travel time (attenuation);
   3. grid: inv.grid_km, or the median wavelength of all measured values / 3 rounded down to 1, 1.5, 2, 3, 4, 5,
      7.5 x 10^k (lateral resolution of surface-wave tomography is about a wavelength; at least three nodes sample it);
   4. the 3-D inversion (Fang et al. 2015, DSurfTomo's method in Python, swant.inversion.dsurf_main): every iteration
@@ -29,12 +30,14 @@ Results in OUTPUT/4_inv/data (the figures in OUTPUT/4_inv/figures):
 
 import os
 import shutil
+from functools import partial
 
 import numpy as np
 
 from .. import resources
 from ..geo import ROUND, nice_number, round_step
 from ..step import Step, need
+from . import attenuation
 from . import project as P
 from . import start_model as S
 
@@ -164,6 +167,11 @@ def run(cfg):
                     % lam_kind,
                 )
             )
+        T = np.concatenate([a[:, 0] for a in avgs.values()])
+        d = np.concatenate([a[:, 1] for a in avgs.values()])
+        npairs = np.concatenate([a[:, 2] for a in avgs.values()])
+        grp = np.concatenate([np.full(len(a), kind == "group") for kind, a in avgs.items()])
+        loss = (inv["qs"], inv["qs_reference_hz"], z, wave, P.vp_vs(cfg))
         if inv["start_model_file"]:
             mz, mv = S.read_node_model(inv["start_model_file"])
             if z[-1] > mz[-1] + 1e-6:
@@ -177,11 +185,11 @@ def run(cfg):
                         fh.write("%.6f,%s,%d,%.5f,\n" % (t, kind, n, v))
         else:
             step.say("starting model: 1-D inversion of the average curve%s" % ("s" if len(avgs) > 1 else ""))
-            T = np.concatenate([a[:, 0] for a in avgs.values()])
-            d = np.concatenate([a[:, 1] for a in avgs.values()])
-            npairs = np.concatenate([a[:, 2] for a in avgs.values()])
-            grp = np.concatenate([np.full(len(a), kind == "group") for kind, a in avgs.items()])
-            vs, pred, _ = S.invert1d(T, d, z, log=step.say, group=grp, vp_vs=P.vp_vs(cfg), wave=wave)
+            invert = partial(S.invert1d, z=z, log=step.say, group=grp, vp_vs=P.vp_vs(cfg), wave=wave)
+            if inv["qs"] is None:
+                vs, pred, _ = invert(T, d)
+            else:
+                vs, pred = attenuation.start_model(T, d, grp, invert, *loss)
             with open(step.path("start_fit.csv"), "w") as fh:
                 fh.write("period_s,velocity,pairs,v_average_kms,v_start_model_kms\n")
                 for t, g_, n, a, b in zip(T, grp, npairs, d, pred):
@@ -189,6 +197,13 @@ def run(cfg):
             step.number("1-D fit rms (km/s)", round(float(np.sqrt(np.mean((d - pred) ** 2))), 4))
             step.number("1-D relative fit rms (%)", round(100 * float(np.sqrt(np.mean(((d - pred) / d) ** 2))), 3))
         np.savetxt(step.path("start_model.csv"), np.c_[z, vs], fmt="%.4f,%.5f", header="depth_km,vs_kms", comments="")
+        if inv["qs"] is not None:
+            periods, seen = attenuation.correct(recs, periods, vs, *loss)
+            step.number("mean Q seen at each period (s)", seen)
+            step.say(
+                "attenuation (inv.qs): its dispersion is taken out; Vs is that at %g Hz, and the periods below are shifted"
+                " from the measured ones by the same small factor" % inv["qs_reference_hz"]
+            )
         spacing = grid_spacing(step, inv, tab, lam_kind)
         inv["vs_min"] = (
             inv["vs_min_kms"]

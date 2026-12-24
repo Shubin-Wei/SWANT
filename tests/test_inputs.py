@@ -1057,6 +1057,8 @@ def test_checker_average_recovery_and_line_phases(tmp_path, monkeypatch):
                 "data": "phase",
                 "band_hz": None,
                 "vp_vs_ratio": None,
+                "qs": None,
+                "qs_reference_hz": 1.0,
                 "grid_km": None,
                 "depths_km": None,
                 "start_model_file": None,
