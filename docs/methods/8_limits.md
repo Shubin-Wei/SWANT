@@ -8,6 +8,14 @@ What the method cannot do, or does only under conditions, with the size of the e
 
 Isotropic noise is assumed. Directional noise can introduce a systematic bias in phase velocities (Tsai 2009); neither branch setting corrects this bias. For areal arrays `disp.direction_correction` takes it off phase velocities ([section 5](5_dispersion.md)), assuming plane waves: sources inside or near the array are not described. It removes less where higher modes or strong lateral changes add to the correlations. A line array does not show where the noise comes from and has no correction.
 
+## Noise sources inside or near the array
+
+A source far away sends nearly plane waves, and those in line with a pair give the arrival r/c. A source close by, at distances r_A and r_B from the two stations, gives an arrival at |r_B − r_A|/c. This is earlier than r/c unless the source lies on the line through the stations, outside the segment between them, so it appears as a wave that is too fast or, near zero lag, as a false arrival. A source that is steady in time stays in the stack however many days are added.
+
+Published examples: on a glacier with a meltwater shaft inside a 13-station array, false arrivals dominated the correlations at 2.5–6 Hz; leaving out its eigenvector and equalizing the others lowered the signal-to-noise ratio and did not remove all of them ([Sergeant et al. 2020](https://doi.org/10.5194/tc-14-1139-2020), section 4). In synthetic and urban data, sources beside a nearly linear array distorted and broke the dispersion images of methods that assume plane waves ([Zhang et al. 2022](https://doi.org/10.1016/j.jappgeo.2022.104755)).
+
+SWANT does not correct for such sources. Signs of one are arrivals before the surface wave in `ccf_sections.png` that affect only some of the pairs. Strong scatterers near the array can look the same.
+
 ## Higher modes
 
 The method targets the fundamental Rayleigh mode; a higher mode of comparable amplitude mixes with its phase (synthetic results in [section 9](9_accuracy.md)). The two separate only over an aperture or path of about 2π / (k₀ − k₁), k₀ and k₁ their wavenumbers, 5–8 km at 0.8–1.1 Hz in the example model. A structure smaller than that, sensed at such frequencies, is recovered weakly or not at all on a line, and its signal can appear too deep (the line example shows a false high of about +13 % at 2 km below the pluton, which lies at 0.6–1.6 km; +8 % with the true dispersion).
@@ -22,9 +30,39 @@ Topography is ignored: distances are on the ellipsoid. Over steep terrain the pa
 
 By default Vp and density follow Brocher (2005). For very low Vs (0.25–0.4 km/s), Brocher's Vp/Vs is approximately 4.2–5.7. If the actual Vp/Vs is lower, predicted phase velocities and inferred Vs can be biased. For known dry shallow ground, a physically justified constant (e.g. 1.8) can be set with `inv.vp_vs_ratio`. It applies at all depths to the starting model, 3-D inversion, checkerboard and model references. Density continues to use the original Brocher Vp(Vs).
 
+## Attenuation
+
+Rock and soil absorb energy, and waves of higher frequency then travel slightly faster. For body waves with a quality factor Q that does not depend on frequency ([Liu et al. 1976](https://doi.org/10.1111/j.1365-246X.1976.tb01261.x); Aki & Richards 2002, chapter 5)
+
+```math
+\frac{v(f_2)}{v(f_1)} \approx 1 + \frac{1}{\pi Q}\ln\frac{f_2}{f_1}
+```
+
+For surface waves this is applied to Vp and Vs of every layer. On a uniform half-space the phase velocity changes by nearly the same amount; on a layered model by about c/U times as much, because the wave also samples other depths. From 0.5 to 5 Hz:
+
+| Q of S waves | Body wave | Rayleigh wave, soft layers over rock (Vs 0.4–2.8 km/s) |
+|---|---|---|
+| 20 | 3.7 % | 4.2–4.6 % |
+| 50 | 1.5 % | 1.7–1.8 % |
+| 80 | 0.9 % | 1.0–1.1 % |
+
+(the range: Q of P waves twice that of S waves, or equal to it). SWANT computes dispersion for purely elastic layers and takes this part as structure, so Vs constrained by high frequencies comes out slightly too high relative to Vs constrained by low ones. On loose sediments, where Q is low, the effect is not negligible. The Vs obtained is that at the frequencies measured: it should lie below velocities from borehole logs or laboratory samples, which use much higher frequencies.
+
 ## Rays of group travel times
 
 Group travel times are computed along rays in the group-velocity map. In theory the group time is the group slowness integrated along the phase ray (the ray of the phase-velocity map); the two differ where the two maps bend the rays differently, and only `inv.data: group` and `both` are affected. On the two synthetic structures the group times are within 0.15 % of the exact integral for 95 % of the pairs and periods (at most 0.44 %, in and around a basin 30 % slower), well below the errors of the measured group velocities.
+
+## Anomalies about as small as the wavelength
+
+The inversion assumes that a wave travels along a thin ray. A real wave also passes around a small body, and the delay fades behind it. The table gives the delay of the phase as a share of the delay along the ray, for a circular anomaly 5 % slower than its surroundings and halfway between the stations. It comes from the exact solution for a wave on a phase-velocity map (two-dimensional; without conversion to other modes):
+
+| Diameter of the anomaly | Path of 4 wavelengths | 6 wavelengths | 10 wavelengths |
+|---|---|---|---|
+| 0.5 wavelength | 30 % | 25 % | 19 % |
+| 1 wavelength | 63 % | 51 % | 39 % |
+| 2 wavelengths | 116 % | 100 % | 78 % |
+
+Bodies up to about one wavelength therefore come out too weak, more so on longer paths. The tests supplied with SWANT do not show this: the checkerboard, the averaging kernels and the travel times of the synthetic examples are computed along rays too (in the examples along straight ones), so they look better than real data would at this scale. The loss in a full three-dimensional model has not been measured.
 
 ## Cycle counts on paths through strong anomalies
 
