@@ -264,7 +264,7 @@ def pair(cfg, step, q, name, dist, freqs, ref, m, ok, ok_u, vrange, dpi):
     pos, neg = branches(x[None, :], fs, maxlag)
     side = int(m["side"][q])
     sym = disp_pairs.one_sided(pos, neg, side)
-    up = max(1, int(np.ceil(20 * freqs[-1] / fs)))  # 20 samples per period: the images are sampled linearly in time
+    up = max(1, int(np.ceil(8 * freqs[-1] / fs)))  # 8 samples per period: enough for the linear steps of at_times
     dense = resample(sym, up * sym.shape[-1], axis=-1)
     rel = float(np.median(grid_step(freqs) / freqs))
     v = np.linspace(0.8 * vrange[0], 1.1 * vrange[1], 300)
@@ -272,9 +272,8 @@ def pair(cfg, step, q, name, dist, freqs, ref, m, ok, ok_u, vrange, dpi):
     t = np.broadcast_to(dist / v, (len(fine), len(v)))
     # phase image as EGFAnalysisTimeFreq draws it: band-pass as wide as the step of the measurement frequencies, here
     # their median relative step, one width for the whole image
-    narrow = analytic_bank(dense, up * fs, fine, np.log(2) / (rel / 2) ** 2)[0]
-    a = sample_at_times(narrow, up * fs, np.ascontiguousarray(t))
-    cimg = np.real(a * np.exp(-1j * ftan.PHI0)) / (np.abs(narrow).max(axis=1, keepdims=True) + 1e-30)
+    a, largest = at_times(dense, up * fs, fine, np.log(2) / (rel / 2) ** 2, t)
+    cimg = np.real(a * np.exp(-1j * ftan.PHI0)) / (largest + 1e-30)
     # Group image shows the first-pass envelopes on the original branch, before time isolation.
     c_ref_pair = ref.get("pair_c", ref["c"][None])[q if "pair_c" in ref else 0]
     ok_ref = np.isfinite(c_ref_pair)
@@ -283,7 +282,7 @@ def pair(cfg, step, q, name, dist, freqs, ref, m, ok, ok_u, vrange, dpi):
         alphas_fine = ftan.alpha_for_freqs(dist, fine, c_ref_fine, cfg["disp"]["alpha_mode"])
     else:
         alphas_fine = ftan.alpha_of(dist)
-    env = np.abs(sample_at_times(analytic_bank(dense, up * fs, fine, alphas_fine)[0], up * fs, np.ascontiguousarray(t)))
+    env = np.abs(at_times(dense, up * fs, fine, alphas_fine, t)[0])
     gimg = (env / (env.max(axis=1, keepdims=True) + 1e-30)) ** 2
 
     band = (freqs[0], min(freqs[-1], 0.45 * fs))
@@ -345,9 +344,7 @@ def pair(cfg, step, q, name, dist, freqs, ref, m, ok, ok_u, vrange, dpi):
     x = style.abscissa(freqs)
     for k, (img, key, sigma, good, r, label, lim, cmap) in enumerate(panels):
         ax = fig.add_subplot(gs[1, k])
-        pm = ax.pcolormesh(
-            style.abscissa(fine), v, img.T, shading="gouraud", cmap=cmap, vmin=lim[0], vmax=lim[1], rasterized=True
-        )
+        pm = _image(ax, img.T if style.abscissa(fine)[0] < style.abscissa(fine)[-1] else img[::-1].T, lim, cmap)
         ax.plot(x, r, "--", color="0.2", lw=1.2, label="Reference")
         val = m[key][q]
         bad = ~good & np.isfinite(val)
@@ -366,6 +363,35 @@ def pair(cfg, step, q, name, dist, freqs, ref, m, ok, ok_u, vrange, dpi):
         cb = fig.colorbar(pm, ax=ax, pad=0.02, ticks=[lim[0], 0, lim[1]] if lim[0] < 0 else [0, 0.5, 1])
         cb.set_label("Real part" if lim[0] < 0 else "Squared envelope")
     style.save(fig, step.fig("pair_" + name), dpi)
+
+
+def at_times(x, fs, freqs, alpha, times):
+    """The signal x [1, nt] in the Gaussian filters of analytic_bank at the times [nfreq, m], and the largest envelope of
+    each filter [nfreq, 1].  Linear interpolation of the slowly varying signal that is left without the oscillation at
+    the filter's frequency."""
+    a = analytic_bank(x, fs, freqs, alpha)[0]
+    largest = np.abs(a).max(axis=1, keepdims=True)
+    turn = 2j * np.pi * freqs[:, None]
+    a *= np.exp(-turn / fs * np.arange(a.shape[1]))
+    return sample_at_times(a, fs, times) * np.exp(turn * times), largest
+
+
+def _image(ax, img, lim, cmap):
+    """An image [velocity, abscissa] whose first and last columns and rows lie on the edges of the axes.  Its columns
+    are equally spaced on the logarithmic axis, so that it is drawn in the coordinates of the axes as a picture, with
+    bilinear interpolation; pcolormesh would draw two triangles or more for each of its 10^5-10^6 cells."""
+    dy, dx = (0.5 / (n - 1) for n in img.shape)
+    return ax.imshow(
+        img,
+        origin="lower",
+        extent=(-dx, 1 + dx, -dy, 1 + dy),
+        transform=ax.transAxes,
+        aspect="auto",
+        interpolation="bilinear",
+        cmap=cmap,
+        vmin=lim[0],
+        vmax=lim[1],
+    )
 
 
 def image_freqs(freqs, dist, v_slow, max_n=1500):
