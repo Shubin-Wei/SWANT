@@ -89,6 +89,7 @@ api.zh
 1. 噪声互相关 <methods/1_principle.zh>
 2. 数据清洗 <methods/2_cleaning.zh>
 3. 互相关与叠加 <methods/3_correlation.zh>
+3b. 台阵内外的噪声源 <methods/3b_noise_sources.zh>
 4. 参考曲线 <methods/4_reference.zh>
 5. 相速度和群速度 <methods/5_dispersion.zh>
 5b. Love 波 <methods/5b_love_waves.zh>

@@ -16,7 +16,7 @@
 
 ## 3. 互相关与叠加（`swant cc`）
 
-分段、白化、子叠加、稳健叠加、谱线、噪声方向、从文件读入互相关：[第 3 页](methods/3_correlation.zh.md)。
+分段、白化、子叠加、稳健叠加、谱线、噪声方向、从文件读入互相关：[第 3 页](methods/3_correlation.zh.md)。台阵内外的噪声源：[第 3b 页](methods/3b_noise_sources.zh.md)。
 
 ## 4. 参考曲线（`swant disp` 前半）
 

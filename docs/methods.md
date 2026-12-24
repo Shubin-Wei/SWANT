@@ -16,7 +16,7 @@ Matching of stations, gaps, instrument response, decimation: [page 2](methods/2_
 
 ## 3. Cross-correlation and stack (`swant cc`)
 
-Segments, whitening, sub-stacks, robust stack, spectral lines, noise direction, correlations read from files: [page 3](methods/3_correlation.md).
+Segments, whitening, sub-stacks, robust stack, spectral lines, noise direction, correlations read from files: [page 3](methods/3_correlation.md). Noise sources inside or beside the array: [page 3b](methods/3b_noise_sources.md).
 
 ## 4. Reference curve (`swant disp`, part 1)
 

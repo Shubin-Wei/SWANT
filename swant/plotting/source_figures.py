@@ -35,7 +35,10 @@ def draw(data, out, dpi):
             _map(fig, top, g, h["xy_km"][:], sources[sources["band"] == row["band"]])
             top.set_title(
                 "(%s) %s"
-                % (chr(97 + n), style.band_text(row["fmin_hz"], row["fmax_hz"], style.by_period(row["fmax_hz"]))),
+                % (
+                    chr(97 + n),
+                    style.band_text(row["fmin_hz"], row["fmax_hz"], style.by_period(bands["fmax_hz"].max())),
+                ),
                 loc="left",
                 fontsize=13,
             )

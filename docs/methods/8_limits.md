@@ -14,7 +14,7 @@ A source far away sends nearly plane waves, and those in line with a pair give t
 
 Published examples: on a glacier with a meltwater shaft inside a 13-station array, false arrivals dominated the correlations at 2.5–6 Hz; leaving out its eigenvector and equalizing the others lowered the signal-to-noise ratio and did not remove all of them ([Sergeant et al. 2020](https://doi.org/10.5194/tc-14-1139-2020), section 4). In synthetic and urban data, sources beside a nearly linear array distorted and broke the dispersion images of methods that assume plane waves ([Zhang et al. 2022](https://doi.org/10.1016/j.jappgeo.2022.104755)).
 
-SWANT does not correct for such sources. Signs of one are arrivals before the surface wave in `ccf_sections.png` that affect only some of the pairs. Strong scatterers near the array can look the same.
+SWANT does not correct for such sources. `swant sources` searches for them and lists the paths they disturb ([page 3b](3b_noise_sources.md)); it misses weak ones and many of those outside the array. Another sign is an arrival before the surface wave in `ccf_sections.png` that affects only some of the pairs. Strong scatterers near the array can look the same.
 
 ## Higher modes
 

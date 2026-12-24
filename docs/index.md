@@ -89,6 +89,7 @@ Overview <methods>
 1. Noise correlations <methods/1_principle>
 2. Cleaning <methods/2_cleaning>
 3. Correlation and stack <methods/3_correlation>
+3b. Noise sources inside or beside the array <methods/3b_noise_sources>
 4. Reference curve <methods/4_reference>
 5. Phase and group velocities <methods/5_dispersion>
 5b. Love waves <methods/5b_love_waves>

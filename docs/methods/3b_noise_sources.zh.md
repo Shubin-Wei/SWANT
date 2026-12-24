@@ -80,13 +80,4 @@ B = \frac{\sum_{f}\sum_{ij}\mathrm{Re}\left[C_{ij}(f)\,e^{\,ik(D_j-D_i)}\right]}
 - 台阵旁边的源不如台阵内的可靠。台阵外的速度突变会使远处来的噪声弯曲，弯曲的波可以像近处的源；台站之间测得的速度看不出这种突变，所以界限也照顾不到。
 - 计算时间与台数的平方、（孔径 / 波长）的三次方成正比：60 台、孔径为最短波长的 25 倍时，11 核约 3 分钟。
 
-## 文献
-
-- Corciulo, M., Roux, P., Campillo, M., Dubucq, D., & Kuperman, W. A. (2012). Multiscale matched-field processing for noise-source localization in exploration geophysics. *Geophysics*, 77(5), KS33–KS41. [doi:10.1190/geo2011-0438.1](https://doi.org/10.1190/geo2011-0438.1)
-- Gal, M., Reading, A. M., Rawlinson, N., & Schulte-Pelkum, V. (2018). Matched field processing of three-component seismic array data applied to Rayleigh and Love microseisms. *JGR: Solid Earth*, 123, 6871–6889. [doi:10.1029/2018JB015526](https://doi.org/10.1029/2018JB015526)
-- Rost, S., & Thomas, C. (2002). Array seismology: methods and applications. *Reviews of Geophysics*, 40(3), 1008. [doi:10.1029/2000RG000100](https://doi.org/10.1029/2000RG000100)
-- Sergeant, A., et al. (2020). On the Green's function emergence from interferometry of seismic wave fields generated in high-melt glaciers: implications for passive imaging and monitoring. *The Cryosphere*, 14, 1139–1171. [doi:10.5194/tc-14-1139-2020](https://doi.org/10.5194/tc-14-1139-2020)
-- Sijtsma, P. (2007). CLEAN based on spatial source coherence. *International Journal of Aeroacoustics*, 6(4), 357–374. [doi:10.1260/147547207783359459](https://doi.org/10.1260/147547207783359459)
-- Zhang, H., Mi, B., Xi, C., Liu, Y., Guan, B., & Ning, L. (2022). Extraction of surface-wave phase velocities from ambient noise in the presence of local noise sources based on matched-field processing. *Journal of Applied Geophysics*, 204, 104755. [doi:10.1016/j.jappgeo.2022.104755](https://doi.org/10.1016/j.jappgeo.2022.104755)
-
-Snieder (2004) 见[参考文献](../references.zh.md)。
+文中引用的文献见[参考文献](../references.zh.md)。
