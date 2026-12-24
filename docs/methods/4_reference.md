@@ -68,6 +68,24 @@ Where the velocity changes strongly along a line, one curve for the whole array 
 
 Only the correlations are used, no velocity model. Areal arrays keep one curve: with a station spacing larger than the short wavelengths, a window of a few wavelengths holds too few pairs.
 
+## Check against the group velocities
+
+The group velocities of the pairs are measured independently of the height of the reference, and they fix the shape of the phase-velocity curve. `swant disp` integrates them and compares the result with the reference (Bensen et al. 2007, eq. 8):
+
+```math
+f\,s_c(f) = f_a\,s_c(f_a) + \int_{f_a}^{f} s_u\,\mathrm{d}f'
+```
+
+- s_u is the median over the pairs of the measured group slowness at each frequency, s_c the phase slowness of the array. Where each pair has its own reference (lines, 3-D models), the medians are those of the differences from it, so that a change of the pairs measured with frequency does not enter.
+- The integration starts at the lowest frequency f_a where at least 10 pairs have both velocities, from the median phase velocity measured there. The waves are longest there and a wrong cycle changes the velocity most. An error of the starting value shrinks in proportion to 1/f.
+- The limit is the error of a single pair (half the 16–84 % range of the pairs) carried through the same integral as if it had the same sign at every frequency, which is the upper bound of the propagated error.
+
+`3_disp/figures/reference_check.png` shows both curves with the limit in grey, and the median of the measured phase velocities; the numbers are in `3_disp/data/reference_check.csv`. The cycle count allows for an error of the reference of `disp.reference_error`, and a pair can be off the reference by the difference and the limit together. The log therefore warns where the difference exceeds the limit and the two together exceed `disp.reference_error`; otherwise it only gives the largest difference.
+
+**What it finds.** A reference that is off over part of the band: on another mode, on a side lobe, or bent by scattered picks. On synthetic areal arrays with the reference altered on purpose, the warning came for a jump to the first higher mode and for errors of +10 % and more around one frequency. Errors of −15 % there gave a difference of 8–9 % in the figure and no warning: too slow a reference loses arrivals, so that fewer group velocities are left to test it.
+
+**What it cannot find.** The group velocities say nothing about the starting value: every cycle count gives a curve with the same group velocity ([Boschi et al. 2013](https://doi.org/10.1093/gji/ggs023), section 3.1). A reference far enough off at the lowest frequencies puts the measured phase velocities there on its own wrong cycle, and can then pass. So does a reference that follows a higher mode at all frequencies when the group velocities were measured on that mode too, since they are searched within `disp.group_window` of the reference. The figure of the F-J spectrum remains the main check. No measured value is changed.
+
 ## Model reference updates
 
 The reference sets the group-arrival window and cycle count. Repeated 3-D reference updates can pull measurements towards the model and reduce the misfit while reinforcing coherent cycle errors, particularly on lines crossing strong anomalies ([section 8](8_limits.md)). A 3-D model from the first inversion is therefore used for at most one new measurement pass; SWANT reports this when reading a 3-D reference. See the [tutorial](../tutorial/reference_update.md) for the measurement sequence.
