@@ -407,6 +407,38 @@ def correlations(tmp_path_factory):
     return tmp
 
 
+def _finish(cfg, *folders):
+    for folder in folders:
+        with Step(cfg, folder, ["data", "correlations", {"1_clean": "clean"}.get(folder, folder[2:])]):
+            pass
+
+
+def test_the_array_layout_a_starting_model_edited_in_place_and_the_source_of_the_correlations_are_checked(tmp_path):
+    start = tmp_path / "start.csv"
+    start.write_text("0 1.0\n1 2.0\n")
+    given = dict(inv=dict(start_model_file="start.csv"))
+    cfg = _config(tmp_path, **given)
+    _finish(cfg, "1_clean", "2_cc", "3_disp", "4_inv")
+    need(cfg, "4_inv")
+    line = _config(tmp_path, data=dict(array="line"), **given)
+    with pytest.raises(StepError, match=r"^data.array changed since `swant disp` ran: run `swant disp` again"):
+        need(line, "3_disp")
+    need(line, "2_cc")  # the layout is not a setting of the correlations
+    params = tmp_path / "out" / "3_disp" / "params.yaml"
+    old = yaml.safe_load(params.read_text())
+    del old["data"]["array"]  # results of a version without the setting: what it did is not known
+    params.write_text(yaml.safe_dump(old))
+    with pytest.raises(StepError, match=r"data.array \(not recorded then\) changed since `swant disp`"):
+        need(cfg, "3_disp")
+    _finish(cfg, "3_disp", "4_inv")
+    start.write_text("0 1.1\n1 2.0\n")
+    with pytest.raises(StepError, match=r"inv.start_model_file \(its contents\) changed since `swant inv`"):
+        need(cfg, "4_inv")
+    _finish(_config(tmp_path, correlations=dict(folder="sac")), "2_cc")  # read from files, beside an old 1_clean
+    with pytest.raises(StepError, match="correlations.folder changed since `swant cc`"):
+        need(_config(tmp_path), "2_cc")
+
+
 def _chain_config(tmp, **inv_settings):
     disp = dict(fmin_hz=1.0, fmax_hz=4.0, reference="file", reference_file="curve.txt", max_jackknife_rel=None)
     settings = dict(iterations=1, grid_km=2.0, depths_km=[0.0, 0.5, 1.0, 2.0])

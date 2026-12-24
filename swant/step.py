@@ -60,8 +60,12 @@ INPUTS = {  # the settings each step's results depend on: a change makes them ou
         ],  # the day and station selection may narrow: _widened
         "clean": None,  # None: the whole section
     },
-    "2_cc": {"data": ["response", "start_date", "end_date", "exclude_stations"], "cc": None},
-    "3_disp": {"data": ["velocity_range_kms"], "disp": None},
+    "2_cc": {
+        "data": ["response", "start_date", "end_date", "exclude_stations"],
+        "correlations": ["folder"],  # null: computed from the cleaned days, not read
+        "cc": None,
+    },
+    "3_disp": {"data": ["velocity_range_kms", "array"], "disp": None},  # array: a line has a reference per pair
     "4_inv": {"data": ["array"], "inv": None},
 }
 
@@ -106,13 +110,16 @@ def files_sha1(files):
 def input_files(cfg, folder="1_clean"):
     """SHA-1 of the files a step reads besides the configuration: edited in place under the same name, they make its
     results out of date.  swant clean: the station table and the response files (its station coordinates are used by
-    the later steps; swant cc where it reads the correlations); swant disp: a model or curve reference."""
+    the later steps; swant cc where it reads the correlations); swant disp: a model or curve reference; swant inv: a
+    starting model."""
     from .waveforms import response_files
 
     d = cfg["data"]
     out = {}
     if folder == "3_disp" and cfg["disp"]["reference"] != "fj":
         out["disp.reference_file"] = files_sha1([cfg["disp"]["reference_file"]])
+    if folder == "4_inv" and cfg["inv"]["start_model_file"]:
+        out["inv.start_model_file"] = files_sha1([cfg["inv"]["start_model_file"]])
     if folder != ("2_cc" if cfg["correlations"]["folder"] else "1_clean"):
         return out
     if d["station_file"]:  # (the later steps do not need the settings of swant clean)
@@ -314,7 +321,7 @@ def need(cfg, folder, *parts):
         if rec.get("status") != "finished":
             raise StepError("the last `swant %s` did not finish (%s): %s again" % (STEPS[f], params, run))
         changed = [
-            "%s.%s" % (sec, k)
+            "%s.%s%s" % (sec, k, "" if k in rec.get(sec, {}) else " (not recorded then)")  # a setting of a later version
             for sec, keys in step_inputs(cfg, f).items()
             for k in (keys or cfg[sec])
             if rec.get(sec, {}).get(k) != _plain(cfg[sec][k])
@@ -323,7 +330,8 @@ def need(cfg, folder, *parts):
             changed.append("data.wave")
         if f == "1_clean":
             changed += _widened(rec.get("data", {}), _plain(cfg["data"]))
-        was = rec.get("input_files_sha1", {})  # (not recorded before SWANT 3.4.2, for swant disp before 3.6.0)
+        # (not recorded before SWANT 3.4.2, for swant disp before 3.6.0, for swant inv up to 3.11.0)
+        was = rec.get("input_files_sha1", {})
         changed += ["%s (its contents)" % k for k, v in input_files(cfg, f).items() if k in was and was[k] != v]
         if changed:
             raise StepError("%s changed since `swant %s` ran: %s again" % (", ".join(changed), STEPS[f], run))
