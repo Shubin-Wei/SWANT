@@ -6,6 +6,7 @@ parallel is also limited so that its estimated memory stays within half of the a
 """
 
 import contextlib
+import ctypes
 import math
 import os
 import signal
@@ -14,6 +15,7 @@ from multiprocessing.context import ForkContext, ForkProcess
 
 CORE_FRACTION = 0.8
 MEMORY_FRACTION = 0.5
+PR_SET_PDEATHSIG = 1  # linux/prctl.h
 
 
 def usable_cpus():
@@ -89,7 +91,9 @@ def _worker_start(initializer, initargs):
 class WorkerProcess(ForkProcess):
     """Remember whether the worker had already exited before pool cleanup killed its peers.  SIGTERM is blocked over the
     fork until the worker has the default handler: with the handler of the command line, inherited from the main
-    process, a worker terminated right after its start did not exit, and the main process waited for it."""
+    process, a worker terminated right after its start did not exit, and the main process waited for it.  The kernel
+    kills the worker when the main process ends (prctl(2), PR_SET_PDEATHSIG): one left behind by kill -9 would wait for
+    ever, and keep the folder of the step locked (swant.lock)."""
 
     failed_exitcode = None
     stopped = False
@@ -102,6 +106,9 @@ class WorkerProcess(ForkProcess):
             signal.pthread_sigmask(signal.SIG_SETMASK, mask)
 
     def run(self):
+        ctypes.CDLL(None).prctl(PR_SET_PDEATHSIG, signal.SIGKILL)
+        if os.getppid() != self._parent_pid:  # it ended before that
+            os._exit(1)
         signal.signal(signal.SIGTERM, signal.SIG_DFL)
         signal.pthread_sigmask(signal.SIG_UNBLOCK, {signal.SIGTERM})
         super().run()

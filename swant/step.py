@@ -20,7 +20,7 @@ import traceback
 
 import yaml
 
-from . import __version__
+from . import __version__, lock
 
 
 class _Tee:
@@ -221,13 +221,35 @@ class Step:
         self.folder = folder
         self.files = input_files(cfg, folder)
 
+    def _lock(self):
+        """Hold this folder alone, and with others those it reads -> a note where the file system has no locks."""
+        logs = [os.path.join(cfg["output_dir"], f, "log.txt") for cfg, folders in self.uses for f in folders]
+        self._locked = [self._log, *(open(path) for path in logs if os.path.exists(path))]
+        try:
+            for fh in self._locked:
+                if not lock.acquire(fh, exclusive=fh is self._log):
+                    self._release()
+                    raise StepError(
+                        "%s is in use by another run: %s. Wait until it ends, or stop it, and start again"
+                        % (os.path.dirname(fh.name), lock.holders(fh.name) or "a process on another computer")
+                    )
+        except OSError as exc:
+            return "NOTE: no locks on this file system (%s): do not run a step twice at the same time" % exc.strerror
+        return ""
+
+    def _release(self):
+        for fh in self._locked:
+            fh.close()
+
     def __enter__(self):
+        os.makedirs(self.dir, exist_ok=True)
+        self._log = open(os.path.join(self.dir, "log.txt"), "a")
+        note = self._lock()  # before anything of an earlier run is touched
         os.makedirs(self.figures, exist_ok=True)
         os.makedirs(self.data, exist_ok=True)
         for name in os.listdir(self.figures):  # the figures of an earlier run of this step
             if name.endswith((".png", ".pdf")):
                 os.remove(os.path.join(self.figures, name))
-        self._log = open(os.path.join(self.dir, "log.txt"), "a")
         if self._log.tell():  # the runs before this one stay above a dividing line
             self._log.write("\n%s\n" % ("=" * 116))
         self._out, self._err = sys.stdout, sys.stderr
@@ -238,9 +260,9 @@ class Step:
             % (__version__, os.path.basename(self.dir), datetime.date.today().isoformat(), self.cfg["_file"])
         )
         self._write_params()
-        for cfg, folders in self.uses:
-            if note := other_versions(cfg, folders):
-                self.say(note)
+        for text in (note, *(other_versions(*used) for used in self.uses)):
+            if text:
+                self.say(text)
         return self
 
     def __exit__(self, kind, value, tb):
@@ -256,7 +278,7 @@ class Step:
             self._log.write("".join(traceback.format_exception(kind, value, tb)))
             value.swant_log = os.path.join(self.dir, "log.txt")  # where the command line points for the details
         sys.stdout, sys.stderr = self._out, self._err
-        self._log.close()
+        self._release()
         return False
 
     def say(self, text):
@@ -351,6 +373,8 @@ def need(cfg, folder, *parts):
         with open(params) as fh:
             rec = yaml.safe_load(fh)
         if rec.get("status") != "finished":
+            if who := lock.holders(os.path.join(os.path.dirname(params), "log.txt")):
+                raise StepError("`swant %s` is still running: %s" % (STEPS[f], who))
             raise StepError("the last `swant %s` did not finish (%s): %s again" % (STEPS[f], params, run))
         changed = [
             "%s.%s%s"
