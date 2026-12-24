@@ -730,7 +730,7 @@ def test_example_configuration_is_complete_and_valid():
     with open(path) as fh:
         example = yaml.safe_load(fh)
     defaults = config.defaults()
-    assert example.keys() == defaults.keys() - {"correlations"}  # optional: the example starts from records
+    assert example.keys() == defaults.keys()
     for key, values in defaults.items():
         if isinstance(values, dict) and key in example:
             assert example[key].keys() == values.keys()

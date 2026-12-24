@@ -1,6 +1,5 @@
 # The configuration that swant init writes for the quick example (examples/quick): 36 stations, one day at 10 Hz,
-# with --velocity 0.8 3.4 (km/s).  To read; run swant init for your own data.  Paths are relative to this file.  Left
-# out: the optional section "correlations", for correlations computed elsewhere (examples/joint).
+# with --velocity 0.8 3.4 (km/s).  To read; run swant init for your own data.  Paths are relative to this file.
 
 # SWANT configuration — review in this order:
 #   REQUIRED: paths (provided to swant init).
@@ -40,6 +39,15 @@ data:
   # swant init: its last day: records on other days are not used
   end_date: '2024-01-01'        # last UTC day; null: to last record
   exclude_stations: []          # full station names to omit (quote numeric names)
+
+# Optional — start from correlations computed elsewhere: swant cc reads them, swant clean is not needed
+correlations:
+  # SAC files, one per station pair, both positions in the header (evla evlo stla stlo), b the lag of the first sample
+  folder: null                  # ZZ correlations, or TT with data.wave: love; null: correlate the records of raw_dir
+  folder_rr: null               # wave: love — the RR correlations; null: swant disp needs disp.reference model or file
+  # C: cross-correlation; minus_C; dC/dt; minus_dC/dt: empirical Green's function. Required, checked against the data
+  convention: null
+  positive_lag: evla_to_stla    # waves at positive lags travel this way; stla_to_evla: the other. Velocities do not change
 
 # Step 1 — clean
 clean:
