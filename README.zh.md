@@ -10,9 +10,9 @@
 
 SWANT（*Surface-Wave Ambient Noise Tomography*，面波背景噪声成像）是背景噪声成像的命令行工具，适用于从局部密集（节点）台阵到区域台网的面状或线状台阵。输入垂直分量连续记录和台站表，输出台对间的瑞雷（Rayleigh）波相速度、群速度和三维横波速度（Vs）模型。有两个水平分量时还可以测 [Love 波](docs/tutorial/love_waves.zh.md)，并把两种波放在一起反演[径向各向异性](docs/tutorial/joint_inversion.zh.md)。每一步都写出设置、日志、结果和图，检查后再继续。
 
-![SWANT 处理流程](docs/figures/workflow.png)
+![SWANT 处理流程](docs/figures/workflow.zh.png)
 
-*合成面阵示例的处理流程。上排为一个台对从记录到频散曲线（红线为真值）；下排为全阵列频散、三维模型和 2.5 km 棋盘（第二部分，1 km 深）。c、U 分别为相速度和群速度，FTAN 为频率—时间分析，dVs 为相对 Vs 扰动。*
+*合成面阵上的处理流程。上两排是四个主要步骤，分别画一个台对和所有台对（黑线为真实曲线）；下排是可选的步骤：L 曲线、2.5 km 棋盘、平均核、与 Love 波的联合反演（取自[联合反演示例](examples/README.zh.md#jointvsv-与-vshvsv)）。c、U 为相速度和群速度，dVs 为 Vs 扰动。*
 
 ## 安装
 
@@ -30,13 +30,13 @@ swant check
 
 ## 最短的例子
 
-81 个台站的合成测线，6 小时噪声，从记录做到 Vs 模型，8 核约七分钟。在仓库目录里运行：
+36 个台站一天的合成噪声，从记录做到三维 Vs 模型，8 核约三分钟。在仓库目录里运行：
 
 ```bash
-python examples/scripts/make_waveforms.py line ../swant_demo --hours 6 --cores 8
-cd ../swant_demo
-swant init -o my.yaml --raw raw --stations stations.txt --out output --array line --velocity 0.8 3.4 --cores 8
-python ../SWANT/examples/scripts/set_config.py my.yaml ../SWANT/examples/line/settings.yaml
+python examples/scripts/make_quick.py ../swant_quick --cores 8
+cd ../swant_quick
+swant init -o my.yaml --raw raw --stations stations.txt --out output --velocity 0.8 3.4 --cores 8
+python ../SWANT/examples/scripts/set_config.py my.yaml plots.relief=null   # 地点是虚构的，不画地形
 
 swant clean -c my.yaml      # 匹配台站，清洗、降采样
 swant cc    -c my.yaml      # 互相关并叠加

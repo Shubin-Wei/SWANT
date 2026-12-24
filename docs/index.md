@@ -6,7 +6,7 @@ SWANT (*Surface-Wave Ambient Noise Tomography*) turns continuous seismic records
 
 ![SWANT workflow](figures/workflow.png)
 
-*Workflow for the synthetic areal array. Top: one pair from recordings to dispersion curves (red lines are true curves). Bottom: array dispersion, 3-D model and a 2.5 km checkerboard (1 km depth, part 2). c and U denote phase and group velocity, FTAN is frequency–time analysis, and dVs is the relative Vs perturbation.*
+*Workflow on the synthetic areal array. Top two rows: the four main steps, for one station pair and for all pairs (black lines: true curves). Bottom row, optional: L-curve, 2.5 km checkerboard, averaging kernel, and joint inversion with Love waves (from the [joint example](../examples/README.md#joint-vsv-and-vshvsv)). c and U: phase and group velocity; dVs: Vs perturbation.*
 
 ## Where to go
 

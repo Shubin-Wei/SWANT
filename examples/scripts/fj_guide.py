@@ -1,4 +1,4 @@
-"""How to read an F-J spectrum (the figure of docs/tutorial.md): guide points and a band limit, on the line example.
+"""How to read an F-J spectrum (the figure of docs/tutorial/3_dispersion.md): guide points and a band limit, on the line example.
 
     python fj_guide.py LINE OUT          LINE: the work folder of examples/line
 

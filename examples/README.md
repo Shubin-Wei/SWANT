@@ -9,7 +9,7 @@ Begin with the quick one.
 |---|---|---|---|
 | [`quick/`](#quick-from-records-to-a-3-d-model) | the four main steps, from one day of records of 36 stations to a 3-D Vs model; reading the results in Python | 3 min | 0.3 GB |
 | [`resolution/`](#resolution-what-a-value-of-the-model-is-the-average-of) | averaging kernels (`swant resolution`): what a value of the model is the average of | 20 s | with `quick/` |
-| [`love/`](#love-love-waves-and-vsh) | Love waves from the horizontal channels, a Vsh model | 3 min | 0.6 GB |
+| [`love/`](#love-love-waves-and-vsh) | Love waves from the horizontal channels, a Vsh model | 3 min | 0.5 GB |
 | [`joint/`](#joint-vsv-and-vshvsv) | your own correlations as input (SAC files); Rayleigh and Love waves inverted together for Vsv and Vsh/Vsv (`swant joint`) | 9 min | 0.1 GB |
 | [`areal/`](#areal-and-line-two-full-examples) | a full areal array: 100 stations, 48 h of records; measurements, model and checkerboard against the truth | 35 min (14 cores) | 3.5 GB |
 | [`line/`](#areal-and-line-two-full-examples) | the same for a line: 81 stations over 16 km | 30 min (14 cores) | 2.5 GB |
@@ -126,7 +126,7 @@ SWANT's own figures and the table of all nodes are in `output/5_resolution/`.
 ## `love/`: Love waves and Vsh
 
 After `quick/`, whose depth nodes and starting model are used, as the
-[tutorial](../docs/tutorial.md#love-waves-optional) recommends:
+[tutorial](../docs/tutorial/love_waves.md) recommends:
 
 ```bash
 bash examples/love/run.sh /path/to/quick /path/to/love 8
@@ -142,7 +142,7 @@ chain: `swant cc` turns the channels into the transverse direction of each pair,
 recovered Vsh perturbation.*
 
 The error of the phase velocities is 0.68 % (median), and the longest periods come out about 2 % slow. The model is good down
-to 0.4 km. **Below 0.6 km do not trust it**: less than half of the amplitude is recovered, and only a trace of the pluton remains.
+to 0.2 km (r 0.8) and weaker at 0.4 km (r 0.62). **Below 0.6 km do not trust it**: less than half of the amplitude is recovered, and only a trace of the pluton remains.
 In this band Love waves do not sample as deep as Rayleigh waves; the Rayleigh model of the same array still shows the pluton
 at 1 km.
 
@@ -188,7 +188,7 @@ bash examples/line/run.sh  /path/to/work_line  8
 ```
 
 `areal/`: 100 stations, a 10 × 10 grid 1.5 km apart, each node moved at random. `line/`: 81 stations 0.20 km apart.
-These are the runs behind the accuracy table of the [methods, section 9](../docs/methods.md#9-accuracy-on-synthetic-data).
+These are the runs behind the accuracy table of the [methods, section 9](../docs/methods/9_accuracy.md).
 Each has two parts:
 
 - **Part 1, layers only** (`scripts/models.txt`): 48 h of vertical records from point sources spread over a disk three times

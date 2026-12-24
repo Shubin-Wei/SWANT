@@ -2,45 +2,51 @@
 
 中文 | [English](quickstart.md)
 
-要得到第一个结果有两条路：用一条合成测线，不需要自己的数据，8 核约七分钟；或者直接用自己的记录。
+要得到第一个结果有两条路：用一个小的合成台阵，不需要自己的数据，8 核约三分钟；或者直接用自己的记录。
 
-## 一条小的合成测线
+## 一个小的合成台阵
 
-仓库里带有生成[示例](gallery.zh.md)合成数据的程序。这里用它计算 81 个台站 6 小时的噪声记录，台间距 0.20 km，地下速度只随深度变化。[安装](installation.zh.md)并激活环境后，在仓库目录里运行下面的命令；结果写到仓库旁边的新目录，约占 1 GB。
+仓库里带有生成[示例](../examples/README.zh.md)合成数据的程序。这里用它计算 36 个台站一天的噪声记录，台间距约 2 km，地下有一个慢的盆地、一条慢的倾斜断裂带和一个快的隐伏岩体。[安装](installation.zh.md)并激活环境后，在仓库目录里运行下面的命令；结果写到仓库旁边的新目录，约占 0.3 GB。
 
 ```bash
-python examples/scripts/make_waveforms.py line ../swant_demo --hours 6 --cores 8
-cd ../swant_demo
-swant init -o my.yaml --raw raw --stations stations.txt --out output --array line --velocity 0.8 3.4 --cores 8
-python ../SWANT/examples/scripts/set_config.py my.yaml ../SWANT/examples/line/settings.yaml
+python examples/scripts/make_quick.py ../swant_quick --cores 8
+cd ../swant_quick
+swant init -o my.yaml --raw raw --stations stations.txt --out output --velocity 0.8 3.4 --cores 8
+python ../SWANT/examples/scripts/set_config.py my.yaml plots.relief=null   # 地点是虚构的，不画地形
 
 swant clean -c my.yaml
 swant cc    -c my.yaml
 swant disp  -c my.yaml
 swant inv   -c my.yaml
+
+python ../SWANT/examples/quick/plot.py my.yaml quick.png
 ```
 
-`swant init` 根据记录和台站表给出各项设置的建议值，连同注释写进 `my.yaml`；下一行把示例中少数几项不同的设置填进去。之后每条命令做一步。在空出 8 个核的机器上，用时如下：
+`swant init` 根据记录和台站表给出各项设置的建议值，连同注释写进 `my.yaml`；下一行关掉地图上的地形。之后每条命令做一步，最后一行把结果和真实模型画在一起。用 8 个核时，用时如下：
 
 | 命令 | 用时 |
 |---|---|
-| `make_waveforms.py` | 2 分 15 秒 |
-| `swant init`、`clean`、`cc` | 半分钟 |
-| `swant disp`（第一次运行还要编译） | 1.5 分钟 |
-| `swant inv` | 2.5 分钟 |
+| `make_quick.py` | 40 秒 |
+| `swant init`、`clean`、`cc` | 20 秒 |
+| `swant disp`（第一次运行还要编译） | 20 秒 |
+| `swant inv` | 1 分 40 秒 |
 
 按下面的顺序看图：
 
-| `output/` 中的图 | 应该看到什么 |
+| 图 | 应该看到什么 |
 |---|---|
-| `1_clean/figures/stations.png` | 一条 16 km 长的测线；其中 `SY.L073` 是特意不给记录的台站，画成空心圆 |
-| `2_cc/figures/ccf_sections.png` | 到时随台距增大而远离零时延 |
-| `3_disp/figures/fj_reference.png` | 一条随频率下降的亮脊，黑色参考曲线沿着它走。约 3 Hz 以上测线有空间假频，日志会给出警告 |
-| `3_disp/figures/phase_curves.png` | 曲线聚成一束，围绕中位数：1 Hz 为 1.90 km/s，2 Hz 为 1.38 km/s，5 Hz 为 0.99 km/s（真值为 1.94、1.38 和 0.98）。0.8 Hz 以下测线不够长，接受的台对很少 |
-| `4_inv/figures/start_model.png` | 速度随深度增大。真实模型地表为 0.95 km/s，0.3–0.6 km 深处为 1.85 km/s（`examples/scripts/models.txt`） |
-| `4_inv/figures/section_A.png` | 接近水平的分层：地下没有横向变化，沿测线的起伏就是误差 |
+| `output/1_clean/figures/stations.png` | 36 个台站，都有数据 |
+| `output/2_cc/figures/ccf_sections.png` | 0.5–1 Hz 有两支到时，随台间距增大而远离零时延 |
+| `output/3_disp/figures/fj_reference.png` | 一条随频率下降的亮脊，黑色参考曲线沿着它走。约 2 Hz 以上亮脊断开 |
+| `output/3_disp/figures/phase_curves.png` | 408 个台对的曲线围绕中位数，1 Hz 为 1.89 km/s，2 Hz 为 1.37 km/s。曲线散开是因为各处地下不同 |
+| `output/4_inv/figures/slices.png` | 西南有一片慢，深至 0.6 km（盆地）；一条慢的带从南伸向东北（断裂带）；0.6 km 起北部有一片快（岩体） |
+| `quick.png` | 同样的三个构造，与真实的放在一起 |
 
-只有 6 小时噪声，测量值比[示例](gallery.zh.md)分散，示例用的是 48 小时。示例还有一个带盆地、断裂带和岩体的模型，要跑 20 到 40 分钟。
+![快速示例的真实 Vs 与恢复的 Vs](../examples/quick/figures/quick.png)
+
+*(a) 互相关随台间距的排列。(b) 所有台对的相速度和参考曲线。(c–e) 真实的 Vs 扰动。(f–h) 恢复的 Vs 扰动。*
+
+恢复的构造边界模糊，1 km 以浅的幅度是真实值的 50–74 %。这样的模型能信到什么程度，以及在它基础上做的平均核、Love 波和联合反演示例，见[示例说明](../examples/README.zh.md)。
 
 ## 用自己的记录
 

@@ -4,7 +4,7 @@
 
 Writes OUT/ZZ, OUT/TT and OUT/RR (one file per station pair, two-sided, 20 Hz, positive lags from the station of evla,
 evlo to that of stla, stlo) and OUT/stations.txt.  They are the correlations C of a diffuse field with Love and Rayleigh
-waves of equal power (Aki 1957; Haney et al. 2012; docs/methods.md, section 5), with x = 2 pi f T, T the phase time of
+waves of equal power (Aki 1957; Haney et al. 2012; docs/methods/5b_love_waves.md), with x = 2 pi f T, T the phase time of
 the wave along the straight path (make_ccfs.pair_times), fundamental modes only:
     ZZ = J0(x_R)    TT = [J0 - J2](x_L) + [J0 + J2](x_R)    RR = [J0 - J2](x_R) + [J0 + J2](x_L)
 plus noise of `noise` times the largest value of each component, independent from pair to pair.

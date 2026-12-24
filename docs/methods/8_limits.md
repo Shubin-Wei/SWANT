@@ -10,7 +10,7 @@ Isotropic noise is assumed. Directional noise can introduce a systematic bias in
 
 ## Higher modes
 
-The method targets the fundamental Rayleigh mode; a higher mode of comparable amplitude mixes with its phase (synthetic results in [section 9](9_accuracy.md)). The two separate only over an aperture or path of about 2π / (k₀ − k₁), k₀ and k₁ their wavenumbers, 5–8 km at 0.8–1.1 Hz in the example model. A structure smaller than that, sensed at such frequencies, is recovered weakly or not at all on a line, and its signal can appear too deep (the line example shows a false high of about +13 % at 2–3 km below the pluton, which lies at 0.6–1.6 km; +7 to +9 % with the true dispersion).
+The method targets the fundamental Rayleigh mode; a higher mode of comparable amplitude mixes with its phase (synthetic results in [section 9](9_accuracy.md)). The two separate only over an aperture or path of about 2π / (k₀ − k₁), k₀ and k₁ their wavenumbers, 5–8 km at 0.8–1.1 Hz in the example model. A structure smaller than that, sensed at such frequencies, is recovered weakly or not at all on a line, and its signal can appear too deep (the line example shows a false high of about +13 % at 2 km below the pluton, which lies at 0.6–1.6 km; +8 % with the true dispersion).
 
 A slow basin leaves a weak false low beneath it (−3 to −4 % below the −30 % basin of the areal example).
 

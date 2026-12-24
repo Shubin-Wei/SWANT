@@ -2,45 +2,51 @@
 
 [中文](quickstart.zh.md) | English
 
-Two ways to a first result: a synthetic line that needs no data of your own (about seven minutes on 8 cores), and your own records.
+Two ways to a first result: a small synthetic array that needs no data of your own (about three minutes on 8 cores), and your own records.
 
-## A small synthetic line
+## A small synthetic array
 
-The repository contains the programs that make the synthetic data of the [examples](gallery.md). Here they compute 6 hours of noise at 81 stations 0.20 km apart, over ground whose velocity changes with depth only. Run the commands in the folder of the repository, after [installing](installation.md) and activating the environment; the results go to a new folder beside it (about 1 GB).
+The repository contains the programs that make the synthetic data of the [examples](../examples/README.md). Here they compute one day of noise at 36 stations about 2 km apart, over ground with a slow basin, a slow dipping fault zone and a fast buried pluton. Run the commands in the folder of the repository, after [installing](installation.md) and activating the environment; the results go to a new folder beside it (about 0.3 GB).
 
 ```bash
-python examples/scripts/make_waveforms.py line ../swant_demo --hours 6 --cores 8
-cd ../swant_demo
-swant init -o my.yaml --raw raw --stations stations.txt --out output --array line --velocity 0.8 3.4 --cores 8
-python ../SWANT/examples/scripts/set_config.py my.yaml ../SWANT/examples/line/settings.yaml
+python examples/scripts/make_quick.py ../swant_quick --cores 8
+cd ../swant_quick
+swant init -o my.yaml --raw raw --stations stations.txt --out output --velocity 0.8 3.4 --cores 8
+python ../SWANT/examples/scripts/set_config.py my.yaml plots.relief=null   # no terrain: an invented place
 
 swant clean -c my.yaml
 swant cc    -c my.yaml
 swant disp  -c my.yaml
 swant inv   -c my.yaml
+
+python ../SWANT/examples/quick/plot.py my.yaml quick.png
 ```
 
-`swant init` suggests the settings from the records and the station table and writes them, with comments, into `my.yaml`; the line after it takes over the few settings of the example that differ. Then each command does one step. On a machine with 8 cores free they took:
+`swant init` suggests the settings from the records and the station table and writes them, with comments, into `my.yaml`; the line after it turns off the terrain on the maps. Then each command does one step. The last line draws the result beside the true model. On 8 cores they took:
 
 | Command | Time |
 |---|---|
-| `make_waveforms.py` | 2 min 15 s |
-| `swant init`, `clean`, `cc` | half a minute |
-| `swant disp` (the first run also compiles) | 1.5 min |
-| `swant inv` | 2.5 min |
+| `make_quick.py` | 40 s |
+| `swant init`, `clean`, `cc` | 20 s |
+| `swant disp` (the first run also compiles) | 20 s |
+| `swant inv` | 1 min 40 s |
 
 Look at these figures, in this order:
 
-| Figure in `output/` | What you should see |
+| Figure | What you should see |
 |---|---|
-| `1_clean/figures/stations.png` | A line of 16 km; one station, `SY.L073`, was given no records on purpose and stays an open circle |
-| `2_cc/figures/ccf_sections.png` | Arrivals that move away from zero lag as the distance grows |
-| `3_disp/figures/fj_reference.png` | A bright ridge that falls with frequency, and the black reference on it. Above about 3 Hz the line is spatially aliased, and the log warns of it |
-| `3_disp/figures/phase_curves.png` | One bundle of curves around the median: 1.90 km/s at 1 Hz, 1.38 km/s at 2 Hz and 0.99 km/s at 5 Hz (true: 1.94, 1.38 and 0.98). Below 0.8 Hz the line is too short, and few pairs are accepted |
-| `4_inv/figures/start_model.png` | Velocity that rises with depth. The true model has 0.95 km/s at the surface and 1.85 km/s at 0.3–0.6 km (`examples/scripts/models.txt`) |
-| `4_inv/figures/section_A.png` | Nearly flat layers: the ground has no lateral structure, so what varies along the line is the error |
+| `output/1_clean/figures/stations.png` | The 36 stations, all with data |
+| `output/2_cc/figures/ccf_sections.png` | From 0.5 to 1 Hz, two arrivals that move away from zero lag as the distance grows |
+| `output/3_disp/figures/fj_reference.png` | A bright ridge that falls with frequency, and the black reference on it. Above about 2 Hz the ridge breaks up |
+| `output/3_disp/figures/phase_curves.png` | Curves of 408 pairs around the median, 1.89 km/s at 1 Hz and 1.37 km/s at 2 Hz. They spread because the ground differs from place to place |
+| `output/4_inv/figures/slices.png` | A slow patch in the south-west down to 0.6 km (the basin), a slow band from south to north-east (the fault zone), and from 0.6 km on a fast patch in the north (the pluton) |
+| `quick.png` | The same three structures beside the true ones |
 
-With only 6 hours of noise the measurements scatter more than in the [examples](gallery.md), which use 48 hours. The examples also contain a model with a basin, a fault zone and a pluton, and take 20 to 40 minutes.
+![True and recovered Vs of the quick example](../examples/quick/figures/quick.png)
+
+*(a) Correlations against distance. (b) Phase velocities of all pairs and the reference. (c–e) True Vs perturbation. (f–h) Recovered.*
+
+The structures come back blurred and, down to 1 km, with 50–74 % of their true amplitude. How far to trust such a model, and the examples of averaging kernels, Love waves and the joint inversion that build on this one, are in the [examples](../examples/README.md).
 
 ## Your own records
 

@@ -12,7 +12,7 @@ SWANT is a command-line tool for ambient-noise imaging with areal or linear arra
 
 ![SWANT workflow](docs/figures/workflow.png)
 
-*Workflow for the synthetic areal array. Top: one pair from recordings to dispersion curves (red lines are true curves). Bottom: array dispersion, 3-D model and a 2.5 km checkerboard (1 km depth, part 2). c and U denote phase and group velocity, FTAN is frequency–time analysis, and dVs is the relative Vs perturbation.*
+*Workflow on the synthetic areal array. Top two rows: the four main steps, for one station pair and for all pairs (black lines: true curves). Bottom row, optional: L-curve, 2.5 km checkerboard, averaging kernel, and joint inversion with Love waves (from the [joint example](examples/README.md#joint-vsv-and-vshvsv)). c and U: phase and group velocity; dVs: Vs perturbation.*
 
 ## Install
 
@@ -30,13 +30,13 @@ More in [Installation](docs/installation.md).
 
 ## Shortest example
 
-Six hours of synthetic noise on a line of 81 stations, from the records to the Vs model in about seven minutes on 8 cores. In the folder of the repository:
+One day of synthetic noise at 36 stations, from the records to a 3-D Vs model in about three minutes on 8 cores. In the folder of the repository:
 
 ```bash
-python examples/scripts/make_waveforms.py line ../swant_demo --hours 6 --cores 8
-cd ../swant_demo
-swant init -o my.yaml --raw raw --stations stations.txt --out output --array line --velocity 0.8 3.4 --cores 8
-python ../SWANT/examples/scripts/set_config.py my.yaml ../SWANT/examples/line/settings.yaml
+python examples/scripts/make_quick.py ../swant_quick --cores 8
+cd ../swant_quick
+swant init -o my.yaml --raw raw --stations stations.txt --out output --velocity 0.8 3.4 --cores 8
+python ../SWANT/examples/scripts/set_config.py my.yaml plots.relief=null   # no terrain: an invented place
 
 swant clean -c my.yaml      # match stations, clean and decimate the records
 swant cc    -c my.yaml      # cross-correlate and stack

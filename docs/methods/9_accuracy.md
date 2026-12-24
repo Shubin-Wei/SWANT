@@ -2,7 +2,7 @@
 
 [中文](9_accuracy.zh.md) | English
 
-The two examples have a known answer, so every accepted value can be compared with the truth. This page gives the errors; what has been tested on measured data, and what has not, is in [section 10](10_tests.md).
+The two full examples have a known answer, so every accepted value can be compared with the truth. This page gives the errors; what has been tested on measured data, and what has not, is in [section 10](10_tests.md).
 
 The two [examples](../../examples/README.md) (`areal` and `line`, each in two parts) were run on the current code and scored
 against their known answers by `examples/scripts/score.py`:
@@ -29,9 +29,9 @@ Only accepted values count. Error: `|measured / true − 1|`; off by half a cycl
 | Set | c within premises: count, median / P95, ≥ half cycle | U within premises: count, median / P95 | c, higher mode as strong: count, median, ≥ half cycle | c, reference too far off: count, median, ≥ half cycle |
 |---|---|---|---|---|
 | areal, layered (example part 1) | 42 122, 0.16 % / 1.16 %, 0.00 % | 41 824, 1.02 % / 3.64 % | 1 201, 2.13 %, 0.00 % | 0 |
-| line, layered (example part 1) | 49 889, 0.18 % / 1.01 %, 0.00 % | 48 631, 1.08 % / 3.81 % | 3 148, 1.23 %, 0.00 % | 0 |
+| line, layered (example part 1) | 49 879, 0.18 % / 1.01 %, 0.00 % | 48 631, 1.08 % / 3.81 % | 3 148, 1.23 %, 0.00 % | 0 |
 | areal, structures (example part 2) | 88 873, 0.10 % / 1.39 %, 0.38 % | 104 763, 0.57 % / 2.59 % | 13 954, 1.37 %, 0.07 % | 2 755, 0.17 %, 11.65 % |
-| line, structures (example part 2) | 50 053, 0.19 % / 1.62 %, 0.00 % | 52 602, 0.80 % / 4.10 % | 3 329, 1.83 %, 0.00 % | 586, 0.24 %, 0.00 % |
+| line, structures (example part 2) | 50 056, 0.19 % / 1.62 %, 0.00 % | 52 602, 0.80 % / 4.10 % | 3 329, 1.83 %, 0.00 % | 586, 0.24 %, 0.00 % |
 
 ## Love waves (`data.wave: love`)
 
@@ -45,12 +45,12 @@ Correlations computed from the theory of [section 5b](5b_love_waves.md) for the 
 
 ## Inversion (`swant inv`) and checkerboard (`swant checker`), part 2
 
-The settings are `inv.weight: 1.0` on the areal array and `0.5`
+The settings are `inv.weight: 1.0` on the areal array and `0.2`
   on the line, the corner of `swant lcurve` on the line and its sharpest, but blunt bend for the areal array. At the nodes with data, the correlation of the recovered with the true Vs perturbation is 0.87–0.91
-  at 0–0.2 km, 0.65–0.82 at 0.3–0.5 km, 0.71–0.74 at 0.75–1.0 km and 0.63 at 1.5 km on the areal array. On the line,
+  at 0–0.2 km, 0.65–0.81 at 0.3–0.5 km, 0.71–0.74 at 0.75–1.0 km and 0.62 at 1.5 km on the areal array. On the line,
   counting only nodes within half a horizontal grid spacing of its stations (the nodes beside it take their values from
-  the smoothing), it is 0.85–0.97 at 0–0.4 km and 0.60–0.68 at 0.5–1.5 km: the basin and the fault zone are recovered,
+  the smoothing), it is 0.85–0.96 at 0–0.4 km and 0.67–0.80 at 0.5–1.5 km: the basin and the fault zone are recovered,
   the buried pluton is not ([section 8](8_limits.md)). With the true phase velocities in place of the measured ones, at the same pairs
-  and frequencies, it is 0.67–0.82 at 0.5–1.5 km (0.77–0.81 against 0.60–0.61 at 1.0–1.5 km): about half of the loss at depth comes from
-  the measurements, where the first higher mode mixes in, and half from the coverage of a single line and the smoothing. The 2.5 km checkerboard is recovered with a correlation of
-  0.60–0.98 (areal) and 0.87–0.99 (line, the mean of its four phases), its amplitude by 11–83 % and 37–108 %.
+  and frequencies, it is 0.71–0.89 at 0.5–1.5 km (0.80–0.89 against 0.67–0.80 at 1.0–1.5 km): somewhat less than half of the loss at depth comes from
+  the measurements, where the first higher mode mixes in, and the rest from the coverage of a single line and the smoothing. The 2.5 km checkerboard is recovered with a correlation of
+  0.60–0.98 (areal) and 0.93–0.99 (line, the mean of its four phases), its amplitude by 11–83 % and 50–109 %.

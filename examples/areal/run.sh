@@ -10,7 +10,7 @@
 #         theory (scripts/make_ccfs.py; raw records through this model would need a 3-D wavefield simulation)
 #         -> swant disp, inv, checker
 # Figures: WORK/figures (scripts/chain_figures.py); the step folders keep SWANT's own figures.  Accuracy against the
-# known answer: WORK/score.txt (scripts/score.py; the numbers of docs/methods.md, section 9).
+# known answer: WORK/score.txt (scripts/score.py; the numbers of docs/methods/9_accuracy.md).
 set -e
 [ -n "$1" ] || { echo "Usage: bash run.sh WORK [CORES]   (WORK: a new folder for the data and results)" >&2; exit 2; }
 HERE=$(cd "$(dirname "$0")" && pwd)

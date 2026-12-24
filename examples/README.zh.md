@@ -8,7 +8,7 @@
 |---|---|---|---|
 | [`quick/`](#quick从原始记录到三维模型) | 四个主要步骤：从 36 个台一天的记录到三维 Vs 模型；用 Python 读结果 | 3 分钟 | 0.3 GB |
 | [`resolution/`](#resolution模型里的一个值是哪一片的平均) | 平均核（`swant resolution`）：模型里的一个值是哪一片的平均 | 20 秒 | 用 `quick/` 的 |
-| [`love/`](#lovelove-波与-vsh) | 用水平通道测 Love 波，得到 Vsh 模型 | 3 分钟 | 0.6 GB |
+| [`love/`](#lovelove-波与-vsh) | 用水平通道测 Love 波，得到 Vsh 模型 | 3 分钟 | 0.5 GB |
 | [`joint/`](#jointvsv-与-vshvsv) | 输入自己算好的互相关（SAC 文件）；Rayleigh 波和 Love 波联合反演 Vsv 与 Vsh/Vsv（`swant joint`） | 9 分钟 | 0.1 GB |
 | [`areal/`](#areal-与-line两个完整示例) | 完整的面阵：100 个台、48 小时记录；测量、模型和棋盘都与真值比较 | 35 分钟（14 核） | 3.5 GB |
 | [`line/`](#areal-与-line两个完整示例) | 同样的内容，用于测线：16 km 上 81 个台 | 30 分钟（14 核） | 2.5 GB |
@@ -103,7 +103,7 @@ SWANT 自己的图和全部节点的表在 `output/5_resolution/`。
 
 ## `love/`：Love 波与 Vsh
 
-做完 `quick/` 后运行；按[教程](../docs/tutorial.zh.md#love-波选做)的建议，深度节点和起始模型用它的：
+做完 `quick/` 后运行；按[教程](../docs/tutorial/love_waves.zh.md)的建议，深度节点和起始模型用它的：
 
 ```bash
 bash examples/love/run.sh /path/to/quick /path/to/love 8
@@ -115,7 +115,7 @@ bash examples/love/run.sh /path/to/quick /path/to/love 8
 
 *(a) 每个台对、每个频率的实测相速度对真值。(b) 各深度的 r 和斜率。(c–h) 真实与恢复的 Vsh 扰动。*
 
-相速度误差中位数 0.68 %，最长的周期偏慢约 2 %。模型在 0.4 km 以浅是好的。**0.6 km 以下不要相信**：恢复的幅度不到一半，岩体只剩一点痕迹。在这个频段，Love 波看不到 Rayleigh 波那么深；同一台阵的 Rayleigh 波模型在 1 km 还能看到岩体。
+相速度误差中位数 0.68 %，最长的周期偏慢约 2 %。模型在 0.2 km 以浅是好的（r 0.8），0.4 km 处差一些（r 0.62）。**0.6 km 以下不要相信**：恢复的幅度不到一半，岩体只剩一点痕迹。在这个频段，Love 波看不到 Rayleigh 波那么深；同一台阵的 Rayleigh 波模型在 1 km 还能看到岩体。
 
 ## `joint/`：Vsv 与 Vsh/Vsv
 
@@ -147,7 +147,7 @@ bash examples/areal/run.sh /path/to/work_areal 8
 bash examples/line/run.sh  /path/to/work_line  8
 ```
 
-`areal/`：100 个台，间距 1.5 km 的 10 × 10 网格，每个节点随机移动。`line/`：81 个台，间距 0.20 km。[方法第 9 节](../docs/methods.zh.md#9-合成数据上的准确度)的精度表就来自这两次运行。每个示例分两部分：
+`areal/`：100 个台，间距 1.5 km 的 10 × 10 网格，每个节点随机移动。`line/`：81 个台，间距 0.20 km。[方法第 9 节](../docs/methods/9_accuracy.zh.md)的精度表就来自这两次运行。每个示例分两部分：
 
 - **第一部分，只有水平层**（`scripts/models.txt`）：48 小时垂向记录，点源分布在台阵半径 3 倍的圆盘里，另加局部噪声、毛刺、缺数和一个没有记录的台（`scripts/make_waveforms.py`）。然后 `swant init`、`clean`、`cc`、`disp`，与真实曲线比较。
 - **第二部分，层加构造**：穿过这个模型的记录需要三维波场模拟，所以同样台对的互相关直接按理论算出（`scripts/make_ccfs.py`）。然后 `swant disp`、`inv`、`checker --size 2.5`，与真实模型比较。

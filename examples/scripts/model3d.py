@@ -94,7 +94,7 @@ def _merged(out):
 
 def love_layers(x, y):
     """column_layers for the Love waves of the anisotropic model: an isotropic layer of thickness gamma h, density
-    rho / gamma and velocity Vsh has the same Love waves (docs/methods.md, section 6)."""
+    rho / gamma and velocity Vsh has the same Love waves (docs/methods/6b_joint_inversion.md)."""
     lay = column_layers(x, y)
     edges = np.r_[np.arange(0.0, 1.2 - THIN / 2, THIN), 1.2]  # no anisotropy below
     tops = np.r_[0.0, np.cumsum(lay[:-1, 0])]

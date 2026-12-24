@@ -2,7 +2,7 @@
 # Joint inversion of Rayleigh and Love waves for Vsv and Vsh/Vsv (README.md).  It starts from correlations computed
 # elsewhere, SAC files: here from theory, for the quick array in a model with two areas where Vsh and Vsv differ.
 #
-#   bash run.sh WORK [CORES]       WORK: a new folder for the data and results (about 0.3 GB)
+#   bash run.sh WORK [CORES]       WORK: a new folder for the data and results (about 0.1 GB)
 set -e
 export OPENBLAS_NUM_THREADS=1       # the solver is several times faster without the threads of the BLAS library
 [ -n "$1" ] || { echo "Usage: bash run.sh WORK [CORES]   (WORK: a new folder for the data and results)" >&2; exit 2; }

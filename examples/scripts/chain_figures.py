@@ -289,14 +289,11 @@ def slices(x, y, dep, V, dep_c, put, got, numbers, numbers_c):
         for n, (c, p, q, v, vl, name, rs) in enumerate(drawn):
             ax = fig.add_subplot(gs[r, c])
             im = panels.slice_map(ax, p, q, v, vl, stations)
-            title(ax, "abcdefghi"[3 * r + n], name)
+            title(ax, "abcdefghi"[3 * r + n], name + (", r %.2f, slope %.2f" % tuple(rs) if rs else ""))
             if c == 1:
                 ax.contour(fine, fine, true.T, levels=[-5, 5], colors="0.25", linestyles="--", linewidths=0.7)
             if c == 4:
                 ax.contour(x, y, put[:, :, kc].T, levels=[0], colors="0.35", linewidths=0.6)
-            if rs:
-                ax.text(0.5, 0.025, "r %.2f, slope %.2f" % tuple(rs), transform=ax.transAxes, ha="center", fontsize=8.5,
-                        bbox=dict(fc="w", ec="none", pad=1.5))  # fmt: skip
             ax.tick_params(labelbottom=r == 2, labelleft=c != 1)
             ax.set(xlabel="East (km)" if r == 2 else "", ylabel="North (km)" if c == 0 else "")
             if c:
