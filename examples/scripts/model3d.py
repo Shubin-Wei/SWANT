@@ -9,6 +9,10 @@ south-east, Vs 20 % lower, down to 1.8 km) and a buried pluton (an ellipsoid 4.4
 A column is cut into 0.05 km layers down to 2.40 km (a layer boundary of the layered model), the layered model's
 layers below, adjacent equal layers merged; Vp and density from Vs by Brocher (2005), the relations swant inv assumes.
 Its modes are computed with Computer Programs in Seismology (Herrmann 2013) at FREQS.
+
+For the joint example the model has in addition two areas of radial anisotropy down to 1 km (gamma): Vsh 10 % above
+Vsv in one, over the basin, as flat-lying beds give it, and 10 % below Vsv in the other, across the fault zone, as
+steep cracks give it.  Vsv is the Vs above.
 """
 
 import os
@@ -54,6 +58,18 @@ def vs(x, y, z):
     return background(z) * (1 + anomaly(x, y, z))
 
 
+AREAS = ((-2.8, -2.2, 0.10), (2.8, 2.0, -0.10))  # centre east, north (km), Vsh/Vsv - 1
+AREA_RADIUS, AREA_DEPTH = 2.6, 1.0  # km
+
+
+def gamma(x, y, z):
+    """Vsh / Vsv of the anisotropic model."""
+    g = np.ones(np.broadcast(x, y, z).shape)
+    for x0, y0, a in AREAS:
+        g += a * _smooth_step(np.hypot(x - x0, y - y0) - AREA_RADIUS, 0.4) * _smooth_step(z - AREA_DEPTH, 0.2)
+    return g
+
+
 def column_layers(x, y):
     """Layers [thickness, Vp, Vs, rho] of the column at (x, y) km (last row: the half-space)."""
     from swant.inversion.dsurf_disp96 import brocher
@@ -65,11 +81,31 @@ def column_layers(x, y):
     h = np.r_[np.full(z_top.size - deep.sum(), THIN), lay[deep, 0]]
     v = vs(x, y, z_top + 0.5 * h)  # the half-space (h = 0) at its top
     vp, rho = brocher(v)
-    out = np.c_[h, vp, v, rho]
+    return _merged(np.c_[h, vp, v, rho])
+
+
+def _merged(out):
+    """Adjacent equal layers as one."""
     keep = np.r_[True, np.any(out[1:, 1:] != out[:-1, 1:], axis=1)]
     keep[-1] = True
     out[keep, 0] = np.bincount(np.cumsum(keep) - 1, out[:, 0])
     return out[keep]
+
+
+def love_layers(x, y):
+    """column_layers for the Love waves of the anisotropic model: an isotropic layer of thickness gamma h, density
+    rho / gamma and velocity Vsh has the same Love waves (docs/methods.md, section 6)."""
+    lay = column_layers(x, y)
+    edges = np.r_[np.arange(0.0, 1.2 - THIN / 2, THIN), 1.2]  # no anisotropy below
+    tops = np.r_[0.0, np.cumsum(lay[:-1, 0])]
+    z = np.unique(np.round(np.r_[edges, tops], 6))
+    out = lay[np.searchsorted(tops, z + 1e-6, side="right") - 1]
+    out[:, 0] = np.r_[np.diff(z), 0.0]
+    g = gamma(x, y, z + 0.5 * out[:, 0])
+    out[:, 0] *= g
+    out[:, 2] *= g
+    out[:, 3] /= g
+    return _merged(out)
 
 
 def column_modes(layers, cps_bin):

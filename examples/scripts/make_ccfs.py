@@ -42,6 +42,7 @@ def delays(a, b, x, ds):
     """Integral of ds [nf, nx, nx] along the straight segments a[k] -> b[k] (km) -> [n, nf] (s); outside the grid 0
     (the background).  NaN in ds (a mode that does not exist there) gives NaN."""
     nk, nf, n = a.shape[0], ds.shape[0], x.size
+    ds = np.ascontiguousarray(ds.transpose(1, 2, 0))  # all frequencies of a node side by side in memory
     x0, h = x[0], x[1] - x[0]
     out = np.zeros((nk, nf))
     for i in prange(nk):
@@ -56,11 +57,25 @@ def delays(a, b, x, ds):
                 continue
             ia, ib = int(u), int(v)
             fu, fv = u - ia, v - ib
+            w00, w10, w01, w11 = (1 - fu) * (1 - fv), fu * (1 - fv), (1 - fu) * fv, fu * fv
             for k in range(nf):
-                s = (1 - fu) * (1 - fv) * ds[k, ia, ib] + fu * (1 - fv) * ds[k, ia + 1, ib]
-                s += (1 - fu) * fv * ds[k, ia, ib + 1] + fu * fv * ds[k, ia + 1, ib + 1]
+                s = (
+                    w00 * ds[ia, ib, k]
+                    + w10 * ds[ia + 1, ib, k]
+                    + w01 * ds[ia, ib + 1, k]
+                    + w11 * ds[ia + 1, ib + 1, k]
+                )
                 out[i, k] += s * step
     return out
+
+
+def love_maps(anisotropic):
+    """Maps of the fundamental Love wave (maps_love.npz of love_maps.py), as in maps_3d.npz."""
+    m = np.load(os.path.join(M.HERE, "maps_love.npz"))
+    kind = "anisotropic" if anisotropic else "isotropic"
+    c, u = m[kind].astype(np.float64)[:, None]
+    bg_c, bg_u = m["background"][:, None]
+    return dict(x=m["x"], freqs=m["freqs"], c=c, u=u, bg_c=bg_c, bg_u=bg_u)
 
 
 def path_times(xy1, xy2, maps, m):
