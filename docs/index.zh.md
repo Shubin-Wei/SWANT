@@ -27,6 +27,7 @@ SWANT（*Surface-Wave Ambient Noise Tomography*，面波背景噪声成像）把
 |---|---|---|
 | `swant download`（选做） | 从公开数据中心下载连续记录、仪器响应和台站表 | 由 `-o` 指定 |
 | `swant clean` | 匹配台站、按日清洗及降采样 | `1_clean` |
+| `swant orient`（可选） | 相互核对水平通道的方位角 | `5_orientation` |
 | `swant cc` | 计算台对互相关并叠加 | `2_cc` |
 | `swant disp` | 测量频散（波速随频率变化）并质控 | `3_disp` |
 | `swant inv` | 用走时反演三维 Vs 模型 | `4_inv` |

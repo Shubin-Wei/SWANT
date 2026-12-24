@@ -43,6 +43,13 @@ STEPS = {
             "cc": None,
         },
     ),
+    "orient": Info(
+        "5_orientation",
+        "clean",
+        "orientation:run",
+        "plotting.orientation_figure:make",
+        "(optional) azimuths of the horizontals",
+    ),
     "disp": Info(
         "3_disp",
         "cc",

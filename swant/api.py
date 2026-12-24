@@ -115,7 +115,7 @@ def run(step, config, **options):
 
     Parameters
     ----------
-    step : {"clean", "cc", "disp", "sources", "maps", "inv", "joint", "checker", "resolution", "lcurve"}
+    step : {"clean", "cc", "orient", "disp", "sources", "maps", "inv", "joint", "checker", "resolution", "lcurve"}
         The step.
     config : str, path-like or dict
         Configuration file, or what `load_config` returned (``cfg["cores"] = 8`` in the place of ``--cores 8``).

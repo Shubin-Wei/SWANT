@@ -1,0 +1,86 @@
+"""swant.orientation (swant orient): instruments turned, exchanged and dead by a known amount in noise from all sides."""
+
+import h5py
+import numpy as np
+import pytest
+
+from swant import api, geo
+from swant import orientation as O
+from swant.clean import save_day
+from swant.config import ConfigError
+from swant.step import Step
+from tests.test_pipeline import _config
+
+M, FS, C = 25, 4.0, 2.0  # stations, Hz, km/s
+TURNED, REVERSED, DEAD = {3: 40.0, 11: -120.0, 20: 175.0}, (5, 14), 8
+
+
+@pytest.fixture(scope="module")
+def noise():
+    """(xy, records [station, 2, sample]): Rayleigh and Love waves from all sides."""
+    rng = np.random.default_rng(3)
+    a = (np.arange(5) - 2) * 1.5
+    xy = np.stack(np.meshgrid(a, a), -1).reshape(-1, 2) + rng.uniform(-0.3, 0.3, (M, 2))
+    n = 40000
+    f = np.fft.rfftfreq(n, 1 / FS)
+    use = np.flatnonzero((f > 0.05) & (f < 0.8))
+    spectra = np.zeros((M, 2, f.size), complex)
+    for wave in range(80):
+        azimuth = rng.uniform(0, 2 * np.pi)
+        motion = azimuth + (np.pi / 2 if wave % 2 else 0)
+        late = np.outer(xy @ [np.sin(azimuth), np.cos(azimuth)], 2 * np.pi * f[use] / C)
+        s = np.exp(-1j * late) * (rng.standard_normal(use.size) + 1j * rng.standard_normal(use.size))
+        spectra[:, 0, use] += np.cos(motion) * s
+        spectra[:, 1, use] += np.sin(motion) * s
+    x = np.fft.irfft(spectra, n, axis=2)
+    x /= x.std()
+    for k, turn in TURNED.items():
+        c, s = np.cos(np.radians(turn)), np.sin(np.radians(turn))
+        x[k] = [c * x[k, 0] + s * x[k, 1], c * x[k, 1] - s * x[k, 0]]
+    x[REVERSED[0]] = x[REVERSED[0], ::-1].copy()
+    x[REVERSED[1], 1] *= -1
+    x[DEAD, 0] *= 1e-3
+    return xy, (x + 0.1 * rng.standard_normal(x.shape) * x.std(axis=2, keepdims=True)).astype(np.float32)
+
+
+def test_bands_reach_from_the_longest_pair_to_the_usual_neighbours():
+    r = np.abs(np.arange(11.0)[:, None] - np.arange(11.0))
+    bands = O.half_octaves(r, 3.0, (0.0, 10.0))
+    lobe = 2.405 / (2 * np.pi)
+    assert bands[0][0] == pytest.approx(lobe * 3.0 / 10) and lobe * 3.0 / 1.42 < bands[-1][1] <= lobe * 3.0
+    assert O.half_octaves(r, 3.0, (0.2, 0.5))[0][0] == 0.2
+
+
+def test_the_command_finds_the_wrong_instruments(tmp_path, noise):
+    xy, x = noise
+    names = ["S%02d" % k for k in range(M)]
+    kx, ky = geo.km_per_degree(30.0)
+    cfg = _config(tmp_path)
+    cfg["data"].update(wave="love", velocity_range_kms=[1.0, 3.0])
+    cfg["clean"]["fs_hz"] = FS
+    with Step(cfg, "1_clean", ["data", "clean"]) as step:
+        (tmp_path / "out" / "1_clean" / "data" / "days").mkdir()
+        with open(step.path("stations_used.csv"), "w") as fh:
+            fh.write("name,longitude,latitude,elevation\n")
+            fh.writelines("%s,%.7f,%.7f,0\n" % (n, 100 + p[0] / kx, 30 + p[1] / ky) for n, p in zip(names, xy))
+        attrs = dict(fs=FS, prefilter_hz=[], t0=0.0)
+        save_day(step.path("days", "2024-01-01.h5"), names, x, np.ones((M, x.shape[2]), bool), attrs)
+    api.run("orient", cfg)
+    out = tmp_path / "out" / "5_orientation"
+    got = np.genfromtxt(out / "data" / "orientation.csv", delimiter=",", names=True, dtype=None, encoding=None)
+    true = np.zeros(M)
+    true[list(TURNED)] = list(TURNED.values())
+    sound = np.setdiff1d(np.arange(M), [*REVERSED, DEAD])
+    off = np.degrees(O.wrap(np.radians(got["turn_deg"] - true)))[sound]
+    assert np.abs(off).max() < 6
+    assert (np.abs(off) < 3 * got["error_deg"][sound] + 1).all()
+    check = dict(zip(names, got["check"]))
+    assert {n for n, c in check.items() if c} == {names[k] for k in (*TURNED, *REVERSED, DEAD)}
+    assert all(check[names[k]] == "turned" for k in TURNED) and all(check[names[k]] == "reversed" for k in REVERSED)
+    assert check[names[DEAD]] == "one channel weak or dead"
+    assert (out / "figures" / "orientation.png").exists()
+    with h5py.File(out / "data" / "products.h5", "r") as h:
+        near = h["r_over_wavelength"][0] < 0.2
+        assert np.median(h["product"][0][near]) > 0.5
+    with pytest.raises(ConfigError, match="data.wave: love"):
+        api.run("orient", {**cfg, "data": {**cfg["data"], "wave": "rayleigh"}})

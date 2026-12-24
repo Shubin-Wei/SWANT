@@ -61,6 +61,7 @@ output/<step>/data/        results:
   3_disp              dispersion.csv, measurements.h5, reference.csv, reference_check.csv,
                       median_vs_reference.csv, fj.h5
   4_inv               vs_model.csv, start_model.csv, start_fit.csv, residuals.csv, dsurftomo/
+  5_orientation       orientation.csv, bands.csv, products.h5
   5_sources           bands.csv, sources.csv, affected_paths.csv, maps.h5
   5_maps              maps.csv, fit.csv, stations.csv
   5_lcurve            lcurve.csv

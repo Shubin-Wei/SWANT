@@ -4,7 +4,7 @@
 
 **What it does.** Two horizontal channels are turned to the direction transverse to each path, where Love waves move the ground, and measured like the vertical component. The turning needs the true azimuth of every channel.
 
-**How to tell a good result.** The checks are those of Rayleigh waves, on the Love figures. Two things do not show in them: a wrong azimuth, and Rayleigh waves left in the transverse component on short paths. Compare the azimuths in `1_clean/data/stations_used.csv` with the field notes.
+**How to tell a good result.** The checks are those of Rayleigh waves, on the Love figures. Two things do not show in them: a wrong azimuth, and Rayleigh waves left in the transverse component on short paths. `swant orient` finds the stations whose azimuth disagrees with the others ([below](#checking-the-azimuths-swant-orient)).
 
 ## What differs from Rayleigh waves
 
@@ -34,3 +34,39 @@ I(\omega,c) = \int\left[\mathrm{TT}\,J_1'(kr) + \mathrm{RR}\,\frac{J_1(kr)}{kr}\
 ## Not available for Love waves
 
 `disp.direction_correction` is refused: with uneven noise the energy of Rayleigh waves crossing the path at an angle also enters TT, and TT alone cannot separate the two. `noise_direction.png` is not drawn: the transverse direction differs from pair to pair, and the TT correlations of an array do not form one beam.
+
+## Checking the azimuths (`swant orient`)
+
+```bash
+swant orient -c my.yaml
+```
+
+Run it after `swant clean`; one day is enough. It writes `5_orientation/data/orientation.csv` and a figure, and changes nothing.
+
+**Principle.** Write the horizontal motion as a complex number, u = n + ie. An instrument whose north channel points θ clockwise of the azimuth it was given records H = u e^(−iθ). Two stations much closer than a wavelength move alike, so the mean product of their records has the phase of the angle between them (Grigoli et al. 2012, who use this for neighbouring sensors):
+
+```math
+\langle \bar H_i H_j\rangle = e^{i(\theta_i-\theta_j)}\sum |a|^2\cos(\mathbf{k}\cdot\mathbf{d})
+```
+
+This holds for Love and Rayleigh waves alike, from any direction, and for either sense of the Rayleigh ellipse, because the horizontal motion of a plane wave is along one line. For waves from all sides the sum is J₀(kr), positive up to 0.38 wavelengths. SWANT uses the pairs within that distance in half-octave bands and solves for the angles of all stations together (the leading eigenvector, then repeated substitution). A record with its two channels exchanged, or one of them of the wrong sign, is a mirror image: the product without the conjugate is then the larger one. Applying this to the noise recorded by a whole array, with these weights and errors, is our own combination; we found no published test of it.
+
+**Reading the result.** `turn_deg` is to be added to the azimuths given. `check` names what needs a look:
+
+| `check` | Meaning |
+|---|---|
+| `turned` | off by more than 10° and more than twice its error; the neighbours are not |
+| `turned like its neighbours` | a group of stations: one field party, or unlike ground or a local source of noise rather than the instrument |
+| `reversed` | the channels are exchanged, or one of them has the wrong sign |
+| `one channel weak or dead` | leave the station out |
+| `too few stations near` | no answer |
+
+Look at the field notes before changing an azimuth: put the corrected ones into a [StationXML file](../files.md#azimuths-without-responses) and run `swant clean` again. In panel (c) of the figure the products should follow J₀.
+
+**Tests.** On simulated noise (49 stations, one in five turned by 15–180°, three reversed, one dead channel) all were found, with angle errors of 0.2–2.2° in the median and 3.6° at most, also with 90 % of the energy from one sector; one of 245 good instruments was listed as well. On two arrays with real noise (100 and 60 stations, one day), after adding known errors to the data, 517 of 520 turns of 15° or more and all 120 reversed instruments were listed, and none of 3200 good ones. Two days of the first array, processed separately, agree within 1.8° in the median and 5.8° at most; at 40 stations of the second whose azimuths are known from P waves of earthquakes the difference is 6° in the median and 11° rms, the errors of the P waves included.
+
+**Limits.**
+
+- A turn of the whole array, such as a forgotten magnetic declination, cannot be seen. One station of known azimuth, or P waves of earthquakes, are needed for that.
+- It needs low frequencies, whose wavelengths exceed 2.6 times the distance to several neighbours. With `data.response` the records are filtered to the correlation band; lower `cc.fmin_hz` before `swant clean` if the errors are large.
+- A source of noise inside the array turns the motion around itself. As strong as half of all other waves 3 km away, at all frequencies, it caused errors up to 10°; equally strong, the result was useless. Use other days, or a quieter part of the day, then.

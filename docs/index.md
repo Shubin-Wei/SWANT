@@ -27,6 +27,7 @@ SWANT (*Surface-Wave Ambient Noise Tomography*) turns continuous seismic records
 |---|---|---|
 | `swant download` (optional) | Fetch continuous records, responses and a station table from open data centres | chosen with `-o` |
 | `swant clean` | Match stations, clean daily records and decimate | `1_clean` |
+| `swant orient` (optional) | Check the azimuths of horizontal channels against each other | `5_orientation` |
 | `swant cc` | Cross-correlate and stack station pairs | `2_cc` |
 | `swant disp` | Measure and quality-check dispersion (wave speed versus frequency) | `3_disp` |
 | `swant inv` | Invert travel times for a 3-D Vs model | `4_inv` |

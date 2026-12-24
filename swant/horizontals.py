@@ -113,7 +113,7 @@ def orientation(first, second, inv):
     if named:
         lines.append(
             "WARNING: no azimuth is given for %d stations; their channels ending in N and E are taken as true north and "
-            "east: %s%s. Wrong azimuths mix Rayleigh into Love waves. Give measured ones as the channel azimuths of a "
+            "east: %s%s. Wrong azimuths mix Rayleigh into Love waves: `swant orient` compares the stations. Give measured ones as the channel azimuths of a "
             "StationXML file (data.response); instruments set by compass point to magnetic north: add the declination"
             % (len(named), ", ".join(named[:20]), " ..." if len(named) > 20 else "")
         )

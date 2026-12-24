@@ -400,7 +400,7 @@ def pairs_of(names, coords, max_dist=None):
     return iu[keep], ju[keep], d[keep], az[keep]
 
 
-def _cleaned(cfg):
+def cleaned(cfg):
     """The cleaned days and stations of swant clean within the selection of data.* -> (files, names, coords, fs)."""
     folder = data_dir(cfg, "1_clean")
     table = need(cfg, "1_clean", "stations_used.csv")
@@ -435,7 +435,7 @@ def run(cfg):
     C.check_cc(cfg)
     # the checks of the settings against swant clean's results before the step starts: a mistake leaves the results
     # and figures of the last swant cc as they are
-    sources, names, coords, fs = _cleaned(cfg)
+    sources, names, coords, fs = cleaned(cfg)
     C.check_fs(fs, float(cfg["cc"]["fmax_hz"]), "the sampling rate of the cleaned days")
     C.check_samples(cfg, fs)
     if cfg["data"]["response"]:
