@@ -3,12 +3,14 @@
 [中文](references.zh.md) | English
 
 - Aki, K. (1957). Space and time spectra of stationary stochastic waves, with special reference to microtremors. *Bull. Earthq. Res. Inst.*, 35, 415–456.
+- Aki, K., & Richards, P. G. (2002). *Quantitative Seismology* (2nd ed.). University Science Books.
 - Aster, R. C., Borchers, B., & Thurber, C. H. (2013). *Parameter Estimation and Inverse Problems* (2nd ed.). Academic Press.
 - Backus, G., & Gilbert, F. (1968). The resolving power of gross Earth data. *Geophysical Journal International*, 16, 169–205. [doi:10.1111/j.1365-246X.1968.tb00216.x](https://doi.org/10.1111/j.1365-246X.1968.tb00216.x)
 - Backus, G., & Gilbert, F. (1970). Uniqueness in the inversion of inaccurate gross Earth data. *Philosophical Transactions of the Royal Society A*, 266, 123–192. [doi:10.1098/rsta.1970.0005](https://doi.org/10.1098/rsta.1970.0005)
 - Backus, G. E. (1962). Long-wave elastic anisotropy produced by horizontal layering. *Journal of Geophysical Research*, 67, 4427–4440. [doi:10.1029/JZ067i011p04427](https://doi.org/10.1029/JZ067i011p04427)
 - Bensen, G. D., et al. (2007). Processing seismic ambient noise data to obtain reliable broad-band surface wave dispersion measurements. *GJI*, 169, 1239–1260. [doi:10.1111/j.1365-246X.2007.03374.x](https://doi.org/10.1111/j.1365-246X.2007.03374.x)
 - Bensen, G. D., Ritzwoller, M. H., & Shapiro, N. M. (2008). Broadband ambient noise surface wave tomography across the United States. *JGR*, 113, B05306. [doi:10.1029/2007JB005248](https://doi.org/10.1029/2007JB005248)
+- Boschi, L., Weemstra, C., Verbeke, J., Ekström, G., Zunino, A., & Giardini, D. (2013). On measuring surface wave phase velocity from station–station cross-correlation of ambient signal. *GJI*, 192, 346–358. [doi:10.1093/gji/ggs023](https://doi.org/10.1093/gji/ggs023)
 - Boyd, S., & Vandenberghe, L. (2004). *Convex Optimization*. Cambridge University Press.
 - Brocher, T. M. (2005). Empirical relations between elastic wavespeeds and density in the Earth's crust. *BSSA*, 95, 2081–2092. [doi:10.1785/0120050077](https://doi.org/10.1785/0120050077)
 - Busing, F. M. T. A., Meijer, E., & van der Leeden, R. (1999). Delete-m jackknife for unequal m. *Stat. Comput.*, 9, 3–8. [doi:10.1023/A:1008800423698](https://doi.org/10.1023/A:1008800423698)
@@ -47,6 +49,7 @@
 - Leys, C., et al. (2013). Detecting outliers: do not use standard deviation around the mean, use absolute deviation around the median. *J. Exp. Soc. Psychol.*, 49, 764–766. [doi:10.1016/j.jesp.2013.03.013](https://doi.org/10.1016/j.jesp.2013.03.013)
 - Li, Z., Zhou, J., Wu, G., Wang, J., et al. (2021). CC-FJpy: a Python package for extracting overtone surface-wave dispersion from seismic ambient-noise cross correlation. *SRL*, 92, 3179–3186. [doi:10.1785/0220210042](https://doi.org/10.1785/0220210042)
 - Lin, F.-C., Moschetti, M. P., & Ritzwoller, M. H. (2008). Surface wave tomography of the western United States from ambient seismic noise: Rayleigh and Love wave phase velocity maps. *GJI*, 173, 281–298. [doi:10.1111/j.1365-246X.2008.03720.x](https://doi.org/10.1111/j.1365-246X.2008.03720.x)
+- Liu, H.-P., Anderson, D. L., & Kanamori, H. (1976). Velocity dispersion due to anelasticity; implications for seismology and mantle composition. *Geophys. J. R. astr. Soc.*, 47, 41–58. [doi:10.1111/j.1365-246X.1976.tb01261.x](https://doi.org/10.1111/j.1365-246X.1976.tb01261.x)
 - Luo, S., Hu, S., Zhou, G., & Yao, H. (2022). Improvement of frequency–Bessel phase-velocity spectra of multicomponent cross-correlation functions from seismic ambient noise. *BSSA*, 112, 2257–2279. [doi:10.1785/0120220027](https://doi.org/10.1785/0120220027)
 - Luo, Y., Yang, Y., Xu, Y., Xu, H., Zhao, K., & Wang, K. (2015). On the limitations of interstation distances in ambient noise tomography. *GJI*, 201, 652–661. [doi:10.1093/gji/ggv043](https://doi.org/10.1093/gji/ggv043)
 - Moschetti, M. P., Ritzwoller, M. H., & Shapiro, N. M. (2007). Surface wave tomography of the western United States from ambient seismic noise: Rayleigh wave group velocity maps. *G3*, 8, Q08010. [doi:10.1029/2007GC001655](https://doi.org/10.1029/2007GC001655)
@@ -68,6 +71,7 @@
 - Sadeghisorkhani, H., Gudmundsson, Ó., & Tryggvason, A. (2018). GSpecDisp: a Matlab GUI package for phase-velocity dispersion measurements from ambient-noise correlations. *Computers & Geosciences*, 110, 41–53. [doi:10.1016/j.cageo.2017.09.006](https://doi.org/10.1016/j.cageo.2017.09.006)
 - Schimmel, M., Stutzmann, E., & Gallart, J. (2011). Using instantaneous phase coherence for signal extraction from ambient noise data at a local to a global scale. *GJI*, 184, 494–506. [doi:10.1111/j.1365-246X.2010.04861.x](https://doi.org/10.1111/j.1365-246X.2010.04861.x)
 - Seats, K. J., Lawrence, J. F., & Prieto, G. A. (2012). Improved ambient noise correlation functions using Welch's method. *GJI*, 188, 513–523. [doi:10.1111/j.1365-246X.2011.05263.x](https://doi.org/10.1111/j.1365-246X.2011.05263.x)
+- Sergeant, A., Chmiel, M., Lindner, F., Walter, F., Roux, P., Chaput, J., Gimbert, F., & Mordret, A. (2020). On the Green's function emergence from interferometry of seismic wave fields generated in high-melt glaciers: implications for passive imaging and monitoring. *The Cryosphere*, 14, 1139–1171. [doi:10.5194/tc-14-1139-2020](https://doi.org/10.5194/tc-14-1139-2020)
 - Shaw, P. R., & Orcutt, J. A. (1985). Waveform inversion of seismic refraction data and applications to young Pacific crust. *Geophys. J. R. astr. Soc.*, 82, 375–414.
 - Snieder, R. (2004). Extracting the Green's function from the correlation of coda waves: a derivation based on stationary phase. *Phys. Rev. E*, 69, 046610. [doi:10.1103/PhysRevE.69.046610](https://doi.org/10.1103/PhysRevE.69.046610)
 - Takagi, R., & Nishida, K. (2022). Multimode dispersion measurement of surface waves extracted by multicomponent ambient noise cross-correlation functions. *GJI*, 231, 1196–1220. [doi:10.1093/gji/ggac225](https://doi.org/10.1093/gji/ggac225)
@@ -93,3 +97,4 @@
 - Yao, H., van der Hilst, R. D., & de Hoop, M. V. (2006). Surface-wave array tomography in SE Tibet from ambient seismic noise and two-station analysis — I. Phase velocity maps. *GJI*, 166, 732–744. [doi:10.1111/j.1365-246X.2006.03028.x](https://doi.org/10.1111/j.1365-246X.2006.03028.x)
 - Zaroli, C. (2019). Seismic tomography using parameter-free Backus–Gilbert inversion. *Geophysical Journal International*, 218, 619–630. [doi:10.1093/gji/ggz175](https://doi.org/10.1093/gji/ggz175)
 - Zelt, C. A. (1998). Lateral velocity resolution from three-dimensional seismic refraction data. *GJI*, 135, 1101–1112. [doi:10.1046/j.1365-246X.1998.00695.x](https://doi.org/10.1046/j.1365-246X.1998.00695.x)
+- Zhang, H., Mi, B., Xi, C., Liu, Y., Guan, B., & Ning, L. (2022). Extraction of surface-wave phase velocities from ambient noise in the presence of local noise sources based on matched-field processing. *J. Appl. Geophys.*, 204, 104755. [doi:10.1016/j.jappgeo.2022.104755](https://doi.org/10.1016/j.jappgeo.2022.104755)
