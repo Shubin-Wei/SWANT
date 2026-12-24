@@ -1,5 +1,5 @@
-# Lint, unit tests on the supported Python versions, in the conda environment with GMT (maps), an installed wheel and
-# the tests of the unpacked sdist, on every push and pull request.
+# Lint, unit tests on the supported Python versions, with the lowest versions of the dependencies and in the conda
+# environment with GMT (maps), an installed wheel and the tests of the unpacked sdist, on every push and pull request.
 name: tests
 on: [push, pull_request]
 jobs:
@@ -33,6 +33,22 @@ jobs:
           swant check  # GMT is not installed here (job maps has it); the tests that draw maps skip without it
       - name: unit tests
         run: python -m pytest tests -q --cov=swant --cov-report=term-missing --cov-report=xml
+
+  lowest:  # the lower bounds of pyproject.toml
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - name: install
+        run: |
+          pip install uv
+          uv pip install --system --only-binary :all: --resolution lowest-direct -r pyproject.toml "pytest==8.0.0"
+          pip install --no-deps -e .
+          pip list
+      - name: unit tests
+        run: python -m pytest tests -q
 
   maps:  # the environment of environment.yml, with GMT and PyGMT: the tests draw the maps
     runs-on: ubuntu-22.04

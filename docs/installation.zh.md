@@ -16,6 +16,17 @@ swant check
 
 `environment.yml` 已包含 `pip -e .`，创建环境时会从刚克隆的仓库以可编辑模式安装 SWANT。激活环境后，运行 `command -v swant` 和 `swant --version` 核对终端所用命令的路径及版本号。运行 `python -c 'import swant; print(swant.__file__)'` 核对 Python 实际导入的包所在位置，该路径应位于刚克隆的仓库内。
 
+## 装成与我们完全相同的版本
+
+`environment.yml` 装的是各个包的最新版本。要用与本版本测试时完全相同的一套包来重复结果（Linux，x86-64），改用完整清单创建环境：
+
+```bash
+conda create -n swant --file conda-linux-64.lock
+conda activate swant
+pip install --no-deps -e .
+swant check
+```
+
 ## 地图
 
 地图由 GMT 通过 PyGMT 绘制（环境里已包含两者；用 pip 时装 `.[maps]` 并另装 GMT 库）；没有它们时仍可计算并输出数据，地图和剖面可能无法绘制。
