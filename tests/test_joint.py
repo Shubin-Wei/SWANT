@@ -9,7 +9,7 @@ import yaml
 
 pytest.importorskip("numba")
 from swant import api, cli, config  # noqa: E402
-from swant.inversion import checker, dsurf_input, dsurf_main, joint_checker, joint_run  # noqa: E402
+from swant.inversion import checker, dsurf_input, dsurf_main, joint_checker, joint_resolution, joint_run  # noqa: E402
 from swant.inversion.joint import INNER, JointInversion, wave_shares  # noqa: E402
 from swant.step import Step, StepError  # noqa: E402
 from tests.test_dsurf_forward import STATIONS, write_project  # noqa: E402
@@ -125,6 +125,23 @@ def test_the_inversions_use_one_blas_thread_and_restore_the_others(tmp_path, mon
     assert {name for name, _ in seen} == {"inv", "joint", "start"} and all(n == {1} for _, n in seen)
 
 
+def test_the_kernels_of_gamma_are_the_sums_of_the_resolution_matrix(tmp_path):
+    paths, _ = folders(tmp_path)
+    j = JointInversion(read(paths), (0.002, 0.003), 2, **QUIET)
+    gamma, smooth = np.ones_like(j.start), j.smooth_gamma(0.05, 0.01)
+    state = j.predict(j.start, gamma)
+    matrix, _ = j.system(state, j.start, gamma, smooth)
+    data = sum(len(o) for o in j.observed)
+    a = matrix.toarray()
+    r = np.linalg.solve(a.T @ a, a[:data].T @ a[:data])[j.size :, j.size :]
+    expected = r.reshape(j.size, j.shape[0], -1).sum(axis=2)
+    kernels = joint_resolution.gamma_kernels(matrix, data, j.shape[0])
+    np.testing.assert_allclose(kernels, expected, atol=2e-3)
+    table = joint_resolution.of_model(j, state, j.start, gamma, smooth)
+    np.testing.assert_allclose(table[:, 0], expected.sum(axis=1), atol=5e-3)
+    assert 0.5 < np.median(table[:, 0][seen(state).ravel()]) < 1.1
+
+
 def configs(tmp_path, love=None, rayleigh=None):
     """Configuration files of the two waves; love, rayleigh: {section: settings} to change."""
     for wave, other in (("love", love), ("rayleigh", rayleigh)):
@@ -189,6 +206,8 @@ def test_the_command_writes_both_models_and_their_fit(tmp_path):
     np.testing.assert_allclose(two["anisotropy_percent"], 200 * (two["vsh_vsv"] - 1) / (two["vsh_vsv"] + 1), atol=2e-3)
     bottom = two["depth_km"] == two["depth_km"].max()
     assert (two["vsh_vsv"][bottom] == 1).all() and (two["dws_love"][bottom] == 0).all()
+    both = (two["dws_love"] > 0) & (two["dws_rayleigh"] > 0)
+    assert (two["ratio_share"][both] != 0).all() and np.isnan(two["ratio_share"][bottom]).all()
     total = fit[fit["period_s"] == "all"]
     assert fit.size == 2 * (1 + 4) and total["wave"].tolist() == ["rayleigh", "love"]
     np.testing.assert_allclose(total["ratio_alone"], 1, atol=1e-3)
@@ -196,6 +215,7 @@ def test_the_command_writes_both_models_and_their_fit(tmp_path):
     assert (folder / "figures" / "fit.png").is_file()
     params = yaml.safe_load((folder / "params.yaml").read_text())
     assert params["status"] == "finished" and params["joint"]["gamma_weight"] == 0.15
+    assert "Vsh/Vsv comes from depths down to (km)" in (folder / "log.txt").read_text()
     changed = configs(tmp_path, love=dict(inv=dict(weight=0.3)))
     with pytest.raises(StepError, match=r"inv.weight changed since `swant inv` ran.*love.yaml"):
         joint_run.run(changed)

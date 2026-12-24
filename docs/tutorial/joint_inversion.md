@@ -31,4 +31,5 @@ The grid, depths, starting model and smoothing of Vs are those of the Rayleigh w
 1. **`5_joint/figures/fit.png`, `data/fit.csv`** — Does one Vs fit both waves nearly as well as each wave is fitted alone? Then the data do not ask for anisotropy, and you can stop here. How to read the table is in [methods section 6b](../methods/6b_joint_inversion.md#is-anisotropy-needed-reading-fitcsv-and-fitpng).
 2. **`5_checker_joint_<size>km/figures/recovery.png`** — How much of an anomaly of Vsh/Vsv comes back at each depth, and how much of one of Vsv appears as Vsh/Vsv?
 3. **`5_joint/figures/anisotropy.png`** — Read it only where both waves have data, and leave out what is listed in [what not to interpret](../methods/6b_joint_inversion.md#what-not-to-interpret): small deviations from 1, the deepest nodes, the top of shallow basins.
-4. **Other weights** — Run it again with several values of `joint.gamma_weight` and `inv.weight` and interpret only what stays.
+4. **`5_joint/log.txt`** — From which depths does Vsh/Vsv at each node come? Below the depth where these centres stop, the values repeat those above ([how deep the ratio can be read](../methods/6b_joint_inversion.md#how-deep-the-ratio-can-be-read)).
+5. **Other weights** — Run it again with several values of `joint.gamma_weight` and `inv.weight` and interpret only what stays.

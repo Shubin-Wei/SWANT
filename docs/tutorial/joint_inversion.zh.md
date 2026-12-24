@@ -31,4 +31,5 @@ swant checker -c my.yaml --size 2 --joint
 1. **`5_joint/figures/fit.png`、`data/fit.csv`** —— 一个 Vs 对两种波的拟合，是否与各自单独反演相近？相近就说明数据不需要各向异性，可以到此为止。表怎样看，见[方法第 6b 节](../methods/6b_joint_inversion.zh.md#需不需要各向异性怎样看-fitcsv-和-fitpng)。
 2. **`5_checker_joint_<size>km/figures/recovery.png`** —— 各深度上 Vsh/Vsv 的异常能恢复多少？Vsv 的异常又有多少被当成了 Vsh/Vsv？
 3. **`5_joint/figures/anisotropy.png`** —— 只看两种波都有数据的地方，并避开[不要解释的情况](../methods/6b_joint_inversion.zh.md#哪些不要解释)：与 1 相差很小的值、最深的几个节点、浅部盆地的顶部。
-4. **换权重** —— 取几个不同的 `joint.gamma_weight` 和 `inv.weight` 重跑，只解释各种取值下都在的异常。
+4. **`5_joint/log.txt`** —— 各节点的 Vsh/Vsv 来自哪些深度？这些中心不再加深以后，更深的节点重复的是上方的值（[γ 能看到多深](../methods/6b_joint_inversion.zh.md#γ-能看到多深)）。
+5. **换权重** —— 取几个不同的 `joint.gamma_weight` 和 `inv.weight` 重跑，只解释各种取值下都在的异常。

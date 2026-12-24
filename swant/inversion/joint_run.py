@@ -11,7 +11,8 @@ Results in OUTPUT/5_joint/data (OUTPUT: that of the Rayleigh waves; the figures 
                          each wave (dws_*: the sum of its derivatives at the node; 0: the wave does not see it)
   anisotropic_model.csv  lon, lat, depth, Vsv, Vsh, Vsh / Vsv, the isotropic mean Vs of Voigt
                          sqrt((2 Vsv^2 + Vsh^2) / 3), the anisotropy 200 (Vsh - Vsv) / (Vsh + Vsv) in percent, DWS of
-                         each wave
+                         each wave; ratio_*: the share of Vsh / Vsv that comes back, and the centre and thickness (km)
+                         of the depths it comes from (joint_resolution)
   fit.csv                per wave and period, and for all periods: the relative travel-time residuals (predicted
                          - observed) of each wave inverted alone, of one Vs for both and of Vsv and Vsh / Vsv: rms_*
                          and mean_* in percent, ratio_* the weighted mean square over that of all travel times of
@@ -27,7 +28,7 @@ import numpy as np
 from .. import resources
 from ..step import Step, StepError, _finished, _record, data_dir, need
 from ..steps import STEPS
-from . import dsurf_input
+from . import dsurf_input, joint_resolution
 from . import project as P
 from . import start_model as S
 from .joint import INNER, JointInversion, relative_rms
@@ -198,7 +199,10 @@ def run(cfg):
             step.say("  WARNING: no update was made, Vsh/Vsv = 1 is the starting value and not a result")
         fits["anisotropic"], models["anisotropic"] = _fit(state, j.observed), (vsv, gamma, dws(state))
         note_without_mode(step, state[1].without_mode)
-        write_models(step, projects[0], models)
+        step.say("the depths Vsh / Vsv comes from")
+        kernels = joint_resolution.of_model(j, state, vsv, gamma, j.smooth_gamma(*gamma_terms(cfg)))
+        say_kernels(step, projects, kernels, np.minimum(*models["anisotropic"][2]) > 0)
+        write_models(step, projects[0], models, kernels)
         table = fit_table(projects, fits, sigma)
         write_fit(step, table)
         for wave in WAVES:
@@ -226,6 +230,26 @@ def gamma_terms(cfg):
     return [float(cfg["joint"][k]) for k in ("gamma_weight", "gamma_damping")]
 
 
+def say_kernels(step, projects, kernels, seen):
+    """Medians of joint_resolution.of_model over the nodes both waves see, by depth, and what limits the depth."""
+    depths = projects[0].depths[:-1]
+    shape = (len(depths), -1)
+    kernels, seen = kernels.reshape(*shape, 3), seen.reshape(shape)
+    centre = np.nan
+    for z, k, s in zip(depths, kernels, seen):
+        if s.any():
+            share, centre, thickness = np.nanmedian(k[s], axis=0)
+            step.say(
+                "  Vsh/Vsv at %.3g km: %.2f of it comes back, from depths centred at %.3g km, %.3g km thick (medians)"
+                % (z, share, centre, thickness)
+            )
+    periods, love = projects[1].control.periods_rc, projects[1].measurements
+    last = love.row_periods() == len(periods)
+    wavelength = periods[-1] * np.median(love.distance[last] / love.observed[last])
+    step.number("Vsh/Vsv comes from depths down to (km)", float("%.3g" % centre))
+    step.number("longest wavelength of the Love waves (km)", float("%.3g" % wavelength))
+
+
 def _fit(state, observed):
     return [(s.times, o.astype(float), s.weights) for s, o in zip(state, observed)]
 
@@ -235,7 +259,7 @@ def dws(state):
     return [np.asarray(abs(s.matrices[0]).sum(axis=0)).ravel() for s in state]
 
 
-def write_models(step, project, models):
+def write_models(step, project, models, kernels):
     lon, lat = nodes(project.control)
     z, y, x = (q.ravel() for q in np.meshgrid(project.depths, lon, lat, indexing="ij"))
     whole = (slice(None), slice(1, -1), slice(1, -1))  # with the half-space
@@ -249,8 +273,12 @@ def write_models(step, project, models):
     vsv, gamma, seen = models["anisotropic"]
     v, g = (q[whole].ravel().astype(float) for q in (vsv, gamma))
     columns = [y, x, z, v, v * g, g, v * np.sqrt((2 + g**2) / 3), 200 * (g - 1) / (g + 1), *map(pad, seen)]
-    header = "lon,lat,depth_km,vsv_kms,vsh_kms,vsh_vsv,vs_voigt_kms,anisotropy_percent,dws_rayleigh,dws_love"
-    formats = ["%.6f", "%.6f", "%.4f", "%.5f", "%.5f", "%.5f", "%.5f", "%.3f", "%.6g", "%.6g"]
+    columns += [np.r_[k, np.full(z.size - k.size, np.nan)] for k in kernels.T]
+    header = (
+        "lon,lat,depth_km,vsv_kms,vsh_kms,vsh_vsv,vs_voigt_kms,anisotropy_percent,dws_rayleigh,dws_love,ratio_share,"
+        "ratio_depth_centre_km,ratio_depth_thickness_km"
+    )
+    formats = ["%.6f", "%.6f", "%.4f", "%.5f", "%.5f", "%.5f", "%.5f", "%.3f", "%.6g", "%.6g", "%.3f", "%.4f", "%.4f"]
     np.savetxt(step.path("anisotropic_model.csv"), np.c_[tuple(columns)], formats, ",", header=header, comments="")
 
 
