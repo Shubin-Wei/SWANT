@@ -171,7 +171,7 @@ def run(cfg):
         d = np.concatenate([a[:, 1] for a in avgs.values()])
         npairs = np.concatenate([a[:, 2] for a in avgs.values()])
         grp = np.concatenate([np.full(len(a), kind == "group") for kind, a in avgs.items()])
-        loss = (inv["qs"], inv["qs_reference_hz"], z, wave, P.vp_vs(cfg))
+        loss = (inv["qs"], float(inv["qs_reference_hz"] or 1), z, wave, P.vp_vs(cfg))
         if inv["start_model_file"]:
             mz, mv = S.read_node_model(inv["start_model_file"])
             if z[-1] > mz[-1] + 1e-6:
@@ -202,7 +202,7 @@ def run(cfg):
             step.number("mean Q seen at each period (s)", seen)
             step.say(
                 "attenuation (inv.qs): its dispersion is taken out; Vs is that at %g Hz, and the periods below are shifted"
-                " from the measured ones by the same small factor" % inv["qs_reference_hz"]
+                " from the measured ones by the same small factor" % loss[1]
             )
         spacing = grid_spacing(step, inv, tab, lam_kind)
         inv["vs_min"] = (

@@ -119,7 +119,7 @@
 | `band_hz` | `null` | `[lo, hi]` Hz：只反演 `3_disp/data/dispersion.csv` 中这个频段的测量值，例如去掉台对很少、会把深度节点拉到数据分辨不了的深度的频率（看 `4_inv/data/start_fit.csv` 中每个周期的台对数和棋盘测试）；`null`：全部 |
 | `vp_vs_ratio` | `null` | 正演用的 Vp / Vs（起始模型、反演、棋盘测试、`swant disp` 的模型参考）；`null`：Brocher（2005），Vs 为 0.25–0.4 km/s 时 Vp/Vs 约为 4.2–5.7，相当于含水沉积；浅部是干的时设定（例如 1.8）；该比值至少为 √2（泊松比非负），用于整个模型；密度仍按 Brocher（[方法第 8 节](methods/8_limits.zh.md)） |
 | `qs` | `null` | S 波的品质因子 Q：一个数，或 `[[深度_km, Q], ...]`，其间线性插值；反演前从速度里去掉它造成的频散（[方法第 6 节](methods/6_inversion.zh.md#衰减)）；`null`：按弹性计算。`swant disp` 的模型参考和 `swant maps` 不用它 |
-| `qs_reference_hz` | 1.0 | 与 `qs` 一起用：得到的 Vs 是这个频率上的 |
+| `qs_reference_hz` | `null` | 与 `qs` 一起用：得到的 Vs 是这个频率上的；`null`：1 Hz |
 | `grid_km` | `null` | 水平节点间距；`null`：反演频带内全部实测相速度波长（仅群速度反演时用群速度）中位数 / 3，向下取到 1、1.5、2、3、4、5、7.5 × 10^k（横向分辨率约一个波长，至少用三个节点采样） |
 | `depths_km` | `null` | 深度节点；`null`：用反演所选周期的中位速度算波长（相速度优先，仅群速度反演时用群速度）；从 0 起步长 max(最短波长/4, 深度/4)，到超过最长波长一半为止（Foti et al. 2018 第 4.2.3 节），取整齐的深度（[方法第 6 节](methods/6_inversion.zh.md)）；最后一个节点是固定半空间 |
 | `start_model_file` | `null` | `depth_km Vs_km/s`，从 0 起深度严格递增、Vs 为正，覆盖最深反演节点；`null`：对所用数据的中位数曲线做一维反演。指定文件时 `start_fit.csv` 的起始预测速度列为空。Love 波宜用同一台阵瑞雷波的起始模型，并把其中的深度填到 `depths_km`（[方法第 6 节](methods/6_inversion.zh.md)） |

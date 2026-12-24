@@ -459,7 +459,7 @@ def check_inv(cfg):
             raise ConfigError("inv.qs must be a number or [[depth_km, Qs], ...] with increasing depths (or null)")
     if q is not None and not min([q] if _is_number(q) else [p[1] for p in q]) > 1:
         raise ConfigError("inv.qs: the quality factor must be above 1")
-    if not float(v["qs_reference_hz"]) > 0:
+    if v["qs_reference_hz"] is not None and not float(v["qs_reference_hz"]) > 0:
         raise ConfigError("inv.qs_reference_hz must be positive")
     if not isinstance(cfg["plots"]["sections"], bool):
         raise ConfigError("plots.sections must be true or false")
