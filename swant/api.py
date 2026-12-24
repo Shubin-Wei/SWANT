@@ -104,7 +104,7 @@ def run(step, config, **options):
 
     Parameters
     ----------
-    step : {"clean", "cc", "disp", "inv", "joint", "checker", "resolution", "lcurve"}
+    step : {"clean", "cc", "disp", "sources", "inv", "joint", "checker", "resolution", "lcurve"}
         The step.
     config : str, path-like or dict
         Configuration file, or what `load_config` returned (``cfg["cores"] = 8`` in the place of ``--cores 8``).
@@ -151,6 +151,12 @@ def _disp(cfg):
     disp_run.run(cfg)
 
 
+def _sources(cfg):
+    from . import noise_sources
+
+    noise_sources.run(cfg)
+
+
 def _inv(cfg):
     from .inversion import run
 
@@ -185,6 +191,7 @@ _STEPS = {
     "clean": _clean,
     "cc": _cc,
     "disp": _disp,
+    "sources": _sources,
     "inv": _inv,
     "joint": _joint,
     "checker": _checker,

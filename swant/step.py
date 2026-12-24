@@ -213,7 +213,8 @@ class Step:
         self.numbers = {}
         self.status, self.started, self.finished = "running", _now(), None
         self.environment = _environment()
-        before = chain(cfg, folder)[:-1] if folder in STEPS else chain(cfg, "4_inv")  # 5_checker: all
+        last = "3_disp" if folder == "5_sources" else "4_inv"  # 5_checker: all
+        before = chain(cfg, folder)[:-1] if folder in STEPS else chain(cfg, last)
         self.uses = [(cfg, before)] + ([(love, chain(love, "4_inv"))] if love else [])
         self.upstream = {f: _finished(cfg, f) for f in before}
         if love:
