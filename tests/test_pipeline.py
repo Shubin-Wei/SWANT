@@ -14,6 +14,7 @@ from swant import __version__, api, clean, config, correlate, disp_run, export, 
 from swant.correlate import pairs_of
 from swant.inversion import checker
 from swant.inversion import run as inv
+from swant.plotting import gmt
 from swant.signal import grid_freqs
 from swant.step import Step, StepError, need
 from tests.test_measurement import C_TRUE, FS, MAXLAG, j0_correlations
@@ -559,7 +560,7 @@ def test_correlations_to_velocity_maps(correlations, array):
     assert "smoothing weight 0.4" in (out / "log.txt").read_text()
     fit = inv.read_table(str(out / "data" / "fit.csv"), ("velocity",))
     assert set(fit["velocity"]) == {"phase", "group"} and (fit["travel_times"] >= 9).all()
-    names = ["profile"] if array == "line" else ["velocity", "resolution"]
+    names = ["profile"] if array == "line" else ["velocity", "resolution"] if gmt.available() else []
     figures = ["%s_%s.png" % (kind, name) for kind in ("phase", "group") for name in names]
     assert {p.name for p in (out / "figures").iterdir()} == {"fit.png", *figures}
     maps = api.read_maps(str(tmp / "maps.yaml"))
