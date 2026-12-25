@@ -1,0 +1,5 @@
+# Settings of this example that differ from the suggestions of swant init (written into config.yaml by run.sh).
+disp:
+  fj_band_hz: [0.024, 0.15]   # above 0.15 Hz the F-J spectrum has no ridge (3_disp/figures/fj_reference.png)
+inv:
+  weight: 0.5                 # swant lcurve (0.05 to 5) finds no corner; 0.15 leaves patches smaller than the station spacing
