@@ -2,70 +2,193 @@
 
 [中文](gallery.zh.md) | English
 
-The figures come from the synthetic examples in the repository: four small ones on an array of 36 stations, and two full ones, an areal array of 100 stations and a line of 81 stations. The true answer is known, so each figure can show the result against it. How the data are made and how to run the examples is described in the [examples](../examples/README.md); the errors in numbers are in [methods section 9](accuracy.md).
+One figure of every example; a click opens its page, with the command, the time it takes, and what not to trust. All but one use synthetic data, where the true model is known; the regional network is measured data. In maps and sections of Vs red is slow, blue is fast, and triangles are stations.
 
-Each of the two full examples has two parts. Part 1 goes from 48 hours of simulated records over a layered model to dispersion curves. Part 2 starts from correlations computed for a model with a basin, a fault zone and a buried pluton, and goes on to the 3-D inversion and the checkerboard.
+## A first model, and how far to trust it
 
-## Small examples
+::::{grid} 1 2 3 3
+:gutter: 3
 
-Each runs in minutes; how, and what not to trust in them, is in the [examples](../examples/README.md).
+:::{grid-item-card} From records to a 3-D model
+:img-top: ../examples/quick/figures/quick.png
+:img-alt: From records to a 3-D model
+:link: examples/quick
+:link-type: doc
 
-![Quick example: correlations, phase velocities, true and recovered Vs](../examples/quick/figures/quick.png)
+One day of records of 36 stations, the four main steps.
+:::
 
-*Quick example, one day of records of 36 stations: (a) correlations, (b) phase velocities, (c–e) true and (f–h) recovered Vs perturbation.*
+:::{grid-item-card} Averaging kernels
+:img-top: ../examples/methods/resolution/figures/resolution.png
+:img-alt: Averaging kernels
+:link: examples/resolution
+:link-type: doc
 
-![Averaging kernels and the averaged true model](../examples/methods/resolution/figures/resolution.png)
+What a value of the model stands for.
+:::
 
-*`swant resolution` on the quick example: (a, b, d, e) averaging kernels of two nodes, (c) the model at the cross beside the true model and the true model averaged with the kernels, (f) thickness and width of the kernels.*
+:::{grid-item-card} Smoothing weight and checkerboard
+:img-top: ../examples/methods/smoothing/figures/smoothing.png
+:img-alt: Smoothing weight and checkerboard
+:link: examples/smoothing
+:link-type: doc
 
-![Love waves: measured against true velocities, recovery at each depth, true and recovered Vsh](../examples/methods/love/figures/love.png)
+The L-curve, three weights against the truth, rays and waves.
+:::
+::::
 
-*Love waves on the same array: (a) measured against true phase velocity, (b) recovery at each depth, (c–e) true and (f–h) recovered Vsh perturbation.*
+## Measurements
 
-![Joint inversion: fit, Vsh/Vsv at depth, true and recovered Vsh/Vsv](../examples/methods/joint/figures/joint.png)
+::::{grid} 1 2 3 3
+:gutter: 3
 
-*`swant joint`: (a) misfit of each wave alone, with one Vs, and with Vsv and Vsh/Vsv; (b) Vsh/Vsv against depth; (c–e) true and (f–h) recovered Vsh/Vsv.*
+:::{grid-item-card} Noise from one side
+:img-top: ../examples/methods/noise_direction/figures/noise_direction.png
+:img-alt: Noise from one side
+:link: examples/noise_direction
+:link-type: doc
 
-## Areal array
+How much it shifts the velocities, and the correction.
+:::
 
-![Noise sources, stations and structures of the areal example](../examples/workflows/areal/figures/1_setup.png)
+:::{grid-item-card} A noise source inside the array
+:img-top: ../examples/methods/noise_sources/figures/noise_sources.png
+:img-alt: A noise source inside the array
+:link: examples/noise_sources
+:link-type: doc
 
-*(a) The noise sources of the first hour of part 1 and the disk they come from; (b) the stations on the structures of part 2.*
+Finding it, and what it does to the velocities.
+:::
 
-![Raw records of the areal example](../examples/workflows/areal/figures/2_raw_records.png)
+:::{grid-item-card} The reference curve
+:img-top: ../examples/methods/reference/figures/reference.png
+:img-alt: The reference curve
+:link: examples/reference
+:link-type: doc
 
-*Part 1: 48 h of a raw record, 30 s of stations along the array, amplitude spectra.*
+Right, wrong, and from a model.
+:::
 
-![Correlations of the areal example](../examples/workflows/areal/figures/3_correlations.png)
+:::{grid-item-card} Correlations computed elsewhere
+:img-top: ../examples/methods/existing_correlations/figures/existing_correlations.png
+:img-alt: Correlations computed elsewhere
+:link: examples/existing_correlations
+:link-type: doc
 
-*Part 1 (`swant cc`): correlations against distance in two bands with the true group arrival, and empirical against theoretical waveforms at five distances (Pearson r).*
+SAC files, with the right and the wrong sign.
+:::
+::::
 
-![Measured against true dispersion, areal example](../examples/workflows/areal/figures/4_dispersion.png)
+## Maps and models
 
-*`swant disp`: (a, b) part 1, phase and group velocities of every pair and the true fundamental mode; (c, d) part 2, measured against true, every pair and frequency.*
+::::{grid} 1 2 3 3
+:gutter: 3
 
-![True and recovered model, areal example](../examples/workflows/areal/figures/5_inversion.png)
+:::{grid-item-card} Maps of phase velocity
+:img-top: ../examples/methods/maps/figures/maps.png
+:img-alt: Maps of phase velocity
+:link: examples/maps
+:link-type: doc
 
-*Part 2 (`swant inv`, `swant checker`): true and recovered Vs perturbation at three depths (true outlines dashed; r and slope above each SWANT panel) and the recovered 2.5 km checkerboard at the same depths (input cells outlined).*
+One map per period, and its resolution.
+:::
 
-## Line
+:::{grid-item-card} Group velocities in the inversion
+:img-top: ../examples/methods/group_velocity/figures/group_velocity.png
+:img-alt: Group velocities in the inversion
+:link: examples/group_velocity
+:link-type: doc
 
-![Noise sources, stations and structures of the line example](../examples/workflows/line/figures/1_setup.png)
+Phase, group, and both.
+:::
 
-*(a) The noise sources of the first hour of part 1; (b) the stations on the structures of part 2.*
+:::{grid-item-card} Bodies about as small as the wavelength
+:img-top: ../examples/methods/waves/figures/waves.png
+:img-alt: Bodies about as small as the wavelength
+:link: examples/waves
+:link-type: doc
 
-![Raw records of the line example](../examples/workflows/line/figures/2_raw_records.png)
+Travel times of rays and of waves.
+:::
 
-*Part 1: 48 h of a raw record, 30 s of stations along the line, amplitude spectra.*
+:::{grid-item-card} Love waves and Vsh
+:img-top: ../examples/methods/love/figures/love.png
+:img-alt: Love waves and Vsh
+:link: examples/love
+:link-type: doc
 
-![Correlations of the line example](../examples/workflows/line/figures/3_correlations.png)
+From two horizontal channels.
+:::
 
-*Part 1: correlations against distance in two bands with the true group arrival, and empirical against theoretical waveforms at five distances.*
+:::{grid-item-card} Vsv and Vsh/Vsv
+:img-top: ../examples/methods/joint/figures/joint.png
+:img-alt: Vsv and Vsh/Vsv
+:link: examples/joint
+:link-type: doc
 
-![Measured against true dispersion, line example](../examples/workflows/line/figures/4_dispersion.png)
+Rayleigh and Love waves together.
+:::
 
-*Measured against true velocities, as for the areal array.*
+:::{grid-item-card} Your own figures in Python
+:img-top: ../examples/methods/python/figures/my_figure.png
+:img-alt: Your own figures in Python
+:link: examples/python
+:link-type: doc
 
-![True and recovered model, line example](../examples/workflows/line/figures/5_inversion.png)
+A script to copy.
+:::
+::::
 
-*Part 2: true and recovered Vs perturbation in the section below the line, and the recovered checkerboard. The basin and the fault zone are recovered, the buried pluton is not ([methods section 8](limits.md#higher-modes)).*
+## Full examples
+
+::::{grid} 1 2 3 3
+:gutter: 3
+
+:::{grid-item-card} Open records of a regional network
+:img-top: ../examples/workflows/regional/figures/comparison.png
+:img-alt: Open records of a regional network
+:link: examples/regional
+:link-type: doc
+
+Measured data against published phase velocities.
+:::
+
+:::{grid-item-card} A full areal array
+:img-top: ../examples/workflows/areal/figures/5_inversion.png
+:img-alt: A full areal array
+:link: examples/areal
+:link-type: doc
+
+100 stations, 48 h of records.
+:::
+
+:::{grid-item-card} A full line
+:img-top: ../examples/workflows/line/figures/5_inversion.png
+:img-alt: A full line
+:link: examples/line
+:link-type: doc
+
+81 stations over 16 km.
+:::
+::::
+
+```{toctree}
+:hidden:
+
+examples/quick
+examples/resolution
+examples/smoothing
+examples/noise_direction
+examples/noise_sources
+examples/reference
+examples/existing_correlations
+examples/maps
+examples/group_velocity
+examples/waves
+examples/love
+examples/joint
+examples/python
+examples/regional
+examples/areal
+examples/line
+```

@@ -2,70 +2,193 @@
 
 中文 | [English](gallery.md)
 
-图来自仓库里的合成示例：四个小示例用 36 个台站的台阵；两个完整示例是 100 个台站的面状台阵和 81 个台站的测线。真值已知，每张图都可以把结果与真值放在一起看。数据怎样生成、示例怎样运行，见[示例说明](../examples/README.zh.md)；误差的具体数字见[方法第 9 节](accuracy.zh.md)。
+每个示例一张图，点开是它的说明页，有命令、用时和哪些不能信。除区域台网是实测数据外，其余都是合成数据，真实模型已知。Vs 的平面图和剖面里，红色慢、蓝色快，三角形是台站。
 
-两个完整示例各有两部分。第一部分从层状模型上 48 小时的模拟记录做到频散曲线；第二部分从带有盆地、断裂带和隐伏岩体的模型的互相关开始，做到三维反演和棋盘检验。
+## 第一个模型，以及能信到什么程度
 
-## 小示例
+::::{grid} 1 2 3 3
+:gutter: 3
 
-每个几分钟跑完。怎样运行、哪些深度不能信，见[示例说明](../examples/README.zh.md)。
+:::{grid-item-card} 从原始记录到三维模型
+:img-top: ../examples/quick/figures/quick.png
+:img-alt: 从原始记录到三维模型
+:link: examples/quick.zh
+:link-type: doc
 
-![快速示例：互相关、相速度、真实与恢复的 Vs](../examples/quick/figures/quick.png)
+36 个台一天的记录，四个主要步骤。
+:::
 
-*快速示例，36 个台站一天的记录：(a) 互相关，(b) 相速度，(c–e) 真实的和 (f–h) 恢复的 Vs 扰动。*
+:::{grid-item-card} 平均核
+:img-top: ../examples/methods/resolution/figures/resolution.png
+:img-alt: 平均核
+:link: examples/resolution.zh
+:link-type: doc
 
-![平均核，以及用平均核平均后的真实模型](../examples/methods/resolution/figures/resolution.png)
+模型里的一个值代表什么。
+:::
 
-*在快速示例上运行 `swant resolution`：(a、b、d、e) 两个节点的平均核；(c) 十字处的模型、真实模型和用平均核平均后的真实模型；(f) 平均核的厚度和宽度。*
+:::{grid-item-card} 平滑权重与棋盘
+:img-top: ../examples/methods/smoothing/figures/smoothing.png
+:img-alt: 平滑权重与棋盘
+:link: examples/smoothing.zh
+:link-type: doc
 
-![Love 波：实测与真实速度，各深度的恢复程度，真实与恢复的 Vsh](../examples/methods/love/figures/love.png)
+L 曲线，三个权重与真值，射线与波动走时。
+:::
+::::
 
-*同一台阵的 Love 波：(a) 实测相速度对真值，(b) 各深度的恢复程度，(c–e) 真实的和 (f–h) 恢复的 Vsh 扰动。*
+## 测量
 
-![联合反演：拟合、随深度的 Vsh/Vsv、真实与恢复的 Vsh/Vsv](../examples/methods/joint/figures/joint.png)
+::::{grid} 1 2 3 3
+:gutter: 3
 
-*`swant joint`：(a) 每种波单独反演、共用一个 Vs、用 Vsv 和 Vsh/Vsv 时的残差；(b) Vsh/Vsv 随深度的变化；(c–e) 真实的和 (f–h) 恢复的 Vsh/Vsv。*
+:::{grid-item-card} 噪声主要来自一侧
+:img-top: ../examples/methods/noise_direction/figures/noise_direction.png
+:img-alt: 噪声主要来自一侧
+:link: examples/noise_direction.zh
+:link-type: doc
 
-## 面状台阵
+速度会偏多少，以及怎样改正。
+:::
 
-![面阵示例的噪声源、台站和构造](../examples/workflows/areal/figures/1_setup.png)
+:::{grid-item-card} 台阵内有噪声源
+:img-top: ../examples/methods/noise_sources/figures/noise_sources.png
+:img-alt: 台阵内有噪声源
+:link: examples/noise_sources.zh
+:link-type: doc
 
-*(a) 第一部分第一个小时的噪声源及其所在的圆盘；(b) 第二部分的台站和构造。*
+找到它，以及它对速度的影响。
+:::
 
-![面阵示例的原始记录](../examples/workflows/areal/figures/2_raw_records.png)
+:::{grid-item-card} 参考曲线
+:img-top: ../examples/methods/reference/figures/reference.png
+:img-alt: 参考曲线
+:link: examples/reference.zh
+:link-type: doc
 
-*第一部分：一道 48 小时的原始记录、沿台阵各台的 30 秒记录、振幅谱。*
+对的、错的、由模型算的。
+:::
 
-![面阵示例的互相关](../examples/workflows/areal/figures/3_correlations.png)
+:::{grid-item-card} 读入现成的互相关
+:img-top: ../examples/methods/existing_correlations/figures/existing_correlations.png
+:img-alt: 读入现成的互相关
+:link: examples/existing_correlations.zh
+:link-type: doc
 
-*第一部分（`swant cc`）：两个频带的互相关随台距的变化和真实群到时；五个台距上实测与理论波形的对比（皮尔逊相关系数 r）。*
+SAC 文件，符号对和错的结果。
+:::
+::::
 
-![面阵示例的频散与真值](../examples/workflows/areal/figures/4_dispersion.png)
+## 分布图与模型
 
-*`swant disp`：(a、b) 第一部分，每个台对的相速度、群速度和真实的基阶曲线；(c、d) 第二部分，每个台对、每个频率的实测值对真值。*
+::::{grid} 1 2 3 3
+:gutter: 3
 
-![面阵示例的真实模型与恢复模型](../examples/workflows/areal/figures/5_inversion.png)
+:::{grid-item-card} 相速度分布图
+:img-top: ../examples/methods/maps/figures/maps.png
+:img-alt: 相速度分布图
+:link: examples/maps.zh
+:link-type: doc
 
-*第二部分（`swant inv`、`swant checker`）：三个深度上 Vs 扰动的真值与恢复结果（虚线为真实轮廓，每幅 SWANT 结果上方标有 r 和斜率），以及同样深度上恢复的 2.5 km 棋盘（线框为输入的格子）。*
+每个周期一张图，附分辨率。
+:::
 
-## 测线
+:::{grid-item-card} 群速度参加反演
+:img-top: ../examples/methods/group_velocity/figures/group_velocity.png
+:img-alt: 群速度参加反演
+:link: examples/group_velocity.zh
+:link-type: doc
 
-![测线示例的噪声源、台站和构造](../examples/workflows/line/figures/1_setup.png)
+只用相速度、只用群速度、两者都用。
+:::
 
-*(a) 第一部分第一个小时的噪声源；(b) 第二部分的台站和构造。*
+:::{grid-item-card} 与波长差不多大的异常体
+:img-top: ../examples/methods/waves/figures/waves.png
+:img-alt: 与波长差不多大的异常体
+:link: examples/waves.zh
+:link-type: doc
 
-![测线示例的原始记录](../examples/workflows/line/figures/2_raw_records.png)
+射线走时与波动走时。
+:::
 
-*第一部分：一道 48 小时的原始记录、沿测线各台的 30 秒记录、振幅谱。*
+:::{grid-item-card} Love 波与 Vsh
+:img-top: ../examples/methods/love/figures/love.png
+:img-alt: Love 波与 Vsh
+:link: examples/love.zh
+:link-type: doc
 
-![测线示例的互相关](../examples/workflows/line/figures/3_correlations.png)
+用两个水平通道。
+:::
 
-*第一部分：两个频带的互相关随台距的变化和真实群到时；五个台距上实测与理论波形的对比。*
+:::{grid-item-card} Vsv 与 Vsh/Vsv
+:img-top: ../examples/methods/joint/figures/joint.png
+:img-alt: Vsv 与 Vsh/Vsv
+:link: examples/joint.zh
+:link-type: doc
 
-![测线示例的频散与真值](../examples/workflows/line/figures/4_dispersion.png)
+瑞雷波与 Love 波一起反演。
+:::
 
-*实测速度与真值，画法同面状台阵。*
+:::{grid-item-card} 用 Python 画自己的图
+:img-top: ../examples/methods/python/figures/my_figure.png
+:img-alt: 用 Python 画自己的图
+:link: examples/python.zh
+:link-type: doc
 
-![测线示例的真实模型与恢复模型](../examples/workflows/line/figures/5_inversion.png)
+一个供复制的脚本。
+:::
+::::
 
-*第二部分：测线下方剖面上 Vs 扰动的真值与恢复结果，以及恢复的棋盘。盆地和断裂带得到恢复，隐伏岩体没有恢复（[方法第 8 节](limits.zh.md#高阶模式)）。*
+## 完整示例
+
+::::{grid} 1 2 3 3
+:gutter: 3
+
+:::{grid-item-card} 区域台网的公开记录
+:img-top: ../examples/workflows/regional/figures/comparison.png
+:img-alt: 区域台网的公开记录
+:link: examples/regional.zh
+:link-type: doc
+
+实测数据，与已发表的相速度比较。
+:::
+
+:::{grid-item-card} 完整的面状台阵
+:img-top: ../examples/workflows/areal/figures/5_inversion.png
+:img-alt: 完整的面状台阵
+:link: examples/areal.zh
+:link-type: doc
+
+100 个台，48 小时记录。
+:::
+
+:::{grid-item-card} 完整的测线
+:img-top: ../examples/workflows/line/figures/5_inversion.png
+:img-alt: 完整的测线
+:link: examples/line.zh
+:link-type: doc
+
+16 km 上 81 个台。
+:::
+::::
+
+```{toctree}
+:hidden:
+
+examples/quick.zh
+examples/resolution.zh
+examples/smoothing.zh
+examples/noise_direction.zh
+examples/noise_sources.zh
+examples/reference.zh
+examples/existing_correlations.zh
+examples/maps.zh
+examples/group_velocity.zh
+examples/waves.zh
+examples/love.zh
+examples/joint.zh
+examples/python.zh
+examples/regional.zh
+examples/areal.zh
+examples/line.zh
+```
