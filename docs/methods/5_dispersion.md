@@ -139,7 +139,7 @@ On synthetic correlations of 49 stations in mountains (rms slope 0.3) above a la
 | distances on the ground | −0.01 % | +0.3 % |
 | the same model under level ground | −0.1 % | +0.1 % |
 
-The inverted Vs with the ground distances is, in the median at every depth, within 0.1 % of that of the level array; with map distances it was up to 2.9 % lower above 0.7 km, and its scatter below the stations up to four times larger. What the smoothing leaves out is in [Limits](8_limits.md#topography).
+The inverted Vs with the ground distances is, in the median at every depth, within 0.1 % of that of the level array; with map distances it was up to 2.9 % lower above 0.7 km, and its scatter below the stations up to four times larger. The log names the frequencies at which the correction cannot be trusted; the condition and what is left out are in [Limits](8_limits.md#topography).
 
 The grid is a NetCDF file as GMT writes it, for example `gmt grdcut @earth_relief_01s -R105/105.4/34.8/35.2 -Gelevation.nc`. It must hold all stations and should reach two of the longest wavelengths beyond them.
 

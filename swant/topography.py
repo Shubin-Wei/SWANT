@@ -24,6 +24,7 @@ from scipy.ndimage import gaussian_filter, map_coordinates
 from .geo import km_per_degree
 
 SMOOTHING = 2.5 / (2 * np.pi)  # standard deviation of the Gaussian, in wavelengths
+TRUSTED = 0.5  # in simulations a quarter of the effect was left above it (40 % at most), below it up to all
 LOG_STEP = 0.05  # of the wavelength, for the derivative in m_U
 
 
@@ -107,6 +108,29 @@ def stretches(topography, coords, freqs, c):
         np.stack([topography.lengthening(topography.metric(w, kind), coords) for w in wavelengths], axis=1)
         for kind in ("phase", "group")
     )
+
+
+def report(step, freqs, stretch, whole):
+    """Say how much the paths [pair, frequency] are longer and from which frequency on the correction can be trusted:
+    where the smoothed ground keeps at least TRUSTED of the extra length of the ground itself (whole [pair])."""
+    step.say(
+        "topography: paths longer on the ground by %.2f %% (median), %.2f %% at most"
+        % tuple(100 * (v - 1) for v in (np.median(stretch), stretch.max()))
+    )
+    if whole.max() - 1 < 1e-6:
+        return
+    enough = (stretch - 1).mean(axis=0) >= TRUSTED * (whole - 1).mean()
+    first = len(freqs) - int(np.argmin(np.r_[enough[::-1], False]))  # all frequencies from this one on
+    f = float("%.3g" % freqs[first]) if first < len(freqs) else None
+    rule = "from here up the smoothed ground keeps at least %g of the extra length of the ground itself" % TRUSTED
+    step.derive("topography_trusted_from_hz", f, rule)
+    if first:
+        omitted = 100 * (whole - stretch[:, 0])
+        step.say(
+            "WARNING: at %s the waves are too long to follow most of the relief: the correction is not reliable there, and "
+            "the phase velocities can be off by up to %.2f %% (median path), %.2f %% (roughest path), either way"
+            % ("all frequencies" if f is None else "frequencies below %g Hz" % f, np.median(omitted), omitted.max())
+        )
 
 
 def read(path):

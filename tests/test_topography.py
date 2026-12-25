@@ -101,3 +101,22 @@ def test_grids_are_read_from_north_to_south_as_well(tmp_path):
     np.testing.assert_allclose(got.z, t.z, atol=1e-7)
     np.testing.assert_allclose(got.lat, t.lat)
     assert got.holds(LON0, LAT0) and not got.holds(LON0 + 1, LAT0)
+
+
+def test_the_correction_is_called_unreliable_where_the_waves_do_not_follow_the_relief():
+    class Log(list):
+        say = list.append
+
+        def derive(self, key, value, rule):
+            self.append((key, value))
+
+    freqs, whole = np.array([1.0, 2.0, 3.0]), np.array([1.02, 1.04])
+    log = Log()
+    topography.report(log, freqs, 1 + np.outer(whole - 1, [0.1, 0.4, 0.8]), whole)
+    assert log[1] == ("topography_trusted_from_hz", 3.0) and "below 3 Hz" in log[2] and "2.70 %" in log[2]
+    log = Log()
+    topography.report(log, freqs, 1 + np.outer(whole - 1, [0.1, 0.2, 0.3]), whole)
+    assert log[1][1] is None and "at all frequencies" in log[2]
+    log = Log()
+    topography.report(log, freqs, 1 + np.outer(whole - 1, [0.6, 0.7, 0.8]), whole)
+    assert log[1][1] == 1.0 and len(log) == 2

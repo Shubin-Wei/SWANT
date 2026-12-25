@@ -171,14 +171,7 @@ def run(cfg):
             stretch_c, stretch_u = topography.stretches(ground, coords, freqs, ref["c"])
             if cfg["disp"]["reference"] == "fj":  # that one, with the distances on the map, gave the wavelengths
                 ref = reference.build(cfg, X, dist, freqs, step.say, coords, n_cores, use=use, stretch=stretch_c[use])
-            omitted = ground.lengthening(ground.metric(0.0), coords) - stretch_c.min(axis=1)
-            step.say(
-                "topography: paths longer on the ground by %.2f %% (median), %.2f %% at most; the relief too short for "
-                "the waves to follow is left out and can bias a velocity by up to %.2f %% (median path), %.2f %% (roughest "
-                "path), either way" % tuple(100 * v for v in (
-                    np.median(stretch_c[use]) - 1, stretch_c[use].max() - 1, np.median(omitted[use]), omitted[use].max()
-                ))
-            )  # fmt: skip
+            topography.report(step, freqs, stretch_c[use], ground.lengthening(ground.metric(0.0), coords)[use])
         reference.write_csv(step.path("reference.csv"), ref)
         st = os.stat(stack)
         md = cfg["disp"]["fj_max_distance_km"]
