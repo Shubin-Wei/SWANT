@@ -77,7 +77,9 @@ adds to `resolution.csv` the standard deviation of Vs (`sd_percent`) and its fiv
 | `half_space` | the fixed half-space is off by the change of Vs over the last interval |
 | `linear` | what the linear averaging leaves out between the starting and the final model |
 
-The scatter of Vp is usually the largest part, and grows with depth. The step and half-space parts and the sum of the five as independent errors are our own derivation; we know of no earlier use.
+The scatter of Vp is usually the largest part, and grows with depth.
+
+What is published and what is our own: the variance of `random` and the amount of scatter in `vp` are from the papers named in the table. That the scatter acts as one factor at all depths is our assumption. The parts `steps`, `half_space` and `linear`, and adding the squares of the five as if they were independent, are our own derivation, for which we found no earlier use. The option is therefore off by default.
 
 On synthetic data, share of the nodes where the averaged truth lies within one and two standard deviations (68 % and 95 % for independent, normally distributed errors), and the medians over the nodes:
 
