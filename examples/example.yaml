@@ -109,6 +109,7 @@ disp:
   slip_cycles: 0.3              # phase tracking stops at a jump larger than this fraction of a cycle
   tomographic_qc: true          # reject phase travel-time outliers against a smooth map (3 robust SD)
   direction_correction: false   # areal arrays: estimate uneven noise sources from the correlations and take their bias off c
+  higher_mode_model: null       # Rayleigh: a copy of vs_model.csv; take the bias by the first higher mode off c and U
   min_points: 6                 # minimum consecutive accepted frequencies
 
 # Step 4 — inversion

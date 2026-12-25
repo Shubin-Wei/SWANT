@@ -8,7 +8,9 @@ Results in OUTPUT/3_disp/data (the figures in OUTPUT/3_disp/figures):
                            u_sigma, reason_u; snr (reasons: bit masks, swant.dispersion.REASONS); side: the
                            branch measured per pair (0 symmetric component, 1 positive lags, -1 negative lags); with
                            disp.direction_correction direction_bias (c is already divided by 1 + it) and
-                           noise_energy [frequency, noise_azimuth_deg: where the noise comes from], mean 1
+                           noise_energy [frequency, noise_azimuth_deg: where the noise comes from], mean 1; with
+                           disp.higher_mode_model mode_delay, mode_delay_u (s; already taken off the phase and group times
+                           behind c and u, NaN: not determined) and mode_strength [frequency]
   dispersion.csv           the accepted values, one row per pair and frequency where c or U was accepted (the other
                            left empty when rejected): the input of `swant inv`; with data.topography the
                            velocities are those along the ground, and stretch_c, stretch_u the lengths there over
@@ -35,6 +37,7 @@ from . import (
     disp_qc,
     fj,
     ftan,
+    higher_mode,
     noise_direction,
     read_correlations,
     reference,
@@ -43,6 +46,7 @@ from . import (
     topography,
 )
 from . import dispersion as D
+from .inversion import project as P
 from .signal import grid_freqs
 from .step import Step, data_dir, need
 
@@ -115,6 +119,7 @@ def settings(cfg):
         min_points=int(d["min_points"]),
         tomographic_qc=bool(d["tomographic_qc"]),
         direction_correction=bool(d["direction_correction"]),
+        higher_mode_model=d["higher_mode_model"],
         branch=d["branch"],
         alpha_mode=d["alpha_mode"],
         phase_match_isolate=bool(d["phase_match_isolate"]),
@@ -149,11 +154,14 @@ def run(cfg):
             sta1, sta2 = [x.decode() for x in h["sta1"][:]], [x.decode() for x in h["sta2"][:]]
             coords = {k: h[k][:] for k in ("lon1", "lat1", "lon2", "lat2")}
             dist_all = h["dist_km"][:]
-        for f in glob.glob(step.path("reference_input_*")):  # of an earlier run
+        for f in glob.glob(step.path("reference_input_*")) + glob.glob(step.path("higher_mode_input_*")):  # earlier run
             os.remove(f)
         if cfg["disp"]["reference"] != "fj":  # kept with the results: swant inv rewrites its vs_model.csv
             src = cfg["disp"]["reference_file"]
             shutil.copyfile(src, step.path("reference_input_" + os.path.basename(src)))
+        if cfg["disp"]["higher_mode_model"]:
+            src = cfg["disp"]["higher_mode_model"]
+            shutil.copyfile(src, step.path("higher_mode_input_" + os.path.basename(src)))
         fj_path = step.path("fj.h5")
         fj_method = cfg["disp"]["fj_method"]
         c_scan = reference.scan_velocities(cfg["data"]["velocity_range_kms"])
@@ -240,6 +248,23 @@ def run(cfg):
         if ground:
             m.update(c=m["c"] * stretch_c, sigma=m["sigma"] * stretch_c, stretch_c=stretch_c)
             m.update(u=m["u"] * stretch_u, u_sigma=m["u_sigma"] * stretch_u, stretch_u=stretch_u)
+        strength = None
+        if p["higher_mode_model"]:
+            step.say("bias of the velocities by the first higher mode, from the model and the correlations")
+            strength = higher_mode.correct(
+                m,
+                stack,
+                p["higher_mode_model"],
+                coords,
+                dist_all,
+                freqs,
+                c_ref,
+                u_ref,
+                p,
+                n_cores,
+                P.vp_vs(cfg),
+                step.say,
+            )["strength"]
         if p["tomographic_qc"]:
             step.say("phase travel-time quality control against smooth dispersion maps")
             disp_qc.reject_phase_outliers(m, coords, dist_all, freqs, p["min_points"])
@@ -249,6 +274,8 @@ def run(cfg):
             h["freqs"], h["c_ref"], h["u_ref"] = freqs, c_ref, u_ref
             if energy is not None:
                 h["noise_energy"], h["noise_azimuth_deg"] = energy, noise_direction.AZIMUTHS
+            if strength is not None:
+                h["mode_strength"] = strength
             h["sta1"], h["sta2"], h["dist_km"] = np.array(sta1, "S"), np.array(sta2, "S"), dist_all
             h.attrs.update(
                 {

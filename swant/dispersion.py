@@ -129,13 +129,16 @@ class _Pair(NamedTuple):
     shares: np.ndarray | None
 
 
-def measure_pair(sym, subsets, dist, fs, freqs, c_ref, u_ref, p, shares=None):
+def measure_pair(sym, subsets, dist, fs, freqs, c_ref, u_ref, p, shares=None, each=False):
     """One pair.  sym: one-sided signal of the stack (symmetric component or one branch, one_sided); subsets: those
     of the delete-one-group stacks [g, nt]; shares: the fraction of the stack's weight in each left-out group (None:
     equal, jackknife_sigma); p: the disp settings.  -> dict of arrays over freqs: c, sigma, reason (phase), u, u_sigma, reason_u
-    (group), snr."""
+    (group), snr; with each also subset_c and subset_u [g, nf], the velocities of every subset measured through the
+    filters of sym (c on the cycle of sym)."""
     pair = _Pair(dist, fs, freqs, c_ref, u_ref, p, shares)
     out = empty_result(len(freqs))
+    if each:
+        out["subset_c"], out["subset_u"] = (np.full((len(subsets), len(freqs)), np.nan) for _ in range(2))
     sigs = np.vstack([sym[None, :], subsets]) if len(subsets) else sym[None, :]
     alphas = alpha_for_freqs(dist, freqs, c_ref, p.get("alpha_mode", "wavelength"))
     tg, f_inst = _stack_arrivals(out, pair, sym, alphas)
@@ -244,12 +247,15 @@ def _phase(out, pair, sigs, k0, k1, tg, tgu, alphas):
     c = hankel_correct(dist / tp[at], freqs[e0:e1], dist, love=p.get("love", False))
     reason[e0:e1][~np.isfinite(c)] |= R["phase_slip"]
     out["c"][e0:e1] = c
-    if len(sigs) > 3:
+    if len(sigs) > 3 or "subset_c" in out:
         T = 1.0 / ffine[at]
         tj = tp0[1:, at]
         tj = tj + np.round((tp[at][None, :] - tj) / T) * T  # each delete-one-group value on the stack's cycle
         cj = hankel_correct(dist / tj, freqs[e0:e1][None, :], dist, love=p.get("love", False))
-        out["sigma"][e0:e1] = jackknife_sigma(cj, c, shares)
+        if "subset_c" in out:
+            out["subset_c"][:, e0:e1] = cj
+        else:
+            out["sigma"][e0:e1] = jackknife_sigma(cj, c, shares)
 
 
 def _phase_quality(out, pair):
@@ -318,7 +324,7 @@ def _group(out, pair, subsets, tg, f_inst, usable, alphas, isolated):
     with np.errstate(divide="ignore", invalid="ignore"):
         u = dist / tgu
     out["u"] = u
-    if len(subsets) >= 3 and covered.any():
+    if (len(subsets) >= 3 or "subset_u" in out) and covered.any():
         nsub = len(subsets)
         tj_all = np.full((nsub, len(freqs)), np.nan)
         fj_all = np.full((nsub, len(freqs)), np.nan)
@@ -338,8 +344,11 @@ def _group(out, pair, subsets, tg, f_inst, usable, alphas, isolated):
         for g in range(nsub):
             with np.errstate(divide="ignore", invalid="ignore"):
                 uj[g] = dist / group_times(freqs, fj_all[g], tj_all[g])
-        with np.errstate(invalid="ignore"):
-            out["u_sigma"] = jackknife_sigma(uj, u, shares)
+        if "subset_u" in out:
+            out["subset_u"] = uj
+        else:
+            with np.errstate(invalid="ignore"):
+                out["u_sigma"] = jackknife_sigma(uj, u, shares)
     if p["max_jackknife_rel"] is not None:
         with np.errstate(invalid="ignore"):
             bad = covered & (reason == 0) & ~(out["u_sigma"] <= p["max_jackknife_rel"] * u)

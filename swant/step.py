@@ -90,8 +90,8 @@ def files_sha1(files):
 def input_files(cfg, folder="1_clean"):
     """SHA-1 of the files a step reads besides the configuration: edited in place under the same name, they make its
     results out of date.  swant clean: the station table and the response files (its station coordinates are used by
-    the later steps; swant cc where it reads the correlations); swant disp: a model or curve reference and the
-    topography; swant inv: a starting model."""
+    the later steps; swant cc where it reads the correlations); swant disp: a model or curve reference, the
+    topography and the model of both modes; swant inv: a starting model."""
     from .waveforms import response_files
 
     d = cfg["data"]
@@ -100,6 +100,8 @@ def input_files(cfg, folder="1_clean"):
         out["disp.reference_file"] = files_sha1([cfg["disp"]["reference_file"]])
     if folder == "3_disp" and d["topography"]:
         out["data.topography"] = files_sha1([d["topography"]])
+    if folder == "3_disp" and cfg["disp"]["higher_mode_model"]:
+        out["disp.higher_mode_model"] = files_sha1([cfg["disp"]["higher_mode_model"]])
     if folder == "4_inv" and cfg["inv"]["start_model_file"]:
         out["inv.start_model_file"] = files_sha1([cfg["inv"]["start_model_file"]])
     if folder != ("2_cc" if cfg["correlations"]["folder"] else "1_clean"):

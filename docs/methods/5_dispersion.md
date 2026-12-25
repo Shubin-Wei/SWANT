@@ -119,6 +119,22 @@ Values are rejected (reason `source_direction`) where the synthetic correlation 
 
 On synthetic plane-wave correlations of 100 stations over a medium with lateral structure and two modes, the median bias over 15° of path azimuth was at most 0.04 % for energy varying smoothly by a factor of about 4.5 (0.4 % on paths of 2–3 wavelengths), and 6.0 % with 80 % of the energy from a 45° sector; the correction left 0.03 % (0.12 %) and 1.4 %, and reduced the values off by half a cycle or more in the second case from 4.3 to 2.3 %. With even energy it changed nothing (median error 0.19 % in both). On correlations made by `swant cc` from simulated records (80 % of the sources in a 45° sector, the others all around the array, layered medium) the energy peaked in that sector but only at 2–4 times its mean, the bias was small to begin with, and the median error of c was about 0.33 % with and without the correction: it matters when nearly all of the energy comes from one or two sectors. It multiplies the time of `swant disp` by about two to five.
 
+## First higher mode
+
+With `disp.higher_mode_model` (default `null`; `wave: rayleigh`; `swant/higher_mode.py`) set to a copy of the 3-D model of a first `swant inv`, SWANT takes the bias caused by the first higher mode off c and U before the spatial consistency check. Where the higher mode has nearly the group velocity of the fundamental mode, both arrive together, no filter separates them, and the measured phase is that of their sum. Gee & Jordan (1992; described by [Gaherty 2004](https://doi.org/10.1111/j.1365-246X.2004.02371.x), section 2) apply the same filters to the data and to a synthetic seismogram that contains the interfering waves, and subtract the two phases. Here the synthetic is the correlation of two modes in even noise,
+
+```math
+C(f)=\frac{J_0(k_0 r)+q\,J_0(k_1 r)}{1+q}, \qquad k_i=2\pi f/c_i
+```
+
+with q the strength of the higher over the fundamental mode.
+
+1. **Velocities**: c₀ and c₁ of every column of the model (the root search of the inversion's forward calculation, continued to the next root), their slowness averaged along the straight path of each pair.
+2. **Levels**: the model was inverted from biased velocities, so its c₀ is off where the correction matters most. At each frequency one factor on the c₀ of all pairs, one on their c₁ and the two strengths are fitted to the correlation spectra of all pairs longer than one wavelength. The higher mode is followed in frequency from where it improves the fit most; it ends where the model does not have it, or where the Bayesian information criterion (Schwarz 1978) no longer prefers it. SWANT found no published precedent for this step.
+3. **Bias**: the synthetic of each pair goes through the filters of the pair's own measurement; its phase time less r/c₀, and its group time less r/U₀, are subtracted from the measured times. For c this is done twice, the second time with the corrected c of the pair in place of c₀.
+
+A value is left as it was where the corrected c differs from the levelled model by a quarter of a cycle or more along the path; the log gives their number. `measurements.h5` stores what was subtracted (`mode_delay`, `mode_delay_u`, in seconds; NaN: not determined) and q (`mode_strength`). A 1-D model is refused, and so is the combination with `disp.direction_correction`.
+
 ## Steep ground (`data.topography`)
 
 A surface wave follows the ground where the ground is smooth at the scale of the wavelength. With an elevation grid in `data.topography`, distances are measured along the ground, for every pair and frequency (`swant/topography.py`). As Hao et al. (2024) and their program SurfATT do, the elevation h is first smoothed with a Gaussian of the standard deviation 2.5 λ/(2π), λ the wavelength of the reference curve; the factor 2.5 comes from the simulations of Köhler et al. (2012). A step (dx, dy) on the map then has the length

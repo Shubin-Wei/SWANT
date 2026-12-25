@@ -749,7 +749,7 @@ def test_a_step_logs_its_errors_and_traceback_and_keeps_its_constants(tmp_path):
         "output_dir": str(tmp_path),
         "_file": "my.yaml",
         "data": {"topography": None},
-        "disp": {"reference": "fj"},
+        "disp": {"reference": "fj", "higher_mode_model": None},
         "inv": {"start_model_file": None},
         "correlations": {"folder": None},
     }

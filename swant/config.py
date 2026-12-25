@@ -25,6 +25,7 @@ PATH_KEYS = [
     ("correlations", "folder"),
     ("correlations", "folder_rr"),
     ("disp", "reference_file"),
+    ("disp", "higher_mode_model"),
     ("inv", "start_model_file"),
     ("joint", "love_config"),
 ]
@@ -352,6 +353,35 @@ def _only_tt(cfg):
     return cfg["correlations"]["folder"] and not cfg["correlations"]["folder_rr"]
 
 
+def _check_outside_output(cfg, key):
+    out = os.path.realpath(cfg["output_dir"]) + os.sep
+    if os.path.realpath(cfg["disp"][key]).startswith(out):
+        raise ConfigError(
+            "disp.%s is inside output_dir, where later runs rewrite it (swant inv: vs_model.csv): "
+            "use a copy beside the configuration" % key
+        )
+
+
+def _check_higher_mode(cfg):
+    from .reference import is_3d
+
+    path = cfg["disp"]["higher_mode_model"]
+    if cfg["data"]["wave"] == "love" or cfg["disp"]["direction_correction"]:
+        raise ConfigError(
+            "disp.higher_mode_model is for Rayleigh waves in even noise: set it to null with data.wave: love or "
+            "disp.direction_correction: true"
+        )
+    if not os.path.isfile(path):
+        raise ConfigError("disp.higher_mode_model not found: %s" % path)
+    if not is_3d(path):
+        raise ConfigError(
+            "disp.higher_mode_model must be a 3-D model (a copy of 4_inv/data/vs_model.csv): the phase between the two "
+            "modes on a path follows its own velocities, which a 1-D model does not give"
+        )
+    _check_outside_output(cfg, "higher_mode_model")
+    check_vp_vs(cfg)
+
+
 def check_disp(cfg):
     require(cfg, "output_dir", "data.velocity_range_kms")
     check_velocity_range(cfg)
@@ -378,6 +408,8 @@ def check_disp(cfg):
             "disp.direction_correction is for Rayleigh waves on the vertical component: the transverse correlations "
             "also hold Rayleigh waves from the side, and do not give the directions of the Love waves by themselves"
         )
+    if d["higher_mode_model"]:
+        _check_higher_mode(cfg)
     if d["branch"] not in ("symmetric", "stronger"):
         raise ConfigError("disp.branch must be symmetric or stronger")
     if d["reference"] == "fj" and cfg["data"]["wave"] == "love" and _only_tt(cfg):
@@ -390,12 +422,8 @@ def check_disp(cfg):
         raise ConfigError("disp.reference = %s needs disp.reference_file" % d["reference"])
     if d["reference"] != "fj" and not os.path.isfile(d["reference_file"]):
         raise ConfigError("disp.reference_file not found: %s" % d["reference_file"])
-    out = os.path.realpath(cfg["output_dir"]) + os.sep
-    if d["reference"] != "fj" and os.path.realpath(d["reference_file"]).startswith(out):
-        raise ConfigError(
-            "disp.reference_file is inside output_dir, where later runs rewrite it (swant inv: vs_model.csv): "
-            "use a copy beside the configuration"
-        )
+    if d["reference"] != "fj":
+        _check_outside_output(cfg, "reference_file")
     if d["reference"] == "model":  # the phase velocities of the reference model
         check_vp_vs(cfg)
     if d["fj_smoothness"] < 0:
