@@ -58,4 +58,5 @@ methods/6_inversion.zh
 methods/6b_joint_inversion.zh
 methods/6c_period_maps.zh
 methods/7_resolution.zh
+references.zh
 ```

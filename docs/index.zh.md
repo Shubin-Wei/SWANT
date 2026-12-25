@@ -19,7 +19,7 @@ SWANT（*Surface-Wave Ambient Noise Tomography*，面波背景噪声成像）把
 :::
 
 :::{grid-item-card} 学基础
-:link: basics/1_noise_to_waves.zh
+:link: basics.zh
 :link-type: doc
 
 噪声里为什么有波，面波能看到什么，成像受什么限制。
@@ -59,33 +59,16 @@ SWANT（*Surface-Wave Ambient Noise Tomography*，面波背景噪声成像）把
 
 installation.zh
 quickstart.zh
-troubleshooting.zh
 ```
 
 ```{toctree}
 :hidden:
-:glob:
-:caption: 背景噪声基础
-
-basics/*
-```
-
-```{toctree}
-:hidden:
-:caption: 使用
+:caption: 使用指南
 
 tutorial.zh
-howto.zh
-```
-
-```{toctree}
-:hidden:
-:glob:
-:caption: 示例
-
 gallery.zh
-examples/quick.zh
-examples/*
+howto.zh
+basics.zh
 ```
 
 ```{toctree}
@@ -93,27 +76,18 @@ examples/*
 :caption: 参考
 
 parameters.zh
-init_rules.zh
 files.zh
 api.zh
 methods.zh
-references.zh
+reliability.zh
 ```
 
 ```{toctree}
 :hidden:
-:caption: 检验与局限
+:caption: 帮助与开发
 
-tests.zh
-accuracy.zh
-limits.zh
-```
-
-```{toctree}
-:hidden:
-:caption: 参与
-
-contributing.zh
+troubleshooting.zh
 changelog.zh
+contributing.zh
 citing.zh
 ```

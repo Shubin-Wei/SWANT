@@ -217,3 +217,9 @@
 ### `swant checker`
 
 命令的选项：`--size KM`（必填；棋盘只说明所选格子能否分辨，应多试几个尺寸；至少为 `swant inv` 网格间距的 2 倍）、`--flip-depth KM`（该深度以下图案反号）、`--waves`（不论 `inv.travel_times` 怎样设，棋盘的相速度走时都按波计算；格子小于约两个波长时用；结果在 `5_checker_<size>km_waves`）、`--joint`（检验 `swant joint`，图案分别放在 Vsv 和 Vsh/Vsv 两者、只放前者、只放后者；两种波都跑完 `swant inv` 后用瑞雷波的配置运行；结果在 `5_checker_joint_<格子>km`）。见[方法第 7 节](methods/7_resolution.zh.md)。
+
+```{toctree}
+:hidden:
+
+init_rules.zh
+```

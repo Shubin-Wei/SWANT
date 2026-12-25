@@ -19,7 +19,7 @@ Install, then go from one day of noise to a model in about three minutes.
 :::
 
 :::{grid-item-card} Learn the basics
-:link: basics/1_noise_to_waves
+:link: basics
 :link-type: doc
 
 Why noise gives waves, what surface waves see, and what limits the picture.
@@ -59,15 +59,6 @@ Every step writes its settings, log, results and figures, to be looked at before
 
 installation
 quickstart
-troubleshooting
-```
-
-```{toctree}
-:hidden:
-:glob:
-:caption: Basics of ambient noise
-
-basics/*
 ```
 
 ```{toctree}
@@ -75,17 +66,9 @@ basics/*
 :caption: User guide
 
 tutorial
-howto
-```
-
-```{toctree}
-:hidden:
-:glob:
-:caption: Examples
-
 gallery
-examples/quick
-examples/*
+howto
+basics
 ```
 
 ```{toctree}
@@ -93,27 +76,18 @@ examples/*
 :caption: Reference
 
 parameters
-init_rules
 files
 api
 methods
-references
+reliability
 ```
 
 ```{toctree}
 :hidden:
-:caption: How far to trust it
+:caption: Help and development
 
-tests
-accuracy
-limits
-```
-
-```{toctree}
-:hidden:
-:caption: Project
-
-contributing
+troubleshooting
 changelog
+contributing
 citing
 ```

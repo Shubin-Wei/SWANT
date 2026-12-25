@@ -58,4 +58,5 @@ methods/6_inversion
 methods/6b_joint_inversion
 methods/6c_period_maps
 methods/7_resolution
+references
 ```
