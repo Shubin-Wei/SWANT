@@ -748,7 +748,7 @@ def test_a_step_logs_its_errors_and_traceback_and_keeps_its_constants(tmp_path):
     cfg = {
         "output_dir": str(tmp_path),
         "_file": "my.yaml",
-        "data": {"topography": None},
+        "data": {"raw_dir": None, "topography": None},
         "disp": {"reference": "fj", "higher_mode_model": None},
         "inv": {"start_model_file": None},
         "correlations": {"folder": None},
@@ -1052,7 +1052,7 @@ def test_checker_average_recovery_and_line_phases(tmp_path, monkeypatch):
             "correlations": {"folder": None},
             "_file": str(out / "config.yaml"),
             "output_dir": str(out),
-            "data": {"array": array_kind, "wave": "rayleigh", "horizontal_channels": ["*N", "*E"]},
+            "data": {"raw_dir": None, "array": array_kind, "wave": "rayleigh", "horizontal_channels": ["*N", "*E"]},
             "inv": {
                 "data": "phase",
                 "band_hz": None,

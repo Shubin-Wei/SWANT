@@ -118,12 +118,12 @@ def files_read(cfg, folder):
     (input_lists.compare); None for the other steps."""
     e = cfg["correlations"]
     if folder == "1_clean":
-        folders = [cfg["data"]["raw_dir"]]
+        folders = [cfg["data"]["raw_dir"]]  # may be empty: the later steps do not need it
     elif folder == "2_cc" and e["folder"]:
-        folders = [f for f in (e["folder"], e["folder_rr"]) if f]
+        folders = [e["folder"], e["folder_rr"]]
     else:
         return None
-    return input_lists.compare(data_dir(cfg, folder, input_lists.NAME), folders)
+    return input_lists.compare(data_dir(cfg, folder, input_lists.NAME), [f for f in folders if f])
 
 
 def other_files(cfg, folders):
