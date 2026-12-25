@@ -97,7 +97,7 @@ All thresholds are in `disp`. They are applied to c and U separately (the cycle 
 
 ## Spatial consistency (phase only)
 
-With `disp.tomographic_qc: true` (default), fit an overly smooth dispersion map at each frequency to the initially accepted phase travel times, then reject measurements whose travel-time residual departs from the median residual at that frequency by more than three standard deviations (Bensen et al. 2008; Moschetti et al. 2007; reason `tomographic_residual`). The standard deviation is the robust 1.4826 × median absolute deviation, as in the tomography QC of surfpy (`raytomo/tomorun.py`): Bensen et al. (2008) use the RMS, which the outliers themselves inflate (on the synthetic sets of [section 9](9_accuracy.md) the RMS form left about twice as many values off by half a cycle).
+With `disp.tomographic_qc: true` (default), fit an overly smooth dispersion map at each frequency to the initially accepted phase travel times, then reject measurements whose travel-time residual departs from the median residual at that frequency by more than three standard deviations (Bensen et al. 2008; Moschetti et al. 2007; reason `tomographic_residual`). The standard deviation is the robust 1.4826 × median absolute deviation, as in the tomography QC of surfpy (`raytomo/tomorun.py`): Bensen et al. (2008) use the RMS, which the outliers themselves inflate (on the synthetic sets of [Accuracy on synthetic data](../accuracy.md) the RMS form left about twice as many values off by half a cycle).
 
 SWANT fits slowness on a coarse grid in local planar coordinates whose spacing is the larger of twice the median nearest-neighbour station spacing and the wavelength of the median measured phase velocity at that frequency. Bilinear slowness is integrated along straight paths. Skip the check with fewer than ten paths or as many active grid vertices as paths. Retain the longest passing segment per pair again. A real localized anomaly can also leave a large residual, and spatially coherent cycle errors may survive this check.
 
@@ -142,7 +142,7 @@ Results on synthetic correlations with two modes, each corrected with the model 
 | Line, higher mode of varying strength along the line | 0.80 / 0.90 / 1.00 / 1.10 Hz | −1.3 / −2.5 / −3.0 / −1.9 % → −0.2 / −0.6 / −0.7 / −0.6 % |
 | Areal array, median of the absolute error | 0.7–1.5 Hz | 0.70 % → 0.40 % |
 
-No additional value is half a cycle or more off. On the line, values at the lower edge of the corrected band (0.70 Hz) scatter more than before (68 % within 1.8 instead of 1.3 %). With models 5 % too fast or too slow, or with their anomalies halved or removed, the bias at 0.8–1.5 Hz was reduced or the values were left unchanged. The effect on the inverted model is mixed ([section 8](8_limits.md)).
+No additional value is half a cycle or more off. On the line, values at the lower edge of the corrected band (0.70 Hz) scatter more than before (68 % within 1.8 instead of 1.3 %). With models 5 % too fast or too slow, or with their anomalies halved or removed, the bias at 0.8–1.5 Hz was reduced or the values were left unchanged. The effect on the inverted model is mixed ([Limits](../limits.md)).
 
 ## Steep ground (`data.topography`)
 
@@ -164,9 +164,9 @@ On synthetic correlations of 49 stations in mountains (rms slope 0.3) above a la
 | distances on the ground | −0.01 % | +0.3 % |
 | the same model under level ground | −0.1 % | +0.1 % |
 
-The inverted Vs with the ground distances is, in the median at every depth, within 0.1 % of that of the level array; with map distances it was up to 2.9 % lower above 0.7 km, and its scatter below the stations up to four times larger. The log names the frequencies at which the correction cannot be trusted; the condition and what is left out are in [Limits](8_limits.md#topography).
+The inverted Vs with the ground distances is, in the median at every depth, within 0.1 % of that of the level array; with map distances it was up to 2.9 % lower above 0.7 km, and its scatter below the stations up to four times larger. The log names the frequencies at which the correction cannot be trusted; the condition and what is left out are in [Work in steep terrain](../howto/topography.md#limits).
 
-The grid is a NetCDF file as GMT writes it, for example `gmt grdcut @earth_relief_01s -R105/105.4/34.8/35.2 -Gelevation.nc`. It must hold all stations and should reach two of the longest wavelengths beyond them.
+How to get the elevation grid and switch this on: [Work in steep terrain](../howto/topography.md).
 
 ## Rejected values
 

@@ -1,12 +1,12 @@
 # 快速开始
 
-中文 | [English](quickstart.md)
+中文 | [English](quickstart.zh.md)
 
 要得到第一个结果有两条路：用一个小的合成台阵，不需要自己的数据，8 核约三分钟；或者直接用自己的记录。
 
 ## 一个小的合成台阵
 
-仓库里带有生成[示例](../examples/README.zh.md)合成数据的程序。这里用它计算 36 个台站一天的噪声记录，台间距约 2 km，地下有一个慢的盆地、一条慢的倾斜断裂带和一个快的隐伏岩体。[安装](installation.zh.md)并激活环境后，在仓库目录里运行下面的命令；结果写到仓库旁边的新目录，约占 0.3 GB。
+仓库里带有生成[示例](gallery.zh.md)合成数据的程序。这里用它计算 36 个台站一天的噪声记录，台间距约 2 km，地下有一个慢的盆地、一条慢的倾斜断裂带和一个快的隐伏岩体。[安装](installation.zh.md)并激活环境后，在仓库目录里运行下面的命令；结果写到仓库旁边的新目录，约占 0.3 GB。
 
 ```bash
 python examples/scripts/make_quick.py ../swant_quick --cores 8
@@ -46,7 +46,7 @@ python ../SWANT/examples/quick/plot.py my.yaml quick.png
 
 *(a) 互相关随台间距的排列。(b) 所有台对的相速度和参考曲线。(c–e) 真实的 Vs 扰动。(f–h) 恢复的 Vs 扰动。*
 
-恢复的构造边界模糊，1 km 以浅的幅度是真实值的 50–74 %。这样的模型能信到什么程度，以及在它基础上做的平均核、Love 波和联合反演示例，见[示例说明](../examples/README.zh.md)。
+恢复的构造边界模糊，1 km 以浅的幅度是真实值的 50–74 %。这样的模型能信到什么程度，以及在它基础上做的平均核、Love 波和联合反演示例，见[示例说明](gallery.zh.md)。
 
 ## 用自己的记录
 
@@ -55,7 +55,7 @@ python ../SWANT/examples/quick/plot.py my.yaml quick.png
 - ObsPy 能读取的垂直分量连续记录（如 miniSEED、SAC），目录结构不限。
 - 带表头的台站表（必填 `station longitude latitude`，可选 `network elevation`），或 StationXML。代码须与记录头一致。
 
-没有自己的数据时，可用 `swant download` 从 FDSN 数据中心下载这两项和仪器响应（教程[从公开数据中心下载](tutorial/download.zh.md)）。
+没有自己的数据时，可用 `swant download` 从 FDSN 数据中心下载这两项和仪器响应（教程[从公开数据中心下载](howto/download.zh.md)）。
 
 先阅读[教程第 0 节](tutorial/0_prepare.zh.md)，按自己的路径初始化：
 

@@ -43,13 +43,6 @@ swant --version
 
 ## The documentation on your computer
 
-The pages can be read as they are on GitHub. To build this website locally, in an environment of its own:
+## The documentation on your computer
 
-```bash
-python -m venv docs-env
-docs-env/bin/pip install -r docs/requirements.txt
-docs-env/bin/sphinx-build docs build/docs/en
-docs-env/bin/sphinx-build -t zh docs build/docs/zh
-```
-
-Then open `build/docs/en/index.html` (English) or `build/docs/zh/index.html` (Chinese) in a browser.
+The pages can be read as they are on GitHub. How to build this website locally is in [Contributing](contributing.md#change-the-documents).

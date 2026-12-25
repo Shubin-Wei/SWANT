@@ -1,12 +1,12 @@
 # 0. 准备输入和配置
 
-中文 | [English](0_prepare.md)
+中文 | [English](0_prepare.zh.md)
 
 需要连续记录和一张台站表。`swant init` 读取两者，写出一份填好建议值的配置文件，由你核对。
 
 ## 记录和台站表
 
-准备连续地震记录（如 miniSEED 或 SAC），用垂直分量，测 [Love 波](love_waves.zh.md)时用两个水平分量，以及带表头的台站表（CSV 或空白分隔），或 StationXML。台站表示例：
+准备连续地震记录（如 miniSEED 或 SAC），用垂直分量，测 [Love 波](../howto/love_waves.zh.md)时用两个水平分量，以及带表头的台站表（CSV 或空白分隔），或 StationXML。台站表示例：
 
 ```text
 network station longitude latitude elevation

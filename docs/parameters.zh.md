@@ -2,7 +2,7 @@
 
 中文 | [English](parameters.md)
 
-配置文件里的每个设置、默认值和依据。带同样注释的模板是 `swant/config_template.yaml`（`swant init` 会写出一份填好的）。"约定"表示取值是一种选择，不是理论或文献给出的值，有理由时就改。
+配置文件里的每个设置、默认值和依据。带同样注释的模板是 `swant/config_template.yaml`（`swant init` 会写出一份填好的）。“约定”表示取值是一种选择，不是理论或文献给出的值，有理由时就改。
 
 各表按配置文件的次序排列，命令行上给出的选项放在最后。文件格式见[输入与输出文件](files.zh.md)，建议值是按什么规则算出来的见[初始化怎样给出建议值](init_rules.zh.md)。
 
@@ -119,7 +119,7 @@
 |---|---|---|
 | `data` | `phase` | 反演的走时：`phase`、`group` 或 `both`（`3_disp/data/dispersion.csv` 里的相速度和/或群速度，波型由 `data.wave` 定；Love 波得到 Vsh，见[方法第 6 节](methods/6_inversion.zh.md)） |
 | `band_hz` | `null` | `[lo, hi]` Hz：只反演 `3_disp/data/dispersion.csv` 中这个频段的测量值，例如去掉台对很少、会把深度节点拉到数据分辨不了的深度的频率（看 `4_inv/data/start_fit.csv` 中每个周期的台对数和棋盘测试）；`null`：全部 |
-| `vp_vs_ratio` | `null` | 正演用的 Vp / Vs（起始模型、反演、棋盘测试、`swant disp` 的模型参考）；`null`：Brocher（2005），Vs 为 0.25–0.4 km/s 时 Vp/Vs 约为 4.2–5.7，相当于含水沉积；浅部是干的时设定（例如 1.8）；该比值至少为 √2（泊松比非负），用于整个模型；密度仍按 Brocher（[方法第 8 节](methods/8_limits.zh.md)） |
+| `vp_vs_ratio` | `null` | 正演用的 Vp / Vs（起始模型、反演、棋盘测试、`swant disp` 的模型参考）；`null`：Brocher（2005），Vs 为 0.25–0.4 km/s 时 Vp/Vs 约为 4.2–5.7，相当于含水沉积；浅部是干的时设定（例如 1.8）；该比值至少为 √2（泊松比非负），用于整个模型；密度仍按 Brocher（[局限](limits.zh.md)） |
 | `qs` | `null` | S 波的品质因子 Q：一个数，或 `[[深度_km, Q], ...]`，其间线性插值；反演前从速度里去掉它造成的频散（[方法第 6 节](methods/6_inversion.zh.md#衰减)）；`null`：按弹性计算。`swant disp` 的模型参考和 `swant maps` 不用它 |
 | `qs_reference_hz` | `null` | 与 `qs` 一起用：得到的 Vs 是这个频率上的；`null`：1 Hz |
 | `grid_km` | `null` | 水平节点间距；`null`：反演频带内全部实测相速度波长（仅群速度反演时用群速度）中位数 / 3，向下取到 1、1.5、2、3、4、5、7.5 × 10^k（横向分辨率约一个波长，至少用三个节点采样） |
@@ -129,7 +129,7 @@
 | `weight` | 0.15 | 无量纲平滑权重，按三分之一中位波长归一化、与网格间距无关；越大越平滑。通过 `swant lcurve` 和分辨率检验选择；与 DSurfTomo 原版权重的关系及公式见[方法第 6 节](methods/6_inversion.zh.md) |
 | `iterations` | 20 | 三维反演最多迭代次数；收敛后提前结束（日志写明怎样结束，见[方法第 6 节](methods/6_inversion.zh.md)） |
 | `damping` | 0.03 | 相对速度扰动向起始模型的阻尼（与 `weight` 同为无量纲），使没有射线的节点留在起始模型附近。约定 |
-| `outlier_mad` | 3 | 各周期相对残差的 Huber IRLS 阈值 k × 1.4826 MAD，相速度和群速度分开（Leys et al. 2013：3 为"非常保守"；不足 20 条时合并同类相邻周期，MAD 为零时权重为 1） |
+| `outlier_mad` | 3 | 各周期相对残差的 Huber IRLS 阈值 k × 1.4826 MAD，相速度和群速度分开（Leys et al. 2013：3 为“非常保守”；不足 20 条时合并同类相邻周期，MAD 为零时权重为 1） |
 | `vs_min_kms`、`vs_max_kms` | `null` | Vs 上下限；`null`：起始模型最慢 Vs 的 0.6 倍（向下取整）和最快的 1.4 倍（向上取整）（约定）。每次更新都截断到上下限内；日志报出最终停在上下限上的反演节点数 |
 
 ## joint（`swant joint`）
@@ -169,6 +169,25 @@
 ## 命令行选项
 
 全部选项用 `swant 命令 --help` 查看。下面几个需要说明。
+
+| 命令 | 作用 | 结果目录 |
+|---|---|---|
+| `swant download` | 从公开数据中心下载记录、响应和台站表（[做法](howto/download.zh.md)） | 由 `-o` 指定 |
+| `swant init` | 写配置文件，并按记录给出推荐值（[做法](tutorial/0_prepare.zh.md)） | – |
+| `swant clean` | 匹配台站，清理每日记录并降采样（[第 1 步](tutorial/1_clean.zh.md)） | `1_clean` |
+| `swant orient` | 核对水平通道的方位角（[做法](howto/azimuths.zh.md)） | `5_orientation` |
+| `swant cc` | 计算并叠加台对的互相关（[第 2 步](tutorial/2_correlate.zh.md)） | `2_cc` |
+| `swant disp` | 测量相速度和群速度（[第 3 步](tutorial/3_dispersion.zh.md)） | `3_disp` |
+| `swant sources` | 找台阵附近的噪声源（[做法](howto/noise_sources.zh.md)） | `5_sources` |
+| `swant maps` | 单个周期的速度分布图（[做法](howto/velocity_maps.zh.md)） | `5_maps` |
+| `swant inv` | 由走时反演三维 Vs 模型（[第 4 步](tutorial/4_inversion.zh.md)） | `4_inv` |
+| `swant lcurve` | 比较不同的平滑权重（[做法](howto/smoothing_weight.zh.md)） | `5_lcurve` |
+| `swant checker` | 棋盘测试（[做法](howto/checkerboard.zh.md)） | `5_checker_<尺寸>km` |
+| `swant resolution` | 平均核（[做法](howto/averaging_kernels.zh.md)） | `5_resolution` |
+| `swant joint` | 瑞雷波和 Love 波联合反演（[做法](howto/joint_inversion.zh.md)） | `5_joint` |
+| `swant figures` | 重画已完成步骤的图（[做法](tutorial/6_reruns.zh.md)） | – |
+| `swant export-sac` | 把叠加后的互相关写成 SAC 文件 | 由 `-o` 指定 |
+| `swant check` | 检查安装（[做法](installation.zh.md)） | – |
 
 ### `swant download`
 

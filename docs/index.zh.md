@@ -1,41 +1,57 @@
-# SWANT 文档
+# SWANT
 
 中文 | [English](index.md)
 
-SWANT（*Surface-Wave Ambient Noise Tomography*，面波背景噪声成像）把台阵的连续地震记录变成三维横波速度（Vs）模型。它是一个命令行程序，面状台阵和线状测线都能用，从局部密集（节点）台阵到区域台网都适用：先计算台对间背景噪声的互相关，再从互相关中测量瑞雷（Rayleigh）波或 Love 波的相速度和群速度，最后用它们的走时反演。每一步都写出设置、日志、结果和图，检查之后再做下一步。
+SWANT（*Surface-Wave Ambient Noise Tomography*，面波背景噪声成像）把台阵的连续地震记录变成三维横波速度（Vs）模型，每一步一条命令。
 
-![SWANT 处理流程](figures/workflow.zh.png)
+![合成台阵的真实 Vs 与反演结果：0.3 km 深的平面图和一条剖面](figures/home.png)
 
-*合成面阵上的处理流程。上两排是四个主要步骤，分别画一个台对和所有台对（黑线为真实曲线）；下排是可选的步骤：L 曲线、2.5 km 棋盘、平均核、与 Love 波的联合反演（取自[联合反演示例](../examples/README.zh.md#jointvsv-与-vshvsv)）。c、U 为相速度和群速度，dVs 为 Vs 扰动。*
+*答案已知的检验：100 台，约 14 × 14 km。左为真实模型，右为反演结果；红色比周围慢，蓝色比周围快。盆地、断裂带和深部的高速体都在原来的位置上，但边界变模糊，幅度也变小（[这个示例](examples/areal.zh.md)、[准确度](accuracy.zh.md)）。*
 
-## 从哪里看起
+::::{grid} 1 2 2 2
+:gutter: 3
 
-| 想做什么 | 看哪里 |
-|---|---|
-| 安装程序 | [安装](installation.zh.md) |
-| 没有自己的数据，先花几分钟跑一遍 | [快速开始](quickstart.zh.md) |
-| 一步一步处理自己的台阵 | [教程](tutorial.zh.md) |
-| 查某个设置，或它为什么取这个默认值 | [参数](parameters.zh.md) |
-| 准备输入文件，或读懂结果文件 | [输入与输出文件](files.zh.md) |
-| 弄清每一步算的是什么、能信到什么程度 | [方法](methods.zh.md) |
-| 在 Python 里调用各步 | [Python 接口](api.zh.md) |
-| 看结果与真值的对比 | [示例图库](gallery.zh.md) |
+:::{grid-item-card} 第一次用
+:link: quickstart.zh
+:link-type: doc
 
-## 命令一览
+装好以后，用一天的噪声约三分钟做出一个模型。
+:::
 
-| 命令 | 用途 | 结果目录 |
+:::{grid-item-card} 学基础
+:link: basics/1_noise_to_waves.zh
+:link-type: doc
+
+噪声里为什么有波，面波能看到什么，成像受什么限制。
+:::
+
+:::{grid-item-card} 处理自己的数据
+:link: tutorial.zh
+:link-type: doc
+
+一步一页：运行什么命令，看哪些图，不对劲时怎么办。
+:::
+
+:::{grid-item-card} 查参数
+:link: parameters.zh
+:link-type: doc
+
+每个设置的默认值，以及为什么取这个值。
+:::
+::::
+
+## 从记录到模型
+
+| 步骤 | 命令 | 得到什么 |
 |---|---|---|
-| `swant download`（选做） | 从公开数据中心下载连续记录、仪器响应和台站表 | 由 `-o` 指定 |
-| `swant clean` | 匹配台站、按日清洗及降采样 | `1_clean` |
-| `swant orient`（可选） | 相互核对水平通道的方位角 | `5_orientation` |
-| `swant cc` | 计算台对互相关并叠加 | `2_cc` |
-| `swant disp` | 测量频散（波速随频率变化）并质控 | `3_disp` |
-| `swant inv` | 用走时反演三维 Vs 模型 | `4_inv` |
-| `swant lcurve`（选做） | 检查拟合和平滑程度的折中 | `5_lcurve` |
-| `swant resolution`（选做） | 平均核：模型每一点是多宽、多厚范围内的平均 | `5_resolution` |
-| `swant checker` | 检验不同尺度结构的恢复能力 | `5_checker_<size>km` |
+| [准备](tutorial/0_prepare.zh.md) | `swant init` | 配置文件，里面已填好建议值 |
+| [清洗](tutorial/1_clean.zh.md) | `swant clean` | 干净的逐日记录和台站图 |
+| [互相关](tutorial/2_correlate.zh.md) | `swant cc` | 所有台对之间的波 |
+| [测频散](tutorial/3_dispersion.zh.md) | `swant disp` | 每个台对的相速度和群速度 |
+| [反演](tutorial/4_inversion.zh.md) | `swant inv` | 三维 Vs 模型：平面图、剖面和数据表 |
+| [检验](tutorial/5_resolution.zh.md) | `swant checker`、`swant resolution` | 哪些深度上的哪些构造可信 |
 
-另有两个选做的命令：`swant joint` 把瑞雷波和 Love 波放在一起反演（结果在 `5_joint`），`swant export-sac` 把叠加后的互相关写成 SAC 文件。
+每一步都写出设置、日志、结果和图，检查之后再做下一步。面状台阵和测线都能用，从局部密集（节点）台阵到区域台网都适用。Love 波、径向各向异性、速度图、噪声源等见[方法怎么用](howto.zh.md)；全部命令见[参数](parameters.zh.md#命令行选项)。
 
 ```{toctree}
 :hidden:
@@ -43,83 +59,61 @@ SWANT（*Surface-Wave Ambient Noise Tomography*，面波背景噪声成像）把
 
 installation.zh
 quickstart.zh
+troubleshooting.zh
 ```
 
 ```{toctree}
 :hidden:
+:glob:
 :caption: 背景噪声基础
 
-1. 从噪声到面波 <basics/1_noise_to_waves.zh>
-2. 面波与深度 <basics/2_surface_waves.zh>
-3. 相速度和群速度 <basics/3_phase_and_group.zh>
-4. 噪声不均匀 <basics/4_uneven_noise.zh>
-5. 由频散到横波速度 <basics/5_dispersion_to_vs.zh>
-6. 分辨率与棋盘 <basics/6_resolution.zh>
-7. 台阵设计 <basics/7_array_design.zh>
+basics/*
 ```
 
 ```{toctree}
 :hidden:
-:caption: 教程
+:caption: 使用
 
-总览 <tutorial.zh>
-tutorial/0_prepare.zh
-tutorial/1_clean.zh
-tutorial/2_correlate.zh
-tutorial/3_dispersion.zh
-tutorial/4_inversion.zh
-tutorial/5_resolution.zh
-tutorial/6_reruns.zh
+tutorial.zh
+howto.zh
 ```
 
 ```{toctree}
 :hidden:
-:caption: 选做专题
+:glob:
+:caption: 示例
 
-从数据中心下载 <tutorial/download.zh>
-用现成的互相关 <tutorial/existing_correlations.zh>
-噪声源不均匀 <tutorial/noise_direction.zh>
-更新参考曲线 <tutorial/reference_update.zh>
-选择平滑权重 <tutorial/smoothing_weight.zh>
-Love 波 <tutorial/love_waves.zh>
-联合反演 <tutorial/joint_inversion.zh>
+gallery.zh
+examples/quick.zh
+examples/*
 ```
 
 ```{toctree}
 :hidden:
-:caption: 查阅
+:caption: 参考
 
 parameters.zh
 init_rules.zh
 files.zh
 api.zh
-```
-
-```{toctree}
-:hidden:
-:caption: 方法
-
-总览 <methods.zh>
-1. 噪声互相关 <methods/1_principle.zh>
-2. 数据清洗 <methods/2_cleaning.zh>
-3. 互相关与叠加 <methods/3_correlation.zh>
-3b. 台阵内外的噪声源 <methods/3b_noise_sources.zh>
-4. 参考曲线 <methods/4_reference.zh>
-5. 相速度和群速度 <methods/5_dispersion.zh>
-5b. Love 波 <methods/5b_love_waves.zh>
-6. 三维反演 <methods/6_inversion.zh>
-6b. 联合反演 <methods/6b_joint_inversion.zh>
-6c. 速度分布图 <methods/6c_period_maps.zh>
-7. 分辨率 <methods/7_resolution.zh>
-8. 局限 <methods/8_limits.zh>
-9. 准确度 <methods/9_accuracy.zh>
-10. 检验到什么程度 <methods/10_tests.zh>
+methods.zh
 references.zh
 ```
 
 ```{toctree}
 :hidden:
-:caption: 示例
+:caption: 检验与局限
 
-gallery.zh
+tests.zh
+accuracy.zh
+limits.zh
+```
+
+```{toctree}
+:hidden:
+:caption: 参与
+
+contributing.zh
+changelog.zh
+citing.zh
 ```

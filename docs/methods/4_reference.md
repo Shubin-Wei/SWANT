@@ -1,6 +1,6 @@
 # 4. Reference curve (`swant disp`, part 1)
 
-[中文](4_reference.zh.md) | English
+[中文](4_reference.md) | English
 
 **What it does.** A first estimate of the phase velocity of the array, by default picked on a spectrum of all pairs together (the F-J spectrum), tells the measurement of each pair where to look for the arrival and which cycle of the phase is the right one.
 
@@ -88,4 +88,4 @@ f\,s_c(f) = f_a\,s_c(f_a) + \int_{f_a}^{f} s_u\,\mathrm{d}f'
 
 ## Model reference updates
 
-The reference sets the group-arrival window and cycle count. Repeated 3-D reference updates can pull measurements towards the model and reduce the misfit while reinforcing coherent cycle errors, particularly on lines crossing strong anomalies ([section 8](8_limits.md)). A 3-D model from the first inversion is therefore used for at most one new measurement pass; SWANT reports this when reading a 3-D reference. See the [tutorial](../tutorial/reference_update.md) for the measurement sequence.
+The reference sets the group-arrival window and cycle count. Repeated 3-D reference updates can pull measurements towards the model and reduce the misfit while reinforcing coherent cycle errors, particularly on lines crossing strong anomalies ([Limits](../limits.md)). A 3-D model from the first inversion is therefore used for at most one new measurement pass; SWANT reports this when reading a 3-D reference. See the [Set or update the reference curve](../howto/reference.md) for the measurement sequence.

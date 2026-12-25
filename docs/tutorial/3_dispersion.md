@@ -1,6 +1,6 @@
 # 3. Measure dispersion
 
-[中文](3_dispersion.zh.md) | English
+[中文](3_dispersion.md) | English
 
 Dispersion describes how wave speed varies with frequency. Phase velocity c is the speed of phase propagation; group velocity U is the speed of the wave packet. The reference curve guides the selection of the fundamental Rayleigh mode and the phase-cycle branch. By default a frequency–Bessel (F-J) spectrum displays coherent energy as frequency versus phase velocity.
 
@@ -40,7 +40,7 @@ Inspect the following in `output/3_disp/` in order.
      ```
 
      Replace these coordinates with [frequency_Hz, phase_velocity_km/s] points from your own figure. A red cross marks each guide, and a filled circle its snapped peak. If a guide snaps to an unintended peak, move it to a clearer part of the ridge.
-   - If the ridge breaks up or becomes spatially aliased (as above 2 Hz in panel b), restrict `disp.fj_band_hz` to the clear band. A line-array alias warning in the log helps choose this limit. If no reliable ridge exists, [supply a trusted model or curve](reference_update.md).
+   - If the ridge breaks up or becomes spatially aliased (as above 2 Hz in panel b), restrict `disp.fj_band_hz` to the clear band. A line-array alias warning in the log helps choose this limit. If no reliable ridge exists, [supply a trusted model or curve](../howto/reference.md).
    - Rerun dispersion after changing the reference and inspect the figure again. See [methods, section 4](../methods/4_reference.md) for reference construction.
 
    `figures/reference_check.png` compares the reference with the curve integrated from the measured group velocities ([methods, section 4](../methods/4_reference.md)). After a warning in the log, look at the ridge at the frequencies named; no warning does not prove the reference right.

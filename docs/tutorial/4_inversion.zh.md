@@ -1,8 +1,8 @@
 # 4. 反演走时
 
-中文 | [English](4_inversion.md)
+中文 | [English](4_inversion.zh.md)
 
-从相速度曲线可信的部分和台对数选择 `inv.band_hz`。默认反演相走时，由频散中位数拟合一维起始模型，并推导水平间距和深度节点。有独立场地资料时可指定有物理依据的 `inv.vp_vs_ratio` 或起始模型（[方法第 8 节](../methods/8_limits.zh.md)）。
+从相速度曲线可信的部分和台对数选择 `inv.band_hz`。默认反演相走时，由频散中位数拟合一维起始模型，并推导水平间距和深度节点。有独立场地资料时可指定有物理依据的 `inv.vp_vs_ratio` 或起始模型（[局限](../limits.zh.md)）。
 
 ```bash
 swant inv -c my.yaml
@@ -21,4 +21,4 @@ swant inv -c my.yaml
 
 看日志的最短波长和约束深度（约该波长的三分之一至一半）。更浅的节点主要代表平均速度；深部构造结合分辨率检验解释。
 
-解释异常的强弱之前，先[选择平滑权重](smoothing_weight.zh.md)。原理见[方法第 6 节](../methods/6_inversion.zh.md)。
+解释异常的强弱之前，先[选择平滑权重](../howto/smoothing_weight.zh.md)。原理见[方法第 6 节](../methods/6_inversion.zh.md)。

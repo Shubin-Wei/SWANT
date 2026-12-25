@@ -1,6 +1,6 @@
 # 1. Why correlations of noise give surface waves
 
-[中文](1_principle.zh.md) | English
+[中文](1_principle.md) | English
 
 **What it is.** Correlating the noise recorded at two stations turns one of them into a virtual source: the correlation contains the surface wave that travels between the two. This page gives the relation used by all later steps and the conditions under which it holds.
 

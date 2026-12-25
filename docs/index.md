@@ -1,41 +1,57 @@
-# SWANT documentation
+# SWANT
 
 [中文](index.zh.md) | English
 
-SWANT (*Surface-Wave Ambient Noise Tomography*) turns continuous seismic records of an array into a 3-D shear-wave velocity (Vs) model. It is a command-line program for areal and line arrays, from local dense (nodal) arrays to regional networks: it correlates the ambient noise of station pairs, measures the phase and group velocities of the Rayleigh or Love waves in the correlations, and inverts their travel times. Every step writes its settings, log, results and figures, to be inspected before the next step.
+SWANT (*Surface-Wave Ambient Noise Tomography*) turns the continuous records of a seismic array into a 3-D model of shear-wave velocity (Vs), with one command per step.
 
-![SWANT workflow](figures/workflow.png)
+![True and recovered Vs of a synthetic array, at 0.3 km depth and in a section](figures/home.png)
 
-*Workflow on the synthetic areal array. Top two rows: the four main steps, for one station pair and for all pairs (black lines: true curves). Bottom row, optional: L-curve, 2.5 km checkerboard, averaging kernel, and joint inversion with Love waves (from the [joint example](../examples/README.md#joint-vsv-and-vshvsv)). c and U: phase and group velocity; dVs: Vs perturbation.*
+*A test with a known answer: 100 stations over about 14 × 14 km. Red is slower and blue is faster than the surroundings. The basin, the fault zone and the deep fast body come back at their places, blurred and weaker than they are ([the example](examples/areal.md), [accuracy](accuracy.md)).*
 
-## Where to go
+::::{grid} 1 2 2 2
+:gutter: 3
 
-| You want to | Read |
-|---|---|
-| install the program | [Installation](installation.md) |
-| see it run within minutes, without data of your own | [Quick start](quickstart.md) |
-| process your own array, step by step | [Tutorial](tutorial.md) |
-| look up a setting, or see why it has its default value | [Parameters](parameters.md) |
-| prepare the input files, or read the results | [Input and output files](files.md) |
-| understand what a step computes, and how far to trust it | [Methods](methods.md) |
-| call the steps from Python | [Python interface](api.md) |
-| see results next to the true answer | [Gallery](gallery.md) |
+:::{grid-item-card} First time here
+:link: quickstart
+:link-type: doc
 
-## The commands
+Install, then go from one day of noise to a model in about three minutes.
+:::
 
-| Command | Purpose | Result directory |
+:::{grid-item-card} Learn the basics
+:link: basics/1_noise_to_waves
+:link-type: doc
+
+Why noise gives waves, what surface waves see, and what limits the picture.
+:::
+
+:::{grid-item-card} Process your own data
+:link: tutorial
+:link-type: doc
+
+One page per step: the command, the figures to check, what to do when they look wrong.
+:::
+
+:::{grid-item-card} Look up a setting
+:link: parameters
+:link-type: doc
+
+Every setting with its default and the reason for it.
+:::
+::::
+
+## From records to a model
+
+| Step | Command | What you get |
 |---|---|---|
-| `swant download` (optional) | Fetch continuous records, responses and a station table from open data centres | chosen with `-o` |
-| `swant clean` | Match stations, clean daily records and decimate | `1_clean` |
-| `swant orient` (optional) | Check the azimuths of horizontal channels against each other | `5_orientation` |
-| `swant cc` | Cross-correlate and stack station pairs | `2_cc` |
-| `swant disp` | Measure and quality-check dispersion (wave speed versus frequency) | `3_disp` |
-| `swant inv` | Invert travel times for a 3-D Vs model | `4_inv` |
-| `swant lcurve` (optional) | Inspect the trade-off between fit and smoothing | `5_lcurve` |
-| `swant resolution` (optional) | Averaging kernels: over which width and depth range the model is an average | `5_resolution` |
-| `swant checker` | Test recovery of structures at different scales | `5_checker_<size>km` |
+| [Prepare](tutorial/0_prepare.md) | `swant init` | a configuration file with suggested settings |
+| [Clean](tutorial/1_clean.md) | `swant clean` | clean daily records and a map of the stations |
+| [Correlate](tutorial/2_correlate.md) | `swant cc` | the waves between all pairs of stations |
+| [Measure](tutorial/3_dispersion.md) | `swant disp` | phase and group velocities of every pair |
+| [Invert](tutorial/4_inversion.md) | `swant inv` | the 3-D Vs model, as maps, sections and a table |
+| [Test](tutorial/5_resolution.md) | `swant checker`, `swant resolution` | which structures can be trusted, at which depths |
 
-`swant joint`, optional, inverts Rayleigh and Love waves together (`5_joint`), and `swant export-sac` writes the stacked correlations as SAC files.
+Every step writes its settings, log, results and figures, to be looked at before the next one. It works for areal arrays and lines, from local dense (nodal) arrays to regional networks. Love waves, radial anisotropy, velocity maps, noise sources and more: [How to use each method](howto.md); all commands: [Parameters](parameters.md#options-on-the-command-line).
 
 ```{toctree}
 :hidden:
@@ -43,46 +59,33 @@ SWANT (*Surface-Wave Ambient Noise Tomography*) turns continuous seismic records
 
 installation
 quickstart
+troubleshooting
 ```
 
 ```{toctree}
 :hidden:
-:caption: Basics
+:glob:
+:caption: Basics of ambient noise
 
-1. From noise to waves <basics/1_noise_to_waves>
-2. Surface waves and depth <basics/2_surface_waves>
-3. Phase and group velocity <basics/3_phase_and_group>
-4. Uneven noise <basics/4_uneven_noise>
-5. From dispersion to Vs <basics/5_dispersion_to_vs>
-6. Resolution <basics/6_resolution>
-7. Designing an array <basics/7_array_design>
+basics/*
 ```
 
 ```{toctree}
 :hidden:
-:caption: Tutorial
+:caption: User guide
 
-Overview <tutorial>
-tutorial/0_prepare
-tutorial/1_clean
-tutorial/2_correlate
-tutorial/3_dispersion
-tutorial/4_inversion
-tutorial/5_resolution
-tutorial/6_reruns
+tutorial
+howto
 ```
 
 ```{toctree}
 :hidden:
-:caption: Optional topics
+:glob:
+:caption: Examples
 
-Open data centres <tutorial/download>
-Existing correlations <tutorial/existing_correlations>
-Uneven noise sources <tutorial/noise_direction>
-Updating the reference <tutorial/reference_update>
-Smoothing weight <tutorial/smoothing_weight>
-Love waves <tutorial/love_waves>
-Joint inversion <tutorial/joint_inversion>
+gallery
+examples/quick
+examples/*
 ```
 
 ```{toctree}
@@ -93,33 +96,24 @@ parameters
 init_rules
 files
 api
-```
-
-```{toctree}
-:hidden:
-:caption: Methods
-
-Overview <methods>
-1. Noise correlations <methods/1_principle>
-2. Cleaning <methods/2_cleaning>
-3. Correlation and stack <methods/3_correlation>
-3b. Noise sources inside or beside the array <methods/3b_noise_sources>
-4. Reference curve <methods/4_reference>
-5. Phase and group velocities <methods/5_dispersion>
-5b. Love waves <methods/5b_love_waves>
-6. 3-D inversion <methods/6_inversion>
-6b. Joint inversion <methods/6b_joint_inversion>
-6c. Velocity maps <methods/6c_period_maps>
-7. Resolution <methods/7_resolution>
-8. Limits <methods/8_limits>
-9. Accuracy <methods/9_accuracy>
-10. What has been tested <methods/10_tests>
+methods
 references
 ```
 
 ```{toctree}
 :hidden:
-:caption: Examples
+:caption: How far to trust it
 
-gallery
+tests
+accuracy
+limits
+```
+
+```{toctree}
+:hidden:
+:caption: Project
+
+contributing
+changelog
+citing
 ```

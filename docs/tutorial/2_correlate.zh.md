@@ -1,6 +1,6 @@
 # 2. 互相关和叠加
 
-中文 | [English](2_correlate.md)
+中文 | [English](2_correlate.zh.md)
 
 ```bash
 swant cc -c my.yaml

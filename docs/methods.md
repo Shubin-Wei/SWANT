@@ -2,7 +2,7 @@
 
 [中文](methods.zh.md) | English
 
-These pages say what every step computes, why, and on what it rests, one page per step. Each page begins with what the step does and how to tell a good result. The basis of every number in the configuration is in [Parameters](parameters.md), and how to run the steps in the [tutorial](tutorial.md).
+These pages say what every step computes, why, and on what it rests, one page per step. Each page begins with what the step does and how to tell a good result. The basis of every number in the configuration is in [Parameters](parameters.md), and how to run the steps in the [tutorial](tutorial.md) and in [How to use each method](howto.md).
 
 A value that is a choice rather than a result of theory is marked "convention".
 
@@ -30,22 +30,32 @@ Filters, group arrival, phase, cycle count, error, quality control, correction f
 
 Periods, depths, starting model, forward calculation, the inversion and its regularization: [page 6](methods/6_inversion.md). Rayleigh and Love waves together, radial anisotropy: [page 6b](methods/6b_joint_inversion.md). Phase and group velocity maps of single periods: [page 6c](methods/6c_period_maps.md).
 
-## 7. Resolution test (`swant checker`)
+## 7. Resolution (`swant checker`, `swant resolution`)
 
 Checkerboards and averaging kernels: [page 7](methods/7_resolution.md).
 
-## 8. Limits
+## How far to trust the results
 
-What the method cannot do, with the size of the effects: [page 8](methods/8_limits.md).
-
-## 9. Accuracy on synthetic data
-
-The errors of every step on the two examples: [page 9](methods/9_accuracy.md).
-
-## 10. What has been tested
-
-For each function: synthetic data, measured data, or not checked: [page 10](methods/10_tests.md).
+- [Limits](limits.md): what the method cannot do, with the size of the effects.
+- [Accuracy on synthetic data](accuracy.md): the errors of every step on the two examples.
+- [What has been tested](tests.md): for each function, synthetic data, measured data, or not checked.
 
 ## References
 
 The publications cited: [References](references.md).
+
+```{toctree}
+:hidden:
+
+methods/1_principle
+methods/2_cleaning
+methods/3_correlation
+methods/3b_noise_sources
+methods/4_reference
+methods/5_dispersion
+methods/5b_love_waves
+methods/6_inversion
+methods/6b_joint_inversion
+methods/6c_period_maps
+methods/7_resolution
+```

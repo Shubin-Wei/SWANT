@@ -119,7 +119,7 @@ The formats of the reference files are in [Input files](files.md#reference-files
 |---|---|---|
 | `data` | `phase` | travel times inverted: `phase`, `group` or `both` (phase and/or group velocities of `3_disp/data/dispersion.csv`, of the wave of `data.wave`; Love waves give Vsh, [methods section 6](methods/6_inversion.md)) |
 | `band_hz` | `null` | `[lo, hi]` Hz: only the measurements of `3_disp/data/dispersion.csv` in this band are inverted, e.g. to leave out frequencies with few pairs whose periods would set the depth nodes deeper than the data resolve (check the pairs per period in `4_inv/data/start_fit.csv` and the checkerboard); `null`: all |
-| `vp_vs_ratio` | `null` | Vp / Vs of the forward calculation (starting model, inversion, checkerboard, and a model reference of `swant disp`); `null`: Brocher (2005), which gives Vp/Vs about 4.2–5.7 at Vs 0.25–0.4 km/s as in water-saturated sediment; set it (e.g. 1.8) where the near surface is dry; the ratio must be at least √2 (nonnegative Poisson ratio) and applies throughout the model; density stays Brocher's ([methods section 8](methods/8_limits.md)) |
+| `vp_vs_ratio` | `null` | Vp / Vs of the forward calculation (starting model, inversion, checkerboard, and a model reference of `swant disp`); `null`: Brocher (2005), which gives Vp/Vs about 4.2–5.7 at Vs 0.25–0.4 km/s as in water-saturated sediment; set it (e.g. 1.8) where the near surface is dry; the ratio must be at least √2 (nonnegative Poisson ratio) and applies throughout the model; density stays Brocher's ([Limits](limits.md)) |
 | `qs` | `null` | quality factor Q of S waves: a number, or `[[depth_km, Q], ...]`, linear in between; the dispersion it causes is taken out of the velocities before the inversion ([methods section 6](methods/6_inversion.md#attenuation)); `null`: elastic. It is not applied to a model reference of `swant disp` or to `swant maps` |
 | `qs_reference_hz` | `null` | with `qs`: the frequency at which the resulting Vs holds; `null`: 1 Hz |
 | `grid_km` | `null` | horizontal node spacing; `null`: median wavelength of all phase measurements in the inversion band (group wavelengths for group-only inversion) / 3 rounded down to 1, 1.5, 2, 3, 4, 5, 7.5 × 10^k (lateral resolution ≈ one wavelength, at least three nodes sample it) |
@@ -169,6 +169,25 @@ Figures drawn against frequency switch to period, in axes, titles and labels, wh
 ## Options on the command line
 
 `swant COMMAND --help` lists them all. The following need an explanation.
+
+| Command | What it does | Result folder |
+|---|---|---|
+| `swant download` | fetch records, responses and a station table from open data centres ([how](howto/download.md)) | chosen with `-o` |
+| `swant init` | write the configuration, with values suggested from the records ([how](tutorial/0_prepare.md)) | – |
+| `swant clean` | match the stations, clean and decimate the daily records ([step 1](tutorial/1_clean.md)) | `1_clean` |
+| `swant orient` | compare the azimuths of horizontal channels ([how](howto/azimuths.md)) | `5_orientation` |
+| `swant cc` | correlate and stack the station pairs ([step 2](tutorial/2_correlate.md)) | `2_cc` |
+| `swant disp` | measure the phase and group velocities ([step 3](tutorial/3_dispersion.md)) | `3_disp` |
+| `swant sources` | look for noise sources near the array ([how](howto/noise_sources.md)) | `5_sources` |
+| `swant maps` | velocity maps of single periods ([how](howto/velocity_maps.md)) | `5_maps` |
+| `swant inv` | invert the travel times for a 3-D Vs model ([step 4](tutorial/4_inversion.md)) | `4_inv` |
+| `swant lcurve` | compare smoothing weights ([how](howto/smoothing_weight.md)) | `5_lcurve` |
+| `swant checker` | checkerboard test ([how](howto/checkerboard.md)) | `5_checker_<size>km` |
+| `swant resolution` | averaging kernels ([how](howto/averaging_kernels.md)) | `5_resolution` |
+| `swant joint` | invert Rayleigh and Love waves together ([how](howto/joint_inversion.md)) | `5_joint` |
+| `swant figures` | draw the figures of finished steps again ([how](tutorial/6_reruns.md)) | – |
+| `swant export-sac` | write the stacked correlations as SAC files | chosen with `-o` |
+| `swant check` | test the installation ([how](installation.md)) | – |
 
 ### `swant download`
 

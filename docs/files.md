@@ -1,6 +1,6 @@
 # Input and output files
 
-[中文](files.zh.md) | English
+[中文](files.md) | English
 
 ## Input files
 
@@ -30,7 +30,7 @@ Inventory(networks).write("azimuths.xml", format="STATIONXML")
 
 ### Correlations computed elsewhere
 
-Only for [correlations read from files](tutorial/existing_correlations.md) (`correlations.folder`). What the files need:
+Only for [correlations read from files](howto/existing_correlations.md) (`correlations.folder`). What the files need:
 
 - One file per pair and one component per folder. Copies of a pair count once; two different correlations of one pair stop the step.
 - `evla evlo stla stlo`: a station is recognised by its position in `data.station_file`, within a tenth of the distance to its nearest neighbour; names in the header are not used. Files of stations not in the table are left out and counted in the log.

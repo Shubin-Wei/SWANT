@@ -1,12 +1,12 @@
 # Quick start
 
-[中文](quickstart.zh.md) | English
+[中文](quickstart.md) | English
 
 Two ways to a first result: a small synthetic array that needs no data of your own (about three minutes on 8 cores), and your own records.
 
 ## A small synthetic array
 
-The repository contains the programs that make the synthetic data of the [examples](../examples/README.md). Here they compute one day of noise at 36 stations about 2 km apart, over ground with a slow basin, a slow dipping fault zone and a fast buried pluton. Run the commands in the folder of the repository, after [installing](installation.md) and activating the environment; the results go to a new folder beside it (about 0.3 GB).
+The repository contains the programs that make the synthetic data of the [examples](gallery.md). Here they compute one day of noise at 36 stations about 2 km apart, over ground with a slow basin, a slow dipping fault zone and a fast buried pluton. Run the commands in the folder of the repository, after [installing](installation.md) and activating the environment; the results go to a new folder beside it (about 0.3 GB).
 
 ```bash
 python examples/scripts/make_quick.py ../swant_quick --cores 8
@@ -46,7 +46,7 @@ Look at these figures, in this order:
 
 *(a) Correlations against distance. (b) Phase velocities of all pairs and the reference. (c–e) True Vs perturbation. (f–h) Recovered.*
 
-The structures come back blurred and, down to 1 km, with 50–74 % of their true amplitude. How far to trust such a model, and the examples of averaging kernels, Love waves and the joint inversion that build on this one, are in the [examples](../examples/README.md).
+The structures come back blurred and, down to 1 km, with 50–74 % of their true amplitude. How far to trust such a model, and the examples of averaging kernels, Love waves and the joint inversion that build on this one, are in the [examples](gallery.md).
 
 ## Your own records
 
@@ -55,7 +55,7 @@ After activating the environment, work in your own project directory. Prepare:
 - Continuous vertical-component recordings in a format ObsPy reads (e.g. miniSEED, SAC), in any folder layout.
 - A station table with a header (required `station longitude latitude`; optional `network elevation`), or StationXML. Codes must match the recording headers.
 
-Without your own data, `swant download` fetches both, with the instrument responses, from FDSN data centres (tutorial, [records from open data centres](tutorial/download.md)).
+Without your own data, `swant download` fetches both, with the instrument responses, from FDSN data centres (tutorial, [records from open data centres](howto/download.md)).
 
 Read [tutorial section 0](tutorial/0_prepare.md), and initialize with your own paths:
 

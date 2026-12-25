@@ -1,4 +1,4 @@
-# 6. Reruns, exports and troubleshooting
+# 6. Reruns and exports
 
 [中文](6_reruns.zh.md) | English
 
@@ -28,6 +28,8 @@ A step refuses results that no longer belong to their inputs. For the station ta
 Clean and CC reuse eligible completed days. Reruns replace step figures and results, append to the log and update `params.yaml`. Save earlier results before comparing settings. Success is marked by `status: finished` and `done in ...`. If a step stops, inspect its log and rerun. Worker exits report a signal or exit code and, during cleaning, the affected station-days. If `dmesg` confirms an out-of-memory kill, reduce `cores` before retrying.
 
 ## After an update of SWANT
+
+Single messages, what they mean and what to do: [Troubleshooting](../troubleshooting.md).
 
 A step that uses results made by another version of SWANT says so in its log and uses them. Whether to run the earlier steps again depends on what changed: see the release notes.
 

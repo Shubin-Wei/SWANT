@@ -1,4 +1,4 @@
-# 方法：原理、公式与依据
+# 方法：原理、公式和出处
 
 中文 | [English](methods.md)
 
@@ -30,22 +30,32 @@ F-J 谱、基阶的拾取、测线的局部参考、用模型作参考：[第 4 
 
 周期、深度、起始模型、正演、反演及其正则化：[第 6 页](methods/6_inversion.zh.md)。瑞雷波与 Love 波联合反演、径向各向异性：[第 6b 页](methods/6b_joint_inversion.zh.md)。各周期的相速度、群速度分布图：[第 6c 页](methods/6c_period_maps.zh.md)。
 
-## 7. 分辨率检验（`swant checker`）
+## 7. 分辨率（`swant checker`、`swant resolution`）
 
 棋盘检验和平均核：[第 7 页](methods/7_resolution.zh.md)。
 
-## 8. 局限
+## 结果能信到什么程度
 
-这套方法做不到什么，影响有多大：[第 8 页](methods/8_limits.zh.md)。
-
-## 9. 合成数据上的准确度
-
-两个示例上每一步的误差：[第 9 页](methods/9_accuracy.zh.md)。
-
-## 10. 检验到什么程度
-
-每项功能用合成数据、实测数据检验过没有：[第 10 页](methods/10_tests.zh.md)。
+- [局限](limits.zh.md)：这套方法做不到什么，影响有多大。
+- [合成数据上的准确度](accuracy.zh.md)：两个示例上每一步的误差。
+- [检验到什么程度](tests.zh.md)：每项功能用合成数据、实测数据检验过没有。
 
 ## 参考文献
 
 文中引用的文献：[参考文献](references.zh.md)。
+
+```{toctree}
+:hidden:
+
+methods/1_principle.zh
+methods/2_cleaning.zh
+methods/3_correlation.zh
+methods/3b_noise_sources.zh
+methods/4_reference.zh
+methods/5_dispersion.zh
+methods/5b_love_waves.zh
+methods/6_inversion.zh
+methods/6b_joint_inversion.zh
+methods/6c_period_maps.zh
+methods/7_resolution.zh
+```

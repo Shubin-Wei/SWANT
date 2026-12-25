@@ -2,19 +2,7 @@
 
 [中文](3b_noise_sources.zh.md) | English
 
-**What it does.** Correlations of noise give the wave between two stations when the noise comes from far away and from many directions. A strong source inside the array or beside it (a plant, a mine, a road, a waterfall) breaks this: most pairs then also record a wave that arrives before the direct one. `swant sources` searches for such sources in the stacked correlations, band by band, gives their places and lists the paths they disturb. It is optional, runs after `swant disp`, and changes nothing: neither the correlations nor the velocities are corrected.
-
-**How to read the result.** In `5_sources/figures/sources.png` a cross marks what stands out above what noise without a local source produces. The line around it is the focal spot; the place is not known better than that. It is a *source or a scatterer*: a stack of correlations cannot tell which. No cross means no local source strong enough to be seen, not that there is none.
-
-![Local sources in synthetic correlations](../figures/noise_sources.png)
-
-*Synthetic correlations of 60 stations with a source inside the array that gives 15 % of the energy of the records. Top: fit of a source at every point; bottom: fit of plane waves by the azimuth they come from.*
-
-```bash
-swant sources -c my.yaml
-```
-
-There is nothing to set. For a source that is active only part of the time, set `data.start_date` and `data.end_date` in a copy of the configuration with another `output_dir`, and run the steps from `swant cc` for each part.
+**What it does.** `swant sources` compares the stacked correlations with those of a source at every point of a grid and names the points that stand out. When to use it, how to read the figure and what it misses: [Find noise sources near the array](../howto/noise_sources.md).
 
 ## Matched-field processing
 
@@ -48,12 +36,6 @@ The wave of the source gives a pair an arrival at the lag |Dⱼ − Dᵢ|/c. Whe
 
 The list says where a spurious wave exists, not how much it changes a velocity. Where it is weak, or far enough ahead of the direct wave to be left out by the group window, the measured velocity is right.
 
-## What can be done
-
-- Compare the affected paths with the map of residuals, and the velocities of a part of the data without the source, if there is one.
-- `disp.direction_correction` takes all noise for distant and does not correct a local source.
-- Removing the source from the correlations by separating eigenvectors (Sergeant et al. 2020) is not offered: those authors report a lower signal-to-noise ratio and spurious arrivals that remain. Locating the source and measuring the velocity together (Zhang et al. 2022) gives one curve for the whole array, not one per path.
-
 ## Accuracy on synthetic data
 
 Correlations of 13 to 100 stations, with apertures of 2 to 14 wavelengths, one or two sources at random places, random errors of 5 % and velocities that vary either smoothly (rms 5 %) or in blocks with sharp edges (±6 %). The share is that of the source in the energy of the records; 111 sets for every share and place.
@@ -69,15 +51,5 @@ Correlations of 13 to 100 stations, with apertures of 2 to 14 wavelengths, one o
 - **Two sources** inside the array were both named in 160 of 166 sets, and a third that was not there in 5.
 - **A scatterer** in even noise was named at its place in 1 of 166 sets.
 - **Sources at 1.6 to 6 apertures** were named in 9 of 111 sets, nearly always as a direction only (azimuth off by 0.2–11°); in the others they counted as distant noise.
-
-## Limits
-
-- One velocity is used for the whole array. Lateral variation lowers B, shifts the place slightly and raises the limit, so weak sources are missed.
-- The best point inside and the best point beside the array are rivals of each other. Two sources of similar strength, one inside and one beside, can therefore hide each other; look at the map as well, not only at the crosses.
-- The stack is an average over time. A source active for a small part of it is weakened accordingly.
-- A single scatterer in even noise was seldom named in the synthetic tests; one that is lit from a preferred direction can appear as a source.
-- Rayleigh waves only (vertical component). Love waves would need the horizontal components turned across the direction from every trial point (Gal et al. 2018); the stack holds only those turned across the paths.
-- A source beside the array is less certain than one inside. A sharp velocity contrast outside the array bends the distant noise, and the bent waves can look like a nearby source; the velocities measured between the stations do not show such a contrast, so the limit cannot allow for it.
-- The time grows with the number of stations squared and with (aperture / wavelength)³: 60 stations and an aperture of 25 of the shortest wavelengths took 3 minutes on 11 cores.
 
 The papers cited are in the [references](../references.md).

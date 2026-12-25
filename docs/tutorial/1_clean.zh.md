@@ -1,6 +1,6 @@
 # 1. 清洗记录
 
-中文 | [English](1_clean.md)
+中文 | [English](1_clean.zh.md)
 
 ```bash
 swant clean -c my.yaml

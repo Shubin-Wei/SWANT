@@ -1,12 +1,12 @@
 # 0. Prepare inputs and configuration
 
-[中文](0_prepare.zh.md) | English
+[中文](0_prepare.md) | English
 
 You need continuous records and a station table; `swant init` reads both and writes a configuration file with suggested values, which you then check.
 
 ## Records and station table
 
-Prepare continuous seismic recordings (e.g. miniSEED or SAC) of the vertical component, or of two horizontal components for [Love waves](love_waves.md), and a station table with a header (CSV or whitespace separated), or StationXML. Example station table:
+Prepare continuous seismic recordings (e.g. miniSEED or SAC) of the vertical component, or of two horizontal components for [Love waves](../howto/love_waves.md), and a station table with a header (CSV or whitespace separated), or StationXML. Example station table:
 
 ```text
 network station longitude latitude elevation

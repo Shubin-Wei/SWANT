@@ -100,4 +100,4 @@ S(c) = \sum_j \exp(i\varphi_j)\,\frac{\mathrm{conj}\left[H(\omega r_j/c)\right]}
 
 先对两支的平均（`swant disp` 测的就是它）这样做；定不下来时，再对两支之差的一半做：C 是时延的偶函数，它的导数是奇函数，奇偶性读错的文件会在这里显出来。量到的相位写在日志和 `2_cc/figures/phase_convention.png` 里。与写明的约定不符时，`swant cc` 和 `swant disp` 都给出 WARNING，计算仍按写明的约定进行。核对需要清楚的基阶面波：信号弱、横向变化大或 2–7 个波长的台对太少时定不下来。
 
-**缺少的内容**：没有子叠加，因此没有 c 和 U 的刀切误差，`disp.max_jackknife_rel` 不起作用，也没有随时间变化的图。互相关之前的处理（白化、仪器响应）无从检查。用差分求出的导数相位不变，但高频变弱（中心差分为 sin(ωΔt)/(ωΔt)），还原成 C 后仍是如此，靠近采样率一半的频率上 c 会有小的变化。只有 TT、没有 RR 的 Love 波不能用 F-J 参考曲线（[第 5b 节](5b_love_waves.zh.md)），`disp.reference` 须设为 `model` 或 `file`。
+读入互相关时缺少哪些内容、怎样运行：[读入现成的互相关](../howto/existing_correlations.zh.md)。

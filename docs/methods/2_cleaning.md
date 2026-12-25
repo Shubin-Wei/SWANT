@@ -1,6 +1,6 @@
 # 2. Cleaning the records (`swant clean`)
 
-[中文](2_cleaning.zh.md) | English
+[中文](2_cleaning.md) | English
 
 **What it does.** The records of every station are put on one sampling grid per UTC day, freed of offsets (and of the instrument response, if response files are given) and decimated. Gaps stay gaps, and nothing is removed for its amplitude.
 

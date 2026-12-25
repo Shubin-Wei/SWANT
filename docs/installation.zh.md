@@ -43,13 +43,6 @@ swant --version
 
 ## 在自己的电脑上生成文档网站
 
-各页在 GitHub 上可以直接阅读。要在本地生成这个网站，用一个单独的环境：
+## 在自己的电脑上生成文档网站
 
-```bash
-python -m venv docs-env
-docs-env/bin/pip install -r docs/requirements.txt
-docs-env/bin/sphinx-build docs build/docs/en
-docs-env/bin/sphinx-build -t zh docs build/docs/zh
-```
-
-然后用浏览器打开 `build/docs/zh/index.html`（中文）或 `build/docs/en/index.html`（英文）。
+各页在 GitHub 上可以直接阅读。怎样在本地生成这个网站，见[参与](contributing.zh.md#修改文档)。

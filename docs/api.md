@@ -22,7 +22,7 @@ The commands with a configuration file are the main way to use SWANT ([tutorial]
 
 These functions keep their names, arguments and results between releases; a change is announced in the release notes. Every other function and module of the package is internal and may change at any time.
 
-The examples below run one after the other in the folder of a configuration file `config.yaml`; the printed numbers are those of part 2 of the [areal example](../examples/README.md).
+The examples below run one after the other in the folder of a configuration file `config.yaml`; the printed numbers are those of part 2 of the [areal example](gallery.md).
 
 ## Configuration and steps
 
@@ -174,3 +174,39 @@ print(api.phase_velocity([0, 0.4999, 0.5], [0.8, 0.8, 1.6], periods).round(3))
 ```
 
 Only the fundamental mode is computed, in a spherical earth. NaN: no such wave at this period.
+
+## All functions
+
+The text of `help()` for each function.
+
+### Settings and steps
+
+```{eval-rst}
+.. autofunction:: swant.api.load_config
+.. autofunction:: swant.api.run
+.. autofunction:: swant.api.redraw
+```
+
+### Reading results
+
+```{eval-rst}
+.. autofunction:: swant.api.read_correlations
+.. autofunction:: swant.api.read_dispersion
+.. autofunction:: swant.api.read_reference
+.. autofunction:: swant.api.read_model
+.. autofunction:: swant.api.read_maps
+```
+
+### Measuring
+
+```{eval-rst}
+.. autofunction:: swant.api.measure_dispersion
+.. autofunction:: swant.api.fj_spectrum
+```
+
+### Velocities of a 1-D model
+
+```{eval-rst}
+.. autofunction:: swant.api.phase_velocity
+.. autofunction:: swant.api.group_velocity
+```

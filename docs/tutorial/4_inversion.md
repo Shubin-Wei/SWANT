@@ -1,8 +1,8 @@
 # 4. Invert the travel times
 
-[中文](4_inversion.zh.md) | English
+[中文](4_inversion.md) | English
 
-Choose `inv.band_hz` from the reliable portion of the phase curves and their pair counts. By default SWANT inverts phase travel times, fits a 1-D starting model to the median dispersion and derives the horizontal spacing and depth nodes. Choose a physically justified `inv.vp_vs_ratio` or starting model if independent site information is available ([methods, section 8](../methods/8_limits.md)).
+Choose `inv.band_hz` from the reliable portion of the phase curves and their pair counts. By default SWANT inverts phase travel times, fits a 1-D starting model to the median dispersion and derives the horizontal spacing and depth nodes. Choose a physically justified `inv.vp_vs_ratio` or starting model if independent site information is available ([Limits](../limits.md)).
 
 ```bash
 swant inv -c my.yaml
@@ -21,4 +21,4 @@ The log gives the minimum pairs per period (5–50, depending on the number of p
 
 Read the shortest wavelength and shallowest constrained depth (approximately one third to half of that wavelength) in the log. Shallower nodes mainly represent an average velocity. Interpret structures at depth with resolution tests.
 
-Before you interpret the strength of the anomalies, [choose the smoothing weight](smoothing_weight.md). The principles are in [methods section 6](../methods/6_inversion.md).
+Before you interpret the strength of the anomalies, [choose the smoothing weight](../howto/smoothing_weight.md). The principles are in [methods section 6](../methods/6_inversion.md).

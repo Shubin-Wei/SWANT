@@ -89,7 +89,7 @@ The first two differences define the units of `inv.weight` and `inv.damping` in 
 
 ## Travel times of waves (`inv.travel_times: waves`)
 
-By default the travel times and their derivatives are those of rays. A wave of wavelength λ sees a band around the ray, about √(λ × distance) wide, and passes a body smaller than λ with much less delay than the ray through it; along rays such a body comes out too weak ([section 8](8_limits.md#anomalies-about-as-small-as-the-wavelength)). With `waves` the phase travel times are computed from the wave itself (`swant/inversion/waves.py`). On the phase-velocity map c of a period a surface wave obeys, without conversion to other modes (Wielandt 1993; Tape et al. 2007; Peter et al. 2007),
+By default the travel times and their derivatives are those of rays. A wave of wavelength λ sees a band around the ray, about √(λ × distance) wide, and passes a body smaller than λ with much less delay than the ray through it; along rays such a body comes out too weak ([Image bodies about as small as the wavelength](../howto/wave_travel_times.md#when-to-use-it)). With `waves` the phase travel times are computed from the wave itself (`swant/inversion/waves.py`). On the phase-velocity map c of a period a surface wave obeys, without conversion to other modes (Wielandt 1993; Tape et al. 2007; Peter et al. 2007),
 
 ```math
 \nabla^2 G + \frac{\omega^2}{c^2}\,G = -\delta(\mathbf{x}-\mathbf{x}_A)
@@ -107,7 +107,7 @@ Both fields are those of the current map, so this is the exact derivative of the
 - The measurement filter passes a packet about a period long. What is scattered so far from the ray that it arrives after the packet does not change the measured phase; the derivatives carry the envelope of the filter at that delay (Zhou et al. 2004, section 3.3, do the same with their taper). This also keeps the matrix sparse.
 - The equation is solved on a square grid of 10 nodes per wavelength with a fourth-order 9-point scheme and absorbing layers (Chen et al. 2013; Berenger 1994). On a uniform map the times are within 0.0014 periods of the exact ones.
 - Group travel times stay those of rays.
-- It costs time and memory. With 8 cores `swant inv` of a line of 81 stations (11,040 travel times) took 25 min instead of 5, and at most 6.6 instead of 0.9 GB; for 100 stations over an area (21,812 travel times, 81 × 81 nodes) an iteration took about 5 min instead of 1.5, and at most 17 instead of 2.7 GB. It is worth it where bodies up to about two wavelengths wide matter; for larger ones rays give nearly the same.
+- It costs time and memory: [how much](../howto/wave_travel_times.md#limits), and when it is worth it.
 
 The same setting holds in `swant maps`, `swant lcurve`, `swant checker`, `swant resolution` and `swant joint`.
 

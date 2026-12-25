@@ -1,6 +1,6 @@
 # 1. Clean the recordings
 
-[中文](1_clean.zh.md) | English
+[中文](1_clean.md) | English
 
 ```bash
 swant clean -c my.yaml

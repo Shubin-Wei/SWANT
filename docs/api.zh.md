@@ -22,7 +22,7 @@ SWANT 的主要用法是命令行加配置文件（见[教程](tutorial.zh.md)�
 
 这些函数的名称、参数和返回结果在各版本之间保持不变，如有改动会写在发布说明里。程序包里的其他函数和模块都是内部使用，随时可能改动。
 
-下面的例子在配置文件 `config.yaml` 所在的文件夹里依次运行，打印的数值来自[面阵示例](../examples/README.zh.md)的第二部分。
+下面的例子在配置文件 `config.yaml` 所在的文件夹里依次运行，打印的数值来自[面阵示例](gallery.zh.md)的第二部分。
 
 ## 配置和步骤
 
@@ -174,3 +174,39 @@ print(api.phase_velocity([0, 0.4999, 0.5], [0.8, 0.8, 1.6], periods).round(3))
 ```
 
 只计算基阶，按球形地球计算。NaN 表示该周期没有这种波。
+
+## 全部函数
+
+以下是每个函数 `help()` 的原文，只有英文。
+
+### 配置和步骤
+
+```{eval-rst}
+.. autofunction:: swant.api.load_config
+.. autofunction:: swant.api.run
+.. autofunction:: swant.api.redraw
+```
+
+### 读取结果的函数
+
+```{eval-rst}
+.. autofunction:: swant.api.read_correlations
+.. autofunction:: swant.api.read_dispersion
+.. autofunction:: swant.api.read_reference
+.. autofunction:: swant.api.read_model
+.. autofunction:: swant.api.read_maps
+```
+
+### 测量的函数
+
+```{eval-rst}
+.. autofunction:: swant.api.measure_dispersion
+.. autofunction:: swant.api.fj_spectrum
+```
+
+### 计算一维模型速度的函数
+
+```{eval-rst}
+.. autofunction:: swant.api.phase_velocity
+.. autofunction:: swant.api.group_velocity
+```

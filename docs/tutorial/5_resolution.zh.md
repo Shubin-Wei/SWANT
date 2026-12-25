@@ -2,6 +2,8 @@
 
 中文 | [English](5_resolution.md)
 
+两项检验说明模型能看清什么，在最终的 `swant inv` 之后各做一次。
+
 ## 棋盘检验
 
 查看 `4_inv/log.txt` 中 `grid: ... every ... km` 的水平间距，选至少为其两倍的格宽。例如网格间距不大于 0.75 km 时，做两个尺寸：
@@ -11,9 +13,7 @@ swant checker -c my.yaml --size 1.5
 swant checker -c my.yaml --size 3
 ```
 
-检验垂向分辨率时，保持其中一个尺寸，在反演深度区间内设置反号深度，例如 `swant checker -c my.yaml --size 3 --flip-depth 0.5`。格子小于约两个波长时加 `--waves`：只用射线会使小格子看上去恢复得过好（[方法第 7 节](../methods/7_resolution.zh.md)）。测试在起始模型上叠加正负扰动（默认 ±10%），用反演的路径和设置及实际残差估计的噪声。日志显示尺寸、噪声及进度；测线日志逐一报告 `phase n/4`，首相位显示迭代细节。
-
-检查 `output` 下的 `5_checker_*` 文件夹（深度反号测试另加 `_flip<depth>km`）。对比 `figures/checker.png` 的输入与所画深度的恢复图，并检查 `data/recovery.csv` 各反演深度的统计量。相关系数越高，图案的位置、符号总体恢复越好；斜率表示整体振幅恢复（小于 1 为衰减，大于 1 为过冲）。测线统计为台站附近节点的四相位均值，图显示未平移图案，结合日志的统计范围判断。
+对比 `5_checker_<size>km/figures/checker.png` 中输入和恢复的图案，再看 `data/recovery.csv` 各深度的相关系数和斜率：接近 1 时，这么大的构造在该深度能恢复。垂向分辨率、小于两个波长的格子等见[棋盘检验](../howto/checkerboard.zh.md)。
 
 ## 平均核
 
@@ -23,7 +23,7 @@ swant checker -c my.yaml --size 3
 swant resolution -c my.yaml
 ```
 
-`output/5_resolution` 中的 `data/resolution.csv` 给出台阵下方节点的水平分辨率（km）、节点到平均核中心的水平距离（km）、所平均深度范围的中心和厚度（km）以及平均核的总和，日志按深度汇总。`figures/resolution.png` 的 (a–f) 是离台阵中心最近的节点（十字；平面图中的圆点为核的中心）在三个深度上的平均核，上排为对深度求和的平面图，下排为沿台阵方向的剖面：核偏在十字旁边或上方，说明该处的值来自旁边或上方。(g) 逐行看：该深度的模型值有多少来自各个真实深度层（数值在 `data/depth_kernels.csv`，黑框为该深度自身，负值表示该层以相反的符号混入）。(h) 为水平分辨率和核中心到节点的距离：距离与分辨率相比不小时，该值反映的是节点旁边的构造。比水平分辨率窄、或比该深度范围薄的构造会被抹开；中心比节点浅时，该处的值主要重复较浅的构造。耗时几分钟，随走时个数和节点数增加。`swant resolution -c my.yaml --errors` 另外给出 Vs 的标准差（[方法第 7 节](../methods/7_resolution.zh.md#vs-的误差swant-resolution---errors)）。
+看 `5_resolution/figures/resolution.png` 和日志中各深度的汇总：水平分辨率，以及每个值平均了哪个深度范围。平均核中心比节点浅的地方，那里的值主要重复较浅的构造。每幅图怎样看、Vs 的标准差怎样求，见[平均核](../howto/averaging_kernels.zh.md)。
 
 ## 解释模型
 
@@ -35,4 +35,4 @@ swant resolution -c my.yaml
 - **平均范围**：每个深度的模型值按 `swant resolution` 给出的宽度和深度范围理解为平均值。
 - **分辨率**：逐深度比较多个格宽。图案恢复良好表示该尺度在所用路径与正则化下可恢复；同时检查实际频散中的方向性噪声、高阶干扰和整周数错误。
 
-统计原理、方法局限及与合成真值的对比见[方法第 7–9 节](../methods/7_resolution.zh.md)。
+另见[局限](../limits.zh.md)，以及[与合成真值的对比](../accuracy.zh.md)。

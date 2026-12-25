@@ -1,6 +1,6 @@
 # 输入与输出文件
 
-中文 | [English](files.md)
+中文 | [English](files.zh.md)
 
 ## 输入文件
 
@@ -30,7 +30,7 @@ Inventory(networks).write("azimuths.xml", format="STATIONXML")
 
 ### 现成的互相关
 
-只用于[从文件读入互相关](tutorial/existing_correlations.zh.md)（`correlations.folder`）。对文件的要求：
+只用于[从文件读入互相关](howto/existing_correlations.zh.md)（`correlations.folder`）。对文件的要求：
 
 - 每个台对一个文件，一个目录只放一种分量。同一台对的相同文件只用一份；同一台对有两个不同的互相关时停止。
 - `evla evlo stla stlo`：程序按位置在 `data.station_file` 中找台站，允许偏差为该台到最近邻台距离的十分之一；不用文件头里的台名。台站不在表中的文件不用，个数写入日志。

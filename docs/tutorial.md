@@ -2,7 +2,7 @@
 
 [中文](tutorial.zh.md) | English
 
-The main line takes you from continuous records to a 3-D Vs model and tells, after each step, which figures to look at and what to do when they do not look right. The optional topics branch off from it. To see the program work on small synthetic data first, use the [quick start](quickstart.md).
+The main line takes you from continuous records to a 3-D Vs model and tells, after each step, which figures to look at and what to do when they do not look right. Single methods that branch off from it have [pages of their own](howto.md). To see the program work on small synthetic data first, use the [quick start](quickstart.md).
 
 Run one step at a time and inspect its results before continuing. In the commands below, `raw` is your waveform folder, `stations.txt` your station table, and `output` the results folder. Use a new output directory for a new project.
 
@@ -21,13 +21,16 @@ Processing steps write `figures/` (diagnostics), `data/` (results), `log.txt` (p
 | [6. Reruns, exports and troubleshooting](tutorial/6_reruns.md) | | From which step on must be rerun after a change? |
 
 ## Optional topics
+Pages on single methods, such as Love waves, the smoothing weight or noise from one side, are in [How to use each method](howto.md). When a command stops with a message you do not understand, look in [Troubleshooting](troubleshooting.md).
 
-| Topic | When you need it |
-|---|---|
-| [Records from open data centres](tutorial/download.md) | You have no records of your own, or want to add a permanent network |
-| [Correlations computed elsewhere](tutorial/existing_correlations.md) | A data set gives correlations and not records |
-| [Uneven noise sources](tutorial/noise_direction.md) | An areal array, and noise that comes mostly from one side |
-| [Updating the reference curve](tutorial/reference_update.md) | The F-J spectrum is clear over part of the band only |
-| [Choosing the smoothing weight](tutorial/smoothing_weight.md) | Before you interpret the strength of anomalies |
-| [Love waves](tutorial/love_waves.md) | The stations have horizontal components |
-| [Joint inversion of Rayleigh and Love waves](tutorial/joint_inversion.md) | You want Vsv, Vsh and radial anisotropy |
+```{toctree}
+:hidden:
+
+tutorial/0_prepare
+tutorial/1_clean
+tutorial/2_correlate
+tutorial/3_dispersion
+tutorial/4_inversion
+tutorial/5_resolution
+tutorial/6_reruns
+```
