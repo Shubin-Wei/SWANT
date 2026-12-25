@@ -1,6 +1,6 @@
 #!/bin/bash
 # Areal array: 100 stations, a 10 x 10 grid 1.5 km apart with each node moved at random.  The synthetic example in
-# two parts, then its five figures (README.md):
+# two parts, then its five figures (docs/examples/areal.md):
 #
 #   bash run.sh WORK [CORES] [disp]    WORK: a new folder for the data and results (about 3.5 GB); CORES: default 8
 #                                      disp: start from the correlations of part 1 that an earlier run left in WORK
@@ -11,7 +11,7 @@
 #         theory (scripts/make_ccfs.py; raw records through this model would need a 3-D wavefield simulation)
 #         -> swant disp, inv, checker
 # Figures: WORK/figures (../chain_figures.py); the step folders keep SWANT's own figures.  Accuracy against the
-# known answer: WORK/score.txt (../score.py; the numbers of docs/methods/9_accuracy.md).
+# known answer: WORK/score.txt (../score.py; the numbers of docs/accuracy.md).
 set -e
 [ -n "$1" ] || { echo "Usage: bash run.sh WORK [CORES]   (WORK: a new folder for the data and results)" >&2; exit 2; }
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -29,6 +29,7 @@ if [ "$3" != disp ]; then
     swant cc -c config.yaml
 fi
 cd "$W/part1"
+python "$S/set_config.py" config.yaml cores=$N
 swant disp -c config.yaml
 
 # Part 2: correlations through the model with structures, for the same pairs -> disp -> inv -> checker
