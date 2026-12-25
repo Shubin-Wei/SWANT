@@ -131,6 +131,7 @@ inv:
   grid_km: null                 # horizontal node spacing (km); null: median wavelength / 3, rounded down
   depths_km: null               # depth nodes (km), starting at 0; null: derive from median dispersion
   start_model_file: null        # depth_km Vs_km/s from 0 to deepest node; null: invert median dispersion curves
+  travel_times: rays            # rays | waves: waves keep bodies about a wavelength wide from coming out too weak (phase velocities)
   weight: 0.15                  # dimensionless smoothing weight (independent of the grid spacing); inspect misfit and use a smoothing-weight sweep
 
   # ADVANCED — solver and model bounds
