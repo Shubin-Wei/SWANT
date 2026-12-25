@@ -29,6 +29,7 @@ def branch_snr(pos, neg, dist, fs, vel, f_low):
     return snr(pos), snr(neg)
 
 
+SIDES_DIFFER = 0.1  # convention: a fifth of the values with unrelated sides
 SIDES = {0: (0.5, 0.5), 1: (1.0, 0.0), -1: (0.0, 1.0)}  # side: weights of the positive and the negative lags
 
 
@@ -91,7 +92,43 @@ def _chunk(idx):
         left = (wts[:, q] > 0) & (wts[:, q] < w_tot[q])  # the groups delete_one_stacks leaves out
         res.append(measure_pair(sym, sets, dist[q], fs, G["freqs"], cr, ur, G["p"], wts[left, q] / w_tot[q]))
         res[-1]["side"] = side
+        res[-1]["side_gap"] = side_gap(pos[0], neg[0], sym, dist[q], fs, G["freqs"], cr, ur, G["p"])
     return idx, res
+
+
+def side_gap(pos, neg, sym, dist, fs, freqs, c_ref, u_ref, p):
+    """Cycles (0 to 0.5) between the phases of the positive and the negative lags at the arrival, through the filters of
+    the measured signal sym.  The direct wave of even noise is on both sides, a wave from a nearby source on one."""
+    m = measure_pair(
+        sym, np.array([pos, neg]), dist, fs, freqs, c_ref, u_ref, {**p, "max_jackknife_rel": None}, each=True
+    )
+    with np.errstate(divide="ignore", invalid="ignore"):
+        gap = np.abs(np.subtract(*(dist * freqs / m["subset_c"]))) % 1
+    return np.minimum(gap, 1 - gap)
+
+
+def sides_differ(gap, ok, freqs, log=print):
+    """Warns of the frequencies where the two lag sides of more than SIDES_DIFFER of the accepted values ok [pair,
+    frequency] are a quarter of a cycle or more apart (unrelated sides: half of the values)."""
+    known = ok & np.isfinite(gap)
+    n = known.sum(axis=0)
+    share = np.sum(known & (gap >= 0.25), axis=0) / np.maximum(n, 1)
+    bad = (share > SIDES_DIFFER) & (n >= 10)
+    if bad.any():
+        log(
+            "WARNING: the positive and the negative lags differ by a quarter of a cycle or more for over %.0f %% of the "
+            "accepted phase velocities at %d frequencies between %.4g and %.4g Hz (most, %.0f %%, at %.4g Hz): waves from "
+            "one side are as strong as the direct wave there, and velocities can be off by whole cycles, which SWANT "
+            "cannot tell pair by pair. Look for nearby sources (swant sources), or leave these frequencies out "
+            "(disp.fmax_hz, inv.band_hz)"
+            % (
+                100 * SIDES_DIFFER,
+                bad.sum(),
+                *freqs[bad][[0, -1]],
+                100 * share[bad].max(),
+                freqs[np.argmax(np.where(bad, share, 0))],
+            )
+        )
 
 
 def delete_one_stacks(total, count, subs, wts, fs, maxlag, nt, side=0):
@@ -160,7 +197,7 @@ def measure_all(stack_path, day_files, freqs, c_ref, u_ref, p, vel, n_cores, log
     size = max(1, min(50, have.size // (4 * n_cores) or 1, int(2e8 // (8 * max(1, nsub) * nlag))))
     chunks = [have[i : i + size] for i in range(0, have.size, size)]
     nf = len(freqs)
-    out = {k: np.full((npair, nf), np.nan) for k in ("c", "sigma", "u", "u_sigma", "snr")}
+    out = {k: np.full((npair, nf), np.nan) for k in ("c", "sigma", "u", "u_sigma", "snr", "side_gap")}
     out["reason"] = np.full((npair, nf), REASONS["no_data"], np.int32)
     out["reason"][have] = 0
     out["reason_u"] = out["reason"].copy()

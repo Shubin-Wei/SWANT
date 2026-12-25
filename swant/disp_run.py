@@ -6,7 +6,8 @@ Results in OUTPUT/3_disp/data (the figures in OUTPUT/3_disp/figures):
   fj.h5                    the F-J spectrum (frequencies, velocities, max(I, 0))
   measurements.h5          every pair and frequency: phase velocity c, sigma (jackknife), reason; group velocity u,
                            u_sigma, reason_u; snr (reasons: bit masks, swant.dispersion.REASONS); side: the
-                           branch measured per pair (0 symmetric component, 1 positive lags, -1 negative lags); with
+                           branch measured per pair (0 symmetric component, 1 positive lags, -1 negative lags);
+                           side_gap: cycles between the phases of the two lag sides; with
                            disp.direction_correction direction_bias (c is already divided by 1 + it) and
                            noise_energy [frequency, noise_azimuth_deg: where the noise comes from], mean 1; with
                            disp.higher_mode_model mode_delay (s; already taken off the phase times
@@ -287,6 +288,7 @@ def run(cfg):
         os.replace(step.path("measurements.h5.tmp"), step.path("measurements.h5"))
         ok = D.accepted(m["reason"], m["c"])
         ok_u = D.accepted(m["reason_u"], m["u"])
+        disp_pairs.sides_differ(m["side_gap"], ok, freqs, step.say)
         change = against_previous(step.path("dispersion.csv"), ok, m["c"], freqs, sta1, sta2, dist_all)
         write_table(step.path("dispersion.csv"), ok, ok_u, m, freqs, sta1, sta2, coords, dist_all)
         med = write_medians(step.path("median_vs_reference.csv"), ok, ok_u, m, freqs, ref)

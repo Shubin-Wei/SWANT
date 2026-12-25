@@ -1273,3 +1273,28 @@ def test_figures_up_to_1_hz_are_drawn_against_period():
         assert style.band_text(scale * f[0], scale * f[-1], style.by_period(scale * f[-1])) == band
         style.plt.close(fig)
     assert style.by_period(1.0)
+
+
+def test_a_wave_on_one_lag_side_shows_as_a_gap_between_the_sides():
+    freqs = grid_freqs(1.0, 5.0)
+    u = reference.group_velocity(freqs, C_TRUE(freqs))
+    x = j0_correlations([6.0])
+    one_side = x.copy()
+    L = x.shape[1] // 2
+    one_side[0, L:] += 2 * np.roll(x[0, L:], int(0.15 * FS))  # a stronger wave 0.15 s later, positive lags only
+    p = dict(
+        group_window=0.3, snr_min=5.0, min_wavelengths=2.0, group_min_wavelengths=3.0, reference_error=0.1,
+        max_jackknife_rel=None, slip_cycles=0.3, min_points=3,
+    )  # fmt: skip
+
+    def gap(y):
+        pos, neg = (v[0] for v in branches(y, FS, MAXLAG))
+        return disp_pairs.side_gap(pos, neg, 0.5 * (pos + neg), 6.0, FS, freqs, C_TRUE(freqs), u, p)
+
+    assert np.nanmax(gap(x)) < 1e-6
+    apart = gap(one_side)
+    assert np.nanmax(apart) > 0.25
+    said = []
+    disp_pairs.sides_differ(np.tile(apart, (20, 1)), np.ones((20, len(freqs)), bool), freqs, said.append)
+    disp_pairs.sides_differ(np.zeros((20, len(freqs))), np.ones((20, len(freqs)), bool), freqs, said.append)
+    assert len(said) == 1 and "WARNING" in said[0]
