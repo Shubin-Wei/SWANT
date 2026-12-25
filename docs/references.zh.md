@@ -1,6 +1,6 @@
 # 参考文献
 
-中文 | [English](references.zh.md)
+中文 | [English](references.md)
 
 - Aki, K. (1957). Space and time spectra of stationary stochastic waves, with special reference to microtremors. *Bull. Earthq. Res. Inst.*, 35, 415–456.
 - Aki, K., & Richards, P. G. (2002). *Quantitative Seismology* (2nd ed.). University Science Books.

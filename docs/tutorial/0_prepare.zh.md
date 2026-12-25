@@ -1,6 +1,6 @@
 # 0. 准备输入和配置
 
-中文 | [English](0_prepare.zh.md)
+中文 | [English](0_prepare.md)
 
 需要连续记录和一张台站表。`swant init` 读取两者，写出一份填好建议值的配置文件，由你核对。
 

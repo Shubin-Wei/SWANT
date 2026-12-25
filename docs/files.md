@@ -1,6 +1,6 @@
 # Input and output files
 
-[中文](files.md) | English
+[中文](files.zh.md) | English
 
 ## Input files
 

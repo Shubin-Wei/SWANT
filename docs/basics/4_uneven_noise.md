@@ -87,7 +87,7 @@ A source far off the line gives a false velocity too. With noise from all sides 
 
 - Direction of the noise, how it is measured: [Methods 3](../methods/3_correlation.md); the optional correction of the phase velocities: [Methods 5](../methods/5_dispersion.md#uneven-noise-sources-phase-only)
 - Searching for sources in or beside the array: [Methods 3b](../methods/3b_noise_sources.md)
-- What is not corrected, with numbers: [Limits](../methods/8_limits.md)
+- What is not corrected, with numbers: [Limits](../limits.md)
 - Next: [5. From dispersion to Vs](5_dispersion_to_vs.md)
 
 ## Literature

@@ -19,7 +19,7 @@ Follow the diamonds. At 2 km the crest is behind the middle of the packet, at 10
 
 In ground whose speed decreases with frequency, as here, c is larger than U. Without dispersion the two are equal.
 
-Both are measured from the same correlation. For U one reads the time at which the envelope is largest: U = distance / time. The envelope is broad, so its top is known only roughly. For c one reads the *phase*, the position within the oscillation. This is much finer: in the synthetic tests of SWANT the typical error of c is a few tenths of a percent or less, that of U about one percent ([Accuracy](../methods/9_accuracy.md)). Phase velocities also reach a little deeper at the same frequency. This is why most studies rely on c.
+Both are measured from the same correlation. For U one reads the time at which the envelope is largest: U = distance / time. The envelope is broad, so its top is known only roughly. For c one reads the *phase*, the position within the oscillation. This is much finer: in the synthetic tests of SWANT the typical error of c is a few tenths of a percent or less, that of U about one percent ([Accuracy](../accuracy.md)). Phase velocities also reach a little deeper at the same frequency. This is why most studies rely on c.
 
 ## The price: the number of cycles
 

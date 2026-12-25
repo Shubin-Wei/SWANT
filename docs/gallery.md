@@ -2,7 +2,7 @@
 
 [中文](gallery.zh.md) | English
 
-The figures come from the synthetic examples in the repository: four small ones on an array of 36 stations, and two full ones, an areal array of 100 stations and a line of 81 stations. The true answer is known, so each figure can show the result against it. How the data are made and how to run the examples is described in the [examples](../examples/README.md); the errors in numbers are in [methods section 9](methods/9_accuracy.md).
+The figures come from the synthetic examples in the repository: four small ones on an array of 36 stations, and two full ones, an areal array of 100 stations and a line of 81 stations. The true answer is known, so each figure can show the result against it. How the data are made and how to run the examples is described in the [examples](../examples/README.md); the errors in numbers are in [methods section 9](accuracy.md).
 
 Each of the two full examples has two parts. Part 1 goes from 48 hours of simulated records over a layered model to dispersion curves. Part 2 starts from correlations computed for a model with a basin, a fault zone and a buried pluton, and goes on to the 3-D inversion and the checkerboard.
 
@@ -68,4 +68,4 @@ Each runs in minutes; how, and what not to trust in them, is in the [examples](.
 
 ![True and recovered model, line example](../examples/line/figures/5_inversion.png)
 
-*Part 2: true and recovered Vs perturbation in the section below the line, and the recovered checkerboard. The basin and the fault zone are recovered, the buried pluton is not ([methods section 8](methods/8_limits.md#higher-modes)).*
+*Part 2: true and recovered Vs perturbation in the section below the line, and the recovered checkerboard. The basin and the fault zone are recovered, the buried pluton is not ([methods section 8](limits.md#higher-modes)).*

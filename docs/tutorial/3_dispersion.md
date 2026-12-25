@@ -1,6 +1,6 @@
 # 3. Measure dispersion
 
-[中文](3_dispersion.md) | English
+[中文](3_dispersion.zh.md) | English
 
 Dispersion describes how wave speed varies with frequency. Phase velocity c is the speed of phase propagation; group velocity U is the speed of the wave packet. The reference curve guides the selection of the fundamental Rayleigh mode and the phase-cycle branch. By default a frequency–Bessel (F-J) spectrum displays coherent energy as frequency versus phase velocity.
 

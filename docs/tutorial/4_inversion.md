@@ -1,6 +1,6 @@
 # 4. Invert the travel times
 
-[中文](4_inversion.md) | English
+[中文](4_inversion.zh.md) | English
 
 Choose `inv.band_hz` from the reliable portion of the phase curves and their pair counts. By default SWANT inverts phase travel times, fits a 1-D starting model to the median dispersion and derives the horizontal spacing and depth nodes. Choose a physically justified `inv.vp_vs_ratio` or starting model if independent site information is available ([Limits](../limits.md)).
 

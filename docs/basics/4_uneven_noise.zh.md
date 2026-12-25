@@ -87,7 +87,7 @@ halfway between them              arrives at 0.00 s: looks like inf km/s
 
 - 怎样测噪声的来向：[方法第 3 节](../methods/3_correlation.zh.md)；可选的相速度改正：[方法第 5 节](../methods/5_dispersion.zh.md#噪声源不均匀的改正仅相速度)
 - 搜索台阵内和台阵旁的噪声源：[方法第 3b 节](../methods/3b_noise_sources.zh.md)
-- 哪些情况没有改正，影响有多大：[局限](../methods/8_limits.zh.md)
+- 哪些情况没有改正，影响有多大：[局限](../limits.zh.md)
 - 下一页：[5. 由频散到横波速度](5_dispersion_to_vs.zh.md)
 
 ## 文献

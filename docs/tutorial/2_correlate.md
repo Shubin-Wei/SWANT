@@ -1,6 +1,6 @@
 # 2. Cross-correlate and stack
 
-[中文](2_correlate.md) | English
+[中文](2_correlate.zh.md) | English
 
 ```bash
 swant cc -c my.yaml

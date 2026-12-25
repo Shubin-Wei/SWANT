@@ -1,6 +1,6 @@
 # 输入与输出文件
 
-中文 | [English](files.zh.md)
+中文 | [English](files.md)
 
 ## 输入文件
 

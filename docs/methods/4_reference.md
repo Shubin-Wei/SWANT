@@ -1,6 +1,6 @@
 # 4. Reference curve (`swant disp`, part 1)
 
-[中文](4_reference.md) | English
+[中文](4_reference.zh.md) | English
 
 **What it does.** A first estimate of the phase velocity of the array, by default picked on a spectrum of all pairs together (the F-J spectrum), tells the measurement of each pair where to look for the arrival and which cycle of the phase is the right one.
 

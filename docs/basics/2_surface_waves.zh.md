@@ -89,7 +89,7 @@ Love wave (km/s)     [1.88 1.29 0.92 0.76 0.68]
 
 - 正演怎样计算、依据和核对：[方法第 6 节](../methods/6_inversion.zh.md)
 - Love 波和水平分量：[方法第 5b 节](../methods/5b_love_waves.zh.md)；两种波一起反演：[方法第 6b 节](../methods/6b_joint_inversion.zh.md)
-- 高阶模式在哪里造成误差：[局限](../methods/8_limits.zh.md#高阶模式)
+- 高阶模式在哪里造成误差：[局限](../limits.zh.md#高阶模式)
 - 下一页：[3. 相速度和群速度](3_phase_and_group.zh.md)
 
 ## 文献

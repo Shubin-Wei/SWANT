@@ -44,6 +44,8 @@ def test_every_page_has_its_translation_with_the_same_headings():
                 for p in (page, page.with_suffix(".zh.md"))
             ]
             assert levels[0] == levels[1], page
+            for p, other in ((page, page.with_suffix(".zh.md")), (page.with_suffix(".zh.md"), page)):
+                assert "](%s)" % other.name in "".join(p.read_text().splitlines(True)[:4]), p  # to the other language
 
 
 def test_the_pages_named_by_the_program_exist():

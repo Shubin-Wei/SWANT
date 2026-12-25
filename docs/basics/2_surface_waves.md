@@ -89,7 +89,7 @@ The change at depth moves the low frequencies by 10 % and leaves those of 2 Hz a
 
 - The forward calculation, its sources and checks: [Methods 6](../methods/6_inversion.md)
 - Love waves, horizontal components: [Methods 5b](../methods/5b_love_waves.md); both waves together: [Methods 6b](../methods/6b_joint_inversion.md)
-- Where higher modes do harm: [Limits](../methods/8_limits.md#higher-modes)
+- Where higher modes do harm: [Limits](../limits.md#higher-modes)
 - Next: [3. Phase and group velocity](3_phase_and_group.md)
 
 ## Literature

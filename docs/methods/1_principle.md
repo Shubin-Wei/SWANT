@@ -1,6 +1,6 @@
 # 1. Why correlations of noise give surface waves
 
-[中文](1_principle.md) | English
+[中文](1_principle.zh.md) | English
 
 **What it is.** Correlating the noise recorded at two stations turns one of them into a virtual source: the correlation contains the surface wave that travels between the two. This page gives the relation used by all later steps and the conditions under which it holds.
 
@@ -26,7 +26,7 @@ SWANT uses this relation twice: for the array F-J spectrum ([section 4](4_refere
 
 ## Why the phase velocity needs a rough velocity first
 
-Phase is like the hand of a clock: it shows the position, not the number of turns made. Over 10 km at 1 Hz, travel times of 4.0 s and 5.0 s give the same phase, although the velocities are 2.5 and 2.0 km/s. A rough phase velocity is therefore needed to choose the number of cycles.
+The phase does not show how many whole cycles have passed, so a rough phase velocity is needed to choose their number ([basics, page 3](../basics/3_phase_and_group.md), with figures).
 
 The group velocity has no such ambiguity: it comes from the arrival time of the wave packet, and can be measured without a precise velocity. It then helps with the phase velocity in two ways: it tells at which time to read the phase, and it fixes the *shape* of the phase-velocity curve. It does not fix its *level*. With the slownesses s_c = 1/c and s_u = 1/U (Bensen et al. 2007, section 4.2, eq. 8),
 

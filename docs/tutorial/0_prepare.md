@@ -1,6 +1,6 @@
 # 0. Prepare inputs and configuration
 
-[中文](0_prepare.md) | English
+[中文](0_prepare.zh.md) | English
 
 You need continuous records and a station table; `swant init` reads both and writes a configuration file with suggested values, which you then check.
 

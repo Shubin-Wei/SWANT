@@ -1,6 +1,6 @@
 # How `swant init` chooses its suggestions
 
-[中文](init_rules.md) | English
+[中文](init_rules.zh.md) | English
 
 `swant init` reads the headers of the records and the station table and suggests the settings that depend on the array. This page gives the rules, so that you can judge a suggestion and change it on good grounds. The rule used is also written next to each value on the terminal.
 

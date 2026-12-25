@@ -1,6 +1,6 @@
 # Quick start
 
-[中文](quickstart.md) | English
+[中文](quickstart.zh.md) | English
 
 Two ways to a first result: a small synthetic array that needs no data of your own (about three minutes on 8 cores), and your own records.
 

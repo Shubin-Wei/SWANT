@@ -1,6 +1,6 @@
 # 快速开始
 
-中文 | [English](quickstart.zh.md)
+中文 | [English](quickstart.md)
 
 要得到第一个结果有两条路：用一个小的合成台阵，不需要自己的数据，8 核约三分钟；或者直接用自己的记录。
 
