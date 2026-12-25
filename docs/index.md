@@ -47,6 +47,19 @@ quickstart
 
 ```{toctree}
 :hidden:
+:caption: Basics
+
+1. From noise to waves <basics/1_noise_to_waves>
+2. Surface waves and depth <basics/2_surface_waves>
+3. Phase and group velocity <basics/3_phase_and_group>
+4. Uneven noise <basics/4_uneven_noise>
+5. From dispersion to Vs <basics/5_dispersion_to_vs>
+6. Resolution <basics/6_resolution>
+7. Designing an array <basics/7_array_design>
+```
+
+```{toctree}
+:hidden:
 :caption: Tutorial
 
 Overview <tutorial>

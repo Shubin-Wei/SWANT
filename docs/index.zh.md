@@ -47,6 +47,19 @@ quickstart.zh
 
 ```{toctree}
 :hidden:
+:caption: 背景噪声基础
+
+1. 从噪声到面波 <basics/1_noise_to_waves.zh>
+2. 面波与深度 <basics/2_surface_waves.zh>
+3. 相速度和群速度 <basics/3_phase_and_group.zh>
+4. 噪声不均匀 <basics/4_uneven_noise.zh>
+5. 由频散到横波速度 <basics/5_dispersion_to_vs.zh>
+6. 分辨率与棋盘 <basics/6_resolution.zh>
+7. 台阵设计 <basics/7_array_design.zh>
+```
+
+```{toctree}
+:hidden:
 :caption: 教程
 
 总览 <tutorial.zh>
