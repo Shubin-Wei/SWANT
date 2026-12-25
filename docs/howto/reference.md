@@ -34,6 +34,14 @@ swant disp -c my.yaml
 
 You can also supply a trusted external 1-D Vs model, or a manually picked phase-velocity curve with `reference: file`. See [Input and output files](../files.md#reference-files-for-swant-disp) for file formats. Use a saved copy of the 3-D `vs_model.csv` as a model reference at most once, when strong lateral variation makes a 1-D reference unsuitable for some pairs. Use consistent `inv.vp_vs_ratio` settings for the model reference and inversion ([methods, section 4](../methods/4_reference.md)). Remeasure, inspect the new dispersion, then rerun inversion and resolution tests.
 
+**From the parts of an array on very different ground.** Where one part of an areal array stands on bedrock and another on sediments, the F-J spectrum of the whole array has no ridge that suits both. Divide the array:
+
+1. Choose parts whose ground is about the same, overlapping, each at least as wide as the longest wavelength you want from it. Give each a station list and a configuration of its own and run it as far as `swant inv`. Look at `fj_reference.png` of each part.
+2. Write the 1-D model of each part (`4_inv/data/start_model.csv`), interpolated to common depths, at the centre of the part, and interpolate between the centres to a regular grid of longitude and latitude that covers the array. The file has the columns `lon,lat,depth_km,vs_kms`, with every depth at every node.
+3. Use this file as `reference_file` for the whole array.
+
+On open records of 227 stations over 13 × 10 km, bedrock in the north-west and sediments elsewhere, 1240 of 26 106 pairs had a phase velocity of the Rayleigh waves with one reference. With curves from 99 overlapping circles (radius 1.5–5 km, smaller for higher frequencies) made into a 3-D model there were 5724, and 7198 after one more pass with the model of the inversion.
+
 ## What to look at
 
 - `3_disp/figures/fj_reference.png`: the black curve lies on the ridge of the fundamental mode wherever the ridge is visible, also with a model or a curve as reference.

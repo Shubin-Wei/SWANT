@@ -12,6 +12,7 @@ What the method cannot do, or does only under conditions, with the size of the e
 | Steep terrain | velocities too low | [Work in steep terrain](howto/topography.md#limits) |
 | Attenuation | Vs from high frequencies too high relative to Vs from low ones | [Account for attenuation](howto/attenuation.md#limits) |
 | Anomalies about as small as the wavelength | anomalies too weak; checkerboard and kernels look too good | [Image bodies about as small as the wavelength](howto/wave_travel_times.md) |
+| Parts of the array on very different ground | few pairs with a velocity; no ridge that suits all | [Set or update the reference curve](howto/reference.md#how-to-run-it) |
 | Radial anisotropy | values of Vsh/Vsv close to 1, or that change with the settings | [Invert Rayleigh and Love waves together](howto/joint_inversion.md#limits) |
 
 The limits below have no page of their own.
@@ -19,6 +20,8 @@ The limits below have no page of their own.
 ## Higher modes
 
 The method targets the fundamental Rayleigh mode; a higher mode of comparable amplitude mixes with its phase (synthetic results in [Accuracy on synthetic data](accuracy.md)). The two separate only over an aperture or path of about 2π / (k₀ − k₁), k₀ and k₁ their wavenumbers, 5–8 km at 0.8–1.1 Hz in the example model. A structure smaller than that, sensed at such frequencies, is recovered weakly or not at all on a line, and its signal can appear too deep (the line example shows a false high of about +13 % at 2 km below the pluton, which lies at 0.6–1.6 km; +8 % with the true dispersion).
+
+Over sediments on hard rock the vertical records can change from one mode to the other: near the frequency where the two modes come closest, the F-J ridge follows the fundamental mode above and the first higher mode below, without a visible break. On open records of 227 stations over such a basin this happened at about 0.9 Hz. There a model made from Love waves alone predicted the change at the same frequency, and at 0.64 Hz the ridge was 26 % faster than the predicted fundamental mode (median over the array). A reference picked along such a ridge is on the wrong mode at low frequencies, and the deep part of the model with it. Love waves of the same records had one continuous ridge: where you have horizontal channels, compare the two.
 
 A slow basin leaves a weak false low beneath it (−3 to −4 % below the −30 % basin of the areal example).
 
