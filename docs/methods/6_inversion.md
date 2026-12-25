@@ -107,6 +107,7 @@ Both fields are those of the current map, so this is the exact derivative of the
 - The measurement filter passes a packet about a period long. What is scattered so far from the ray that it arrives after the packet does not change the measured phase; the derivatives carry the envelope of the filter at that delay (Zhou et al. 2004, section 3.3, do the same with their taper). This also keeps the matrix sparse.
 - The equation is solved on a square grid of 10 nodes per wavelength with a fourth-order 9-point scheme and absorbing layers (Chen et al. 2013; Berenger 1994). On a uniform map the times are within 0.0014 periods of the exact ones.
 - Group travel times stay those of rays.
+- It costs time and memory. With 8 cores `swant inv` of a line of 81 stations (11,040 travel times) took 25 min instead of 5, and at most 6.6 instead of 0.9 GB; for 100 stations over an area (21,812 travel times, 81 × 81 nodes) an iteration took about 5 min instead of 1.5, and at most 17 instead of 2.7 GB. It is worth it where bodies up to about two wavelengths wide matter; for larger ones rays give nearly the same.
 
 The same setting holds in `swant maps`, `swant lcurve`, `swant checker`, `swant resolution` and `swant joint`.
 
