@@ -177,8 +177,8 @@ How to read it:
   look like anisotropy. With the narrower band of the quick example (up to 2 Hz) this error grows to about 0.1 at the
   surface, as large as the anisotropy itself. Differences of a few percent mean nothing here.
 
-The log may end an inversion with `NOT CONVERGED`. In this example the last updates then changed the objective function by
-less than 0.5 %.
+The first part of `swant joint` (one Vs for both waves) may end with `NOT CONVERGED: ... the bounds of Vs leave no update
+that lowers the objective`: one Vs cannot fit both waves, and some nodes have reached `inv.vs_min_kms` or `inv.vs_max_kms`.
 
 ## `areal/` and `line/`: two full examples
 

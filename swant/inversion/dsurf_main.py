@@ -401,8 +401,8 @@ def shorter(step, slope, rise):
     """The next step to try after one that did not lower the objective enough -> (step, the decrease to expect of it).
     slope: gradient x full update (< 0), rise: the objective after the step minus before it.  The step to the minimum of
     the parabola through the objective and its slope at 0 and the objective at step (Nocedal & Wright 2006, sect. 3.5;
-    scipy.optimize, scalar_search_armijo), between a tenth and half of the last one (Numerical Recipes, lnsrch).  At that minimum the decrease is
-    -slope x step / 2; no step along this update lowers the parabola by more."""
+    scipy.optimize, scalar_search_armijo), between a tenth and half of the last one (Numerical Recipes, lnsrch).  At
+    that minimum the decrease is -slope x step / 2; no step along this update lowers the parabola by more."""
     best = -slope * step**2 / (2 * (rise - slope * step))
     return min(max(best, 0.1 * step), 0.5 * step), -slope * best / 2
 

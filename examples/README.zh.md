@@ -138,7 +138,7 @@ bash examples/joint/run.sh /path/to/joint 8
 - **再往下不要相信 Vsh/Vsv。** +10 % 的那个从 0.4 km 起变弱（g），到 0.75 km 已经没有了；−10 % 的那个到 0.75 km 都像是对的，但一直延伸到 1 km 以下，而真实模型在那里没有各向异性（h）。
 - 两个区域以外应该是 1，实际最多差 0.03。波分辨不了的薄层看起来就像各向异性。用快速示例那样较窄的频段（到 2 Hz）时，地表处的这种误差约 0.1，和各向异性本身一样大。所以这里百分之几的差别没有意义。
 
-日志里有的反演以 `NOT CONVERGED`（没有收敛）结束；在这个示例里，那时最后的更新对目标函数的改变不到 0.5 %。
+`swant joint` 的第一段（两种波共用一个 Vs）可能以 `NOT CONVERGED: ... the bounds of Vs leave no update that lowers the objective` 结束：一个 Vs 拟合不了两种波，有的节点已到 `inv.vs_min_kms` 或 `inv.vs_max_kms`。
 
 ## `areal/` 与 `line/`：两个完整示例
 

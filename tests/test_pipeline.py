@@ -548,7 +548,8 @@ def test_correlations_to_a_model_and_a_checkerboard(correlations):
             pass
     inv.run(cfg)
     assert " 1 0\n" in (data / "dsurftomo" / "surfdata.dat").read_text()
-    assert "5_joint are of an earlier inversion" in (tmp / "out" / "4_inv" / "log.txt").read_text()
+    note = "5_joint, 5_lcurve, 5_resolution are of an earlier inversion"
+    assert note in (tmp / "out" / "4_inv" / "log.txt").read_text()
     assert "Vsh range of the model" in (tmp / "out" / "4_inv" / "log.txt").read_text()
 
 

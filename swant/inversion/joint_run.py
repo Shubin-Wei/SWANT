@@ -139,6 +139,10 @@ def notes_after(cfg):
     """At the end of swant inv of one wave: what rests on its earlier inversion.  The configuration of the Rayleigh waves
     names that of the Love waves; for the Love waves the joint results are looked for in the neighbouring output folders
     (as swant.records.neighbour_indexes), by the configuration file they were made with."""
+    after = sorted(s.folder for s in STEPS.values() if s.after == "inv")
+    old = [f for f in sorted(os.listdir(cfg["output_dir"])) if any(f == s or f.startswith(s + "_") for s in after)]
+    if old:
+        yield "NOTE: the results in %s are of an earlier inversion: run their commands again" % ", ".join(old)
     if cfg["data"]["wave"] == "love":
         parent = glob.escape(os.path.dirname(os.path.abspath(cfg["output_dir"])))
         for path in sorted(glob.glob(os.path.join(parent, "*", FOLDER, "params.yaml"))):
@@ -150,8 +154,6 @@ def notes_after(cfg):
                     " (with the configuration of the Rayleigh waves)" % os.path.dirname(path)
                 )
         return
-    if os.path.isdir(os.path.join(cfg["output_dir"], FOLDER)):
-        yield "NOTE: the results in %s are of an earlier inversion: run `swant joint` again" % FOLDER
     love = cfg["joint"]["love_config"]
     if love and os.path.exists(love):
         love = config.load(love)
