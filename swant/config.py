@@ -457,6 +457,11 @@ def check_disp(cfg):
         raise ConfigError("disp.min_points must be >= 2")
 
 
+def check_level_ground(cfg, what):
+    if cfg["data"]["topography"]:
+        raise ConfigError("%s is for level ground: without data.topography" % what)
+
+
 def check_inv(cfg):
     require(cfg, "output_dir")
     _check_array(cfg)
@@ -465,6 +470,8 @@ def check_inv(cfg):
         raise ConfigError("inv.data must be phase, group or both")
     if v["travel_times"] not in ("rays", "waves"):
         raise ConfigError("inv.travel_times must be rays or waves")
+    if v["travel_times"] == "waves":
+        check_level_ground(cfg, "inv.travel_times: waves")
     if int(v["iterations"]) < 1:
         raise ConfigError("inv.iterations must be at least 1")
     if float(v["weight"]) < 0 or float(v["damping"]) < 0:
@@ -531,13 +538,15 @@ def check_joint(cfg):
     return love
 
 
-def check_checker(cfg, size, flip=None):
+def check_checker(cfg, size, flip=None, waves=False):
     """The resolution test: the inversion's settings, the cell size, the pattern's amplitude and noise."""
     check_inv(cfg)
     if not size > 0:
         raise ConfigError("swant checker --size must be a positive cell size in km")
     if flip is not None and not flip > 0:
         raise ConfigError("swant checker --flip-depth must be a positive depth in km")
+    if waves:
+        check_level_ground(cfg, "swant checker --waves")
     k = cfg["checker"]
     if not 0 < float(k["amplitude"]) < 1:
         raise ConfigError("checker.amplitude must be a fraction of the starting model in (0, 1), e.g. 0.1")

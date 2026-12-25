@@ -26,7 +26,7 @@ def project(folder, surface, points, wavelength, kind="phase"):
     records = [dict(sta1=places[0], sta2=p, index={(P.KINDS[kind][1], 1): 2.0}) for p in places[1:]]
     P.write_surfdata(records, folder / "surfdata.dat")
     g = P.grid([(LAT0 + s / KY, LON0 + s / KX) for s in (-10.0, 10.0)], 1.0)
-    inv = dict(weight=1, damping=1, vs_min=1, vs_max=5, iterations=1, outlier_mad=3)
+    inv = dict(weight=1, damping=1, vs_min=1, vs_max=5, iterations=1, outlier_mad=3, travel_times="rays")
     P.write_control(folder / "DSurfTomo.in", g, 2, len(points), inv, {kind: [1.0]})
     P.write_model(folder / "MOD", [0.0, 1.0], [2.0, 2.0], g)
     if surface:

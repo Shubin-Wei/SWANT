@@ -455,6 +455,12 @@ def test_configuration_rules(tmp_path):
     with pytest.raises(config.ConfigError, match="--size"):
         config.check_checker(cfg, 0)
     config.check_checker(cfg, 0.5, 0.2)
+    cfg["data"]["topography"] = "heights.nc"
+    with pytest.raises(config.ConfigError, match="level ground"):
+        config.check_checker(cfg, 0.5, waves=True)
+    cfg["inv"]["travel_times"] = "waves"
+    with pytest.raises(config.ConfigError, match="level ground"):
+        config.check_inv(cfg)
     cfg["data"]["response"] = "resp.xml"
     cfg["cc"].update(fmin_hz=0.5, maxlag_s=20, segment_s=60)
     with pytest.raises(config.ConfigError, match="0.4 x clean.fs_hz"):
@@ -964,7 +970,9 @@ def test_the_checkerboard_leaves_the_fixed_nodes_and_has_at_least_two_nodes_per_
     from swant.inversion import project as P
 
     assert checker.folder(1.5, None) == "5_checker_1.5km"
-    assert checker.folder(1.5, 0.3) == "5_checker_1.5km_flip0.3km"
+    assert checker.folder(1.5, 0.3, waves=True) == "5_checker_1.5km_flip0.3km_waves"
+    with pytest.raises(config.ConfigError, match="--joint has no --waves"):
+        checker.run({}, 1.5, joint=True, waves=True)
     g = P.grid([(30.0, 100.0), (30.02, 100.02)], 0.25)
     z = np.array([0.0, 0.2, 0.5, 1.0])
     with pytest.raises(config.ConfigError, match="at least twice the grid spacing"):

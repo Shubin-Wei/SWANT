@@ -11,7 +11,7 @@ swant checker -c my.yaml --size 1.5
 swant checker -c my.yaml --size 3
 ```
 
-To test vertical resolution, keep one size and reverse the perturbation sign at a depth within the inverted interval, e.g. `swant checker -c my.yaml --size 3 --flip-depth 0.5`. The tests use the starting model with alternating perturbations (default ±10%), the inversion's paths and settings and noise estimated from its residuals. Check the log for the size, noise and progress; line arrays report each `phase n/4` with iteration detail for the first phase.
+To test vertical resolution, keep one size and reverse the perturbation sign at a depth within the inverted interval, e.g. `swant checker -c my.yaml --size 3 --flip-depth 0.5`. For cells narrower than about two wavelengths add `--waves`: rays alone make them look too good ([methods, section 7](../methods/7_resolution.md)). The tests use the starting model with alternating perturbations (default ±10%), the inversion's paths and settings and noise estimated from its residuals. Check the log for the size, noise and progress; line arrays report each `phase n/4` with iteration detail for the first phase.
 
 Inspect the `5_checker_*` folders in `output` (depth-reversed tests have a `_flip<depth>km` suffix). Compare input and recovered patterns at the plotted depths in `figures/checker.png` and the statistics for all inverted depths in `data/recovery.csv`. Higher correlation indicates better recovery of the pattern's position and sign; slope measures overall amplitude recovery (below one indicates attenuation, above one overshoot). For lines, the table averages four along-line phases at nodes near stations, while the figure shows the unshifted pattern. Inspect the ranges in the log.
 

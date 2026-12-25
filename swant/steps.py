@@ -137,6 +137,10 @@ STEPS = {
                     "configuration of the Rayleigh waves after swant inv of both waves",
                 ),
             ),
+            (
+                "--waves",
+                dict(action="store_true", help="phase travel times of waves, not rays, through the checkerboard"),
+            ),
         ),
     ),
     "joint": Info(

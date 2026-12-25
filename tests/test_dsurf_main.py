@@ -127,6 +127,8 @@ def test_noise_per_period_in_seconds(tmp_path):
     c, k, true_vs = p.control, fake_kernels(d), p.vs.copy()
     clean = dsurf_main.synthetic_data(p, true_vs, 1, None, k)  # noiselevel 0
     np.savetxt(d / dsurf_main.NOISE_FILE, np.c_[c.periods_rc, 0.01 * np.arange(1, len(c.periods_rc) + 1)])
+    of_waves = dsurf_main.synthetic_data(p, true_vs, 1, None, k, waves=True)  # the project itself uses rays
+    assert c.travel_times == "rays" and not np.array_equal(of_waves, clean)
     noisy = dsurf_main.synthetic_data(p, true_vs, 1, None, k, noise_file=d / dsurf_main.NOISE_FILE)
     rows = p.measurements.row_periods()
     z = (noisy - clean) / (0.01 * rows)  # standard normal draws, whatever the period

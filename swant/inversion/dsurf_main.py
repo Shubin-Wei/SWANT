@@ -88,6 +88,7 @@ import argparse
 import math
 import sys
 import time
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 
@@ -246,7 +247,7 @@ def read_noise(path, c):
     return out
 
 
-def synthetic_data(project, true_vs, workers, directory, kernels=None, noise_file=None):
+def synthetic_data(project, true_vs, workers, directory, kernels=None, noise_file=None, waves=False):
     """CalSurfG.f90 ``synthetic``: obst of every CalSurfG row from the true model (noise as step 6).
 
     kernels: the function of ``run``; its phase velocities replace caldespersion's (caldespersion and
@@ -255,6 +256,7 @@ def synthetic_data(project, true_vs, workers, directory, kernels=None, noise_fil
     measurement error of a travel time is a phase error, which grows with the period and not with the path: on
     SWANT's areal synthetic example the residuals of the longer third of the paths of a period were half those of the
     shorter third, while DSurfTomo's noise (a fraction of the travel time) would make them 2.2 times larger.
+    waves: the phase travel times are those of waves, whatever the iterations use.
     """
     c = project.control
     if kernels is None:
@@ -265,7 +267,9 @@ def synthetic_data(project, true_vs, workers, directory, kernels=None, noise_fil
         phase = kernels(project.depths, true_vs).phase
     if directory is not None:
         _velmap(Path(directory) / "velmap2dRc.dat", c, phase)
-    truth = dsurf_input.Project(c, project.measurements, project.depths, true_vs)
+    truth = dsurf_input.Project(
+        replace(c, travel_times="waves") if waves else c, project.measurements, project.depths, true_vs
+    )
     kernels = dsurf_kernels.Kernels(phase, None)
     times = forward(truth, REAL_FORWARD, workers, kernels, derivatives=False, dicing=SYNTHETIC_DICING).times
     obst = project.measurements.observed.copy()
@@ -297,12 +301,14 @@ def run(
     dws_file=None,
     write_iterations=True,
     vp_vs=0.0,
+    true_waves=False,
 ):
     """Run DSurfTomo's inversion in ``directory``; returns per-iteration seconds of each module.
 
     kernels: optional function (depths, vs) -> dsurf_kernels.Kernels used instead of dsurf_kernels.LazyKernels.
     vp_vs: Vp / Vs of the forward calculation (inv.vp_vs_ratio; 0: Brocher 2005 as DSurfTomo).
     dws_file: also write the DWS of every node in the last iteration to this file of ``directory``.
+    true_waves: synthetic phase travel times of waves (``synthetic_data``).
     The regularization is SWANT's (model_regularization: smoothing of the model itself, the data and model terms as
     means); the weighting is SWANT's (dsurf_system.huber_weights).
     """
@@ -342,7 +348,7 @@ def run(
             out.say(" Synthetic Test Begin")
             true_vs = dsurf_input.read_true_model(directory / "MOD.true", c.nx, c.ny, c.nz)
             noise_file = directory / NOISE_FILE if (directory / NOISE_FILE).exists() else None
-            obst = synthetic_data(project, true_vs, workers, directory, kernels, noise_file)
+            obst = synthetic_data(project, true_vs, workers, directory, kernels, noise_file, true_waves)
         h_scale = smoothing_scale(project)
         out.say(" horizontal smoothing over a third of the median wavelength: grid differences x %.3f" % h_scale)
         reg = Regularization(

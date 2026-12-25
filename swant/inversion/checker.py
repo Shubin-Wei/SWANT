@@ -14,7 +14,10 @@ shift, both signs; Zelt 1998; Rawlinson & Spakman 2016) are inverted so the summ
 single pattern falls against the stations and noise realization; recovery.csv holds the four-phase mean, the log
 reports the mean and range per depth, and model.csv and figures/checker.png show the unshifted pattern.
 
-Results in OUTPUT/5_checker_<size>km[_flip<depth>km]/data (the figures in its figures/):
+With --waves the phase travel times of the true model are those of waves (waves.py), whatever the inversion uses: with
+rays in both, cells about a wavelength wide seem better recovered than those of the ground.
+
+Results in OUTPUT/5_checker_<size>km[_flip<depth>km][_waves]/data (the figures in its figures/):
   model.csv      lon, lat, depth, true and recovered dVs (% of the starting model), DWS (0: no data), at the nodes
                  of the inversion (for a line array, the unshifted pattern)
   recovery.csv   per depth: nodes with data (DWS > 0), correlation and regression slope of recovered on true
@@ -38,8 +41,8 @@ from .run import PROJECT, residual_table
 LINE_SHIFTS = (0.0, 0.5, 1.0, 1.5)  # 0 and 1/2 cell shift, both signs (Zelt 1998; Rawlinson & Spakman 2016)
 
 
-def folder(size, flip, name="5_checker"):
-    return "%s_%gkm%s" % (name, size, "" if flip is None else "_flip%gkm" % flip)
+def folder(size, flip, name="5_checker", waves=False):
+    return "%s_%gkm%s%s" % (name, size, "" if flip is None else "_flip%gkm" % flip, "_waves" * waves)
 
 
 def noise_sd(cfg, src):
@@ -63,22 +66,24 @@ def noise_file(cfg, src, dst):
     return sd
 
 
-def run(cfg, size, flip_depth=None, joint=False):
-    """joint: the test of swant joint (joint_checker)."""
+def run(cfg, size, flip_depth=None, joint=False, waves=False):
+    """joint: the test of swant joint (joint_checker); waves: phase travel times of waves through the checkerboard."""
     from .. import config as C
     from . import joint_checker
 
+    if joint and waves:
+        raise C.ConfigError("swant checker: --joint has no --waves")
     if joint:
         joint_checker.run(cfg, size, flip_depth)
         return
     flip = flip_depth
 
-    C.check_checker(cfg, size, flip)
+    C.check_checker(cfg, size, flip, waves)
     src = data_dir(cfg, INV_DIR, PROJECT)
     need(cfg, INV_DIR, PROJECT, "DSurfTomo.inMeasure.dat")
     # before the step, which would remove the figures of its last run
     check_size(size, dsurf_input.read_control(os.path.join(src, "DSurfTomo.in")).dvxd)
-    with Step(cfg, folder(size, flip), ["data", "inv", "checker", "cores"]) as step:
+    with Step(cfg, folder(size, flip, waves=waves), ["data", "inv", "checker", "cores"]) as step:
         n_cores, how = resources.cores(cfg["cores"])
         step.say("cores: %d (%s)" % (n_cores, how))
         pdir = step.path(PROJECT)
@@ -149,6 +154,7 @@ def run(cfg, size, flip_depth=None, joint=False):
                 screen=Progress(step.say) if idx == 0 else None,
                 write_iterations=False,
                 vp_vs=P.vp_vs(cfg),
+                true_waves=waves,
             )
             m = model_rows(pdir, z, vs1d)
             recs.append(recovery(m, stations=stations if is_line else None, grid=g))
@@ -187,10 +193,11 @@ def run(cfg, size, flip_depth=None, joint=False):
             for row in rec:
                 step.say("  depth %.3f km: %d nodes with data, correlation %.2f, slope %.2f" % tuple(row))
         step.number("median slope over the depths", round(float(np.nanmedian(rec[:, 3])), 3))
+        own = waves or c.travel_times == "waves"
         step.say(
-            "NOTE: the checkerboard shows how the paths and the regularization resolve a pattern of this size; it is "
-            "computed with the inversion's own forward calculation, so wrong cycle counts, higher modes and the ray "
-            "approximation do not show in it (methods, section 7)"
+            "NOTE: the checkerboard shows how the paths and the regularization resolve a pattern of this size; wrong "
+            "cycle counts and higher modes do not show in it%s (methods, section 7)"
+            % ("" if own else ", nor that cells about a wavelength wide are weaker for waves than for rays: --waves")
         )
         shutil.rmtree(pdir)
         checker_figures.make(cfg, step)

@@ -50,11 +50,11 @@ def test_a_step_is_the_one_of_the_command(chain, monkeypatch):
     api.run("checker", api.load_config(path), size=4, joint=True)
     assert calls == [(4, None)] * 2
     monkeypatch.setattr(
-        checker, "run", lambda cfg, size, flip_depth, joint=False: calls.append((size, flip_depth, joint))
+        checker, "run", lambda cfg, size, flip_depth, joint=False, waves=False: calls.append((size, flip_depth, waves))
     )
-    cli.main(["checker", "-c", str(path), "--size", "4", "--flip-depth", "0.7"])
-    api.run("checker", path, size=4, flip_depth=0.7)
-    assert calls[2:] == [(4, 0.7, False)] * 2
+    cli.main(["checker", "-c", str(path), "--size", "4", "--flip-depth", "0.7", "--waves"])
+    api.run("checker", path, size=4, flip_depth=0.7, waves=True)
+    assert calls[2:] == [(4, 0.7, True)] * 2
     with pytest.raises(ValueError, match="step must be one of clean, cc"):
         api.run("invert", path)
     with pytest.raises(TypeError, match="size"):

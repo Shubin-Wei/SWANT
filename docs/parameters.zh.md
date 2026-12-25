@@ -125,7 +125,7 @@
 | `grid_km` | `null` | 水平节点间距；`null`：反演频带内全部实测相速度波长（仅群速度反演时用群速度）中位数 / 3，向下取到 1、1.5、2、3、4、5、7.5 × 10^k（横向分辨率约一个波长，至少用三个节点采样） |
 | `depths_km` | `null` | 深度节点；`null`：用反演所选周期的中位速度算波长（相速度优先，仅群速度反演时用群速度）；从 0 起步长 max(最短波长/4, 深度/4)，到超过最长波长一半为止（Foti et al. 2018 第 4.2.3 节），取整齐的深度（[方法第 6 节](methods/6_inversion.zh.md)）；最后一个节点是固定半空间 |
 | `start_model_file` | `null` | `depth_km Vs_km/s`，从 0 起深度严格递增、Vs 为正，覆盖最深反演节点；`null`：对所用数据的中位数曲线做一维反演。指定文件时 `start_fit.csv` 的起始预测速度列为空。Love 波宜用同一台阵瑞雷波的起始模型，并把其中的深度填到 `depths_km`（[方法第 6 节](methods/6_inversion.zh.md)） |
-| `travel_times` | `rays` | 相速度走时及其导数：`rays` 沿射线计算；`waves` 由波动方程计算，直径在一个波长左右及以下的异常体不再因此偏弱，耗时更长（[方法第 6 节](methods/6_inversion.zh.md#波的走时invtravel_times-waves)）。群速度走时始终沿射线计算 |
+| `travel_times` | `rays` | 相速度走时及其导数：`rays` 沿射线计算；`waves` 由波动方程计算，直径在一个波长左右及以下的异常体不再因此偏弱，耗时更长（[方法第 6 节](methods/6_inversion.zh.md#波的走时invtravel_times-waves)）。群速度走时始终沿射线计算。不能与 `data.topography` 同时使用 |
 | `weight` | 0.15 | 无量纲平滑权重，按三分之一中位波长归一化、与网格间距无关；越大越平滑。通过 `swant lcurve` 和分辨率检验选择；与 DSurfTomo 原版权重的关系及公式见[方法第 6 节](methods/6_inversion.zh.md) |
 | `iterations` | 20 | 三维反演最多迭代次数；收敛后提前结束（日志写明怎样结束，见[方法第 6 节](methods/6_inversion.zh.md)） |
 | `damping` | 0.03 | 相对速度扰动向起始模型的阻尼（与 `weight` 同为无量纲），使没有射线的节点留在起始模型附近。约定 |
@@ -197,4 +197,4 @@
 
 ### `swant checker`
 
-命令的选项：`--size KM`（必填；棋盘只说明所选格子能否分辨，应多试几个尺寸；至少为 `swant inv` 网格间距的 2 倍）、`--flip-depth KM`（该深度以下图案反号）、`--joint`（检验 `swant joint`，图案分别放在 Vsv 和 Vsh/Vsv 两者、只放前者、只放后者；两种波都跑完 `swant inv` 后用瑞雷波的配置运行；结果在 `5_checker_joint_<格子>km`）。见[方法第 7 节](methods/7_resolution.zh.md)。
+命令的选项：`--size KM`（必填；棋盘只说明所选格子能否分辨，应多试几个尺寸；至少为 `swant inv` 网格间距的 2 倍）、`--flip-depth KM`（该深度以下图案反号）、`--waves`（不论 `inv.travel_times` 怎样设，棋盘的相速度走时都按波计算；格子小于约两个波长时用；结果在 `5_checker_<size>km_waves`）、`--joint`（检验 `swant joint`，图案分别放在 Vsv 和 Vsh/Vsv 两者、只放前者、只放后者；两种波都跑完 `swant inv` 后用瑞雷波的配置运行；结果在 `5_checker_joint_<格子>km`）。见[方法第 7 节](methods/7_resolution.zh.md)。
