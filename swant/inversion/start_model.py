@@ -9,6 +9,7 @@ inversion use one forward calculation.
 
 import numpy as np
 
+from ..config import VS_LIMIT
 from ..resources import one_blas_thread
 
 MAX_PERIODS = 80  # NP of surfdisp96
@@ -28,6 +29,11 @@ def phase_velocity(depths, vs, periods, minthk=MINTHK, igr=0, vp_vs=0.0, wave="r
         raise ValueError("a node model needs depths from 0, increasing, and one Vs per depth (at least two nodes)")
     if not (np.all(np.isfinite(v)) and np.all(v > 0) and np.all(t > 0)):
         raise ValueError("Vs and periods must be positive")
+    if v.max() > VS_LIMIT:
+        raise ValueError(
+            "Vs of %g km/s: above %g km/s the relations of Brocher (2005) give no physical Vp and density; is the model"
+            " in km/s?" % (v.max(), VS_LIMIT)
+        )
     if t.size > MAX_PERIODS:
         raise ValueError("at most %d periods at a time (surfdisp96)" % MAX_PERIODS)
     if (z.size - 1) * (minthk + 1) + 1 > MAX_LAYERS:
@@ -206,6 +212,7 @@ def invert1d(T, d, z, log=print, group=False, vp_vs=0.0, wave="rayleigh"):
         b = np.concatenate([data_scale * r, -robust * (R @ np.log(vs)), np.zeros(nz)])
         dm = np.clip(np.linalg.lstsq(A, b, rcond=None)[0], -MAX_STEP, MAX_STEP)
         dm = np.maximum(dm, lowest - np.log(vs))
+        dm = np.minimum(dm, np.log(VS_LIMIT / 1.02) - np.log(vs))  # room for the 1 % of the Jacobian
         hist.append(float(np.sqrt(np.mean(r**2))))
         for halving in range(MAX_HALVINGS + 1):  # a period without a velocity: half the step
             step = dm * 0.5**halving

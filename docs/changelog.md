@@ -24,6 +24,7 @@ After an update, results made by another version are named when a step reads the
 - An inversion ends when an update no longer lowers the objective, usually after fewer iterations.
 - A step notices raw records and correlation files that were changed after it had read them.
 - The later steps run without the raw records.
+- Vs stays below 6.8 km/s, where Brocher's (2005) relations end. A model beyond it, for instance one in m/s, is refused; before, the calculation did not end.
 
 ## 4.0.0 (2026-12-24)
 

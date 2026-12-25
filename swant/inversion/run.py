@@ -36,6 +36,7 @@ from functools import partial
 import numpy as np
 
 from .. import resources
+from ..config import VS_LIMIT
 from ..geo import ROUND, nice_number, round_step
 from ..step import Step, need
 from . import attenuation
@@ -220,8 +221,8 @@ def run(cfg):
             if inv["vs_max_kms"] is not None
             else step.derive(
                 "inv.vs_max_kms",
-                round_step(1.4 * float(vs.max()), "up"),
-                "1.4 x the fastest Vs of the starting model, rounded up",
+                min(round_step(1.4 * float(vs.max()), "up"), VS_LIMIT),
+                "1.4 x the fastest Vs of the starting model, rounded up, at most %g" % VS_LIMIT,
             )
         )
         if not inv["vs_min"] < inv["vs_max"]:  # one bound given, the other from the starting model

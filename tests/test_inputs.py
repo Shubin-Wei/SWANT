@@ -446,6 +446,7 @@ def test_configuration_rules(tmp_path):
         ("depths_km", [0.1, 0.2]),
         ("vs_min_kms", 0),
         ("vs_max_kms", -1),
+        ("vs_max_kms", 7),
     ):
         good = cfg["inv"][key]
         cfg["inv"][key] = bad

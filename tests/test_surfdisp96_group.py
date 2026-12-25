@@ -10,8 +10,10 @@ ddc0 = 0.005; phase_fine, group_fine with ddc0 = 0.0005, the step SWANT takes.
 import os
 
 import numpy as np
+import pytest
 
 from swant.inversion import dsurf_disp96 as D
+from swant.inversion.start_model import invert1d, phase_velocity
 
 DATA = os.path.join(os.path.dirname(__file__), "data", "native_surfdisp96.npz")
 
@@ -77,3 +79,22 @@ def test_a_model_of_more_layers_than_nl_is_refused():
     v4 = np.array([1.0, 1.1, 2.0, 3.0], np.float32)
     p4, r4 = D.brocher(v4)
     assert D.refine(np.float32(3), z, p4, v4, r4)[0] < 200
+
+
+def test_velocities_beyond_the_relations_of_brocher_are_refused():
+    """2500 m/s taken for km/s gave a negative Vp, and the root search did not end."""
+    with pytest.raises(ValueError, match="is the model in km/s"):
+        phase_velocity([0, 1, 2], [800, 1500, 2500], [1.0])
+
+
+def test_the_1d_inversion_stays_within_the_relations_of_brocher():
+    """A curve measured below a few stations, uneven and falling steeply: an update to 8.4 km/s at 2 km gave a
+    negative Vp, and the inversion did not end."""
+    z = np.array([0, 0.05, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.75, 1, 1.5, 2, 3])
+    f = np.array([0.45, 0.48, 0.5, 0.53, 0.57, 0.6, 0.64, 0.67, 0.71, 0.75, 0.8, 0.84, 0.9, 0.95, 1, 1.06, 1.13])
+    c = np.array(
+        [3.052, 3.103, 3.037, 3.182, 3.203, 3.229, 3.21, 3.143, 3.013]
+        + [2.768, 2.448, 2.297, 1.991, 1.793, 1.747, 1.595, 1.456]
+    )
+    vs, pred, _ = invert1d(1 / f, c, z, log=lambda text: None)
+    assert vs.max() < 6.8 and np.sqrt(np.mean((pred / c - 1) ** 2)) < 0.03

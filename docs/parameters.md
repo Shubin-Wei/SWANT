@@ -130,7 +130,7 @@ The formats of the reference files are in [Input files](files.md#reference-files
 | `iterations` | 20 | largest number of iterations of the 3-D inversion; they end earlier once converged (the log says how, [methods section 6](methods/6_inversion.md)) |
 | `damping` | 0.03 | damping of relative velocity perturbation towards the starting model (same dimensionless units as `weight`); keeps nodes without rays near the starting model. Convention |
 | `outlier_mad` | 3 | Huber IRLS threshold k × 1.4826 MAD on the relative residuals of a period, phase and group apart (Leys et al. 2013: 3 "very conservative"; pool nearby periods of the same kind when fewer than 20 rows; weight 1 when MAD is zero) |
-| `vs_min_kms`, `vs_max_kms` | `null` | Vs bounds; `null`: 0.6 × slowest (rounded down) and 1.4 × fastest Vs of the starting model (rounded up) (convention). Every update is clipped to them; the log reports how many inverted nodes end at a bound |
+| `vs_min_kms`, `vs_max_kms` | `null` | Vs bounds; `null`: 0.6 × slowest (rounded down) and 1.4 × fastest Vs of the starting model (rounded up, at most 6.8 km/s: above it Brocher's (2005) relations give no physical Vp) (convention). Every update is clipped to them; the log reports how many inverted nodes end at a bound |
 
 ## joint (`swant joint`)
 

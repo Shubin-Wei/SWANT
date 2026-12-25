@@ -36,6 +36,11 @@ PATH_KEYS = [
 CONVENTIONS = {"C": 0, "minus_C": 180, "dC/dt": 90, "minus_dC/dt": -90}
 
 
+# km/s, the largest Vs of a model: above it the relations of Brocher (2005) give a medium with a negative bulk modulus
+# (Vp < 1.155 Vs), above 8 km/s a negative Vp and density, with which the search for a phase velocity does not end
+VS_LIMIT = 6.8
+
+
 class ConfigError(ValueError):
     pass
 
@@ -489,6 +494,8 @@ def check_inv(cfg):
     lo, hi = v["vs_min_kms"], v["vs_max_kms"]
     if any(v is not None and float(v) <= 0 for v in (lo, hi)) or (None not in (lo, hi) and float(hi) <= float(lo)):
         raise ConfigError("inv.vs_min_kms must be positive and below inv.vs_max_kms")
+    if hi is not None and float(hi) > VS_LIMIT:
+        raise ConfigError("inv.vs_max_kms must be at most %g km/s, the limit of Brocher's (2005) relations" % VS_LIMIT)
     check_vp_vs(cfg)
     q = v["qs"]
     if q is not None and not _is_number(q):
