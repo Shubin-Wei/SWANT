@@ -1,0 +1,52 @@
+"""The documents against the program: the messages they quote, the settings they name, the pages the program names."""
+
+import ast
+import re
+from pathlib import Path
+
+import pytest
+
+from swant import config
+
+ROOT = Path(__file__).parents[1]
+DOCS = ROOT / "docs"
+SOURCES = [p.read_text() for p in sorted((ROOT / "swant").rglob("*.py"))]
+
+
+def texts():
+    """Every string of the program, the pieces of one written over several lines joined."""
+    nodes = (node for source in SOURCES for node in ast.walk(ast.parse(source)))
+    return [node.value for node in nodes if isinstance(node, ast.Constant) and isinstance(node.value, str)]
+
+
+def test_the_quoted_messages_are_those_of_the_program():
+    program = texts()
+    pages = [re.findall(r"```text\n(.+?)\n```", (DOCS / name).read_text(), re.S)
+             for name in ("troubleshooting.md", "troubleshooting.zh.md")]  # fmt: skip
+    assert pages[0] == pages[1] and len(pages[0]) >= 15
+    for message in pages[0]:  # "…": a part that changes from run to run
+        pattern = re.compile(".+?".join(re.escape(part) for part in message.strip("… ").split("…")), re.S)
+        assert any(pattern.search(text) for text in program), message
+
+
+@pytest.mark.parametrize("page", ["parameters.md", "parameters.zh.md"])
+def test_the_page_on_the_parameters_lists_every_setting(page):
+    text = (DOCS / page).read_text()
+    names = [key for section in config.defaults().values() if isinstance(section, dict) for key in section]
+    assert [name for name in names if not re.search(r"`(\w+\.)?%s`" % name, text)] == []
+
+
+def test_every_page_has_its_translation_with_the_same_headings():
+    for page in DOCS.rglob("*.md"):
+        if not page.name.endswith(".zh.md"):
+            levels = [
+                re.findall(r"^#+(?= )", re.sub(r"```.*?```", "", p.read_text(), flags=re.S), re.M)
+                for p in (page, page.with_suffix(".zh.md"))
+            ]
+            assert levels[0] == levels[1], page
+
+
+def test_the_pages_named_by_the_program_exist():
+    template = (ROOT / "swant" / "config_template.yaml").read_text()
+    named = {m for source in [*SOURCES, template] for m in re.findall(r"docs/[\w/.]+?\.md", source)}
+    assert named and [name for name in sorted(named) if not (ROOT / name).exists()] == []
