@@ -64,7 +64,7 @@ Group travel times are computed along rays in the group-velocity map. In theory 
 
 ## Anomalies about as small as the wavelength
 
-The inversion assumes that a wave travels along a thin ray. A real wave also passes around a small body, and the delay fades behind it. The table gives the delay of the phase as a share of the delay along the ray, for a circular anomaly 5 % slower than its surroundings and halfway between the stations. It comes from the exact solution for a wave on a phase-velocity map (two-dimensional; without conversion to other modes):
+By default the inversion assumes that a wave travels along a thin ray. A real wave also passes around a small body, and the delay fades behind it. The table gives the delay of the phase as a share of the delay along the ray, for a circular anomaly 5 % slower than its surroundings and halfway between the stations. It comes from the exact solution for a wave on a phase-velocity map (two-dimensional; without conversion to other modes):
 
 | Diameter of the anomaly | Path of 4 wavelengths | 6 wavelengths | 10 wavelengths |
 |---|---|---|---|
@@ -72,7 +72,21 @@ The inversion assumes that a wave travels along a thin ray. A real wave also pas
 | 1 wavelength | 63 % | 51 % | 39 % |
 | 2 wavelengths | 116 % | 100 % | 78 % |
 
-Bodies up to about one wavelength therefore come out too weak, more so on longer paths. The tests supplied with SWANT do not show this: the checkerboard, the averaging kernels and the travel times of the synthetic examples are computed along rays too (in the examples along straight ones), so they look better than real data would at this scale. The loss in a full three-dimensional model has not been measured.
+Bodies up to about one wavelength therefore come out too weak, more so on longer paths. The tests supplied with SWANT do not show this: the checkerboard and the averaging kernels use the travel times of the inversion, and those of the synthetic examples are computed along straight rays, so they look better than real data would at this scale.
+
+`inv.travel_times: waves` computes the waves around such bodies ([section 6](6_inversion.md#travel-times-of-waves-invtravel_times-waves)). The table compares the two on travel times of simulated waves (SPECFEM2D): 64 stations on 18 × 18 km, circular bodies with Vs and Vp 5 % lower down to 2 km, measurement errors of 0.012 periods, one phase-velocity map per frequency. The numbers are the mean velocity change inside the body divided by the true one.
+
+| Diameter of the body | Rays, weight 0.15 | Waves, weight 0.15 | Rays, weight 0.05 | Waves, weight 0.05 |
+|---|---|---|---|---|
+| 0.5 wavelength | 0.28 | 0.45 | 0.30 | 0.68 |
+| 0.8 wavelength | 0.48 | 0.64 | 0.50 | 0.79 |
+| 1 wavelength | 0.54 | 0.66 | 0.58 | 0.77 |
+| 1.7 wavelengths | 0.76 | 0.81 | 0.77 | 0.85 |
+| 2.5 wavelengths | 0.80 | 0.83 | 0.81 | 0.87 |
+
+What is still missing with waves is mostly taken away by the smoothing: a smaller weight brings more of it back, which it hardly does with rays. In the 3-D inversion of the same times at 0.5–2 Hz (weight 0.15) the Vs change of a body 1.8 km wide, 0.4–2.2 wavelengths, came back as 0.17 with rays and 0.47 with waves, that of one 3.7 km wide as 0.46 and 0.58.
+
+There is a limit that no calculation overcomes. A body much smaller than the wavelength scatters in proportion to its area times its velocity change. In the array above, at 1 Hz (1908 paths), a small strong and a wider weak body with the same product could not be told apart below about 0.3 wavelengths, though a body 5 % slower was detectable down to about 0.2. Only higher frequencies, or more and more accurate travel times, go further.
 
 ## Cycle counts on paths through strong anomalies
 
