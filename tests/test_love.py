@@ -144,12 +144,15 @@ def test_projects_hold_the_wave(tmp_path):
     p = dsurf_input.read_project(love_project(tmp_path / "p"))
     assert p.control.wave == "love" and p.control.periods_all.tolist() == [0.3, 0.8]
     g = dict(nx=5, ny=6, goxd=30.0, gozd=100.0, dvxd=0.01, dvzd=0.01)
-    settings = dict(weight=1.0, damping=0.1, vs_min=0.5, vs_max=4.0, iterations=1, outlier_mad=3.0)
+    settings = dict(
+        weight=1.0, damping=0.1, vs_min=0.5, vs_max=4.0, iterations=1, outlier_mad=3.0, travel_times="waves"
+    )
     both = dict(phase=[0.5, 1.0], group=[0.7])
     out = tmp_path / "DSurfTomo.in"
     project.write_control(out, g, 4, 3, settings, both, wave="love")
     c = dsurf_input.read_control(out)
-    assert c.wave == "love" and c.periods_rc.tolist() == [0.5, 1.0] and c.periods_rg.tolist() == [0.7]
+    assert c.wave == "love" and c.travel_times == "waves"
+    assert c.periods_rc.tolist() == [0.5, 1.0] and c.periods_rg.tolist() == [0.7]
     text = out.read_text().splitlines()
     at = next(i for i, line in enumerate(text) if "kmaxRc" in line)
     out.write_text("\n".join([*text[:at], "1  c: kmaxRc", "0.5", *text[at + 1 :]]))

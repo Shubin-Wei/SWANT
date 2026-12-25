@@ -11,7 +11,8 @@
   3. grid: inv.grid_km, or the median wavelength of all measured values / 3 rounded down to 1, 1.5, 2, 3, 4, 5,
      7.5 x 10^k (lateral resolution of surface-wave tomography is about a wavelength; at least three nodes sample it);
   4. the 3-D inversion (Fang et al. 2015, DSurfTomo's method in Python, swant.inversion.dsurf_main): every iteration
-     traces the rays in the current model (fast marching), computes the depth kernels, gives Huber weights to the relative
+     traces the rays in the current model (fast marching; inv.travel_times: waves goes on with the phase travel times
+     of waves, swant.inversion.waves), computes the depth kernels, gives Huber weights to the relative
      travel-time residuals further than inv.outlier_mad x 1.4826 MAD from the median of their period (phase and
      group apart), and solves for the update with smoothing (inv.weight) and damping (inv.damping) of the relative
      perturbation of the model itself (swant.inversion.model_regularization).
@@ -240,6 +241,8 @@ def run(cfg):
             "grid: %d x %d nodes (latitude x longitude) every %.3g km, %d depth nodes; %d travel times"
             % (g["nx"], g["ny"], spacing, len(z), info["travel_times"])
         )
+        if lam_kind == "phase":
+            step.say("  " + small_bodies(inv["travel_times"], lam_min))
         n_inner = (g["nx"] - 2) * (g["ny"] - 2) * (len(z) - 1)
         if inv["grid_km"] is None and n_inner > 25000:
             step.say("  large automatic grid (%d nodes): set inv.grid_km explicitly if finer than needed" % n_inner)
@@ -255,6 +258,19 @@ def run(cfg):
 
         for note in joint_run.notes_after(cfg):
             step.say(note)
+
+
+def small_bodies(travel_times, wavelength):
+    """What the phase travel times cannot tell about small bodies, for the shortest wavelength (km) of the data."""
+    if travel_times == "rays":
+        return (
+            "bodies narrower than a wavelength (the shortest: %.3g km) come out too weak along rays; inv.travel_times:"
+            " waves computes the waves around them" % wavelength
+        )
+    return (
+        "of bodies narrower than about 0.3 wavelengths (of the shortest: %.3g km) the data give the area times the"
+        " velocity change, not each of them" % (0.3 * wavelength)
+    )
 
 
 def constants(step, wave):
@@ -353,7 +369,7 @@ def note_without_mode(step, columns):
 
 
 class Progress:
-    """Screen of dsurf_main for SWANT: the stages of every iteration (depth kernels and rays, solution) and its
+    """Screen of dsurf_main for SWANT: the stages of every iteration (depth kernels and travel times, solution) and its
     residuals (the full screen output is in DSurfTomo.in.log)."""
 
     def __init__(self, say):
@@ -364,7 +380,9 @@ class Progress:
         while "\n" in self.buf:
             line, self.buf = self.buf.split("\n", 1)
             if "computing sensitivity matrix" in line:
-                self.say("  depth kernels and ray tracing")
+                self.say("  depth kernels and travel times")
+            elif line.startswith(" iterations with the travel times of"):
+                self.say(" " + line)
             elif "solving the linear system" in line:
                 self.it += 1
                 self.say("  iteration %d: solving the linear system (LSMR)" % self.it)

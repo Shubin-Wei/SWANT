@@ -87,6 +87,29 @@ The main differences from DSurfTomo are below.
 
 The first two differences define the units of `inv.weight` and `inv.damping` in SWANT; the original DSurfTomo regularization weights use different scaling.
 
+## Travel times of waves (`inv.travel_times: waves`)
+
+By default the travel times and their derivatives are those of rays. A wave of wavelength λ sees a band around the ray, about √(λ × distance) wide, and passes a body smaller than λ with much less delay than the ray through it; along rays such a body comes out too weak ([section 8](8_limits.md#anomalies-about-as-small-as-the-wavelength)). With `waves` the phase travel times are computed from the wave itself (`swant/inversion/waves.py`). On the phase-velocity map c of a period a surface wave obeys, without conversion to other modes (Wielandt 1993; Tape et al. 2007; Peter et al. 2007),
+
+```math
+\nabla^2 G + \frac{\omega^2}{c^2}\,G = -\delta(\mathbf{x}-\mathbf{x}_A)
+```
+
+G_AB, the field at station B of a source at A, is what the cross-correlation of the two converges to. The travel time t follows from its phase as in the measurement, arg iH₀(ωt) = arg G_AB. The derivative with respect to the map comes from the fields of the two stations (reciprocity):
+
+```math
+\frac{\partial \ln G_{AB}}{\partial c(\mathbf{x})} = -\frac{2\omega^2}{c^3}\,\frac{G_A(\mathbf{x})\,G_B(\mathbf{x})}{G_{AB}}
+```
+
+Both fields are those of the current map, so this is the exact derivative of the computed times, and bending, diffraction and multiple scattering are contained; on a uniform map it is the phase kernel of Zhou, Dahlen & Nolet (2004, their equation 6.3). The depth kernels and everything after them stay the same.
+
+- The iterations begin with rays and go on from their model with waves, each at most `inv.iterations`: the phase leaves the number of cycles open, and SWANT takes the one next to the observed time, which needs a model within half a cycle of the truth. The residual of a pair can then not exceed half a cycle, so a wrong cycle count of the measurement does not show in it.
+- The measurement filter passes a packet about a period long. What is scattered so far from the ray that it arrives after the packet does not change the measured phase; the derivatives carry the envelope of the filter at that delay (Zhou et al. 2004, section 3.3, do the same with their taper). This also keeps the matrix sparse.
+- The equation is solved on a square grid of 10 nodes per wavelength with a fourth-order 9-point scheme and absorbing layers (Chen et al. 2013; Berenger 1994). On a uniform map the times are within 0.0014 periods of the exact ones.
+- Group travel times stay those of rays.
+
+The same setting holds in `swant maps`, `swant lcurve`, `swant checker`, `swant resolution` and `swant joint`.
+
 ## Robust weighting
 
 Relative residuals further than `inv.outlier_mad` × 1.4826 MAD from the median of their period receive Huber IRLS weight √(k × scale / |r − med|) instead of 0 (Rousseeuw & Croux 1993; k = 3 is "very conservative", Leys et al. 2013), bounding outlier influence while letting coherent anomalies converge. Computed per period and velocity kind; periods with fewer than 20 rows pool neighbouring periods of the same kind until enough rows are available, and a zero MAD leaves the weights at one.

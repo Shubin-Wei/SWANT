@@ -63,6 +63,8 @@ periods), except where SWANT 2.0.1 changes the method on purpose: steps 4, 6, 7a
       dv scaled to at most 0.5 km/s (``limited``), added to the interior Vs above the last
       depth, Vs clipped to [Minvel, Maxvel] (518-532);
    j. ``<input>Measure.dat.iterNNN`` (534-543).
+   SWANT: with the line ``waves`` after the threshold of DSurfTomo.in the iterations are made with rays first and then,
+   up to maxiter more, with the phase travel times of waves (``stages``, ``waves``).
 8. Final model (550-592): ``<input>Measure.dat``, or for ifsyn = 1
    Vs_model.real (true) and ``<input>Syn.dat`` (inverted); closing messages.
 
@@ -354,17 +356,32 @@ def run(
             h_scale=h_scale,
         )
         predict = partial(_predict, project, obst, workers, kernels)
-        timings, seconds = [], {}
-        out.say(*_stage(c))
-        state = predict(seconds)
-        for it in range(1, c.maxiter + 1):
-            state, following, go_on = _iteration(
-                out, directory, inputfile, project, obst, maxvp, it, predict, state, seconds, reg, write_iterations
-            )
-            timings.append(seconds)
-            seconds = following
-            if not go_on:
-                break
+        timings = []
+        use = stages(c)
+        for c.travel_times in use:
+            seconds = {}
+            out.say(" iterations with the travel times of " + c.travel_times)
+            out.say(*_stage(c))
+            state = predict(seconds)
+            for _ in range(c.maxiter):
+                state, following, go_on = _iteration(
+                    out,
+                    directory,
+                    inputfile,
+                    project,
+                    obst,
+                    maxvp,
+                    len(timings) + 1,
+                    predict,
+                    state,
+                    seconds,
+                    reg,
+                    write_iterations,
+                )
+                timings.append(seconds)
+                seconds = following
+                if not go_on:
+                    break
         updates = sum(t["step"] > 0 for t in timings)
         timings[-1]["without_mode"] = seconds.get("without_mode", timings[-1]["without_mode"])  # of the final model
         timings[-1]["end"] = ending(updates, c.maxiter, timings[-1]["promised"], timings[-1]["gained"])
@@ -387,6 +404,12 @@ LSMR_NOT_CONVERGED = {  # scipy.sparse.linalg.lsmr istop (Fong & Saunders 2011);
     6: "the condition number reached 1 / machine precision",
     7: "the iteration limit",
 }
+
+
+def stages(c):
+    """The travel times that the iterations use one after the other: those of waves (phase velocities) need a model close
+    enough to give them the right cycle, that of the rays (waves.py)."""
+    return ("rays", "waves") if c.travel_times == "waves" and len(c.periods_rc) else ("rays",)
 
 
 def limited(update, moves):
@@ -430,7 +453,7 @@ def _predict(project, obst, workers, kernels, seconds):
     start = time.perf_counter()
     k = kernels(project.depths, project.vs)
     seconds["senk"] = time.perf_counter() - start
-    result = forward(project, REAL_FORWARD, workers, k)
+    result = forward(project, REAL_FORWARD, workers, k, observed=obst)
     seconds["senk"] += getattr(k, "seconds", 0.0)
     seconds["without_mode"] = result.without_mode
     seconds["traveltime"] = result.seconds["fields_and_rays"] + result.seconds["rows"]

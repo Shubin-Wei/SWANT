@@ -69,6 +69,7 @@ class Control:
     periods_rg: np.ndarray = field(default_factory=lambda: np.zeros(0))  # real*8 periods of group velocity
     wave: str = "rayleigh"  # rayleigh | love: a project holds one of them
     topography: dict | None = None  # SWANT: lat, lon, metric [kmax, 3, lat, lon] of topography.npz (dsurf_terrain)
+    travel_times: str = "rays"  # rays | waves: of the phase velocities (dsurf_forward); SWANT's line after the others
 
     @property
     def kmax(self):
@@ -101,6 +102,7 @@ def read_control(path):
         periods.append(np.array(r.read(n), float) if n > 0 else np.zeros(0))
     ifsyn = int(r.read(1)[0])
     noiselevel, threshold = F32(r.read(1)[0]), F32(r.read(1)[0])
+    travel_times = r.read(1)[0] if r.at < len(r.lines) else "rays"
     if min(nx, ny) < 4 or nz < 2 or nsrc < 1:
         raise ValueError("DSurfTomo grid needs nx, ny >= 4, nz >= 2 and at least one source")
     if sum(counts) < 1:
@@ -133,6 +135,7 @@ def read_control(path):
         group,
         wave,
         _topography(Path(path).with_name("topography.npz")),
+        travel_times,
     )
 
 

@@ -16,7 +16,7 @@ def _write_line_project(tmp_path):
     lats = np.array([20.00, 20.02, 20.04])
     depths = np.array([0.0, 0.5, 1.0])
     g = dict(nx=len(lats) + 2, ny=len(lons) + 2, goxd=lats[-1] + 0.02, gozd=lons[0] - 0.01, dvxd=0.02, dvzd=0.01)
-    inv = dict(weight=0.15, damping=0.03, vs_min=1.0, vs_max=4.0, iterations=1, outlier_mad=3.0)
+    inv = dict(weight=0.15, damping=0.03, vs_min=1.0, vs_max=4.0, iterations=1, outlier_mad=3.0, travel_times="rays")
     P.write_control(str(pdir / "DSurfTomo.in"), g, len(depths), 2, inv, {"phase": [0.5, 1.0]})
     (pdir / "surfdata.dat").write_text(
         "# 20.000000 10.010000 1 2 0\n"

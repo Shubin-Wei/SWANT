@@ -111,7 +111,7 @@ def run(cfg, weights=None):
             os.makedirs(pdir)
             P.copy_data(src, pdir)
             inv = dict(cfg["inv"], vs_min=float(c.minvel), vs_max=float(c.maxvel), weight=w, damping=float(c.damp))
-            inv.update(iterations=c.maxiter, outlier_mad=float(c.threshold))
+            inv.update(iterations=c.maxiter, outlier_mad=float(c.threshold), travel_times=c.travel_times)
             periods = dict(phase=list(c.periods_rc), group=list(c.periods_rg))
             P.write_control(os.path.join(pdir, "DSurfTomo.in"), g, c.nz, c.nsrc, inv, periods, wave=c.wave)
             step.say("weight %g:" % w)

@@ -111,7 +111,7 @@ def invert(j, pattern, has, noise, gamma_terms):
     for k, (p, times, sd) in enumerate(zip(j.projects, j.synthetic_times(vsv, 1 + has[1] * pattern), noise)):
         draws = np.random.default_rng(k).standard_normal(len(times))
         j.observed.append((times + draws * sd[p.measurements.row_periods() - 1]).astype(np.float32))
-    one_vs, *_ = j.invert(j.start)
+    one_vs, *_ = j.one_vs()
     vsv, gamma, state, _ = j.release(one_vs, *gamma_terms)
     lon, lat = joint_run.nodes(j.control)
     z, y, x = np.meshgrid(j.projects[0].depths[:-1], lon, lat, indexing="ij")

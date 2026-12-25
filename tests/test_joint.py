@@ -87,12 +87,20 @@ def test_isotropic_data_give_the_same_model_whether_gamma_is_held_or_free(tmp_pa
     assert abs(free[INNER][seen(state)] - 1).max() < 0.03
 
 
-def test_one_vs_from_two_copies_of_a_wave_is_the_model_of_swant_inv(tmp_path):
+@pytest.mark.parametrize("travel_times", ["rays", "waves"])
+def test_one_vs_from_two_copies_of_a_wave_is_the_model_of_swant_inv(tmp_path, travel_times):
     (rayleigh, _), _ = folders(tmp_path)
-    dsurf_main.run(rayleigh, "DSurfTomo.in", screen=io.StringIO())
+    with open(rayleigh / "DSurfTomo.in", "a") as fh:
+        fh.write(travel_times + "\n")
+    screen = io.StringIO()
+    dsurf_main.run(rayleigh, "DSurfTomo.in", screen=screen)
+    used = [
+        line.split()[-1] for line in screen.getvalue().splitlines() if "iterations with the travel times of" in line
+    ]
+    assert used == (["rays"] if travel_times == "rays" else ["rays", "waves"])
     alone = np.loadtxt(rayleigh / "DSurfTomo.inMeasure.dat")[:, 3].reshape(3, 6, 5)
     p = dsurf_input.read_project(rayleigh)
-    vs, _, _, _ = JointInversion([p, p], (0.01, 0.01), 2, **QUIET).invert(p.vs)
+    vs, *_ = JointInversion([p, p], (0.01, 0.01), 2, **QUIET).one_vs()
     np.testing.assert_allclose(vs[INNER], alone, rtol=1e-3)
     assert abs(alone / p.vs[INNER] - 1).max() > 0.02
     assert wave_shares((0.01, 0.01)).tolist() == [0.5, 0.5] and np.allclose(wave_shares((1, 2)), (0.8, 0.2))

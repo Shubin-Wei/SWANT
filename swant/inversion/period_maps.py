@@ -7,7 +7,7 @@ velocity the map v that minimizes
 
 v0, the reference and the starting value, is the median velocity of the pairs at that period.  This is the inversion of
 swant inv for a model of one layer whose velocity is that of the map (map_kernels), and it is computed by the same
-code: rays traced in the present map (dsurf_main), Huber weights, first differences D scaled to a third of the median
+code: rays traced in the present map, or waves (inv.travel_times; dsurf_main), Huber weights, first differences D scaled to a third of the median
 wavelength, here that of the period (model_regularization).  The periods, the pairs they need and the grid follow the
 rules of swant inv, so that the maps can be compared with its model node by node.
 

@@ -463,6 +463,8 @@ def check_inv(cfg):
     v = cfg["inv"]
     if v["data"] not in ("phase", "group", "both"):
         raise ConfigError("inv.data must be phase, group or both")
+    if v["travel_times"] not in ("rays", "waves"):
+        raise ConfigError("inv.travel_times must be rays or waves")
     if int(v["iterations"]) < 1:
         raise ConfigError("inv.iterations must be at least 1")
     if float(v["weight"]) < 0 or float(v["damping"]) < 0:

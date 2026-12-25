@@ -23,7 +23,7 @@ from numba import njit, prange
 from scipy.ndimage import map_coordinates
 from scipy.sparse import csr_matrix
 
-from . import dsurf_kernels
+from . import dsurf_kernels, waves
 from .dsurf_bspline import gridder
 from .dsurf_input import PI32
 from .dsurf_kernels import Kernels  # noqa: F401  (re-exported for callers)
@@ -219,10 +219,11 @@ def _sources(measurements):
     return rows, k, s, first, count, kk, ss, rr
 
 
-def forward(project, real=np.float32, workers=1, kernels=None, derivatives=True, dicing=GDX):
+def forward(project, real=np.float32, workers=1, kernels=None, derivatives=True, dicing=GDX, observed=None):
     """Predicted times and (optionally) the sensitivity matrix of a dsurf_input.Project.
 
     dicing: propagation-grid dicing gdx = gdz (8 in CalSurfG, SYNTHETIC_DICING in its ``synthetic``).
+    observed: the observed times, next to which the cycles of the times of waves are taken (None: the first arrivals).
     """
     if real not in (np.float32, np.float64):
         raise ValueError("real must be np.float32 or np.float64")
@@ -259,37 +260,66 @@ def forward(project, real=np.float32, workers=1, kernels=None, derivatives=True,
     rx, rz = rx.astype(real), rz.astype(real)
     row_bytes = (nvz + 2) * (nvx + 2) * np.dtype(real).itemsize
     blocks = source_blocks(count, row_bytes) if derivatives else [(0, len(first))]
+    # SWANT: phase times of waves (waves.py), a block per period; the group blocks follow the phase blocks
+    wave_blocks = {}
+    if c.travel_times == "waves":
+        ends = np.searchsorted(k, np.arange(len(c.periods_rc) + 1))
+        wave_blocks = {(s0, s1): c.periods_rc[p] for p, (s0, s1) in enumerate(zip(ends[:-1], ends[1:])) if s1 > s0}
+        of_group = [(s0 + ends[-1], s1 + ends[-1]) for s0, s1 in source_blocks(count[ends[-1] :], row_bytes)]
+        blocks = [*wave_blocks, *(of_group if ends[-1] < len(first) else [])]
     pieces, pieces_gamma = [], []
     seconds["fields_and_rays"] = seconds["rows"] = 0.0
     previous = numba.get_num_threads()
     numba.set_num_threads(min(workers, numba.config.NUMBA_NUM_THREADS))
     try:
+        of_waves = waves.phase_times(
+            [
+                (
+                    velv[svel[s0]],
+                    veln[svel[s0]],
+                    period,
+                    np.repeat(np.c_[sx, sz][s0:s1], count[s0:s1], axis=0),
+                    np.c_[rx, rz][r],
+                    None if observed is None else observed[r],
+                )
+                for (s0, s1), period in wave_blocks.items()
+                for r in [slice(first[s0], first[s1 - 1] + count[s1 - 1])]
+            ],
+            (gox, goz, dvx, dvz),
+            EARTH_KM,
+            (dicing, SGDL, SGS),
+            workers,
+            derivatives,
+        )
         for s0, s1 in blocks:
             r0, r1 = first[s0], first[s1 - 1] + count[s1 - 1]
-            fdm = np.zeros((r1 - r0 if derivatives else 1, nvz + 2, nvx + 2), real)
-            _fields(
-                real,
-                sx[s0:s1],
-                sz[s0:s1],
-                svel[s0:s1],
-                first[s0:s1] - r0,
-                count[s0:s1],
-                rx[r0:r1],
-                rz[r0:r1],
-                velv,
-                veln,
-                gox,
-                goz,
-                dvx,
-                dvz,
-                real(EARTH_KM),
-                (dicing, dicing, SGDL, SGS),
-                derivatives,
-                times[r0:r1],
-                fdm,
-                status[s0:s1],
-                metric,
-            )
+            if (s0, s1) in wave_blocks:
+                times[r0:r1], fdm = next(of_waves)
+            else:
+                fdm = np.zeros((r1 - r0 if derivatives else 1, nvz + 2, nvx + 2), real)
+                _fields(
+                    real,
+                    sx[s0:s1],
+                    sz[s0:s1],
+                    svel[s0:s1],
+                    first[s0:s1] - r0,
+                    count[s0:s1],
+                    rx[r0:r1],
+                    rz[r0:r1],
+                    velv,
+                    veln,
+                    gox,
+                    goz,
+                    dvx,
+                    dvz,
+                    real(EARTH_KM),
+                    (dicing, dicing, SGDL, SGS),
+                    derivatives,
+                    times[r0:r1],
+                    fdm,
+                    status[s0:s1],
+                    metric,
+                )
             seconds["fields_and_rays"] += time.perf_counter() - start
             bad = np.flatnonzero(status)
             if len(bad):

@@ -215,7 +215,7 @@ def run(cfg):
         j = JointInversion(projects, sigma, n_cores, P.vp_vs(cfg), step.say)
         fits, models = {"alone": separate}, {}
         step.say("one Vs for both waves")
-        vs, _, state, n = j.invert(j.start)
+        vs, state, n = j.one_vs()
         step.number("iterations, one Vs", n)
         step.number("end of the iterations, one Vs", j.end)
         fits["one_vs"], models["one_vs"] = _fit(state, j.observed), (vs, np.ones_like(vs), dws(state))

@@ -8,7 +8,7 @@
 swant inv -c my.yaml
 ```
 
-日志给出每周期所需台对数（按总台对数取 5–50）和选中的周期（每种速度类型至少两个周期，共至少三个周期）。覆盖不足时返回频散检查。每轮迭代报告深度核与射线追踪（`depth kernels and ray tracing`）、求解线性方程组（`solving the linear system (LSMR)`）及残差。阶段内可能一段时间无新输出。`end of the iterations` 一行写明是否收敛；若为 `NOT CONVERGED` 且次数已用满，加大 `inv.iterations` 再比较。
+日志给出每周期所需台对数（按总台对数取 5–50）和选中的周期（每种速度类型至少两个周期，共至少三个周期）。覆盖不足时返回频散检查。每轮迭代报告深度核与走时计算（`depth kernels and travel times`）、求解线性方程组（`solving the linear system (LSMR)`）及残差。阶段内可能一段时间无新输出。`end of the iterations` 一行写明是否收敛；若为 `NOT CONVERGED` 且次数已用满，加大 `inv.iterations` 再比较。
 
 ## 看结果
 

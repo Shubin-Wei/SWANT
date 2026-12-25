@@ -146,7 +146,7 @@ def test_progress_shows_the_stages_of_every_iteration():
         p.write(" solving the linear system (LSMR)...\n")
         p.write(" %dth iteration...\n mean,std_devs and rms of residual after weighting:   -2.4 33.5 0.034\n" % it)
     assert said[:3] == [
-        "  depth kernels and ray tracing",
+        "  depth kernels and travel times",
         "  iteration 1: solving the linear system (LSMR)",
         "  iteration 1: residuals after weighting, mean -2.4, standard deviation 33.5",
     ]

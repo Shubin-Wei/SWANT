@@ -15,9 +15,9 @@ MSE: the Huber-weighted mean square of the relative residuals of one wave, sigma
 inverted alone.  Dividing each wave by its own number of data keeps the larger data set from deciding the model (Julia
 et al. 2000 with p = 0.5); with equal sigmas the data term is the mean of the two mean squares, so that the smoothing
 weights mean the same as in swant inv.  Regularization: model_regularization, for Vsv as in swant inv, for gamma with 1 as
-its starting model.  Every iteration is that of dsurf_main: rays of each wave in its own velocity maps, a Gauss-Newton
-update, limited to 0.5 km/s of either velocity and shortened until it lowers the objective, with Vsv and Vsh within the
-bounds of swant inv.
+its starting model.  Every iteration is that of dsurf_main: rays (or waves, inv.travel_times of each wave, after the
+first inversion with rays) of each wave in its own velocity maps, a Gauss-Newton update, limited to 0.5 km/s of either
+velocity and shortened until it lowers the objective, with Vsv and Vsh within the bounds of swant inv.
 """
 
 from dataclasses import dataclass
@@ -74,15 +74,15 @@ class JointInversion:
     def smooth_gamma(self, weight, damping):
         return self.regularization(np.ones(self.shape), weight, damping)
 
-    def forward(self, project, vsv, gamma):
-        """Travel times and derivatives of one wave (gamma None: isotropic)."""
+    def forward(self, project, vsv, gamma, observed=None):
+        """Travel times and derivatives of one wave (gamma None: isotropic; observed: dsurf_forward.forward)."""
         c = project.control
         gamma = gamma if c.wave == "love" else None
         kernels = dsurf_kernels.LazyKernels(
             project.depths, vsv, c.periods_rc, c.minthk, self.workers, vp_vs=self.vp_vs, wave=c.wave, gamma=gamma
         )
         model = dsurf_input.Project(c, project.measurements, project.depths, vsv)
-        return forward(model, dsurf_main.REAL_FORWARD, self.workers, kernels)
+        return forward(model, dsurf_main.REAL_FORWARD, self.workers, kernels, observed=observed)
 
     def synthetic_times(self, vsv, gamma):
         """Travel times of both waves in a true model, on the finer grid of dsurf_main.synthetic_data."""
@@ -106,10 +106,10 @@ class JointInversion:
         return out
 
     def predict(self, vsv, gamma=None):
-        self.say("  depth kernels and ray tracing")
+        self.say("  depth kernels and travel times")
         out = []
         for p, observed in zip(self.projects, self.observed):
-            f = self.forward(p, vsv, gamma)
+            f = self.forward(p, vsv, gamma, observed)
             times, scale = f.times.astype(np.float32), np.maximum(observed.astype(float), 1e-6)
             relative = ((observed - times) / scale).astype(np.float32)
             w = dsurf_system.huber_weights(relative, p.control.threshold, p.measurements.row_periods())[0].astype(float)
@@ -226,6 +226,17 @@ class JointInversion:
                 break
         self.end = dsurf_main.ending(it, c.maxiter, promised, gained)
         return vsv, gamma, state, it
+
+    def one_vs(self):
+        """The first inversion: one Vs for both waves, from the starting model -> (vs, predictions, number of updates)."""
+        controls, vs, updates = [p.control for p in self.projects], self.start, 0
+        wanted = [dsurf_main.stages(c) for c in controls]
+        for stage in range(max(map(len, wanted))):
+            for c, names in zip(controls, wanted):
+                c.travel_times = names[min(stage, len(names) - 1)]
+            vs, _, state, n = self.invert(vs)
+            updates += n
+        return vs, state, updates
 
     def release(self, vs, weight, damping):
         """The second inversion: from the one Vs, Vsv and gamma free (weight, damping: of gamma) -> invert."""

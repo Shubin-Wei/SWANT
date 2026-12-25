@@ -87,6 +87,29 @@ r = t_obs − t_pred 为走时残差，t_obs 为观测走时，G 为走时导数
 
 前两项差异定义了 SWANT 的 `inv.weight` 和 `inv.damping` 的尺度；DSurfTomo 原版采用不同的权重归一化方式。
 
+## 波的走时（`inv.travel_times: waves`）
+
+默认的走时及其导数沿射线计算。波长为 λ 的波感受的是射线两侧一条带，宽约 √(λ × 距离)；经过比 λ 小的异常体时，延迟比穿过它的射线小得多，按射线反演，这样的异常体会偏弱（[第 8 节](8_limits.zh.md#与波长差不多大的异常体)）。设为 `waves` 时，相速度走时由波本身算出（`swant/inversion/waves.py`）。在一个周期的相速度图 c 上，不计向其他模式的转换，面波满足（Wielandt 1993；Tape et al. 2007；Peter et al. 2007）
+
+```math
+\nabla^2 G + \frac{\omega^2}{c^2}\,G = -\delta(\mathbf{x}-\mathbf{x}_A)
+```
+
+G_AB 是 A 处的源在台站 B 产生的场，也就是两台互相关收敛到的结果。走时 t 按测量时的同一关系由它的相位得到：arg iH₀(ωt) = arg G_AB。对速度图的导数由两台的波场得到（互易性）：
+
+```math
+\frac{\partial \ln G_{AB}}{\partial c(\mathbf{x})} = -\frac{2\omega^2}{c^3}\,\frac{G_A(\mathbf{x})\,G_B(\mathbf{x})}{G_{AB}}
+```
+
+两个波场都在当前速度图上计算，所以这正是所算走时的导数，弯曲、绕射和多次散射都包含在内；在均匀的图上它就是 Zhou, Dahlen & Nolet（2004，式 6.3）的相位核。深度核及其后的步骤不变。
+
+- 迭代先用射线，再从得到的模型出发改用波，各最多 `inv.iterations` 轮。相位不能确定整周数，SWANT 取离观测走时最近的一个，这要求模型与真实情况相差不到半周。因此每个台对的残差不会超过半周，测量中整周数取错在残差里看不出来；
+- 测量用的滤波器通过的是大约一个周期长的波包。在离射线较远处散射的波到得比波包晚，不影响测得的相位；导数因此乘以滤波器在该延迟处的包络（Zhou et al. 2004 第 3.3 节用他们的窗函数作同样处理），矩阵也因此保持稀疏；
+- 方程在每个波长 10 个节点的正方形网格上求解，用四阶九点格式和吸收边界（Chen et al. 2013；Berenger 1994）。在均匀的图上，走时与精确值相差不超过 0.0014 个周期；
+- 群速度走时仍沿射线计算。
+
+`swant maps`、`swant lcurve`、`swant checker`、`swant resolution` 和 `swant joint` 都采用这一设置。
+
 ## 稳健加权
 
 相对残差偏离本周期中位数超过 `inv.outlier_mad` × 1.4826 MAD 的走时按 Huber IRLS 赋权 √(k × scale / |r − med|) 而非置 0（Rousseeuw & Croux 1993；k = 3 为"非常保守"，Leys et al. 2013），在压制离群值的同时允许真实局部异常随迭代收敛。按周期和速度类型分别计算；不足 20 条残差的周期与同类相邻周期合并，直到有足够残差，MAD 为零时权重保持 1。

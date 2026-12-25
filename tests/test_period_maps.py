@@ -26,7 +26,7 @@ def gradient(tmp_path_factory):
         records.append(dict(sta1=places[i], sta2=places[j], on_map={("phase", 2.0): d / time}))
     v0 = float(np.median([r["on_map"]["phase", 2.0] for r in records]))
     pdir = str(tmp_path_factory.mktemp("maps") / "work")
-    inv = dict(damping=0.01, iterations=20, outlier_mad=3.0)
+    inv = dict(damping=0.01, iterations=20, outlier_mad=3.0, travel_times="rays")
     updates = period_maps.invert(pdir, records, "phase", 2.0, v0, P.grid(places, 1.0), inv, 0.1, "rayleigh", 2)
     return pdir, np.array(places)[:, ::-1], updates
 

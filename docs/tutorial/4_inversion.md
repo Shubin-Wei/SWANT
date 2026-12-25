@@ -8,7 +8,7 @@ Choose `inv.band_hz` from the reliable portion of the phase curves and their pai
 swant inv -c my.yaml
 ```
 
-The log gives the minimum pairs per period (5–50, depending on the number of pairs) and the periods retained (at least two per selected velocity kind and three in total). If coverage is insufficient, return to dispersion. During iterations it reports the stages `depth kernels and ray tracing`, `solving the linear system (LSMR)` and residuals. Each stage can take time without new lines. The line `end of the iterations` says whether the inversion converged; after `NOT CONVERGED` with all iterations used, raise `inv.iterations` and compare.
+The log gives the minimum pairs per period (5–50, depending on the number of pairs) and the periods retained (at least two per selected velocity kind and three in total). If coverage is insufficient, return to dispersion. During iterations it reports the stages `depth kernels and travel times`, `solving the linear system (LSMR)` and residuals. Each stage can take time without new lines. The line `end of the iterations` says whether the inversion converged; after `NOT CONVERGED` with all iterations used, raise `inv.iterations` and compare.
 
 ## Look at the results
 

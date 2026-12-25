@@ -107,6 +107,7 @@ def run(cfg, size, flip_depth=None, joint=False):
             damping=float(c.damp),
             iterations=c.maxiter,
             outlier_mad=float(c.threshold),
+            travel_times=c.travel_times,
         )
         P.write_control(
             os.path.join(pdir, "DSurfTomo.in"),

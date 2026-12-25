@@ -242,7 +242,7 @@ def run(cfg, nodes=NODES, errors=False):
         n_cores, how = resources.cores(cfg["cores"])
         step.say("cores: %d (%s)" % (n_cores, how))
         dsurf_main._set_threads(n_cores)
-        step.say("depth kernels and ray tracing in the final model")
+        step.say("depth kernels and travel times in the final model")
         system = final_system(src, n_cores, P.vp_vs(cfg))
         project, m0, data, prior, _ = system
         c = project.control

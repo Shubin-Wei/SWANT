@@ -53,7 +53,7 @@ The values written are those of the cubic B-spline at the nodes, whose coefficie
 
 `resolution_km` is the horizontal resolution of Lin et al. (2008) after Levshin et al. (2005): two standard deviations of the Gaussian that fits a row of the resolution matrix (Barmin et al. 2001, their equation 34), at least the grid spacing. It is the quantity `swant resolution` gives for the 3-D model ([section 7](7_resolution.md)). `centre_offset_km` is the distance from the node to the centre of the same row: where it is not small against the resolution, the value belongs to a place beside the node. `dws` is the sum of the derivatives of the travel times with respect to the node. Where it is far below its usual value on the map, or 0, hardly any ray passes and the value comes from the surroundings. `resolution_km` is empty (nan) where the data do not resolve the node at all; the figures show the nearest value there.
 
-The resolution contains the paths and the smoothing. It leaves out that waves average over about a wavelength around the ray, so where it is smaller than the wavelength (`fit.png`, c), read details below about half a wavelength with caution; Wang et al. (2017) do not interpret them.
+The resolution contains the paths and the smoothing. With the default `inv.travel_times: rays` it leaves out that waves average over about a wavelength around the ray (with `waves` it is contained), so where it is smaller than the wavelength (`fit.png`, c), read details below about half a wavelength with caution; Wang et al. (2017) do not interpret them.
 
 ## Results
 
