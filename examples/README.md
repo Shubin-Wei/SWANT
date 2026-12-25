@@ -8,14 +8,14 @@ Begin with the quick one.
 | Example | What it teaches | Time, 8 cores | Disk |
 |---|---|---|---|
 | [`quick/`](#quick-from-records-to-a-3-d-model) | the four main steps, from one day of records of 36 stations to a 3-D Vs model; reading the results in Python | 3 min | 0.3 GB |
-| [`resolution/`](#resolution-what-a-value-of-the-model-is-the-average-of) | averaging kernels (`swant resolution`): what a value of the model is the average of | 20 s | with `quick/` |
-| [`love/`](#love-love-waves-and-vsh) | Love waves from the horizontal channels, a Vsh model | 3 min | 0.5 GB |
-| [`joint/`](#joint-vsv-and-vshvsv) | your own correlations as input (SAC files); Rayleigh and Love waves inverted together for Vsv and Vsh/Vsv (`swant joint`) | 9 min | 0.1 GB |
-| [`areal/`](#areal-and-line-two-full-examples) | a full areal array: 100 stations, 48 h of records; measurements, model and checkerboard against the truth | 35 min (14 cores) | 3.5 GB |
-| [`line/`](#areal-and-line-two-full-examples) | the same for a line: 81 stations over 16 km | 30 min (14 cores) | 2.5 GB |
+| [`methods/resolution/`](#resolution-what-a-value-of-the-model-is-the-average-of) | averaging kernels (`swant resolution`): what a value of the model is the average of | 20 s | with `quick/` |
+| [`methods/love/`](#love-love-waves-and-vsh) | Love waves from the horizontal channels, a Vsh model | 3 min | 0.5 GB |
+| [`methods/joint/`](#joint-vsv-and-vshvsv) | your own correlations as input (SAC files); Rayleigh and Love waves inverted together for Vsv and Vsh/Vsv (`swant joint`) | 9 min | 0.1 GB |
+| [`workflows/areal/`](#areal-and-line-two-full-examples) | a full areal array: 100 stations, 48 h of records; measurements, model and checkerboard against the truth | 35 min (14 cores) | 3.5 GB |
+| [`workflows/line/`](#areal-and-line-two-full-examples) | the same for a line: 81 stations over 16 km | 30 min (14 cores) | 2.5 GB |
 
 Run the commands from the root of the repository, with SWANT installed ([main README](../README.md)); `/path/to/...` are
-new folders of your choice. The times were measured on a server with 8 cores in use (`areal/` and `line/`: 14 cores),
+new folders of your choice. The times were measured on a server with 8 cores in use (`workflows/areal/` and `workflows/line/`: 14 cores),
 including the synthesis of the data. A run writes only into its work folder.
 
 ## The true model
@@ -26,8 +26,8 @@ slower, down to 0.6 km; a dipping fault zone, 20 % slower, down to 1.8 km; and a
 depth; triangles are stations. A recovered model is compared with the truth by two numbers for each depth: the
 correlation r, and the slope, which is the share of the true amplitude that is recovered (1: all of it).
 
-The waves are synthesised along straight paths through maps of phase and group velocity (fundamental mode; `areal/` and
-`line/` also the first higher mode). Bending and scattering of the waves are not part of the test, so real data are
+The waves are synthesised along straight paths through maps of phase and group velocity (fundamental mode; `workflows/areal/` and
+`workflows/line/` also the first higher mode). Bending and scattering of the waves are not part of the test, so real data are
 harder than these examples.
 
 ## `quick/`: from records to a 3-D model
@@ -101,15 +101,15 @@ print(len(curves), "velocities, columns:", curves.dtype.names)
 
 `quick/plot.py` is a longer example of the same kind.
 
-## `resolution/`: what a value of the model is the average of
+## `methods/resolution/`: what a value of the model is the average of
 
 After `quick/`, on its work folder:
 
 ```bash
-bash examples/resolution/run.sh /path/to/quick 8
+bash examples/methods/resolution/run.sh /path/to/quick 8
 ```
 
-![Averaging kernels and the averaged true model](resolution/figures/resolution.png)
+![Averaging kernels and the averaged true model](methods/resolution/figures/resolution.png)
 
 *(a, b) Averaging kernel of the node at the cross, 0.4 km deep, on a map (summed over depth) and in a section; the colour is
 the weight relative to the largest. (d, e) The same for the node at 1 km. Grey lines: outlines of the structures. (c) Vs at
@@ -123,20 +123,20 @@ up what lies below it.**
 
 SWANT's own figures and the table of all nodes are in `output/5_resolution/`.
 
-## `love/`: Love waves and Vsh
+## `methods/love/`: Love waves and Vsh
 
 After `quick/`, whose depth nodes and starting model are used, as the
 [tutorial](../docs/tutorial/love_waves.md) recommends:
 
 ```bash
-bash examples/love/run.sh /path/to/quick /path/to/love 8
+bash examples/methods/love/run.sh /path/to/quick /path/to/love 8
 ```
 
 The same array and model with records of the two horizontal channels. `swant init --wave love` is the only change in the
 chain: `swant cc` turns the channels into the transverse direction of each pair, `swant disp` measures Love waves and
 `swant inv` gives Vsh. `swant clean` warns that no azimuths are given; the channels here do point north and east.
 
-![Love waves: measured against true velocities, recovery at each depth, true and recovered Vsh](love/figures/love.png)
+![Love waves: measured against true velocities, recovery at each depth, true and recovered Vsh](methods/love/figures/love.png)
 
 *(a) Measured against true phase velocity, every pair and frequency. (b) r and slope at each depth. (c–h) True and
 recovered Vsh perturbation.*
@@ -146,22 +146,22 @@ to 0.2 km (r 0.8) and weaker at 0.4 km (r 0.62). **Below 0.6 km do not trust it*
 In this band Love waves do not sample as deep as Rayleigh waves; the Rayleigh model of the same array still shows the pluton
 at 1 km.
 
-## `joint/`: Vsv and Vsh/Vsv
+## `methods/joint/`: Vsv and Vsh/Vsv
 
 ```bash
-bash examples/joint/run.sh /path/to/joint 8
+bash examples/methods/joint/run.sh /path/to/joint 8
 ```
 
 Here Vsh and Vsv differ by +10 % in one circular area, over the basin, and by −10 % in another, across the fault zone,
 both from the surface to 1 km. The example begins with correlations computed elsewhere: SAC files, written by
-`joint/make_correlations.py` from theory, with 2 % noise. For correlations of your own, use the same settings:
+`methods/joint/make_correlations.py` from theory, with 2 % noise. For correlations of your own, use the same settings:
 `swant init --correlations`, and `correlations.convention`, which states the sign convention.
 
-Settings that differ from those of `swant init`, all in `joint/run.sh`: `disp.fmax_hz: 4`, above which the ridge of the F-J
+Settings that differ from those of `swant init`, all in `methods/joint/run.sh`: `disp.fmax_hz: 4`, above which the ridge of the F-J
 spectrum breaks up (`3_disp/figures/fj_reference.png`); `inv.grid_km: 0.7`, a third of the station spacing, instead
 of the finer automatic grid; `plots.dpi: 150` to save time.
 
-![Joint inversion: fit, Vsh/Vsv at depth, true and recovered Vsh/Vsv](joint/figures/joint.png)
+![Joint inversion: fit, Vsh/Vsv at depth, true and recovered Vsh/Vsv](methods/joint/figures/joint.png)
 
 *(a) Misfit of the travel times of each wave inverted alone, of both with one Vs, and of both with Vsv and Vsh/Vsv. (b)
 Vsh/Vsv against depth, medians of the two areas and of the rest. (c–h) True and recovered Vsh/Vsv.*
@@ -180,14 +180,14 @@ How to read it:
 The first part of `swant joint` (one Vs for both waves) may end with `NOT CONVERGED: ... the bounds of Vs leave no update
 that lowers the objective`: one Vs cannot fit both waves, and some nodes have reached `inv.vs_min_kms` or `inv.vs_max_kms`.
 
-## `areal/` and `line/`: two full examples
+## `workflows/areal/` and `workflows/line/`: two full examples
 
 ```bash
-bash examples/areal/run.sh /path/to/work_areal 8
-bash examples/line/run.sh  /path/to/work_line  8
+bash examples/workflows/areal/run.sh /path/to/work_areal 8
+bash examples/workflows/line/run.sh  /path/to/work_line  8
 ```
 
-`areal/`: 100 stations, a 10 × 10 grid 1.5 km apart, each node moved at random. `line/`: 81 stations 0.20 km apart.
+`workflows/areal/`: 100 stations, a 10 × 10 grid 1.5 km apart, each node moved at random. `workflows/line/`: 81 stations 0.20 km apart.
 These are the runs behind the accuracy table of the [methods, section 9](../docs/methods/9_accuracy.md).
 Each has two parts:
 
@@ -206,8 +206,8 @@ weight: 1.0 is where it bends most. To repeat it (71 min on 10 cores):
 swant lcurve -c /path/to/work_areal/part2/config.yaml --weights 0.2 0.5 1 2 5
 ```
 
-After `run.sh` the work folder holds `figures/` (five figures, by `scripts/chain_figures.py`), `score.txt` (the accuracy,
-by `scripts/score.py`) and SWANT's own results in `part1/output/` and `part2/output/`.
+After `run.sh` the work folder holds `figures/` (five figures, by `workflows/chain_figures.py`), `score.txt` (the accuracy,
+by `workflows/score.py`) and SWANT's own results in `part1/output/` and `part2/output/`.
 
 | Figure | What it shows |
 |---|---|
@@ -219,19 +219,19 @@ by `scripts/score.py`) and SWANT's own results in `part1/output/` and `part2/out
 
 ### Areal array
 
-![Areal example: correlations](areal/figures/3_correlations.png)
+![Areal example: correlations](workflows/areal/figures/3_correlations.png)
 
 *Part 1: (a, b) correlations against distance, with the group arrival of the true model; (c, d) waveforms beside theory.
 From 1.5 to 4.5 Hz they agree (r 0.995). From 0.4 to 1.2 Hz they do not agree as well (r 0.66): some noise sources
 are close to the stations, compared with these long wavelengths.*
 
-![Areal example: dispersion](areal/figures/4_dispersion.png)
+![Areal example: dispersion](workflows/areal/figures/4_dispersion.png)
 
 *Part 1 (a, b): velocities of every pair and the true fundamental mode. Part 2 (c, d): measured against true, every pair
 and frequency; many of the points off the line are at frequencies where the first higher mode is as strong as the
 fundamental.*
 
-![Areal example: true and recovered model](areal/figures/5_inversion.png)
+![Areal example: true and recovered model](workflows/areal/figures/5_inversion.png)
 
 *Part 2: true and recovered Vs perturbation, and the recovered 2.5 km checkerboard, at three depths. Dashed: outlines of the
 true structures; thin lines: cells of the input checkerboard.*
@@ -242,7 +242,7 @@ take amplitudes as lower limits.
 
 ### Line
 
-![Line example: true and recovered section](line/figures/5_inversion.png)
+![Line example: true and recovered section](workflows/line/figures/5_inversion.png)
 
 *Part 2: (a) true section, (b) recovered, (c) recovered checkerboard.*
 
@@ -255,4 +255,4 @@ a body that ends at some depth.
 
 `scripts/` holds the true model, the synthesis of the data and the comparisons. `example.yaml` is the configuration that
 `swant init` writes for the quick example, for reading. The figures of the documentation are drawn by
-`scripts/workflow.py` and `scripts/fj_guide.py`, whose first lines state what they need.
+the scripts in `docs/scripts/`, whose first lines state what they need.

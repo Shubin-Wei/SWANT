@@ -1,6 +1,6 @@
 """How to read an F-J spectrum (the figure of docs/tutorial/3_dispersion.md): guide points and a band limit, on the line example.
 
-    python fj_guide.py LINE OUT          LINE: the work folder of examples/line
+    python fj_guide.py LINE OUT          LINE: the work folder of examples/workflows/line
 
 (a) part 1 with disp.fj_points [[0.45, 2.6], [2.0, 1.4]]; (b) part 2 with disp.fj_band_hz [0.3, 2].  One reference for
 the whole line (disp.fj_window_wavelengths null), made by the same function as in swant disp.
@@ -12,10 +12,12 @@ import sys
 import h5py
 import matplotlib.pyplot as plt
 import numpy as np
-import panels
 
 from swant import api, reference
 from swant.plotting.style import ENERGY, RED
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "examples", "scripts"))
+import panels  # noqa: E402
 
 HIGHEST = 2.0  # Hz, the band limit of (b)
 

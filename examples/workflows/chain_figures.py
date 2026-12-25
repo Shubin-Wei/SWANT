@@ -22,19 +22,21 @@ CONFIG_2: part 2 after `swant checker`: the model with a basin, a fault zone and
 import os
 import sys
 
-import arrays
-import make_waveforms as W
 import matplotlib.pyplot as plt
-import model3d as D
-import modes as M
 import numpy as np
 import obspy
-import panels
-import score as S
 import yaml
-from panels import log_ticks, title
 from scipy.interpolate import RegularGridInterpolator
 from scipy.signal import welch
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts"))
+import arrays  # noqa: E402
+import make_waveforms as W  # noqa: E402
+import model3d as D  # noqa: E402
+import modes as M  # noqa: E402
+import panels  # noqa: E402
+import score as S  # noqa: E402
+from panels import log_ticks, title  # noqa: E402
 
 BANDS = ((0.4, 1.2), (1.5, 4.5))  # Hz: the correlation panels
 CHECKER_SIZE = 2.5  # km

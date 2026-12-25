@@ -11,10 +11,10 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 START=$(cd "$1" && pwd)/output/4_inv/data/start_model.csv
 W=$2 N=${3:-8}
 
-python "$HERE/../scripts/make_quick.py" "$W" --wave love --cores $N             # channels HHN and HHE
+python "$HERE/../../scripts/make_quick.py" "$W" --wave love --cores $N             # channels HHN and HHE
 swant init -o "$W/config.yaml" --raw "$W/raw" --stations "$W/stations.txt" --out "$W/output" --wave love --velocity 0.6 3.4
 DEPTHS=$(awk -F, 'NR > 1 {printf "%s%s", s, $1; s = ", "}' "$START")           # the first column of start_model.csv
-python "$HERE/../scripts/set_config.py" "$W/config.yaml" cores=$N plots.relief=null \
+python "$HERE/../../scripts/set_config.py" "$W/config.yaml" cores=$N plots.relief=null \
     inv.start_model_file="$START" inv.depths_km="[$DEPTHS]"
 swant clean -c "$W/config.yaml"
 swant cc -c "$W/config.yaml"

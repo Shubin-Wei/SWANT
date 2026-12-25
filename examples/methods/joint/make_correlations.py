@@ -19,7 +19,7 @@ import numpy as np
 from obspy.io.sac import SACTrace
 from scipy.special import jv
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "scripts"))
 import arrays  # noqa: E402
 import make_ccfs  # noqa: E402
 import modes  # noqa: E402

@@ -9,7 +9,7 @@ export OPENBLAS_NUM_THREADS=1       # the solver is several times faster without
 HERE=$(cd "$(dirname "$0")" && pwd)
 W=$(mkdir -p "$1" && cd "$1" && pwd)
 N=${2:-8}
-SET="python $HERE/../scripts/set_config.py"
+SET="python $HERE/../../scripts/set_config.py"
 COMMON="cores=$N plots.relief=null plots.dpi=150 correlations.convention=C disp.fmax_hz=4 inv.grid_km=0.7" # why: README.md
 
 python "$HERE/make_correlations.py" "$W"                                           # W/ZZ, W/TT, W/RR, W/stations.txt

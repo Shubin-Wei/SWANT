@@ -28,8 +28,8 @@ import h5py
 import numpy as np
 import yaml
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
+SCRIPTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts")
+sys.path.insert(0, SCRIPTS)
 
 
 def read_measurements(path):
@@ -46,7 +46,7 @@ def truth_layered(m):
     """True c, U and w1/w0 [pair, frequency] of the layered model (modes_layered.csv)."""
     import modes
 
-    tab = modes.read_table(os.path.join(HERE, "modes_layered.csv"))  # {mode: (f, c, u, ar)}
+    tab = modes.read_table(os.path.join(SCRIPTS, "modes_layered.csv"))  # {mode: (f, c, u, ar)}
     (f0, c0, u0, a0), (f1, c1, u1, a1) = tab[0], tab[1]
     w1 = np.interp(np.log(f0), np.log(f1), a1**2 * c1 * u1, left=0.0, right=0.0)
     lf = np.log(m["freqs"])
@@ -60,7 +60,7 @@ def truth_structures(m, work):
     import make_ccfs
     import model3d
 
-    maps = dict(np.load(os.path.join(HERE, "maps_3d.npz")))
+    maps = dict(np.load(os.path.join(SCRIPTS, "maps_3d.npz")))
     true = np.genfromtxt(os.path.join(work, "pairs_true.csv"), delimiter=",", names=True, dtype=None, encoding="utf-8")
     with h5py.File(os.path.join(output_dir(work), "2_cc", "data", "stack.h5"), "r") as h:
         lon1, lat1, lon2, lat2 = (h[k][:] for k in ("lon1", "lat1", "lon2", "lat2"))
@@ -185,7 +185,7 @@ def ccf_bins(out, band, width, max_r=None):
         fs, maxlag = float(h.attrs["fs"]), float(h.attrs["maxlag"])
         fmin, fmax = float(h.attrs["fmin"]), float(h.attrs["fmax"])
 
-    tab = M.read_table(os.path.join(HERE, "modes_layered.csv"))
+    tab = M.read_table(os.path.join(SCRIPTS, "modes_layered.csv"))
     (f0, c0, u0, a0), (f1, c1, u1, a1) = tab[0], tab[1]
     half = (ccf.shape[1] - 1) // 2
     f = np.fft.rfftfreq(2 * half, 1.0 / fs)

@@ -13,7 +13,7 @@ import numpy as np
 
 from swant import api
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "scripts"))
 import arrays  # noqa: E402
 import model3d  # noqa: E402  the true model
 import panels  # noqa: E402
