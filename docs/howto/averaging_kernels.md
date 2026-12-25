@@ -15,16 +15,26 @@ Every value of a tomographic model is an average over some width and depth. `swa
 ## How to run it
 
 ```bash
-swant resolution -c my.yaml
+swant resolution -c my.yaml            # averaging kernels
+swant resolution -c my.yaml --errors   # and the standard deviation of Vs
 ```
 
-```bash
-swant resolution -c my.yaml --errors
-```
+It takes minutes, more with more travel times and nodes. How the errors are obtained: [methods section 7](../methods/7_resolution.md#errors-of-vs-swant-resolution---errors).
 
 ## What to look at
 
-`data/resolution.csv` in `output/5_resolution` gives, at nodes under the array, the horizontal resolution (km), the horizontal distance from the node to the centre of the averaging kernel (km), the centre and thickness (km) of the depth range averaged and the sum of the averaging kernel; the log summarizes them per depth. In `figures/resolution.png`, (a–f) show the averaging kernels of three depths at the node nearest the array centre (cross; dot in the maps: the centre of the kernel), as maps summed over depth and as sections along the array: a kernel that lies beside or above the cross means that the value there comes from beside or above. Read (g) along a row: how much each true depth layer contributes to the model value at that depth (`data/depth_kernels.csv`; the framed cell is the depth itself; negative: the layer enters with the opposite sign). (h) is the horizontal resolution and the distance from the kernel centre to the node: where the distance is not small against the resolution, the value belongs beside the node. A structure narrower than the horizontal resolution or thinner than the depth range is smeared. Where the centre is shallower than the node, the value there mostly repeats the shallower structure. It takes minutes, growing with the number of travel times and nodes. `swant resolution -c my.yaml --errors` adds the standard deviation of Vs ([methods section 7](../methods/7_resolution.md#errors-of-vs-swant-resolution---errors)).
+In `output/5_resolution`, begin with `figures/resolution.png`:
+
+- **(a–f)**: the averaging kernels of three depths at the node nearest the array centre (cross; dot: the centre of the kernel), above as maps summed over depth, below as sections along the array. A kernel beside or above the cross means that the value there comes from beside or above.
+- **(g)**: read it along a row. It shows how much each true depth layer contributes to the model value at that depth. The framed cell is the depth itself; a negative value means that the layer enters with the opposite sign.
+- **(h)**: the horizontal resolution, and the distance from the node to the centre of its kernel. Where the distance is not small against the resolution, the value belongs beside the node.
+
+Structures narrower than the horizontal resolution, or thinner than the depth range averaged, are smeared. Where the centre of the kernel is shallower than the node, the value there mostly repeats the shallower structure.
+
+The numbers are in `data`:
+
+- `resolution.csv`, for the nodes under the array: the horizontal resolution, the horizontal distance from the node to the centre of the kernel, the centre and the thickness of the depth range averaged (all in km), and the sum of the kernel. The log summarizes them per depth.
+- `depth_kernels.csv`: the values of (g).
 
 ### Comparing with a borehole or a layered model
 

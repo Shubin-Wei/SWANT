@@ -4,7 +4,7 @@
 
 ## What it does
 
-**What it does.** For every period and each kind of velocity, the travel times of all pairs are inverted for one map of that velocity. No depth is involved, so the maps show what the measurements say before any Vs model. They serve to check the data and the 3-D inversion, to compare with published maps, and as input of other programs.
+For every period and each kind of velocity, the travel times of all pairs are inverted for one map of that velocity. No depth is involved, so the maps show what the measurements say before any Vs model. They serve to check the data and the 3-D inversion, to compare with published maps, and as input of other programs.
 
 ## When to use it
 
@@ -42,7 +42,7 @@ The smoothing length grows with the wavelength, so a weight that suits the 3-D m
 
 ## What to look at
 
-**How to tell a good result.** Neighbouring periods show similar maps that change gradually. The residual in `fit.png` is about as small as the errors of the measurements, for every period. A feature is wider than the resolution at its place, and the resolution map has no dark spot there.
+In a good result, neighbouring periods show similar maps that change gradually. The residual in `fit.png` is about as small as the errors of the measurements, for every period. A feature is wider than the resolution at its place, and the resolution map has no dark spot there.
 
 In `5_maps/figures`:
 

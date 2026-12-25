@@ -36,7 +36,7 @@ swant inv  -c my.yaml
 
 ## Limits
 
-Isotropic noise is assumed. Directional noise can introduce a systematic bias in phase velocities (Tsai 2009); neither branch setting corrects this bias. For areal arrays `disp.direction_correction` takes it off phase velocities ([section 5](../methods/5_dispersion.md)), assuming plane waves: sources inside or near the array are not described. It removes less where higher modes or strong lateral changes add to the correlations. A line array does not show where the noise comes from and has no correction.
+Without the correction, phase velocities are measured as if the noise came evenly from all sides (Tsai 2009 derives the bias when it does not); choosing one side of the correlation with `disp.branch` does not remove the bias. The correction assumes plane waves from far away, so it does not describe sources inside or near the array. It removes less where higher modes are strong or the ground changes much sideways.
 
 - A frequency needs at least 90 accepted pairs. Group velocities are not corrected.
 - With 80 % of the energy from a 45° sector, the median bias over 15° of path azimuth was 6.0 % on synthetic data and 1.4 % after the correction; with energy varying smoothly by a factor of about 4.5 it was 0.04 % at most before ([methods section 5](../methods/5_dispersion.md#uneven-noise-sources-phase-only)).

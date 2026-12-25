@@ -20,6 +20,7 @@ release = version = re.search(r'^version = "(.+)"', Path(__file__, "../../pyproj
     1
 ]
 language = "zh_CN" if zh else "en"
+locale_dirs = ["locale"]  # sphinx.po: words of the theme in Chinese
 
 extensions = ["myst_parser", "sphinx_copybutton", "sphinx_design", "sphinx.ext.autodoc", "sphinx.ext.napoleon"]
 root_doc = "index.zh" if zh else "index"

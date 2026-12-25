@@ -5,10 +5,12 @@
 ## What it does
 
 `swant download` fetches continuous vertical records of permanent or open temporary networks from FDSN data centres with ObsPy's mass downloader. List the stations and the estimated size first:
+
 ```bash
 swant download -o ci --start 2024-03-01 --end 2024-03-02 --network CI --station PASC,USC,DJJ,RIO,LGB,SRN --channel BHZ --provider EARTHSCOPE SCEDC --list
 ```
-`--list` only shows the stations and the size. The files come from ObsPy's mass downloader.
+
+`--list` only shows the stations and the size.
 
 ## When to use it
 
@@ -23,7 +25,7 @@ Run it again without `--list` to download. Both dates are UTC days and included.
 swant init -o my.yaml --raw ci/waveforms --stations ci/stations.csv --response ci/responses --velocity 1 4 --out output
 ```
 
-- Repeating the command requests only what is missing, and another period can be added to the same folder. `stations.csv` gives the time from the first to the last downloaded day of each station. Use a new folder for another choice of channels.
+Repeating the command requests only what is missing, and another period can be added to the same folder. `stations.csv` gives the time from the first to the last downloaded day of each station. Use a new folder for another choice of channels.
 
 With `--wave love` the command fetches both horizontal channels, see [Love waves](love_waves.md). All options are in [Parameters](../parameters.md#swant-download).
 

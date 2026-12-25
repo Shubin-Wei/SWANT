@@ -4,7 +4,7 @@
 
 ## What it does
 
-**What it does.** Correlations of noise give the wave between two stations when the noise comes from far away and from many directions. A strong source inside the array or beside it (a plant, a mine, a road, a waterfall) breaks this: most pairs then also record a wave that arrives before the direct one. `swant sources` searches for such sources in the stacked correlations, band by band, gives their places and lists the paths they disturb. It is optional, runs after `swant disp`, and changes nothing: neither the correlations nor the velocities are corrected.
+Correlations of noise give the wave between two stations when the noise comes from far away and from many directions. A strong source inside the array or beside it (a plant, a mine, a road, a waterfall) breaks this: most pairs then also record a wave that arrives before the direct one. `swant sources` searches for such sources in the stacked correlations, band by band, gives their places and lists the paths they disturb. It is optional, runs after `swant disp`, and changes nothing: neither the correlations nor the velocities are corrected.
 
 ## When to use it
 
@@ -22,7 +22,7 @@ There is nothing to set. For a source that is active only part of the time, set 
 
 ## What to look at
 
-**How to read the result.** In `5_sources/figures/sources.png` a cross marks what stands out above what noise without a local source produces. The line around it is the focal spot; the place is not known better than that. It is a *source or a scatterer*: a stack of correlations cannot tell which. No cross means no local source strong enough to be seen, not that there is none.
+In `5_sources/figures/sources.png` a cross marks what stands out above what noise without a local source produces. The line around it is the focal spot; the place is not known better than that. It is a *source or a scatterer*: a stack of correlations cannot tell which. No cross means no local source strong enough to be seen, not that there is none.
 
 ![Local sources in synthetic correlations](../figures/noise_sources.png)
 

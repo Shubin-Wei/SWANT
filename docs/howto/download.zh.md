@@ -5,9 +5,11 @@
 ## 做什么
 
 `swant download` 用 ObsPy 的批量下载功能，从 FDSN 数据中心取得固定台网或公开流动台网的垂直分量连续记录。先列出台站和估计的数据量：
+
 ```bash
 swant download -o ci --start 2024-03-01 --end 2024-03-02 --network CI --station PASC,USC,DJJ,RIO,LGB,SRN --channel BHZ --provider EARTHSCOPE SCEDC --list
 ```
+
 `--list` 只列出台站和数据量，不下载。
 
 ## 什么时候用，什么时候不用
@@ -23,7 +25,7 @@ swant download -o ci --start 2024-03-01 --end 2024-03-02 --network CI --station 
 swant init -o my.yaml --raw ci/waveforms --stations ci/stations.csv --response ci/responses --velocity 1 4 --out output
 ```
 
-- 重复同一命令只请求缺少的部分；也可把另一时段下载到同一目录。`stations.csv` 给出每个台从首个到最后一个下载日的时间。换通道时使用新目录。
+重复同一命令只请求缺少的部分；也可把另一时段下载到同一目录。`stations.csv` 给出每个台从首个到最后一个下载日的时间。换通道时使用新目录。
 
 加上 `--wave love` 时下载两个水平通道，见[Love 波](love_waves.zh.md)。全部选项见[参数](../parameters.zh.md#swant-download)。
 

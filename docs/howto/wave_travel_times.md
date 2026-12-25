@@ -11,11 +11,7 @@ By default travel times are computed along rays. With `inv.travel_times: waves` 
 - You want to interpret bodies up to about two wavelengths wide. For larger ones rays give nearly the same, in less time.
 - Not with `data.topography`, and not for group travel times, which are always those of rays.
 
-How much rays miss:
-
-## Anomalies about as small as the wavelength
-
-By default the inversion assumes that a wave travels along a thin ray. A real wave also passes around a small body, and the delay fades behind it. The table gives the delay of the phase as a share of the delay along the ray, for a circular anomaly 5 % slower than its surroundings and halfway between the stations. It comes from the exact solution for a wave on a phase-velocity map (two-dimensional; without conversion to other modes):
+**How much rays miss.** A real wave passes around a small body, and the delay fades behind it. The table gives the delay of the phase as a share of the delay along the ray, for a circular anomaly 5 % slower than its surroundings and halfway between the stations. It comes from the exact solution for a wave on a phase-velocity map (two-dimensional; without conversion to other modes):
 
 | Diameter of the anomaly | Path of 4 wavelengths | 6 wavelengths | 10 wavelengths |
 |---|---|---|---|
@@ -23,7 +19,7 @@ By default the inversion assumes that a wave travels along a thin ray. A real wa
 | 1 wavelength | 63 % | 51 % | 39 % |
 | 2 wavelengths | 116 % | 100 % | 78 % |
 
-Bodies up to about one wavelength therefore come out too weak, more so on longer paths. The tests supplied with SWANT do not show this: the checkerboard and the averaging kernels use the travel times of the inversion, and those of the synthetic examples are computed along straight rays, so they look better than real data would at this scale.
+Bodies up to about one wavelength therefore come out too weak, more so on longer paths. A checkerboard computed with rays does not show this, because its data and its inversion share the same assumption; add `--waves`. The synthetic examples are computed along straight rays too, so at this scale they look better than real data would.
 
 ## How to run it
 

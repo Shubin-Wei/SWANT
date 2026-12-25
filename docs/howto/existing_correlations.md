@@ -38,7 +38,7 @@ How the check works is in [methods section 3](../methods/3_correlation.md#correl
 
 ## Limits
 
-**What is missing.** There are no sub-stacks: no jackknife errors of c and U, `disp.max_jackknife_rel` is left out, and there are no figures over time. Processing before the correlation (whitening, response) cannot be checked. A derivative made by differences keeps the phase but damps high frequencies, sin(ωΔt)/(ωΔt) for central ones, and this stays in C: with little left near half the sampling rate, c moves slightly. Love waves without the RR correlations have no F-J reference ([section 5b](../methods/5b_love_waves.md)): `disp.reference` must then be `model` or `file`.
+- There are no sub-stacks: no jackknife errors of c and U, `disp.max_jackknife_rel` is left out, and there are no figures over time. Processing before the correlation (whitening, response) cannot be checked. A derivative made by differences keeps the phase but damps high frequencies, sin(ωΔt)/(ωΔt) for central ones, and this stays in C: with little left near half the sampling rate, c moves slightly. Love waves without the RR correlations have no F-J reference ([section 5b](../methods/5b_love_waves.md)): `disp.reference` must then be `model` or `file`.
 - A wrong convention is an error of 12 % in the phase velocity for a quarter of a period at 2 wavelengths, 5 % at 5 wavelengths, and twice that for half a period.
 - The check needs a clear fundamental mode and at least 20 pairs 2–7 wavelengths long. Otherwise it does not decide, and the velocities rest on what you stated.
 

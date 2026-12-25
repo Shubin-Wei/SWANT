@@ -1,0 +1,21 @@
+# Words of the furo theme that Sphinx does not translate; Sphinx compiles this file when it builds the site.
+msgid ""
+msgstr ""
+"Language: zh_CN\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "On this page"
+msgstr "本页内容"
+
+msgid "Next"
+msgstr "下一页"
+
+msgid "Previous"
+msgstr "上一页"
+
+msgid "Home"
+msgstr "首页"
+
+msgid "Back to top"
+msgstr "回到顶部"
