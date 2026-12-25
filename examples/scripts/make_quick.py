@@ -1,6 +1,7 @@
 """Continuous noise records of the quick array in the model with structures (model3d.py).
 
     python make_quick.py OUT [--wave rayleigh|love] [--anisotropic] [--hours 24] [--cores 8]
+                         [--local-source EAST NORTH SHARE]
 
 Writes OUT/raw/<station>.mseed (10 Hz; --wave rayleigh: channel HHZ, --wave love: channels HHN and HHE) and
 OUT/stations.txt.
@@ -13,6 +14,9 @@ modes are left out.  With H the Hankel functions of the second kind and an atten
     vertical    H0(2 pi f T) of Rayleigh waves
     horizontal  H1(2 pi f T) of Love waves, across the path, and of Rayleigh waves, along it, of equal amplitude
 Every channel has local noise of its own, half the rms of the waves.
+
+--local-source: one more source that never stops, at EAST, NORTH km, with SHARE of the energy of the waves in the
+    records, the mean over the stations (vertical channel only).
 """
 
 import argparse
@@ -84,16 +88,21 @@ def in_band(maps):
     return dict(x=maps["x"], freqs=f[k], **{q: maps[q][:, k] for q in ("c", "u", "bg_c", "bg_u")})
 
 
-def chunk(i, xy, rayleigh, love):
-    """The records of the sources of window i -> (i, array [channel, station, NFFT])."""
+def chunk(i, xy, rayleigh, love, local=None):
+    """The records of the sources of window i -> (i, array [channel, station, NFFT]); with a local source its records
+    are a second channel."""
     f = np.fft.rfftfreq(NFFT, 1 / FS)
     band = np.flatnonzero((f > BAND[0]) & (f < BAND[1]))
     taper = np.sqrt(make_ccfs.taper_of(f[band], 1.1 * BAND[0], 0.9 * BAND[1]))
     src, rng = W.sources(i, xy, W.SEED)
+    if local is not None:
+        src = np.r_[src, [local]]
     S = np.fft.rfft(rng.standard_normal((len(src), STEP)), NFFT, axis=1)[:, band] * taper
     phase, amp = travel(src, xy, rayleigh, f[band])
     if love is None:
-        u = np.einsum("sf,skf->kf", S, wave(0, phase, amp))[None]
+        G = wave(0, phase, amp)
+        kinds = [slice(None)] if local is None else [slice(-1), slice(-1, None)]
+        u = np.stack([np.einsum("sf,skf->kf", S[k], G[k]) for k in kinds])
     else:
         d = xy[None] - src[:, None]
         e, n = np.moveaxis(d / np.hypot(d[..., 0], d[..., 1])[..., None], 2, 0)  # the direction of the path
@@ -114,19 +123,27 @@ def main():
     ap.add_argument("--anisotropic", action="store_true", help="Love waves of the model with Vsh/Vsv (model3d.gamma)")
     ap.add_argument("--hours", type=float, default=24.0)
     ap.add_argument("--cores", type=int, default=os.cpu_count())
+    ap.add_argument("--local-source", type=float, nargs=3, metavar=("EAST", "NORTH", "SHARE"))
     a = ap.parse_args()
+    if a.wave == "love" and a.local_source:
+        ap.error("--local-source is for the vertical channel (--wave rayleigh)")
     t0 = time.time()
     xy, names = arrays.stations("quick")
     rayleigh = in_band(np.load(os.path.join(M.HERE, "maps_3d.npz")))
     love = in_band(make_ccfs.love_maps(a.anisotropic)) if a.wave == "love" else None
     channels = ("HHN", "HHE") if a.wave == "love" else ("HHZ",)
     n, windows = int(a.hours * 3600 * FS), int(np.ceil(a.hours * 3600 / W.CHUNK_S))
-    data = np.zeros((len(channels), len(xy), n + 2 * NFFT), np.float32)
+    parts = 2 if a.local_source else len(channels)
+    data = np.zeros((parts, len(xy), n + 2 * NFFT), np.float32)
     with Pool(a.cores, initializer=one_thread) as pool:
-        work = partial(chunk, xy=xy, rayleigh=rayleigh, love=love)
+        local = a.local_source and a.local_source[:2]
+        work = partial(chunk, xy=xy, rayleigh=rayleigh, love=love, local=local)
         for i, u in pool.imap_unordered(work, range(-1, windows)):  # one window before the start
             data[..., (i + 1) * STEP : (i + 1) * STEP + NFFT] += u
     data = data[..., STEP : STEP + n]
+    if a.local_source:
+        share = a.local_source[2]
+        data = data[:1] + data[1:] * np.sqrt(share / (1 - share) * np.mean(data[0] ** 2) / np.mean(data[1] ** 2))
     rng = np.random.default_rng(W.SEED + 1)
     sos = butter(4, BAND, btype="band", fs=FS, output="sos")
     os.makedirs(os.path.join(a.out, "raw"), exist_ok=True)
