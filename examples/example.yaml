@@ -33,6 +33,8 @@ data:
   # wave: love — the two horizontal channels; codes ending in 1 and 2 need azimuths (StationXML or SAC cmpaz)
   horizontal_channels: ["*[N1]", "*[E2]"]
   response: null                # response file/folder; supply for mixed instruments (StationXML, RESP, dataless SEED)
+  # Steep ground: NetCDF grid of elevations in metres (GMT) that holds all stations; velocities then along the ground
+  topography: null
   # swant init: first day of the run of consecutive days with the most station-days, at least two stations on each
   start_date: '2024-01-01'      # first UTC day (YYYY-MM-DD); null: from first record
   # swant init: its last day: records on other days are not used

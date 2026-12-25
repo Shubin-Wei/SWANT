@@ -748,7 +748,7 @@ def test_a_step_logs_its_errors_and_traceback_and_keeps_its_constants(tmp_path):
     cfg = {
         "output_dir": str(tmp_path),
         "_file": "my.yaml",
-        "data": {},
+        "data": {"topography": None},
         "disp": {"reference": "fj"},
         "inv": {"start_model_file": None},
         "correlations": {"folder": None},
