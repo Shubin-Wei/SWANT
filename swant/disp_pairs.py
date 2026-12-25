@@ -117,10 +117,11 @@ def sides_differ(gap, ok, freqs, log=print):
     if bad.any():
         log(
             "WARNING: the positive and the negative lags differ by a quarter of a cycle or more for over %.0f %% of the "
-            "accepted phase velocities at %d frequencies between %.4g and %.4g Hz (most, %.0f %%, at %.4g Hz): waves from "
-            "one side are as strong as the direct wave there, and velocities can be off by whole cycles, which SWANT "
-            "cannot tell pair by pair. Look for nearby sources (swant sources), or leave these frequencies out "
-            "(disp.fmax_hz, inv.band_hz)"
+            "accepted phase velocities at %d frequencies between %.4g and %.4g Hz (most, %.0f %%, at %.4g Hz): on one side "
+            "other waves are as strong as the direct wave, or the direct wave is missing. In the first case velocities can "
+            "be off by whole cycles, which SWANT cannot tell pair by pair: look for nearby sources (swant sources), or "
+            "leave these frequencies out (disp.fmax_hz, inv.band_hz). The second is noise from one direction "
+            "(noise_direction.png of swant cc)"
             % (
                 100 * SIDES_DIFFER,
                 bad.sum(),
