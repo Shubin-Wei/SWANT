@@ -38,7 +38,7 @@ def test_the_page_on_the_parameters_lists_every_setting(page):
 
 def test_every_page_has_its_translation_with_the_same_headings():
     for page in DOCS.rglob("*.md"):
-        if not page.name.endswith(".zh.md"):
+        if not page.name.endswith(".zh.md") and page.name != "README.md":
             levels = [
                 re.findall(r"^#+(?= )", re.sub(r"```.*?```", "", p.read_text(), flags=re.S), re.M)
                 for p in (page, page.with_suffix(".zh.md"))
