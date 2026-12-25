@@ -7,7 +7,10 @@ sphinx-build -W -t zh docs build/docs/zh
 
 import posixpath
 import re
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__, "../..").resolve()))  # swant.api, for the page on the Python functions
 
 zh = tags.has("zh")  # noqa: F821 (tags: defined by Sphinx)
 
@@ -18,10 +21,11 @@ release = version = re.search(r'^version = "(.+)"', Path(__file__, "../../pyproj
 ]
 language = "zh_CN" if zh else "en"
 
-extensions = ["myst_parser", "sphinx_copybutton"]
+extensions = ["myst_parser", "sphinx_copybutton", "sphinx_design", "sphinx.ext.autodoc", "sphinx.ext.napoleon"]
 root_doc = "index.zh" if zh else "index"
 include_patterns = ["**.zh.md"] if zh else ["**.md"]
 exclude_patterns = [] if zh else ["**.zh.md"]
+myst_enable_extensions = ["colon_fence"]  # ::: blocks: the cards of the home page
 myst_heading_anchors = 4  # links to headings as on GitHub
 myst_fence_as_directive = ["math"]  # ```math, the block formulas of GitHub
 
@@ -30,6 +34,8 @@ html_title = "SWANT %s" % release
 html_show_copyright = False
 html_show_sourcelink = False
 templates_path = ["_templates"]
+html_static_path = ["_static"]
+html_css_files = ["site.css"]
 html_additional_pages = {"index": "to_home.html"} if zh else {}  # zh/index.html -> zh/index.zh.html
 
 GITHUB = "https://github.com/Shubin-Wei/SWANT/blob/main/"

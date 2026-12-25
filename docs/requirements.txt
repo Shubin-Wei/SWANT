@@ -3,4 +3,6 @@ sphinx>=9.2,<10
 myst-parser>=5.2,<6
 furo>=2025.12
 sphinx-copybutton>=0.5
+sphinx-design>=0.7
+numpy>=1.26  # to import swant.api, whose descriptions make the page on the Python functions
 jieba>=0.42  # words of the Chinese search index

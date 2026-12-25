@@ -1,5 +1,5 @@
 include LICENSE README.md README.zh.md CITATION.cff CONTRIBUTING.md CONTRIBUTING.zh.md environment.yml conda-linux-64.lock
 recursive-include examples *.yaml *.md *.py *.txt *.csv *.sh *.npz *.png
 include swant/config_template.yaml
-recursive-include docs *.md *.png *.py *.txt *.html
+recursive-include docs *.md *.css *.png *.py *.txt *.html
 recursive-include tests *.py *.npz

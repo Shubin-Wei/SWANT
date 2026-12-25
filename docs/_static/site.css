@@ -1,0 +1,2 @@
+article h3 { margin-top: 2rem; }
+html[lang^="zh"] em { font-style: normal; }  /* slanted Chinese characters are hard to read */
