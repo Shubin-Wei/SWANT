@@ -196,7 +196,7 @@ def run(cfg, size, flip_depth=None, joint=False, waves=False):
         own = waves or c.travel_times == "waves"
         step.say(
             "NOTE: the checkerboard shows how the paths and the regularization resolve a pattern of this size; wrong "
-            "cycle counts and higher modes do not show in it%s (methods, section 7)"
+            "cycle counts and higher modes do not show in it%s (docs/howto/checkerboard.md)"
             % ("" if own else ", nor that cells about a wavelength wide are weaker for waves than for rays: --waves")
         )
         shutil.rmtree(pdir)

@@ -415,7 +415,7 @@ def run(
                 "3.5 km/s); " % (("", "") if love else ("0.9 x ", "0.9 x "))
             )
             + "refine the range after inspecting 2_cc/figures/ccf_sections.png and dispersion results; "
-            "review cc.maxlag_s and cc.segment_s before shortening the window (docs/tutorial.md, sections 2-3; "
+            "review cc.maxlag_s and cc.segment_s before shortening the window (docs/tutorial/3_dispersion.md; "
             "basis in docs/parameters.md)",
         )
     sug["data.start_date"] = (

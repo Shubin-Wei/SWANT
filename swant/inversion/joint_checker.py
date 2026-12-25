@@ -94,7 +94,7 @@ def run(cfg, size, flip=None):
         joint_figures.checker(cfg, step)
         step.say(
             "NOTE: the test uses the inversion's own forward calculation and takes the ground to be as the theory of"
-            " swant joint assumes; wrong azimuths, higher modes and directional noise do not show in it (methods, section 7)"
+            " swant joint assumes; wrong azimuths, higher modes and directional noise do not show in it (docs/howto/checkerboard.md)"
         )
 
 

@@ -119,7 +119,7 @@ def pair_curves(path, coords, freqs, n_cores=1, log=print, vp_vs=0.0, love=False
     (surfdisp96), the slowness averaged along the straight line between the stations -> (c, u) [npair, nf]."""
     log(
         "NOTE: a 3-D model as the reference: use it for one more swant disp at most; repeating swant inv and swant disp "
-        "with each new model pulls the measurements towards the model (methods, section 4)"
+        "with each new model pulls the measurements towards the model (docs/methods/4_reference.md)"
     )
     lon, lat, cols, node = model_columns(path)
     jobs = [(cols[0], col, freqs, vp_vs, love) for col in cols[1]]

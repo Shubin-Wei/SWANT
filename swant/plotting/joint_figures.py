@@ -30,7 +30,7 @@ from . import inv_figures as F
 from . import maps, style
 from .style import plt
 
-APPARENT = 0.03  # docs/methods.md, joint inversion
+APPARENT = 0.03  # docs/howto/joint_inversion.md, what not to interpret
 SERIES = (
     ("alone", "Each wave alone", "k", "s"),
     ("one_vs", "One Vs", style.GREY, "^"),
