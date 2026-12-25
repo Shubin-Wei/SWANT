@@ -1,5 +1,6 @@
 #!/bin/bash
-# Averaging kernels of the model of the quick example (README.md): what each value of the model is the average of.
+# Averaging kernels of the model of the quick example (docs/examples/resolution.md): what each value of the model
+# is the average of.
 #
 #   bash run.sh QUICK [CORES]       QUICK: the work folder of examples/quick, after its run.sh; results: QUICK/output/5_resolution
 set -e

@@ -1,6 +1,7 @@
 #!/bin/bash
-# Joint inversion of Rayleigh and Love waves for Vsv and Vsh/Vsv (README.md).  It starts from correlations computed
-# elsewhere, SAC files: here from theory, for the quick array in a model with two areas where Vsh and Vsv differ.
+# Joint inversion of Rayleigh and Love waves for Vsv and Vsh/Vsv (docs/examples/joint.md).  It starts from
+# correlations computed elsewhere, SAC files: here from theory, for the quick array in a model with two areas where Vsh
+# and Vsv differ.
 #
 #   bash run.sh WORK [CORES]       WORK: a new folder for the data and results (about 0.1 GB)
 set -e
@@ -10,7 +11,8 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 W=$(mkdir -p "$1" && cd "$1" && pwd)
 N=${2:-8}
 SET="python $HERE/../../scripts/set_config.py"
-COMMON="cores=$N plots.relief=null plots.dpi=150 correlations.convention=C disp.fmax_hz=4 inv.grid_km=0.7" # why: README.md
+# the reasons for these settings: docs/examples/joint.md
+COMMON="cores=$N plots.relief=null plots.dpi=150 correlations.convention=C disp.fmax_hz=4 inv.grid_km=0.7"
 
 python "$HERE/make_correlations.py" "$W"                                           # W/ZZ, W/TT, W/RR, W/stations.txt
 cd "$W"

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Love waves: the quick array again, now with records of the two horizontal channels -> transverse correlations ->
-# phase velocities of Love waves -> 3-D Vsh model, and a figure against the true model (README.md).  The nodes and the
-# starting model of the inversion are those of the Rayleigh waves, so the quick example has to be run first.
+# phase velocities of Love waves -> 3-D Vsh model, and a figure against the true model (docs/examples/love.md).  The
+# nodes and the starting model of the inversion are those of the Rayleigh waves, so the quick example has to be run first.
 #
 #   bash run.sh QUICK WORK [CORES]       QUICK: the work folder of examples/quick; WORK: a new folder (about 0.5 GB)
 set -e
