@@ -366,10 +366,10 @@ def _check_higher_mode(cfg):
     from .reference import is_3d
 
     path = cfg["disp"]["higher_mode_model"]
-    if cfg["data"]["wave"] == "love" or cfg["disp"]["direction_correction"]:
+    if cfg["data"]["wave"] == "love" or cfg["disp"]["direction_correction"] or cfg["data"]["topography"]:
         raise ConfigError(
-            "disp.higher_mode_model is for Rayleigh waves in even noise: set it to null with data.wave: love or "
-            "disp.direction_correction: true"
+            "disp.higher_mode_model is for Rayleigh waves in even noise over level ground: set it to null with "
+            "data.wave: love, disp.direction_correction: true or data.topography"
         )
     if not os.path.isfile(path):
         raise ConfigError("disp.higher_mode_model not found: %s" % path)

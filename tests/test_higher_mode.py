@@ -145,7 +145,9 @@ def test_own_curves_continue_the_values_of_a_pair_with_the_shape_of_the_model():
     np.testing.assert_allclose(H.own_curves(c, ok, c0, np.array([1, 2])), [1.1 * c0[0], c0[0]])
 
 
-@pytest.mark.parametrize("change, said", [({"direction_correction": True}, "even noise"), ({}, "3-D model")])
+@pytest.mark.parametrize("change, said", [
+    ({"disp": {"direction_correction": True}}, "even noise"), ({"data": {"topography": "h.nc"}}, "level ground"), ({}, "3-D model"),
+])  # fmt: skip
 def test_config_refuses_what_the_correction_cannot_use(tmp_path, change, said):
     from swant import config
 
@@ -153,6 +155,8 @@ def test_config_refuses_what_the_correction_cannot_use(tmp_path, change, said):
     model.write_text("0 1.0\n1 2.0\n")
     cfg = config.load(os.path.join(SCRIPTS, "..", "example.yaml"))
     cfg["output_dir"] = str(tmp_path / "out")
-    cfg["disp"].update(higher_mode_model=str(model), **change)
+    cfg["disp"]["higher_mode_model"] = str(model)
+    for section, values in change.items():
+        cfg[section].update(values)
     with pytest.raises(config.ConfigError, match=said):
         config.check_disp(cfg)
