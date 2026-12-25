@@ -129,6 +129,7 @@ def test_a_joint_model_is_read_with_its_anisotropy(tmp_path):
     joint_run.run(cfg)
     model = api.read_model(cfg, joint=True)
     names = "vsv_kms vsh_kms vsh_vsv vs_voigt_kms anisotropy_percent dws_rayleigh dws_love"
+    names += " ratio_share ratio_depth_centre_km ratio_depth_thickness_km"
     assert list(model.values) == names.split()
     assert model.values["vsh_vsv"].shape == (len(model.lon), len(model.lat), len(model.depth))
     rows = np.loadtxt(

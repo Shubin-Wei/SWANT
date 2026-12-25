@@ -112,7 +112,7 @@ print(depth[k], vs[:, :, k][seen].min(), vs[:, :, k][seen].max())
 - 数组的下标次序是 `[经度, 纬度, 深度]`，三个轴都递增；画某一深度的平面图用 `plt.pcolormesh(lon, lat, vs[:, :, k].T)`。
 - 没有数据的节点 `dws` 为 0，那里的模型只来自起始模型和平滑。最后一个深度是固定的半空间。
 - 用 Love 波反演时，`vs_kms` 是 Vsh。
-- 用瑞雷波的配置调用 `api.read_model(cfg, joint=True)`，读的是 `swant joint` 的模型：`vsv_kms`、`vsh_kms`、两者之比 `vsh_vsv`、`vs_voigt_kms`、`anisotropy_percent`、`dws_rayleigh` 和 `dws_love`。如果 `swant joint` 之后又重新反演过其中一种波，会给出警告。
+- 用瑞雷波的配置调用 `api.read_model(cfg, joint=True)`，读的是 `swant joint` 的模型：`vsv_kms`、`vsh_kms`、两者之比 `vsh_vsv`、`vs_voigt_kms`、`anisotropy_percent`、`dws_rayleigh`、`dws_love`，以及 `ratio_share`、`ratio_depth_centre_km` 和 `ratio_depth_thickness_km`（[γ 能看到多深](methods/6b_joint_inversion.zh.md#γ-能看到多深)）。如果 `swant joint` 之后又重新反演过其中一种波，会给出警告。
 
 ## 一个台对，一个台阵
 

@@ -295,7 +295,9 @@ def read_model(source, joint=False):
 
         - swant inv: vs_kms (Vsh from Love waves), dvs_percent (change from the starting model), dws (sum of the
           derivatives of the data; 0: no data)
-        - swant joint: vsv_kms, vsh_kms, vsh_vsv, vs_voigt_kms, anisotropy_percent, dws_rayleigh, dws_love
+        - swant joint: vsv_kms, vsh_kms, vsh_vsv, vs_voigt_kms, anisotropy_percent, dws_rayleigh, dws_love;
+          ratio_share, ratio_depth_centre_km, ratio_depth_thickness_km (the share of vsh_vsv that comes back and the
+          depths it comes from; NaN in the half-space)
 
         The last depth is the fixed half-space.
 

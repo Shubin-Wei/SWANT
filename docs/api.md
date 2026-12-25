@@ -112,7 +112,7 @@ print(depth[k], vs[:, :, k][seen].min(), vs[:, :, k][seen].max())
 - The arrays are indexed `[longitude, latitude, depth]`, each axis increasing; for a map at one depth: `plt.pcolormesh(lon, lat, vs[:, :, k].T)`.
 - `dws` is 0 at nodes without data, where the model is only the starting model and the smoothing. The last depth is the fixed half-space.
 - From Love waves `vs_kms` is Vsh.
-- `api.read_model(cfg, joint=True)`, with the configuration of the Rayleigh waves, reads the model of `swant joint` instead: `vsv_kms`, `vsh_kms`, their ratio `vsh_vsv`, `vs_voigt_kms`, `anisotropy_percent`, `dws_rayleigh` and `dws_love`. A warning says when one of the two waves was inverted again after `swant joint`.
+- `api.read_model(cfg, joint=True)`, with the configuration of the Rayleigh waves, reads the model of `swant joint` instead: `vsv_kms`, `vsh_kms`, their ratio `vsh_vsv`, `vs_voigt_kms`, `anisotropy_percent`, `dws_rayleigh`, `dws_love`, and `ratio_share`, `ratio_depth_centre_km` and `ratio_depth_thickness_km` ([how deep the ratio can be read](methods/6b_joint_inversion.md#how-deep-the-ratio-can-be-read)). A warning says when one of the two waves was inverted again after `swant joint`.
 
 ## One pair, one array
 
