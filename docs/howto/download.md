@@ -42,5 +42,6 @@ With `--wave love` the command fetches both horizontal channels, see [Love waves
 
 ## See also
 
+- Example: [Open records of a regional network](../examples/regional.md)
 - Options, order of the channels and of the data centres: [Parameters](../parameters.md#swant-download)
 - What was downloaded and processed as a test: [What has been tested](../tests.md)

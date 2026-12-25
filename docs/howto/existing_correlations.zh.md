@@ -44,6 +44,7 @@ Love 波加上 `--wave love`，横向互相关（TT）由 `--correlations` 给�
 
 ## 相关页面
 
+- 示例：[读入现成的互相关](../examples/existing_correlations.zh.md)
 - 从 SAC 文件读入互相关的示例：[联合反演](../examples/joint.zh.md)
 - 文件里要有什么：[输入文件](../files.zh.md#现成的互相关)
 - 设置：[参数](../parameters.zh.md#correlations代替第-1-步)

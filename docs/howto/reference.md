@@ -48,6 +48,7 @@ You can also supply a trusted external 1-D Vs model, or a manually picked phase-
 
 ## See also
 
+- Example: [The reference curve: right, wrong, from a model](../examples/reference.md)
 - Principle: [methods section 4](../methods/4_reference.md)
 - File formats: [Input files](../files.md#reference-files-for-swant-disp)
 - Settings: [Parameters](../parameters.md#disp-step-3)

@@ -57,6 +57,7 @@ swant sources -c my.yaml
 
 ## 相关页面
 
+- 示例：[台阵内有噪声源](../examples/noise_sources.zh.md)
 - 原理和准确度：[方法第 3b 节](../methods/3b_noise_sources.zh.md)
 - 写出的文件：[输出文件](../files.zh.md#输出文件)
 - 噪声来自远处、但偏在一侧：[改正噪声来向不均匀](noise_direction.zh.md)

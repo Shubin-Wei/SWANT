@@ -44,6 +44,7 @@ How the check works is in [methods section 3](../methods/3_correlation.md#correl
 
 ## See also
 
+- Example: [Correlations computed elsewhere](../examples/existing_correlations.md)
 - Example with correlations read from SAC files: [Joint inversion](../examples/joint.md)
 - What the files must hold: [Input files](../files.md#correlations-computed-elsewhere)
 - Settings: [Parameters](../parameters.md#correlations-instead-of-step-1)

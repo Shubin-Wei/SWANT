@@ -71,6 +71,7 @@ The errors against the true maps of three synthetic data sets are in [methods se
 
 ## See also
 
+- Examples: [Maps of phase velocity](../examples/maps.md), [Open records of a regional network](../examples/regional.md)
 - Principle, resolution and accuracy: [methods section 6c](../methods/6c_period_maps.md)
 - Reading the maps in Python: [read_maps](../api.md#results)
 - Settings: [Parameters](../parameters.md#inv-step-4)

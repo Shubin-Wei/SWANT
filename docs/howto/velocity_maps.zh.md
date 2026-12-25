@@ -71,6 +71,7 @@ swant maps -c config.yaml --weight 0.3
 
 ## 相关页面
 
+- 示例：[相速度分布图](../examples/maps.zh.md)、[区域台网的公开记录](../examples/regional.zh.md)
 - 原理、分辨率和准确度：[方法第 6c 节](../methods/6c_period_maps.zh.md)
 - 用 Python 读取：[read_maps](../api.zh.md#读取结果)
 - 设置：[参数](../parameters.zh.md#inv第-4-步)

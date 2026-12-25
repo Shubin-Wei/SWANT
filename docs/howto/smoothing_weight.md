@@ -38,6 +38,7 @@ It inverts once for each of seven weights and reports each `weight` in the log. 
 
 ## See also
 
+- Example: [Smoothing weight and checkerboard](../examples/smoothing.md)
 - How the corner is found: [methods section 6](../methods/6_inversion.md#direct-3-d-inversion)
 - Settings: `inv.weight` in [Parameters](../parameters.md#inv-step-4), options in [swant lcurve](../parameters.md#swant-lcurve)
 - What a weight costs in resolution: [Averaging kernels](averaging_kernels.md)

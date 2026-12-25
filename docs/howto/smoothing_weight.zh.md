@@ -38,6 +38,7 @@ swant lcurve -c my.yaml
 
 ## 相关页面
 
+- 示例：[平滑权重与棋盘](../examples/smoothing.zh.md)
 - 拐角怎样找：[方法第 6 节](../methods/6_inversion.zh.md#三维直接反演)
 - 设置：[参数](../parameters.zh.md#inv第-4-步)中的 `inv.weight`；命令行选项见 [swant lcurve](../parameters.zh.md#swant-lcurve)
 - 权重对分辨率的影响：[平均核](averaging_kernels.zh.md)

@@ -51,6 +51,6 @@ What was recovered on the two full synthetic examples: [Accuracy](../accuracy.md
 ## See also
 
 - What a checkerboard can and cannot show: [basics, page 6](../basics/6_resolution.md)
-- Examples: [areal array](../examples/areal.md), [line](../examples/line.md)
+- Examples: [areal array](../examples/areal.md), [line](../examples/line.md), [Smoothing weight and checkerboard](../examples/smoothing.md)
 - Principle: [methods section 7](../methods/7_resolution.md)
 - Settings and options: [checker](../parameters.md#checker-swant-checker), [swant checker](../parameters.md#swant-checker)

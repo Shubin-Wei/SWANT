@@ -61,5 +61,6 @@ swant checker -c my.yaml --size 2 --waves
 
 ## 相关页面
 
+- 示例：[与波长差不多大的异常体](../examples/waves.zh.md)
 - 原理：[方法第 6 节](../methods/6_inversion.zh.md#波的走时invtravel_times-waves)
 - 设置：[参数](../parameters.zh.md#inv第-4-步)中的 `inv.travel_times`

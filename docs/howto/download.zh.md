@@ -42,5 +42,6 @@ swant init -o my.yaml --raw ci/waveforms --stations ci/stations.csv --response c
 
 ## 相关页面
 
+- 示例：[区域台网的公开记录](../examples/regional.zh.md)
 - 全部选项、通道和数据中心的先后次序：[参数](../parameters.zh.md#swant-download)
 - 检验时下载和处理过什么：[检验到什么程度](../tests.zh.md)

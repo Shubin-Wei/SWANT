@@ -23,7 +23,7 @@ jobs:
       - run: pip install -r docs/requirements.txt -e .
       - run: sphinx-build -W --keep-going docs site/en
       - run: sphinx-build -W --keep-going -t zh docs site/zh
-      - run: cp docs/_static/choose_language.html site/index.html
+      - run: cp docs/_templates/choose_language.html site/index.html
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

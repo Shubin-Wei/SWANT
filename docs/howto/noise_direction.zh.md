@@ -44,6 +44,7 @@ swant inv  -c my.yaml
 
 ## 相关页面
 
+- 示例：[噪声主要来自一侧](../examples/noise_direction.zh.md)
 - 原理：[方法第 5 节](../methods/5_dispersion.zh.md#噪声源不均匀的改正仅相速度)
 - `noise_direction.png` 怎样得到：[方法第 3 节](../methods/3_correlation.zh.md#噪声方向)
 - 设置：[参数](../parameters.zh.md#disp第-3-步)中的 `disp.direction_correction`、`disp.branch`

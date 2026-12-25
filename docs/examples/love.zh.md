@@ -28,6 +28,6 @@ bash examples/methods/love/run.sh /path/to/quick /path/to/love 8
 
 ## 哪些不能信
 
-0.6 km 以下不要相信这个模型：恢复的幅度不到一半，岩体只剩一点痕迹。在这个频段，Love 波看不到 瑞雷波那么深；同一台阵的 瑞雷波模型在 1 km 还能看到岩体。
+0.6 km 以下不要相信这个模型：恢复的幅度不到一半，岩体只剩一点痕迹。在这个频段，Love 波看不到瑞雷波那么深；同一台阵的瑞雷波模型在 1 km 还能看到岩体。
 
 **相关页面**：[测量 Love 波](../howto/love_waves.zh.md) · [检查水平通道的方位](../howto/azimuths.zh.md) · [方法第 5b 节](../methods/5b_love_waves.zh.md) · [Vsv 与 Vsh/Vsv](joint.zh.md) · [快速示例](quick.zh.md#真实模型)

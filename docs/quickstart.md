@@ -46,7 +46,7 @@ Look at these figures, in this order:
 
 *(a) Correlations against distance. (b) Phase velocities of all pairs and the reference. (c–e) True Vs perturbation. (f–h) Recovered.*
 
-The structures come back blurred and, down to 1 km, with 50–74 % of their true amplitude. How far to trust such a model, and the examples of averaging kernels, Love waves and the joint inversion that build on this one, are in the [examples](gallery.md).
+The structures come back blurred and, down to 1 km, with 49–76 % of their true amplitude. How far to trust such a model, and the examples of averaging kernels, Love waves and the joint inversion that build on this one, are in the [examples](gallery.md).
 
 ## Your own records
 

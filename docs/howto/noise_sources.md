@@ -57,6 +57,7 @@ What the search finds and misses (how often, on synthetic data: [methods section
 
 ## See also
 
+- Example: [A noise source inside the array](../examples/noise_sources.md)
 - Principle and accuracy: [methods section 3b](../methods/3b_noise_sources.md)
 - Files written: [Output files](../files.md#output-files)
 - Noise from far away but from one side: [Correct for noise from one side](noise_direction.md)

@@ -51,6 +51,6 @@ swant checker -c my.yaml --size 2 --joint
 ## 相关页面
 
 - 棋盘能说明什么、不能说明什么：[基础第 6 页](../basics/6_resolution.zh.md)
-- 示例：[面阵](../examples/areal.zh.md)、[测线](../examples/line.zh.md)
+- 示例：[面阵](../examples/areal.zh.md)、[测线](../examples/line.zh.md)、[平滑权重与棋盘](../examples/smoothing.zh.md)
 - 原理：[方法第 7 节](../methods/7_resolution.zh.md)
 - 设置和选项：[checker](../parameters.zh.md#checkerswant-checker)、[swant checker](../parameters.zh.md#swant-checker)

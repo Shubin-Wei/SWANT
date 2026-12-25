@@ -61,5 +61,6 @@ It costs time and memory. With 8 cores `swant inv` of a line of 81 stations (11,
 
 ## See also
 
+- Example: [Bodies about as small as the wavelength](../examples/waves.md)
 - Principle: [methods section 6](../methods/6_inversion.md#travel-times-of-waves-invtravel_times-waves)
 - Settings: `inv.travel_times` in [Parameters](../parameters.md#inv-step-4)

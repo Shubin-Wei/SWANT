@@ -44,6 +44,7 @@ Without the correction, phase velocities are measured as if the noise came evenl
 
 ## See also
 
+- Example: [Noise from one side](../examples/noise_direction.md)
 - Principle: [methods section 5](../methods/5_dispersion.md#uneven-noise-sources-phase-only)
 - How `noise_direction.png` is made: [methods section 3](../methods/3_correlation.md#noise-direction)
 - Settings: `disp.direction_correction`, `disp.branch` in [Parameters](../parameters.md#disp-step-3)

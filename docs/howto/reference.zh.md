@@ -48,6 +48,7 @@ swant disp -c my.yaml
 
 ## 相关页面
 
+- 示例：[参考曲线：对的、错的、由模型算的](../examples/reference.zh.md)
 - 原理：[方法第 4 节](../methods/4_reference.zh.md)
 - 文件格式：[输入文件](../files.zh.md#swant-disp-的参考文件)
 - 设置：[参数](../parameters.zh.md#disp第-3-步)
