@@ -5,6 +5,7 @@ import matplotlib.pyplot as plt
 import model3d as D
 import numpy as np
 
+from swant import api
 from swant.plotting.style import PERTURBATION
 
 plt.rcParams.update(
@@ -83,3 +84,20 @@ def true_and_found(fig, spec, letters, axes, true, found, depths, lim, stations,
             ax.tick_params(labelbottom=row == 1, labelleft=column == 0)
             ax.set(xlabel="East (km)" if row else "", ylabel="" if column else "North (km)")
     fig.colorbar(im, cax=fig.add_subplot(spec[:, -1]), extend="both").set_label(label)
+
+
+def recovery(cfg):
+    """The model of swant inv for the quick array against the true one -> (x, y, depth, the perturbation found (%) [x,
+    y, depth], rows [depth, correlation, slope] of the depths with structures)."""
+    lon, lat, depth, values = api.read_model(cfg)
+    x, y = grid_km(lon, lat)
+    data = values["dws"] > 0
+    found = percent(values["vs_kms"], x, y, depth, data)
+    at = np.meshgrid(x, y, indexing="ij")
+    rows = [(z, *fit(100 * D.anomaly(*at, z), found[:, :, k], data[:, :, k])) for k, z in enumerate(depth[:-1])]
+    return x, y, depth, found, np.array([r for r in rows if np.isfinite(r[1])])
+
+
+def true_percent(x, y, z):
+    """The true Vs perturbation (%) of the model with structures."""
+    return 100 * D.anomaly(x, y, z)
