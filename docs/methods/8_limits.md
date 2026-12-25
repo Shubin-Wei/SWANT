@@ -20,6 +20,8 @@ SWANT does not correct for such sources. `swant sources` searches for them and l
 
 The method targets the fundamental Rayleigh mode; a higher mode of comparable amplitude mixes with its phase (synthetic results in [section 9](9_accuracy.md)). The two separate only over an aperture or path of about 2π / (k₀ − k₁), k₀ and k₁ their wavenumbers, 5–8 km at 0.8–1.1 Hz in the example model. A structure smaller than that, sensed at such frequencies, is recovered weakly or not at all on a line, and its signal can appear too deep (the line example shows a false high of about +13 % at 2 km below the pluton, which lies at 0.6–1.6 km; +8 % with the true dispersion).
 
+`disp.higher_mode_model` ([section 5](5_dispersion.md)) takes the bias off the phase velocities, but does not restore structures smaller than that length. On a synthetic line whose higher mode varies in strength, the correlation of the inverted with the true anomalies rose from 0.55 to 0.71 at 0.75 km depth and from 0.46 to 0.71 at 1 km, while the false high at 2 km below the pluton grew from 13 to 19 %. On the areal array the anomalies became stronger (slope 0.43 → 0.48 at 0.4 km), but the correlation at 0.75–1.5 km fell by 0.04–0.06. Group velocities are not corrected.
+
 A slow basin leaves a weak false low beneath it (−3 to −4 % below the −30 % basin of the areal example).
 
 ## Topography
@@ -81,6 +83,10 @@ Cycle counts depend on the reference being within `disp.reference_error` of the 
 The jackknife standard deviation quantifies repeatability over temporal sub-stacks. Systematic errors due to reference, cycle selection and directional noise require separate assessment ([section 5](5_dispersion.md)).
 
 It leaves out errors of the cycle count: every sub-stack is read on the cycle of the full stack. It also leaves out waves near the arrival that repeat every day. At high frequencies two wave packets of similar height can follow each other; if the group time moves from one to the other, the phase velocity drifts to another cycle over the next frequencies, and neither the error nor the SNR, whose noise is taken from the late part of the correlation, shows it. To look for such values, run `swant disp` on two parts of the dates and compare; parts that agree can still share the same error.
+
+The limit is in the correlation itself. A second wave that overlaps the direct one with ρ times its amplitude turns the phase by at most arcsin ρ, less than a quarter of a cycle, as long as ρ < 1; for ρ > 1 the phase read is that of the other wave, and the correlation of a single pair no longer tells which of the two is the direct one. On synthetic correlations with repeating extra waves (3.2–4.4 Hz, 12 % of the values half a cycle or more off), 87 % of the wrong values lie at or above the first frequency where ρ > 1. Isolating with predicted group-time curves, comparing the two lag sides and comparing the phase step with the group time all lost too many correct values for the wrong ones they removed.
+
+Direct waves in even noise look the same at positive and negative lags; a wave from a source on one side does not. `swant disp` therefore warns of the frequencies where the two sides differ by a quarter of a cycle or more on over 10 % of the accepted values (50 % for unrelated sides; the 10 % is a convention; `side_gap` in `measurements.h5` holds the difference of every value). The warning concerns the frequency, not single pairs, and extra waves that are equal on both sides do not raise it. What helps is other data: stations less than half a wavelength apart, which separate waves by direction, or a recording time without the source.
 
 ## Group velocity and filter width
 

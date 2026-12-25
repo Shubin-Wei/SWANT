@@ -135,6 +135,15 @@ with q the strength of the higher over the fundamental mode.
 
 A value is left as it was where the corrected c differs from the levelled model by a quarter of a cycle or more along the path, and so are all values of a frequency where this happens on more than 18 % of the paths: with phase errors that large the subtraction no longer reduces the mean square error (derivation in `swant/higher_mode.py`). The log gives their number and warns of these frequencies. `measurements.h5` stores what was subtracted (`mode_delay`, in seconds; NaN: not corrected) and q (`mode_strength`). A 1-D model is refused, and so is the combination with `disp.direction_correction`.
 
+Results on synthetic correlations with two modes, each corrected with the model of its own first inversion:
+
+| Data | Frequencies | Median error of c, before → after |
+|---|---|---|
+| Line, higher mode of varying strength along the line | 0.80 / 0.90 / 1.00 / 1.10 Hz | −1.3 / −2.5 / −3.0 / −1.9 % → −0.2 / −0.6 / −0.7 / −0.6 % |
+| Areal array, median of the absolute error | 0.7–1.5 Hz | 0.70 % → 0.40 % |
+
+No additional value is half a cycle or more off. On the line, values at the lower edge of the corrected band (0.70 Hz) scatter more than before (68 % within 1.8 instead of 1.3 %). With models 5 % too fast or too slow, or with their anomalies halved or removed, the bias at 0.8–1.5 Hz was reduced or the values were left unchanged. The effect on the inverted model is mixed ([section 8](8_limits.md)).
+
 ## Steep ground (`data.topography`)
 
 A surface wave follows the ground where the ground is smooth at the scale of the wavelength. With an elevation grid in `data.topography`, distances are measured along the ground, for every pair and frequency (`swant/topography.py`). As Hao et al. (2024) and their program SurfATT do, the elevation h is first smoothed with a Gaussian of the standard deviation 2.5 λ/(2π), λ the wavelength of the reference curve; the factor 2.5 comes from the simulations of Köhler et al. (2012). A step (dx, dy) on the map then has the length

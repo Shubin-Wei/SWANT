@@ -70,7 +70,7 @@ output/<步骤>/data/        结果：
   5_joint             vs_model.csv, anisotropic_model.csv, fit.csv
 ```
 
-采用 model/file 参考时，`3_disp/data/reference_input_*` 保存输入副本。从文件读入互相关时另有 `2_cc/data/phase_convention.csv`。棋盘使用 `--flip-depth` 时目录另加 `_flip<depth>km` 后缀。主要数组为 HDF5，表格为 CSV；`swant export-sac` 可导出叠加后的互相关。`4_inv/data/dsurftomo/` 为 DSurfTomo 格式工程。
+采用 model/file 参考时，`3_disp/data/reference_input_*` 保存输入副本；使用 `disp.higher_mode_model` 时，`3_disp/data/higher_mode_input_*` 保存该模型的副本。从文件读入互相关时另有 `2_cc/data/phase_convention.csv`。棋盘使用 `--flip-depth` 时目录另加 `_flip<depth>km` 后缀。主要数组为 HDF5，表格为 CSV；`swant export-sac` 可导出叠加后的互相关。`4_inv/data/dsurftomo/` 为 DSurfTomo 格式工程。
 
 ### `1_clean`
 

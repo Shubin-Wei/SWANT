@@ -70,7 +70,7 @@ output/<step>/data/        results:
   5_joint             vs_model.csv, anisotropic_model.csv, fit.csv
 ```
 
-With a model/file reference, `3_disp/data/reference_input_*` stores a copy of the input. `2_cc/data/phase_convention.csv` is written when the correlations are read from files. With `--flip-depth`, the checkerboard folder gains a `_flip<depth>km` suffix. Main arrays are HDF5 and tables are CSV; `swant export-sac` exports the stacked correlations. `4_inv/data/dsurftomo/` is a DSurfTomo-format project.
+With a model/file reference, `3_disp/data/reference_input_*` stores a copy of the input, and with `disp.higher_mode_model`, `3_disp/data/higher_mode_input_*` a copy of that model. `2_cc/data/phase_convention.csv` is written when the correlations are read from files. With `--flip-depth`, the checkerboard folder gains a `_flip<depth>km` suffix. Main arrays are HDF5 and tables are CSV; `swant export-sac` exports the stacked correlations. `4_inv/data/dsurftomo/` is a DSurfTomo-format project.
 
 ### `1_clean`
 
