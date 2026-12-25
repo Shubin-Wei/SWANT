@@ -1,4 +1,4 @@
-"""Bias of the velocities by the first higher Rayleigh mode, taken off with synthetic correlations of a 3-D model
+"""Bias of the phase velocities by the first higher Rayleigh mode, taken off with synthetic correlations of a 3-D model
 (swant disp, disp.higher_mode_model).
 
 Where the first higher mode travels at nearly the group velocity of the fundamental mode, no filter separates the two, and
@@ -10,7 +10,8 @@ in both.  Here the synthetic is the correlation of the two modes in even noise,
     C(f) = (J0(k0 r) + q J0(k1 r)) / (1 + q),    k = 2 pi f / c,  q the strength of the higher over the fundamental mode,
 
 measured on every pair through the filters of its own measurement (dispersion.measure_pair, each): its phase time less
-r / c0 is the bias, subtracted from the measured phase time; its group time less r / U0 likewise.
+r / c0 is the bias, subtracted from the measured phase time.  Group velocities are not corrected: the strengths and the
+slopes of c0 are not known well enough for it.
 
   1. c0, c1: the phase velocities of both modes in the columns of a 3-D model (swant inv's vs_model.csv), their
      slowness averaged along the straight path;
@@ -19,7 +20,8 @@ r / c0 is the bias, subtracted from the measured phase time; its group time less
      all pairs best (levels);
   3. the bias is measured with these c0, then once more with each pair's own corrected c in place of c0.
 
-The bias of a value is left undetermined, and the value as it was, where the path's c differs from that of the model by a
+Only frequencies where the higher mode is found (levels) are corrected.  Below the lowest of them the bias is that of the
+edge of the mode, which differs from path to path.  The bias of a value is left undetermined, and the value as it was, where the path's c differs from that of the model by a
 quarter of a cycle or more along the path: the phase between the modes is then not known either.  So are all values at a
 frequency where fewer than SHARE of the paths are within it.  With an error of standard deviation s (radians) of the phase
 between the modes, the bias, proportional to its sine, is taken off with a mean square error of 2 (1 - exp(-s^2 / 2)) times
@@ -156,8 +158,8 @@ def _init(shared):
 
 
 def _bias(q, side, c_ref, u_ref, c0, c1):
-    """Phase and group time (s) of the synthetic of pair q less those of its fundamental mode [2, frequency], through
-    the filters of the pair's measurement; NaN where that has no value."""
+    """Phase time (s) of the synthetic of pair q less that of its fundamental mode [frequency], through the filters of
+    the pair's measurement; NaN where that has no value."""
     freqs, grid, fs, strength, dist = G["freqs"], G["grid"], G["fs"], G["strength"], G["dist"][q]
     with h5py.File(G["stack"], "r") as h:
         x = h["ccf"][q].astype(np.float64)
@@ -174,8 +176,7 @@ def _bias(q, side, c_ref, u_ref, c0, c1):
     with np.errstate(all="ignore"):
         m = measure_pair(sym, synthetic[None], dist, fs, freqs, c_ref, u_ref, G["p"], each=True)
         late, period = dist / m["subset_c"][0] - dist * k0(2 * np.pi * freqs) / (2 * np.pi * freqs), 1 / freqs
-        group = dist / m["subset_u"][0] - dist * k0(2 * np.pi * freqs, 1)
-    return (late + period / 2) % period - period / 2, group
+    return (late + period / 2) % period - period / 2
 
 
 def own_curves(c, ok, c0, at):
@@ -188,11 +189,11 @@ def own_curves(c, ok, c0, at):
 
 
 def correct(m, stack, path, coords, dist, freqs, c_ref, u_ref, p, n_cores, vp_vs=0.0, log=print):
-    """Take the bias off the velocities m["c"], m["u"] [pair, frequency] of swant.disp_pairs.measure_all, before the
-    spatial quality control -> dict of the levels.  Adds m["mode_delay"] and m["mode_delay_u"] (s; NaN: undetermined).
+    """Take the bias off the phase velocities m["c"] [pair, frequency] of swant.disp_pairs.measure_all, before the
+    spatial quality control -> dict of the levels.  Adds m["mode_delay"] (s; NaN: not corrected).
     c_ref, u_ref: as measure_all takes them; p: the disp settings; vp_vs: of the model."""
-    ok, ok_u = accepted(m["reason"], m["c"]), accepted(m["reason_u"], m["u"])
-    rows = np.flatnonzero((ok | ok_u).any(axis=1))
+    ok = accepted(m["reason"], m["c"])
+    rows = np.flatnonzero(ok.any(axis=1))
     log("higher mode: two modes of the model %s along %d paths" % (path, len(rows)))
     with h5py.File(stack, "r") as h:
         shared = dict(stack=stack, dist=dist, fs=float(h.attrs["fs"]), band=(h.attrs["fmin"], h.attrs["fmax"]))
@@ -206,29 +207,24 @@ def correct(m, stack, path, coords, dist, freqs, c_ref, u_ref, p, n_cores, vp_vs
     enough = np.isfinite(ratio).sum(axis=0) >= MIN_PAIRS
     measured[at[enough]] = np.nanmedian(ratio[:, enough], axis=0)
     s0, s1, strength = levels(fj.stack_spectra(stack, rows, grid), c0, c1, has, dist[rows], grid, measured)
-    c0, c1 = c0 * s0, c1 * s1
+    c0, c1, found = c0 * s0, c1 * s1, strength[at] > 0
     shared.update(freqs=freqs, grid=grid, strength=strength, p={**p, "snr_min": 0.0, "max_jackknife_rel": None})
     c_ref, u_ref = (np.broadcast_to(v, m["c"].shape)[rows] for v in (c_ref, u_ref))
-    c, own, delays = m["c"][rows], c0, []
+    c, own = m["c"][rows], c0
     with processes(n_cores, initializer=_init, initargs=(shared,)) as ex:
         for _ in range(PASSES):
             args = rows, m["side"][rows], c_ref, u_ref, own, c1
-            delays.append(np.moveaxis(np.array(list(ex.map(_bias, *args, chunksize=20))), 1, 0))
-            fixed = r / (r / c - delays[-1][0])
+            delay = np.where(found, np.array(list(ex.map(_bias, *args, chunksize=20))), 0)
+            fixed = r / (r / c - delay)
             known = np.abs(r / fixed - r / c0[:, at]) * f < 0.25
             own = own_curves(fixed, known & ok[rows], c0, at)
-    delay, delay_u = delays[-1][0], delays[0][1]  # U: with the smooth curves of the model, whose slopes are smooth too
-    seen = np.sum(ok[rows], axis=0)
-    described = np.sum(known & ok[rows], axis=0) >= SHARE * seen
-    known &= described
-    delay[~known], delay_u[~(known | described & ~ok[rows])] = np.nan, np.nan
-    for key, late, good in (("c", delay, ok), ("u", delay_u, ok_u)):
-        m["mode_delay" + "_u" * (key == "u")] = full = np.full(m["c"].shape, np.nan)
-        full[rows] = np.where(good[rows], late, np.nan)
-        fix = np.isfinite(full)
-        m[key][fix] = 1 / (1 / m[key] - full / dist[:, None])[fix]
+    described = np.sum(known & ok[rows], axis=0) >= SHARE * np.sum(ok[rows], axis=0)
+    m["mode_delay"] = full = np.full(m["c"].shape, np.nan)
+    full[rows] = np.where(known & ok[rows] & found & described, delay, np.nan)
+    done = np.isfinite(full)
+    m["c"][done] = 1 / (1 / m["c"] - full / dist[:, None])[done]
     s0, s1, strength = s0[at], s1[at], strength[at]
-    band, done = freqs[strength > 0], np.isfinite(m["mode_delay"])
+    band = freqs[found]
     if band.size:
         k = np.argmax(strength)
         log(
@@ -246,10 +242,10 @@ def correct(m, stack, path, coords, dist, freqs, c_ref, u_ref, p, n_cores, vp_vs
             ", median |change| %.2f %%, 95 %% below %.2f %%" % tuple(np.percentile(change, [50, 95]))
             if change.size
             else "",
-            (ok & ~done).sum(),
+            (ok & found & ~done).sum(),
         )
     )
-    poor = (strength > 0) & ~described
+    poor = found & ~described
     if poor.any():
         log(
             "WARNING: the model misses the velocities of more than %d %% of the paths by a quarter of a cycle or more at "

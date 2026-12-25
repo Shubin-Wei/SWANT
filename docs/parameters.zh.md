@@ -108,7 +108,7 @@
 | `slip_cycles` | 0.3 | 相位跳动超过这么多周时曲线结束（AFTAN） |
 | `tomographic_qc` | `true` | 相速度空间一致性质控：每个频率拟合平滑慢度图，剔除偏离残差中位数超过 3 倍稳健标准差（1.4826 × 绝对中位差）的测量，再取最长连续段；路径少于 10 条或参与拟合节点数不少于路径数时跳过（Bensen et al. 2008，见[方法第 5 节](methods/5_dispersion.zh.md)）；`false` 关闭 |
 | `direction_correction` | `false` | 面状台阵，仅 `wave: rayleigh`：`true` 由互相关估计噪声能量随方位的分布，并从 c 中扣除其偏差（Yao & van der Hilst 2009，见[方法第 5 节](methods/5_dispersion.zh.md)）；一个频率至少需要 90 个被接受的台对；群速度不做改正 |
-| `higher_mode_model` | `null` | 仅 `wave: rayleigh`：第一次 `swant inv` 的 `4_inv/data/vs_model.csv` 的副本，放在 `output_dir` 之外；用它计算第一高阶模式造成的偏差，并从 c 和 U 中扣除（见[方法第 5 节](methods/5_dispersion.zh.md#第一高阶模式的改正)）。不能与 `direction_correction` 同时使用 |
+| `higher_mode_model` | `null` | 仅 `wave: rayleigh`：第一次 `swant inv` 的 `4_inv/data/vs_model.csv` 的副本，放在 `output_dir` 之外；用它计算第一高阶模式造成的偏差，并从 c 中扣除（见[方法第 5 节](methods/5_dispersion.zh.md#第一高阶模式的改正仅相速度)）。不能与 `direction_correction` 同时使用 |
 | `min_points` | 6 | 接受曲线的最少连续频点数（约定） |
 
 参考文件的格式见[输入文件](files.zh.md#swant-disp-的参考文件)，剔除原因的含义见[输出文件](files.zh.md#值被剔除的原因)。

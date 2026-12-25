@@ -133,12 +133,12 @@ def measure_pair(sym, subsets, dist, fs, freqs, c_ref, u_ref, p, shares=None, ea
     """One pair.  sym: one-sided signal of the stack (symmetric component or one branch, one_sided); subsets: those
     of the delete-one-group stacks [g, nt]; shares: the fraction of the stack's weight in each left-out group (None:
     equal, jackknife_sigma); p: the disp settings.  -> dict of arrays over freqs: c, sigma, reason (phase), u, u_sigma, reason_u
-    (group), snr; with each also subset_c and subset_u [g, nf], the velocities of every subset measured through the
-    filters of sym (c on the cycle of sym)."""
+    (group), snr; with each, in place of sigma, subset_c [g, nf]: c of every subset through the filters of sym, on its
+    cycle."""
     pair = _Pair(dist, fs, freqs, c_ref, u_ref, p, shares)
     out = empty_result(len(freqs))
     if each:
-        out["subset_c"], out["subset_u"] = (np.full((len(subsets), len(freqs)), np.nan) for _ in range(2))
+        out["subset_c"] = np.full((len(subsets), len(freqs)), np.nan)
     sigs = np.vstack([sym[None, :], subsets]) if len(subsets) else sym[None, :]
     alphas = alpha_for_freqs(dist, freqs, c_ref, p.get("alpha_mode", "wavelength"))
     tg, f_inst = _stack_arrivals(out, pair, sym, alphas)
@@ -324,7 +324,7 @@ def _group(out, pair, subsets, tg, f_inst, usable, alphas, isolated):
     with np.errstate(divide="ignore", invalid="ignore"):
         u = dist / tgu
     out["u"] = u
-    if (len(subsets) >= 3 or "subset_u" in out) and covered.any():
+    if len(subsets) >= 3 and covered.any():
         nsub = len(subsets)
         tj_all = np.full((nsub, len(freqs)), np.nan)
         fj_all = np.full((nsub, len(freqs)), np.nan)
@@ -344,11 +344,8 @@ def _group(out, pair, subsets, tg, f_inst, usable, alphas, isolated):
         for g in range(nsub):
             with np.errstate(divide="ignore", invalid="ignore"):
                 uj[g] = dist / group_times(freqs, fj_all[g], tj_all[g])
-        if "subset_u" in out:
-            out["subset_u"] = uj
-        else:
-            with np.errstate(invalid="ignore"):
-                out["u_sigma"] = jackknife_sigma(uj, u, shares)
+        with np.errstate(invalid="ignore"):
+            out["u_sigma"] = jackknife_sigma(uj, u, shares)
     if p["max_jackknife_rel"] is not None:
         with np.errstate(invalid="ignore"):
             bad = covered & (reason == 0) & ~(out["u_sigma"] <= p["max_jackknife_rel"] * u)

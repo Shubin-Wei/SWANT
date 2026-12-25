@@ -9,8 +9,8 @@ Results in OUTPUT/3_disp/data (the figures in OUTPUT/3_disp/figures):
                            branch measured per pair (0 symmetric component, 1 positive lags, -1 negative lags); with
                            disp.direction_correction direction_bias (c is already divided by 1 + it) and
                            noise_energy [frequency, noise_azimuth_deg: where the noise comes from], mean 1; with
-                           disp.higher_mode_model mode_delay, mode_delay_u (s; already taken off the phase and group times
-                           behind c and u, NaN: not determined) and mode_strength [frequency]
+                           disp.higher_mode_model mode_delay (s; already taken off the phase times
+                           behind c, NaN: not corrected) and mode_strength [frequency]
   dispersion.csv           the accepted values, one row per pair and frequency where c or U was accepted (the other
                            left empty when rejected): the input of `swant inv`; with data.topography the
                            velocities are those along the ground, and stretch_c, stretch_u the lengths there over
@@ -250,7 +250,7 @@ def run(cfg):
             m.update(u=m["u"] * stretch_u, u_sigma=m["u_sigma"] * stretch_u, stretch_u=stretch_u)
         strength = None
         if p["higher_mode_model"]:
-            step.say("bias of the velocities by the first higher mode, from the model and the correlations")
+            step.say("bias of the phase velocities by the first higher mode, from the model and the correlations")
             strength = higher_mode.correct(
                 m,
                 stack,
