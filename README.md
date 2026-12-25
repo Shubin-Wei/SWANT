@@ -8,11 +8,11 @@
 
 [中文](README.zh.md) | English
 
-SWANT is a command-line tool for ambient-noise imaging with areal or linear arrays, from local dense (nodal) arrays to regional networks. It takes continuous vertical-component records and a station table, and gives Rayleigh-wave phase and group velocities between station pairs and a 3-D shear-wave velocity (Vs) model. With two horizontal components it also measures [Love waves](docs/tutorial/love_waves.md), and inverts both waves together for [radial anisotropy](docs/tutorial/joint_inversion.md). Each step writes its settings, log, results and figures, to be inspected before the next one.
+SWANT is a command-line program for areal and line arrays, from local dense (nodal) arrays to regional networks. It turns continuous vertical-component records and a station table into phase and group velocities of Rayleigh waves between the stations, and then into a 3-D shear-wave velocity (Vs) model. Two horizontal components add [Love waves](docs/howto/love_waves.md) and [radial anisotropy](docs/howto/joint_inversion.md). Each step writes its settings, log, results and figures, to be inspected before the next one.
 
-![SWANT workflow](docs/figures/workflow.png)
+![True Vs and the model recovered from it on a synthetic array: maps at 0.3 km depth and a section](docs/figures/home.png)
 
-*Workflow on the synthetic areal array. Top two rows: the four main steps, for one station pair and for all pairs (black lines: true curves). Bottom row, optional: L-curve, 2.5 km checkerboard, averaging kernel, and joint inversion with Love waves (from the [joint example](examples/README.md#joint-vsv-and-vshvsv)). c and U: phase and group velocity; dVs: Vs perturbation.*
+*A test with a known answer: 100 stations over about 14 × 14 km. Left: the true model; right: what SWANT recovers. Red is slower than the surroundings, blue faster.*
 
 ## Install
 
@@ -48,17 +48,20 @@ The figures are in `output/<step>/figures/`. The [quick start](docs/quickstart.m
 
 ## Documentation
 
-- [Quick start](docs/quickstart.md): the example above, then your own data
-- [Tutorial](docs/tutorial.md): how to run each step and check its results; optional topics
-- [Parameters](docs/parameters.md): settings, defaults and their basis; [input and output files](docs/files.md)
-- [Methods](docs/methods.md): principles, formulas, sources, [limits](docs/methods/8_limits.md) and [what has been tested](docs/methods/10_tests.md)
-- [Python functions](docs/api.md): run the steps and read the results from a script
-- [Gallery](docs/gallery.md) and [examples](examples/README.md): synthetic data, figures and accuracy
-- [Releases](https://github.com/Shubin-Wei/SWANT/releases): version changes
+| You want to | Read |
+|---|---|
+| learn the basics of ambient noise | [From noise to waves](docs/basics/1_noise_to_waves.md) and the pages after it |
+| process your own array | [Tutorial](docs/tutorial.md), and [one page per method](docs/howto.md) |
+| look up a setting or a file | [Parameters](docs/parameters.md), [input and output files](docs/files.md), [Python functions](docs/api.md) |
+| understand an error message | [Troubleshooting](docs/troubleshooting.md) |
+| know the theory, the tests and the limits | [Methods](docs/methods.md), [tests](docs/tests.md), [limits](docs/limits.md) |
+| see results next to the true answer | [Gallery](docs/gallery.md) |
+
+The same pages can be built as a website on your computer ([how](docs/contributing.md#change-the-documents)). What changed between versions: [Changelog](docs/changelog.md).
 
 ## Citation
 
-Please cite the methods you use (listed in the [references](docs/references.md)), in particular Fang et al. (2015) for the 3-D inversion, and this software ([CITATION.cff](CITATION.cff)).
+Please cite the methods you use, in particular Fang et al. (2015) for the 3-D inversion, and this software ([how](docs/citing.md)).
 
 ## License
 
