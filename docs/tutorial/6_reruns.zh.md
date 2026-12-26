@@ -12,7 +12,7 @@
 | 互相关频带扩大到去响应预滤波平顶之外 | `swant clean` |
 | 缩小已清洗的日期/台站范围、`cc.*` 处理设置（若去响应，频带仍在预滤波范围内） | `swant cc` |
 | 仅改速度范围、`data.array`、`disp.*` 或其参考文件 | `swant disp`（互相关图上的速度提示线用 `swant figures --steps cc` 更新） |
-| 模型参考使用的 `inv.vp_vs_ratio` | `swant disp` |
+| 设了 `disp.reference: model` 或 `disp.higher_mode_model` 时的 `inv.vp_vs_ratio` | `swant disp` |
 | 其他 `inv.*` 设置或起始模型输入 | `swant inv` |
 | 棋盘格宽、反号深度、振幅或噪声 | `swant checker` |
 | 平均核的节点数（`--nodes`） | `swant resolution` |

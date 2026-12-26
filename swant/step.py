@@ -57,8 +57,8 @@ def chain(cfg, folder):
 
 
 def step_inputs(cfg, folder):
-    """Info.inputs of the step; swant disp with a model reference also depends on inv.vp_vs_ratio (the reference's phase
-    velocities), the channels of swant clean on data.wave, and correlations read from files on the settings of
+    """Info.inputs of the step; swant disp with a model, as reference or of both modes, also depends on inv.vp_vs_ratio
+    (the phase velocities of the model), the channels of swant clean on data.wave, and correlations read from files on the settings of
     swant.read_correlations."""
     out = dict(steps.STEPS[steps.of(folder)].inputs or {})
     if folder == "2_cc" and cfg["correlations"]["folder"]:
@@ -69,7 +69,7 @@ def step_inputs(cfg, folder):
         }
     if folder == "1_clean" and cfg["data"]["wave"] == "love":
         out["data"] = [k for k in out["data"] if k != "channel"] + ["horizontal_channels"]
-    if folder == "3_disp" and cfg["disp"]["reference"] == "model":
+    if folder == "3_disp" and (cfg["disp"]["reference"] == "model" or cfg["disp"]["higher_mode_model"]):
         out["inv"] = ["vp_vs_ratio"]
     return out
 

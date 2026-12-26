@@ -467,6 +467,18 @@ def test_results_of_another_version_are_named_once_and_used(tmp_path, capsys):
         api.read_correlations(cfg)
 
 
+def test_another_vp_vs_makes_measurements_corrected_with_a_model_out_of_date(tmp_path):
+    (tmp_path / "model.csv").write_text("lon,lat,depth_km,vs_kms\n")
+    disp = dict(higher_mode_model="model.csv")
+    cfg = _config(tmp_path, disp=disp)
+    for folder, sec in (("1_clean", "clean"), ("2_cc", "cc"), ("3_disp", "disp")):
+        with Step(cfg, folder, ["data", sec]):
+            pass
+    need(cfg, "3_disp")
+    with pytest.raises(StepError, match=r"inv.vp_vs_ratio changed since `swant disp`"):
+        need(_config(tmp_path, disp=disp, inv=dict(vp_vs_ratio=1.8)), "3_disp")
+
+
 def _chain_config(tmp, **inv_settings):
     disp = dict(fmin_hz=1.0, fmax_hz=4.0, reference="file", reference_file="curve.txt", max_jackknife_rel=None)
     settings = dict(iterations=1, grid_km=2.0, depths_km=[0.0, 0.5, 1.0, 2.0])

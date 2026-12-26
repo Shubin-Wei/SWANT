@@ -12,7 +12,7 @@ Use this table to find the first step to rerun after changing settings, then run
 | Correlation band outside the response-removal prefilter | `swant clean` |
 | Selected dates/stations within already cleaned data, any `cc.*` processing setting (within the removed response band, if applicable) | `swant cc` |
 | Velocity range alone, `data.array`, `disp.*` or its reference file | `swant disp` (`swant figures --steps cc` updates the velocity guides of the CC figures) |
-| `inv.vp_vs_ratio` when used by a model reference | `swant disp` |
+| `inv.vp_vs_ratio` with `disp.reference: model` or `disp.higher_mode_model` | `swant disp` |
 | Other `inv.*` settings or starting-model input | `swant inv` |
 | Checker pattern size, depth reversal, amplitude or noise | `swant checker` |
 | Number of nodes of the averaging kernels (`--nodes`) | `swant resolution` |
