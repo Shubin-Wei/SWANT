@@ -1,4 +1,7 @@
-# SWANT
+<h1><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/_static/logo/logo-dark.svg">
+    <img src="docs/_static/logo/logo-light.svg" alt="SWANT" height="72">
+</picture></h1>
 
 **面波背景噪声成像，适用于从局部密集台阵到区域台网：从连续记录到三维横波速度模型。**
 

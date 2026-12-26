@@ -8,6 +8,7 @@ One figure of every example; a click opens its page, with the command, the time 
 
 ::::{grid} 1 2 3 3
 :gutter: 3
+:class-container: gallery
 
 :::{grid-item-card} From records to a 3-D model
 :img-top: ../examples/quick/figures/quick.png
@@ -41,6 +42,7 @@ The L-curve, three weights against the truth, rays and waves.
 
 ::::{grid} 1 2 3 3
 :gutter: 3
+:class-container: gallery
 
 :::{grid-item-card} Noise from one side
 :img-top: ../examples/methods/noise_direction/figures/noise_direction.png
@@ -83,6 +85,7 @@ SAC files, with the right and the wrong sign.
 
 ::::{grid} 1 2 3 3
 :gutter: 3
+:class-container: gallery
 
 :::{grid-item-card} Maps of phase velocity
 :img-top: ../examples/methods/maps/figures/maps.png
@@ -143,6 +146,7 @@ A script to copy.
 
 ::::{grid} 1 2 3 3
 :gutter: 3
+:class-container: gallery
 
 :::{grid-item-card} Open records of a regional network
 :img-top: ../examples/workflows/regional/figures/comparison.png
