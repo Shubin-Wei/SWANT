@@ -326,17 +326,23 @@ def test_a_reused_day_follows_the_present_pair_table_and_a_skipped_day_leaves_no
     assert correlate._one_day(src)[1].endswith("skipped") and not (out / "2024-01-01.h5").exists()
 
 
-def test_record_sections_with_a_band_without_pairs(tmp_path):
-    """A sub-band with no pair within its distances left an empty array to np.percentile and stopped swant cc."""
-    from swant.plotting.cc_figures import sections
+def test_record_sections_share_the_distances(tmp_path, monkeypatch):
+    """Panels of different lags show the same distances, named on the left one only (the numbers of the others ran into
+    the panel before them), up to the longest pair; few pairs one line each, many an image of distance bins."""
+    from swant.plotting import cc_figures
 
-    lag = np.linspace(-5, 5, 101)
-    edges = np.linspace(0, 2, 5)
-    full = [np.random.default_rng(0).standard_normal((4, lag.size)), np.ones(4), np.ones(4)]
-    empty = [np.zeros((4, lag.size)), np.zeros(4), np.zeros(4)]
-    sections([(full, edges, 2.0, lag, (1.0, 2.0)), (empty, edges, 2.0, lag, (2.0, 4.0))], (3.0, 1.0), False,
-             str(tmp_path / "s"), 50)  # fmt: skip
-    assert (tmp_path / "s.png").exists()
+    figures = []
+    monkeypatch.setattr(cc_figures.style, "save", lambda fig, *args: figures.append(fig))
+    at = np.array([1.0, 2.5, 7.0, 7.5])
+    panels = [(np.random.default_rng(0).standard_normal((4, 101)), np.linspace(-t, t, 101), b)
+              for t, b in ((50, (0.5, 1.0)), (10, (1.0, 2.0)))]  # fmt: skip
+    panels[1][0][2] = 0  # an empty bin
+    for width in (None, 2.0):
+        cc_figures.sections(panels, at, width, 7.5, (3.0, 1.0), False, "", 50)
+        first, second = figures[-1].axes[:2]
+        assert first.get_ylim() == second.get_ylim() and 7.5 <= first.get_ylim()[1] < 8
+        assert first.yaxis.get_tick_params()["labelleft"] and not second.yaxis.get_tick_params()["labelleft"]
+        assert len(first.lines) == (4 + 4 if width is None else 4) and len(first.images) == (width is not None)
 
 
 def test_a_colour_table_of_one_value(tmp_path):

@@ -1230,9 +1230,8 @@ def test_start_model_regularization_is_independent_of_velocity_scale_and_sample_
 
 def test_correlation_figure_bands_and_bins():
     """Sub-bands cut at the periods on 1-2-5 inside the correlation band, periods below 0.5 s in one band (a piece
-    narrower than 1.5 left out); distance bins of the station spacing rounded to 1-2-5, doubled until at most 250;
-    lags to 20 periods or the slowest arrival at the longest distance, distances to where the slowest velocity gets
-    in that lag."""
+    narrower than 1.5 left out); 100 to 250 distance bins on 1-2-5, whatever the array; lags to 20 periods, at least the
+    arrival of the middle velocity at the longest distance, at most 1.1 x that of the slowest, within the correlation."""
     from swant.plotting.cc_figures import bands, bin_width, window
 
     assert bands(0.1, 20.0) == [(0.1, 0.2), (0.2, 0.5), (0.5, 1), (1, 2), (2, 20)]
@@ -1240,9 +1239,12 @@ def test_correlation_figure_bands_and_bins():
     assert bands(0.3, 25.0) == [(0.3, 0.5), (0.5, 1), (1, 2), (2, 25)]
     assert bands(0.45, 8.0) == [(0.5, 1), (1, 2), (2, 8)]
     assert bands(1.0, 1.4) == [(1.0, 1.4)]  # too narrow to cut
-    assert bin_width(0.13, 15.0) == 0.1 and bin_width(0.018, 3.5) == 0.02 and bin_width(0.01, 15.0) == 0.1
-    assert window((5, 10), 15.6, 1.0, 70) == (5.0, 5.0) and window((1, 2), 15.6, 1.0, 70) == (20.0, 15.6)
-    assert window((0.1, 0.2), 15.6, 1.0, 15) == (15, 15.0)
+    assert [bin_width(d) for d in (3.5, 15.6, 80.0, 1200.0)] == [0.02, 0.1, 0.5, 10.0]
+    assert window((1, 2), 15.6, (4.0, 1.0), 70) == 20.0  # 20 periods
+    assert window((5, 10), 15.6, (4.0, 1.0), 70) == 10.0  # 15.6 km at 2 km/s: the moveout stays in the panel
+    assert window((5, 10), 15.6, (3.2, 0.2), 70) == 20.0  # a very low slowest velocity does not decide
+    assert window((0.1, 0.2), 15.6, (4.0, 1.0), 70) == 20.0  # 1.1 x 15.6 km at 1 km/s
+    assert window((0.1, 0.2), 15.6, (4.0, 1.0), 15) == 15
 
 
 def test_moved_instruments_are_one_station_per_place_and_time(tmp_path):

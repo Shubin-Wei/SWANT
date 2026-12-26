@@ -10,16 +10,16 @@ The records are cut into segments, whitened, correlated for every pair of statio
 
 ## Look for the surface waves
 
-`figures/ccf_sections.png` shows the correlations of all pairs, sorted by distance, in several frequency bands.
+`figures/ccf_sections.png` shows the correlations of all pairs, sorted by distance, in several frequency bands. Up to 200 pairs are drawn as one line each; more are averaged in narrow distance bins and drawn as an image.
 
 ![Correlations against distance in four frequency bands](../figures/tutorial/ccf_sections.png)
 
-Surface waves form a V: they arrive later at larger distance, at positive and negative lags, between the dashed lines of the velocity range. Here they are clear from 0.3 to 1 Hz, weaker from 1 to 2 Hz and absent above 2 Hz.
+Surface waves form a V: they arrive later at larger distance, at positive and negative lags, between the dashed lines of the velocity range. Here they are clear from 0.3 to 1 Hz, weaker from 1 to 2 Hz, and above 2 Hz seen only up to about 6 km.
 
 | What you see | What to do |
 |---|---|
 | no V in a band | leave this band out later (`disp.fmin_hz`, `disp.fmax_hz`), or use more days |
-| the V is cut off at the largest lag | raise `cc.maxlag_s` and `cc.segment_s` |
+| the V is cut off in a panel that ends at `cc.maxlag_s` | raise `cc.maxlag_s` and `cc.segment_s` |
 | vertical stripes at all distances | look at `ccf_spectrum.png` for narrow lines and set `cc.notch_hz` to the values suggested in the log |
 
 ## Look at the direction of the noise

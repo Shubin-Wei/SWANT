@@ -10,16 +10,16 @@ swant cc -c my.yaml
 
 ## 找面波
 
-`figures/ccf_sections.png` 把所有台对的互相关按台间距排列，分几个频带显示。
+`figures/ccf_sections.png` 把所有台对的互相关按台间距排列，分几个频带显示。台对不超过 200 个时，每个台对画一条波形；更多时按很窄的距离分箱平均，画成图像。
 
 ![四个频带的互相关随台间距的排列](../figures/tutorial/ccf_sections.png)
 
-面波呈 V 字形：台间距越大到得越晚，正负时延两侧都有，落在速度范围的两条虚线之间。这里 0.3–1 Hz 很清楚，1–2 Hz 较弱，2 Hz 以上没有。
+面波呈 V 字形：台间距越大到得越晚，正负时延两侧都有，落在速度范围的两条虚线之间。这里 0.3–1 Hz 很清楚，1–2 Hz 较弱，2 Hz 以上只在约 6 km 以内看得到。
 
 | 看到什么 | 怎么办 |
 |---|---|
 | 某个频带没有 V 字 | 后面不用这个频带（`disp.fmin_hz`、`disp.fmax_hz`），或者增加天数 |
-| V 字在最大时延处被截断 | 加大 `cc.maxlag_s` 和 `cc.segment_s` |
+| V 字被截断，且该幅图的时延已到 `cc.maxlag_s` | 加大 `cc.maxlag_s` 和 `cc.segment_s` |
 | 各个距离上都有竖条纹 | 在 `ccf_spectrum.png` 上找窄的谱线，把日志里建议的值写进 `cc.notch_hz` |
 
 ## 看噪声的方向
