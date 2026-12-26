@@ -1,10 +1,11 @@
 """Locks on the step folders, so that two runs do not write the same results or read results being rewritten.
 
 A step holds its own folder alone (exclusive) and the folders of the steps before it together with others (shared): two
-checkerboards of different size run at the same time, swant cc does not start while a swant disp reads its results.  The
-lock is that of the operating system on the open log.txt of the folder (flock(2)): it ends with the process, also one
+checkerboards of different size run at the same time, swant cc does not start while a swant disp reads its results.
+The lock is that of the operating system on the open log.txt of the folder (flock(2)): it ends with the process, also one
 that was killed, and leaves no file behind that would have to be removed by hand.  Worker processes inherit the open
 file and with it the lock; they end with the main process (swant.resources), so that no run starts beside them.
+swant figures reads the results of a step, together with others, and holds its params.yaml alone against a second one.
 """
 
 import fcntl

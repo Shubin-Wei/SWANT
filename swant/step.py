@@ -238,13 +238,13 @@ class Step:
         self.folder = folder
         self.files = input_files(cfg, folder)
 
-    def _lock(self):
-        """Hold this folder alone, and with others those it reads -> a note where the file system has no locks."""
+    def _lock(self, alone):
+        """Hold the open file alone, and with others the folders it reads -> a note where the file system has no locks."""
         logs = [os.path.join(cfg["output_dir"], f, "log.txt") for cfg, folders in self.uses for f in folders]
-        self._locked = [self._log, *(open(path) for path in logs if os.path.exists(path))]
+        self._locked = [alone, *(open(path) for path in logs if os.path.exists(path))]
         try:
             for fh in self._locked:
-                if not lock.acquire(fh, exclusive=fh is self._log):
+                if not lock.acquire(fh, exclusive=fh is alone):
                     self._release()
                     raise StepError(
                         "%s is in use by another run: %s. Wait until it ends, or stop it, and start again"
@@ -261,7 +261,7 @@ class Step:
     def __enter__(self):
         os.makedirs(self.dir, exist_ok=True)
         self._log = open(os.path.join(self.dir, "log.txt"), "a")
-        note = self._lock()  # before anything of an earlier run is touched
+        note = self._lock(self._log)  # before anything of an earlier run is touched
         os.makedirs(self.figures, exist_ok=True)
         os.makedirs(self.data, exist_ok=True)
         for name in os.listdir(self.figures):  # the figures of an earlier run of this step

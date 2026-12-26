@@ -38,6 +38,9 @@ def check(cfg, folder):
 
 def draw(cfg, folder):
     step = Step(cfg, folder, [])
+    step.uses.append((cfg, [folder]))  # its results, read with others; its figures (params.yaml) alone
+    if note := step._lock(open(os.path.join(step.dir, "params.yaml"), "a")):
+        step.say(note)
     step.say("figures of %s" % step.dir)
     kept, step.figures = step.figures, step.figures + ".new"  # the old figures stay until the new ones are complete
     shutil.rmtree(step.figures, ignore_errors=True)
@@ -58,6 +61,7 @@ def draw(cfg, folder):
         ) from exc
     finally:
         shutil.rmtree(step.figures)
+        step._release()
 
 
 def run(cfg, steps=None):

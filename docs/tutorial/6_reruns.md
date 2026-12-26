@@ -35,7 +35,7 @@ A step that uses results made by another version of SWANT says so in its log and
 
 ## Two runs at the same time
 
-A step refuses to start while another run writes its folder, recomputes results it needs, or reads results it would replace, and names that run and its process number (PID). Runs that only read the same results, such as two checkerboards of different size, go side by side. Nothing has to be cleaned up after a run that was killed: start the step again.
+A step refuses to start while another run writes its folder, recomputes results it needs, or reads results it would replace, and names that run and its process number (PID). Runs that only read the same results, such as two checkerboards of different size, go side by side. `swant figures` counts as reading; a second one on the same step has to wait. Nothing has to be cleaned up after a run that was killed: start the step again.
 
 ## Export and redraw
 

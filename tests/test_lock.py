@@ -10,7 +10,8 @@ import time
 import pytest
 import yaml
 
-from swant import config
+from swant import config, redraw
+from swant.plotting import clean_figures
 from swant.step import Step, StepError, need
 
 SECTIONS = ["data", "correlations", "clean", "cc", "disp", "inv"]
@@ -48,6 +49,28 @@ def test_a_step_holds_its_folder_alone_and_those_it_reads_with_others(tmp_path):
             need(cfg, "3_disp")
         with pytest.raises(StepError, match="2_cc is in use by another run"):
             _finish(cfg, "3_disp")
+
+
+def test_figures_are_drawn_again_by_one_run_at_a_time_and_not_beside_the_step(tmp_path, monkeypatch):
+    cfg = _config(tmp_path)
+    _finish(cfg, "1_clean")
+    drawn = []
+
+    def make(cfg, step):
+        for other in (lambda: redraw.run(cfg, ["clean"]), lambda: _finish(cfg, "1_clean")):
+            with pytest.raises(StepError, match=r"1_clean is in use by another run: .*\(PID %d\)" % os.getpid()):
+                other()
+        open(step.fig("stations.png"), "w").close()
+        drawn.append(step.folder)
+
+    monkeypatch.setattr(clean_figures, "make", make)
+    redraw.run(cfg, ["clean"])
+    with Step(cfg, "2_cc", SECTIONS):  # it only reads the same results
+        redraw.run(cfg, ["clean"])
+    assert len(drawn) == 2 and os.listdir(tmp_path / "out" / "1_clean" / "figures") == ["stations.png"]
+    with Step(cfg, "1_clean", SECTIONS) as step:
+        step.draw()  # finished, but its figures are not
+    assert len(drawn) == 3
 
 
 def test_a_joint_step_holds_the_results_of_both_waves(tmp_path):
