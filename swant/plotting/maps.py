@@ -80,7 +80,7 @@ class Frame:
         if scale:
             km, corner = self.scale()
             with pygmt.config(**G.MAP_FRAME):
-                place = Position(corner, cstype="inside", offset=("0.55c", "0.5c"))
+                place = Position(corner, cstype="inside", offset=("0.55c", "0.4c"))
                 fig.scalebar(length="%gk" % km, position=place, fancy=True, label="km", label_alignment="right")
         if name:
             fig.text(
