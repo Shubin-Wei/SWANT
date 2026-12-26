@@ -111,9 +111,9 @@ Correlations with travel times from the wave equation, over two round bodies 1.5
 |---|---|---|---|---|---|---|
 | True | −15 | −15 | −15 | −15 | 0 | 0 |
 | 1.5 km body, rays | −15.0 | −15.0 | −10.9 | −6.0 | −0.2 | 2.8 |
-| 1.5 km body, waves | −16.4 | −17.0 | −14.9 | −10.6 | −4.5 | −1.6 |
+| 1.5 km body, waves | −16.4 | −17.0 | −14.9 | −10.5 | −4.5 | −1.6 |
 | 3 km body, rays | −16.1 | −16.0 | −15.2 | −12.0 | −3.6 | 1.5 |
-| 3 km body, waves | −15.8 | −15.9 | −15.7 | −12.6 | −5.2 | −0.9 |
+| 3 km body, waves | −15.8 | −15.8 | −15.7 | −12.6 | −5.2 | −0.9 |
 
 ```bash
 bash examples/methods/waves/run.sh ../swant_waves 8

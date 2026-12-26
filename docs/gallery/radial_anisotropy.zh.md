@@ -4,9 +4,9 @@
 
 瑞雷波主要反映 Vsv，Love 波主要反映 Vsh。`swant joint` 用两种波的走时一起反演每个节点的 Vsv 和 Vsh/Vsv。它接在两种波各自的反演之后。
 
-![六个深度的径向各向异性](../figures/gallery/radial_anisotropy.svg)
+![三个深度的 Vsv 和径向各向异性](../figures/gallery/radial_anisotropy.svg)
 
-*六个深度的径向各向异性。红：Vsh > Vsv；蓝：Vsh < Vsv。真实模型里两种符号各有一块，从地表到 1 km。*
+*左：Vsv；右：径向各向异性；每行一个深度。红：Vsh > Vsv；蓝：Vsh < Vsv。真实模型里两种符号各有一块，从地表到 1 km。*
 
 ## 命令
 

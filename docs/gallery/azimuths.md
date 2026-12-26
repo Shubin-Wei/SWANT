@@ -4,9 +4,9 @@
 
 Love waves need the azimuths of the horizontal channels. `swant orient` compares the horizontal records of neighbouring stations and reports instruments that are turned, exchanged or dead. It comes after `swant clean` and changes nothing.
 
-![Azimuth differences of the stations and the comparison with theory](../figures/gallery/azimuths.svg)
+![Directions of the north channels of all stations on a circle](../figures/gallery/azimuths.svg)
 
-*Left: the angle by which each station disagrees with its neighbours. Right: the products of neighbouring records against distance, which follow the curve where the channels are right.*
+*One point for each of the 36 stations, in the direction its north channel really points relative to the azimuth given. All lie at the top: no station is turned. A turned station would be red, with its name.*
 
 ## Commands
 

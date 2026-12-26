@@ -4,9 +4,9 @@
 
 `swant disp` 从台阵的 F-J 谱上拾取参考曲线（[测频散](../tutorial/dispersion.zh.md#参考曲线)）。这一页说明曲线没有沿基阶走时怎么办。
 
-![带有基阶和第一高阶模式的 F-J 谱](../figures/gallery/reference_curve.svg)
+![F-J 谱和参考曲线](../figures/gallery/reference_curve.svg)
 
-*36 个台站的 F-J 谱和参考曲线。曲线应沿最下面那条连续的脊，即基阶。*
+*36 个台站的 F-J 谱和参考曲线（黑线）。曲线应沿最下面那条连续的脊，即基阶；1.5 Hz 以上的零散斑块是台距较大造成的。蓝线：台阵能测的最大波长。*
 
 ## 命令
 

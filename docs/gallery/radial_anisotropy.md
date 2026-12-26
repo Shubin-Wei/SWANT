@@ -4,9 +4,9 @@
 
 Rayleigh waves sense mostly Vsv, Love waves Vsh. `swant joint` inverts the travel times of both for Vsv and the ratio Vsh/Vsv at every node. It comes after the inversion of each wave.
 
-![Radial anisotropy at six depths](../figures/gallery/radial_anisotropy.svg)
+![Vsv and radial anisotropy at three depths](../figures/gallery/radial_anisotropy.svg)
 
-*Radial anisotropy at six depths. Red: Vsh > Vsv; blue: Vsh < Vsv. The true model has one area of each sign, from the surface to 1 km.*
+*Vsv (left) and radial anisotropy (right), one row for each depth. Red: Vsh > Vsv; blue: Vsh < Vsv. The true model has one area of each sign, from the surface to 1 km.*
 
 ## Commands
 

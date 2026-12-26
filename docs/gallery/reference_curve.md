@@ -4,9 +4,9 @@
 
 `swant disp` picks its reference curve on the F-J spectrum of the array ([Measure dispersion](../tutorial/dispersion.md#reference-curve)). This page shows what to do when the curve does not follow the fundamental mode.
 
-![F-J spectrum with the fundamental mode and the first higher mode](../figures/gallery/reference_curve.svg)
+![F-J spectrum with the reference curve](../figures/gallery/reference_curve.svg)
 
-*F-J spectrum of 36 stations with the reference curve. The curve has to follow the lowest continuous ridge, the fundamental mode.*
+*F-J spectrum of 36 stations with the reference curve (black). The curve has to follow the lowest continuous ridge, the fundamental mode; the patches above 1.5 Hz come from the wide spacing of the stations. Blue: the longest wavelength the array measures.*
 
 ## Commands
 
