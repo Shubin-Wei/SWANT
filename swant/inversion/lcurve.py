@@ -3,7 +3,7 @@
 The inversion of swant inv (its starting model, grid, data and every setting but inv.weight) is run again for each
 weight given; for each final model the rms relative travel-time residual, (obs - pred) / obs, and the rms roughness
 of its relative perturbation from the starting model, |D (m - m0) / m0| / sqrt(n) (D the same smoothing operator used
-in the inversion), are written and drawn on logarithmic axes. The residual uses all travel times. A weight too small
+in the inversion), are written and drawn. The residual uses all travel times. A weight too small
 fits the noise with a rough model, one too large smooths away what the data require; the corner of the curve between
 the two branches is the usual choice (Hansen & O'Leary 1993, SIAM J. Sci. Comput. 14, 1487-1503).  It is looked for
 with the triangle method, made for a few points (Castellanos, Gomez & Guerra 2002, Appl. Numer. Math. 43, 359-373),

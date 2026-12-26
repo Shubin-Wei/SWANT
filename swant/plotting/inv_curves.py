@@ -1,4 +1,17 @@
-"""Figures of the inversion that are curves: start_model, residuals (4_inv), lcurve (5_lcurve), starts (5_starts)."""
+"""Figures of the inversion that are curves:
+
+vs_model_1d.png  (4_inv) Vs against depth: the starting model (grey, dashed), the median of the final model over the nodes
+                 with data (black) and the final model below each of these nodes (coloured lines, PROFILES of them at
+                 most; the colour is the mean distance of the profile from the median, blue near to red far).  The
+                 coloured lines are places of one model, not candidates of a random search.  Layers between the depth nodes
+                 with the mean velocity of the two, as the inversion computes with
+residuals.png    (4_inv) travel-time residuals of all periods, observed - predicted, for the starting model (grey) and the
+                 final one (red), of the travel times kept for both, with their means and standard deviations
+lcurve.png       (5_lcurve) rms roughness against rms residual of the final model for every weight of swant lcurve; red:
+                 inv.weight, the one of swant inv
+starts.png       (5_starts) the starting models of swant starts (dashed) and the mean of the final model of each at every
+                 depth (solid), as in Hou et al. (2023) and Xie et al. (2021, fig. 12)
+"""
 
 import os
 
@@ -6,145 +19,128 @@ import numpy as np
 
 from .. import geo
 from ..inversion.project import VS
-from . import style
-from .style import plt
+from . import colours
+from . import gmt as G
+from .axes import Panel, legend, line, symbol
 
-
-def start_model(step, dpi, vs_name="Vs"):
-    z, vs = np.loadtxt(step.path("start_model.csv"), delimiter=",", skiprows=1, unpack=True)
-    fit = step.path("start_fit.csv")
-    fig, (ax, bx) = plt.subplots(1, 2, figsize=(8.6, 5.0), gridspec_kw=dict(width_ratios=[1.45, 1], wspace=0.28))
-    if os.path.exists(fit):
-        from ..inversion.run import read_table
-
-        a = read_table(fit, ("velocity",))
-        f = 1 / a["period_s"]
-        x = style.abscissa(f)
-        for kind, ls, face in (("phase", "-", "k"), ("group", "--", "white")):
-            m = a["velocity"] == kind
-            if m.any():
-                pred = a["v_start_model_kms"][m]
-                fin = np.isfinite(pred)
-                ax.plot(*_smooth(x[m][fin], pred[fin]), color=style.RED, lw=2.0, ls=ls, label="Starting model, " + kind)
-                ax.plot(x[m], a["v_average_kms"][m], "o", color="k", mfc=face, ms=6, label="Measured, " + kind)
-        ax.legend()
-        style.freq_axis(ax, f, top=False)
-    ax.set_ylabel("Velocity (km/s)")
-    ax.set_title("(a) Average dispersion", loc="left", fontsize=13)
-    q = np.loadtxt(step.path("vs_model.csv"), delimiter=",", skiprows=1)
-    q = q[q[:, 5] > 0]  # nodes with data
-    depths = np.array([d for d in np.unique(q[:, 2]) if d < z[-1]])
-    if depths.size:
-        lo, mid, hi = np.array([np.percentile(q[q[:, 2] == d, 3], [16, 50, 84]) for d in depths]).T
-        bx.fill_betweenx(depths, lo, hi, color="0.85", lw=0, label="Final, 16\u201384 %")
-        bx.plot(mid, depths, "k-", lw=1.8, label="Final, median")
-    bx.plot(vs, z, "-", color=style.RED, lw=2.0, label="Starting")
-    bx.set_ylim(depths[-1] if depths.size else z[-1], 0)
-    bx.set_xlabel("%s (km/s)" % vs_name)
-    bx.set_ylabel("Depth (km)")
-    bx.set_title("(b) %s" % vs_name, loc="left", fontsize=13)
-    bx.legend(loc="lower left", fontsize=11)
-    style.save(fig, step.fig("start_model"), dpi)
-
-
-def _smooth(x, y):
-    """A smooth monotone curve through points on a logarithmic x axis, for drawing."""
-    from scipy.interpolate import PchipInterpolator
-
-    if len(x) < 3:
-        return x, y
-    i = np.argsort(x)
-    t = np.linspace(np.log(x[i[0]]), np.log(x[i[-1]]), 200)
-    return np.exp(t), PchipInterpolator(np.log(x[i]), y[i])(t)
-
-
-def lcurve(cfg, step):
-    """The L-curve: rms roughness against rms residual (lcurve.csv) on logarithmic axes, each point labelled with its
-    weight, the corner marked, the points off the trade-off (left out of the corner search) grey."""
-    from ..inversion.lcurve import corner, dominated
-
-    a = np.loadtxt(step.path("lcurve.csv"), delimiter=",", skiprows=1, ndmin=2)
-    k, off = corner(a[:, 4]), dominated(a[:, 1], a[:, 2])
-    style.apply()
-    fig, ax = plt.subplots(figsize=(5.5, 4.5))
-    ax.loglog(100 * a[:, 1], 100 * a[:, 2], "-", color="0.6", lw=1.0)
-    ax.loglog(100 * a[~off, 1], 100 * a[~off, 2], "-o", color="k", ms=5, lw=1.2)
-    if off.any():
-        ax.loglog(100 * a[off, 1], 100 * a[off, 2], "o", color="0.6", ms=5, label="not converged (left out)")
-    for w, x, y in zip(a[:, 0], 100 * a[:, 1], 100 * a[:, 2]):
-        ax.annotate("%g" % w, (x, y), xytext=(6, 4), textcoords="offset points", fontsize=11)
-    if k is not None:
-        ax.loglog(100 * a[k, 1], 100 * a[k, 2], "o", ms=11, mfc="none", mec=style.RED, mew=1.8, label="corner")
-    if k is not None or off.any():
-        # Reserve space below the x label, away from the curve and its weight labels.
-        fig.set_figheight(5.0)
-        fig.subplots_adjust(bottom=0.23)
-        fig.legend(*ax.get_legend_handles_labels(), loc="lower center", ncol=2, bbox_to_anchor=(0.5, 0.025))
-    ax.margins(x=0.15, y=0.1)  # the labels of the end points inside the frame
-    style.plain_log(ax.xaxis)
-    style.plain_log(ax.yaxis)
-    ax.set_xlabel("rms relative travel-time residual of the final model (%)")
-    ax.set_ylabel("rms relative roughness of the model (%)")
-    ax.set_title("L-curve of inv.weight", loc="left", fontsize=13)
-    style.save(fig, step.fig("lcurve"), int(cfg["plots"]["dpi"]))
-
-
-def residuals(pdir, out, dpi):
-    from ..inversion.run import kept_both
-
-    first = np.loadtxt(os.path.join(pdir, "residualFirst.dat"), ndmin=2)
-    last = np.loadtxt(os.path.join(pdir, "residualLast.dat"), ndmin=2)
-    both = kept_both(first, last)  # the same travel times for both models
-    r0, r1 = (first[:, 2] - first[:, 1])[both], (last[:, 2] - last[:, 1])[both]
-    k, unit, fmt = (1.0, "s", "%.2f") if r0.size and np.sqrt(np.mean(r0**2)) >= 1.0 else (1e3, "ms", "%.1f")
-    r0, r1 = k * r0, k * r1
-    lim = np.percentile(np.abs(np.r_[r0, r1]), 99.5) if r0.size else 1.0
-    bins = np.linspace(-lim, lim, 61)
-    fig, ax = plt.subplots(figsize=(6.5, 4.2))
-    rms0 = float(np.sqrt(np.mean(r0**2))) if r0.size else 0.0
-    rms1 = float(np.sqrt(np.mean(r1**2))) if r1.size else 0.0
-    vr = 100.0 * (1.0 - (rms1 / rms0) ** 2) if rms0 > 0 else 0.0
-    ax.hist(r0, bins, color="0.75", ec="white", lw=0.3, label="Starting model, rms %s %s" % (fmt % rms0, unit))
-    ax.hist(r1, bins, histtype="step", color="k", lw=1.5, label="Final model, rms %s %s" % (fmt % rms1, unit))
-    ax.set_xlabel("Observed \u2212 predicted travel time (%s)" % unit)
-    ax.set_ylabel("Number of travel times")
-    ax.set_title("Variance reduction %.0f %%" % vr, loc="right", fontsize=12)
-    ax.set_ylim(0, 1.3 * ax.get_ylim()[1])  # room for the legend above the histograms
-    ax.legend(loc="upper left")
-    style.save(fig, out, dpi)
+PROFILES = 400  # drawn at most
 
 
 def _clean_period(t, steps):
     return abs(t / geo.nice_number(t, "nearest", steps) - 1) < 1e-3
 
 
+def _layers(z, v):
+    """The nodes (z, v) as layers -> (velocities, depths) of a line."""
+    return np.repeat(0.5 * (v[1:] + v[:-1]), 2), np.repeat(z, 2)[1:-1]
+
+
+def start_model(step, dpi, vs_name="Vs"):
+    """vs_model_1d."""
+    z, start = np.loadtxt(step.path("start_model.csv"), delimiter=",", skiprows=1, unpack=True)
+    q = np.loadtxt(step.path("vs_model.csv"), delimiter=",", skiprows=1)
+    q = q[(q[:, 5] > 0) & (q[:, 2] < z[-1])]  # nodes with data, above the fixed half-space
+    depth = np.unique(q[:, 2])
+    _, place = np.unique(q[:, :2], axis=0, return_inverse=True)
+    v = np.full((place.max() + 1, depth.size), np.nan)
+    v[place.ravel(), np.searchsorted(depth, q[:, 2])] = q[:, 3]
+    v = v[np.isfinite(v).all(axis=1)] if np.isfinite(v).all(axis=1).any() else v
+    median = np.nanmedian(v, axis=0)
+    away = np.nanmean(np.abs(v / median - 1), axis=1)
+    order = np.argsort(-away)  # the near ones on top
+    order = order[np.unique(np.linspace(0, order.size - 1, min(order.size, PROFILES)).astype(int))]
+    lines = [_layers(depth[ok], v[k, ok]) for k in order for ok in [np.isfinite(v[k])]]
+    dashed, black = _layers(z[z < z[-1]], start[z < z[-1]]), _layers(depth, median)
+    lo, hi = np.percentile(np.concatenate([v for v, _ in lines]), (0.3, 99.7))
+    lo, hi = min(lo, dashed[0].min()), max(hi, dashed[0].max())
+    pad = 0.05 * (hi - lo)
+
+    def make(cv, relief):
+        fig = cv.fig
+        ax = Panel((lo - pad, hi + pad), (0, depth[-1]), 7.5, 10.0, down=True)
+        cpt = cv.cpt("away", colours.RESOLUTION[::-1], 0, np.percentile(away, 95))
+        path = os.path.join(cv.tmp, "profiles.txt")
+        with open(path, "w") as fh:
+            for k, xy in zip(order, lines):
+                fh.write("> -Z%.6g\n" % away[k])
+                np.savetxt(fh, np.c_[xy], fmt="%.5g")
+        fig.plot(data=path, pen="0.35p+z", cmap=cpt, **ax.at)
+        fig.plot(data=np.c_[dashed], pen="1.6p,gray45,5_3", **ax.at)
+        fig.plot(data=np.c_[black], pen="2p,black", **ax.at)
+        ax.frame(fig, "%s (km/s)" % vs_name, "Depth (km)")
+        legend(ax, fig, [line("1.6p,gray45,4_2", "Starting model"), line("2p,black", "Final model, median")], "BL")
+
+    return G.draw({"plots": {"dpi": dpi}}, make, step.fig("vs_model_1d"), step.say)
+
+
+def residuals(pdir, out, dpi):
+    from ..inversion.run import kept_both
+
+    first, last = (np.loadtxt(os.path.join(pdir, "residual%s.dat" % k), ndmin=2) for k in ("First", "Last"))
+    both = kept_both(first, last)  # the same travel times for both models
+    before, after = (r[both, 2] - r[both, 1] for r in (first, last))
+    k, unit = (1.0, "s") if before.std() >= 1.0 else (1e3, "ms")
+    before, after = k * before, k * after
+    lim = np.percentile(np.abs(np.r_[before, after]), 99.0)
+    bins = np.linspace(-lim, lim, 41)
+    middle = 0.5 * (bins[1:] + bins[:-1])
+    n0, n1 = (100 * np.histogram(r, bins)[0] / r.size for r in (before, after))
+    text = ["mean %.3g %s, std %.3g %s" % (r.mean(), unit, r.std(), unit) for r in (before, after)]
+
+    def make(cv, relief):
+        fig = cv.fig
+        ax = Panel((-lim, lim), (0, 1.3 * max(n0.max(), n1.max())), 9.5, 6.5)  # room for the legend
+        fig.plot(x=middle, y=n0, style="b%gu" % (bins[1] - bins[0]), fill="gray70", pen="0.3p,white", **ax.at)
+        edge = np.repeat(bins, 2)
+        fig.plot(x=edge, y=np.r_[0, np.repeat(n1, 2), 0], pen="1.4p,%s" % colours.RED, **ax.at)
+        ax.frame(fig, "Observed - predicted travel time (%s)" % unit, "Share of the travel times (%)")
+        entries = [symbol("s", 0.28, "gray70", "0.3p,gray70", "Starting model: " + text[0]),
+                   symbol("s", 0.28, "white", "1.2p,%s" % colours.RED, "Final model: " + text[1])]  # fmt: skip
+        legend(ax, fig, entries, "TL")
+
+    return G.draw({"plots": {"dpi": dpi}}, make, out)
+
+
+def lcurve(cfg, step):
+    a = np.loadtxt(step.path("lcurve.csv"), delimiter=",", skiprows=1, ndmin=2)
+    weight, x, y = a[:, 0], 100 * a[:, 1], 100 * a[:, 2]
+    used = np.isclose(weight, float(cfg["inv"]["weight"]))
+
+    def make(cv, relief):
+        fig = cv.fig
+        (x0, x1), (y0, y1) = ((v.min(), v.max()) for v in (x, y))
+        dx, dy = x1 - x0, y1 - y0
+        ax = Panel((x0 - 0.08 * dx, x1 + 0.14 * dx), (max(0, y0 - 0.1 * dy), y1 + 0.17 * dy), 9.0, 7.0)
+        fig.plot(x=x, y=y, pen="0.8p,black,4_2", **ax.at)
+        fig.plot(x=x, y=y, style="c0.2c", fill="white", pen="0.9p,black", **ax.at)
+        for w, p, q, chosen in zip(weight, x, y, used):
+            colour = colours.RED if chosen else "black"
+            fig.text(x=p, y=q, text="%g" % w, font="9p,%s,%s" % (G.BOLD if chosen else G.FONT, colour), justify="LM",
+                     angle=45, offset="0.14c/0.14c", no_clip=True, **ax.at)  # fmt: skip
+        ax.frame(fig, "rms travel-time residual (%)", "rms model roughness (%)")
+
+    return G.draw(cfg, make, step.fig("lcurve"), step.say)
+
+
 def starts(cfg, step):
     t = np.genfromtxt(step.path("starts.csv"), delimiter=",", names=True, ndmin=1)
     change = 100 * (t["start_faster_kms"].sum() / t["start_own_kms"].sum() - 1)
-    vs = "%s (km/s)" % VS[cfg["data"]["wave"]]
-    style.apply()
-    fig, (ax, bx, cx) = plt.subplots(1, 3, figsize=(11, 5), sharey=True, layout="constrained")
-    for name, label, look in (
-        ("linear", "Linear", dict(color="0.5", ls="--")),
-        ("faster", "%.3g %% faster" % change, dict(color=style.BLUE)),
-        ("slower", "%.3g %% slower" % change, dict(color=style.RED)),
-        ("own", "Of swant inv", dict(color="k")),
-    ):
-        for a, when in ((ax, "start"), (bx, "final")):
-            a.plot(t["%s_%s_kms" % (when, name)], t["depth_km"], lw=1.8, label=label, **look)
+    names = (("own", "of swant inv"), ("faster", "%.3g %% faster" % change), ("slower", "%.3g %% slower" % change),
+             ("linear", "linear"))  # fmt: skip
     v = np.array([t[n] for n in t.dtype.names if n.endswith("_kms")])
     margin = 0.05 * np.ptp(v)
-    for a, title in ((ax, "(a) Starting models"), (bx, "(b) Final models, mean at each depth")):
-        a.set_xlim(v.min() - margin, v.max() + margin)  # the same for both: how far they come together
-        a.set_xlabel(vs)
-        a.set_title(title, loc="left", fontsize=13)
-    ax.legend(loc="lower left")
-    cx.plot(t["start_spread_percent"], t["depth_km"], "o--", color="0.5", ms=5, clip_on=False, label="Starting")
-    cx.plot(t["final_spread_percent"], t["depth_km"], "o-", color="k", ms=5, clip_on=False, label="Final")
-    cx.set_xlim(left=0)
-    cx.set_xlabel("Standard deviation of the four (%)")
-    cx.set_title("(c) Difference", loc="left", fontsize=13)
-    cx.legend()
-    ax.set_ylabel("Depth (km)")
-    ax.set_ylim(t["depth_km"].max(), 0)
-    style.save(fig, step.fig("starts"), int(cfg["plots"]["dpi"]))
+    w, h, gap = 6.0, 9.0, 0.6
+
+    def make(cv, relief):
+        fig = cv.fig
+        for k, (when, title, look) in enumerate((("start", "Starting models", ",5_3"), ("final", "Final models", ""))):
+            cv.at(k * (w + gap), 0)  # the same velocities in both: how far they come together
+            ax = Panel((v.min() - margin, v.max() + margin), (0, t["depth_km"].max()), w, h, down=True)
+            for (name, _), colour in zip(names, colours.LINES):
+                fig.plot(x=t["%s_%s_kms" % (when, name)], y=t["depth_km"], pen="1.5p,%s%s" % (colour, look), **ax.at)
+            ax.frame(fig, "%s (km/s)" % VS[cfg["data"]["wave"]], "Depth (km)", left=k == 0)
+            ax.title(fig, title)
+            if k == 1:  # the colours of both
+                legend(ax, fig, [line("1.5p,%s" % c, text) for (_, text), c in zip(names, colours.LINES)], "BL")
+
+    return G.draw(cfg, make, step.fig("starts"), step.say)
