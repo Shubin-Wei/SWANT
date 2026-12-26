@@ -61,6 +61,7 @@ def _init(shared):
     # day of a long survey open would run out of file handles), their pair indices read once
     G["stack_file"] = h5py.File(G["stack"], "r")
     G["has_weights"] = "weights" in G["stack_file"]
+    G["one_sided"] = G["stack_file"].attrs.get("one_sided", False)  # correlations read from one-sided files
     G["notches"] = json.loads(G["stack_file"].attrs.get("notches_hz", "[]"))
     G["day_pairs"], G["day_subs"] = [], []
     for f in G["day_files"]:
@@ -92,7 +93,9 @@ def _chunk(idx):
         left = (wts[:, q] > 0) & (wts[:, q] < w_tot[q])  # the groups delete_one_stacks leaves out
         res.append(measure_pair(sym, sets, dist[q], fs, G["freqs"], cr, ur, G["p"], wts[left, q] / w_tot[q]))
         res[-1]["side"] = side
-        res[-1]["side_gap"] = side_gap(pos[0], neg[0], sym, dist[q], fs, G["freqs"], cr, ur, G["p"])
+        res[-1]["side_gap"] = (  # NaN: both sides hold the same samples and say nothing of each other
+            np.nan if G["one_sided"] else side_gap(pos[0], neg[0], sym, dist[q], fs, G["freqs"], cr, ur, G["p"])
+        )
     return idx, res
 
 

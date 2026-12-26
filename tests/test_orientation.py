@@ -51,9 +51,9 @@ def test_bands_reach_from_the_longest_pair_to_the_usual_neighbours():
     assert O.half_octaves(r, 3.0, (0.2, 0.5))[0][0] == 0.2
 
 
-def test_the_command_finds_the_wrong_instruments(tmp_path, noise):
-    xy, x = noise
-    names = ["S%02d" % k for k in range(M)]
+def _cleaned(tmp_path, xy, x, prefilter_hz=()):
+    """The configuration of a run whose swant clean gave the records x at the places xy (km)."""
+    names = ["S%02d" % k for k in range(len(xy))]
     kx, ky = geo.km_per_degree(30.0)
     cfg = _config(tmp_path)
     cfg["data"].update(wave="love", velocity_range_kms=[1.0, 3.0])
@@ -63,8 +63,31 @@ def test_the_command_finds_the_wrong_instruments(tmp_path, noise):
         with open(step.path("stations_used.csv"), "w") as fh:
             fh.write("name,longitude,latitude,elevation\n")
             fh.writelines("%s,%.7f,%.7f,0\n" % (n, 100 + p[0] / kx, 30 + p[1] / ky) for n, p in zip(names, xy))
-        attrs = dict(fs=FS, prefilter_hz=[], t0=0.0)
-        save_day(step.path("days", "2024-01-01.h5"), names, x, np.ones((M, x.shape[2]), bool), attrs)
+        attrs = dict(fs=FS, prefilter_hz=list(prefilter_hz), t0=0.0)
+        save_day(step.path("days", "2024-01-01.h5"), names, x, np.ones((len(xy), x.shape[2]), bool), attrs)
+    return names, cfg
+
+
+def test_stations_too_far_apart_get_no_answer(tmp_path, noise):
+    """No waves of the records are longer than 2.6 times the distances: the median of no angles stopped the command."""
+    cfg = _cleaned(tmp_path, 100 * noise[0], noise[1], prefilter_hz=[0.1, 0.8])[1]
+    api.run("orient", cfg)
+    out = tmp_path / "out" / "5_orientation"
+    got = np.genfromtxt(out / "data" / "orientation.csv", delimiter=",", names=True, dtype=None, encoding=None)
+    assert (got["check"] == "too few stations near").all() and np.isnan(got["turn_deg"]).all()
+    assert (out / "figures" / "orientation.png").exists()
+
+
+def test_the_median_of_the_neighbours_leaves_out_stations_without_an_answer():
+    r = np.abs(np.subtract.outer(*2 * [np.array([0.0, 1.0, 2.1, 3.3, 9.0])]))
+    assert O.neighbours(np.array([1.0, 50.0, 3.0, 2.0, np.nan]), r)[0] == pytest.approx(3)  # of 50, 3 and 2
+    around = O.neighbours(np.array([1.0, np.nan, np.nan, np.nan, np.nan]), r)
+    assert np.isnan(around[0]) and (around[1:] == 1).all()
+
+
+def test_the_command_finds_the_wrong_instruments(tmp_path, noise):
+    xy, x = noise
+    names, cfg = _cleaned(tmp_path, xy, x)
     api.run("orient", cfg)
     out = tmp_path / "out" / "5_orientation"
     got = np.genfromtxt(out / "data" / "orientation.csv", delimiter=",", names=True, dtype=None, encoding=None)

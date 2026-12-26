@@ -56,6 +56,8 @@ def node_spectra(X, dist, first, second, nodes, freqs, wavelengths, c_scan, n_wa
     lo, hi = np.minimum(first, second), np.maximum(first, second)
     ends = lo.min(), hi.max()
     order = np.argsort(dist, kind="stable")
+    if np.iscomplexobj(X):
+        order = order[fj.apart(dist[order])]
     X, dist, lo, hi = X[order], dist[order], lo[order], hi[order]
     ground = None if stretch is None else dist[:, None] * stretch[order]
     out = np.zeros((len(nodes), len(freqs), len(c_scan)))

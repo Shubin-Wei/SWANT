@@ -50,7 +50,7 @@ def write(cfg, step, ccf, rr, cnt, weights, pairs, days, attrs):
             h.attrs["wave"] = "love"
         h["count"] = cnt
         if weights is not None:
-            h["weights"] = weights  # [sub-stack of the days in order, pair]: count x Huber weight
+            h["weights"] = weights  # [sub-stack of the days in order, pair]: count x weight of the robust stack
         for key, value in pairs.items():
             h[key] = value
         h["days"] = np.array(days, "S")

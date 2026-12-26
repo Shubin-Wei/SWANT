@@ -278,7 +278,8 @@ def test_a_sensor_pointing_down_is_flipped_file_by_file_and_by_the_stationxml_di
     assert r[0] > 0.999 and r[1] < -0.999
 
     tr = obspy.Trace(np.zeros(10), dict(network="XX", station="A", channel="DPZ", starttime=obspy.UTCDateTime(t0)))
-    for dip, down in ((90.0, True), (-90.0, False), (None, False)):
+    # a vertical channel is not always at 90 exactly, and a horizontal one that dips slightly is not turned over
+    for dip, down in ((90.0, True), (86.0, True), (0.1, False), (5.0, False), (-90.0, False), (None, False)):
         cha = Channel("DPZ", "", 0, 0, 0, 0, dip=dip, start_date=obspy.UTCDateTime(t0 - 1))
         inv = Inventory(networks=[Network("XX", stations=[Station("A", 0, 0, 0, channels=[cha])])], source="t")
         assert waveforms.points_down(tr, 0.0, inv) == down  # the response file's dip, when it gives one
@@ -301,6 +302,26 @@ def test_response_found_on_a_day_the_station_was_installed():
     tr.stats.starttime = on - 3600
     with pytest.raises(records.DataError, match="no response for XX.A1..DPZ"):
         waveforms.remove_response(tr, inv, (1.0, 10.0))
+
+
+def test_a_zero_of_the_response_outside_the_band_leaves_the_record_finite():
+    """1/0 of the response times 0 of the pre-filter made every sample NaN: a response with a notch at one frequency of
+    the transform, 25 Hz, above and inside the band."""
+    import obspy
+    from obspy.core.inventory import Channel, Inventory, Network, Response, Station
+
+    def removed(zeros, band):
+        resp = Response.from_paz(zeros, [-4.44 + 4.44j, -4.44 - 4.44j], 1e3, input_units="M/S", output_units="COUNTS")
+        cha = Channel("DPZ", "", 30.0, 100.0, 0.0, 0.0, sample_rate=100.0, response=resp)
+        inv = Inventory([Network("XX", [Station("A1", 30.0, 100.0, 0.0, channels=[cha])])])
+        tr = obspy.Trace(np.random.default_rng(0).normal(size=60000), dict(network="XX", station="A1", channel="DPZ"))
+        tr.stats.sampling_rate = 100.0
+        return waveforms.remove_response(tr, inv, band).data
+
+    w = 2 * np.pi * 25.0
+    assert np.isfinite(removed([0j, 0j, 1j * w, -1j * w], (1.0, 10.0))).all()
+    with pytest.raises(records.DataError, match="zero at 25 Hz"):
+        removed([0j, 0j, 1j * w, -1j * w], (1.0, 30.0))
 
 
 def test_the_memory_estimate_counts_the_response_removal():

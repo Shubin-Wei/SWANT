@@ -240,6 +240,24 @@ def test_love_waves_without_rr_need_a_reference_given(tmp_path, table):
     assert np.median(np.abs((m["c"] / true)[ok] - 1)) < 0.005
 
 
+def test_one_sided_files_say_nothing_of_the_difference_between_the_lag_sides(tmp_path, table, files):
+    """The one branch is written to both, and their difference of 0 read as two sides that agree."""
+    one = write(tmp_path / "one", table, side="one")
+    gaps = []
+    for folder, name in ((one, "one"), (files, "two")):
+        path, out = settings(tmp_path, table, folder, name)
+        assert cli.main(["cc", "-c", path]) == 0
+        assert read(out)["one_sided"] == (name == "one")
+        if name == "two":  # as a stack.h5 written before the attribute
+            with h5py.File(out / "2_cc/data/stack.h5", "a") as h:
+                del h.attrs["one_sided"]
+        assert cli.main(["disp", "-c", path]) == 0
+        m = read(out, "3_disp", "measurements.h5")
+        gaps.append(m["side_gap"][m["reason"] == 0])
+    assert gaps[0].size > 300 and np.isnan(gaps[0]).all()
+    assert np.isfinite(gaps[1]).all()
+
+
 def test_settings_that_cannot_be(tmp_path, table, files):
     wrong = {
         "convention must be": dict(convention=None),

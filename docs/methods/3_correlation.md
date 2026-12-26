@@ -39,11 +39,11 @@ FFT correlation is circular. After rounding to samples, the segment length N mus
 Each pair uses only segments that pass both stations’ checks.
 
 - `linear`: each sub-stack weighted by its number of joint segments, which gives the mean of all segments (linear stack, Bensen et al. 2007).
-- `robust` (default): the same mean with each sub-stack’s count multiplied by a Huber weight (Huber 1981), iterated five times from the median trace; robust stacking of sub-stacks follows Pavlis & Vernon (2010) and was compared for noise correlations by Yang et al. (2023).
+- `robust` (default): the same mean with each sub-stack’s count multiplied by a weight that takes disturbed sub-stacks down, iterated five times from the median trace; robust stacking of sub-stacks follows Pavlis & Vernon (2010) and was compared for noise correlations by Yang et al. (2023).
 
-A sub-stack’s misfit is √count × its L2 distance from the stack; a misfit above median + 2 × max(1.4826 MAD, 0.25 median) of the pair’s misfits gets the weight (threshold / misfit)². The weight is one number per sub-stack, so the waveform is not altered; when no sub-stack is downweighted the robust stack equals the linear one; with fewer than three nonempty sub-stacks it uses the linear mean, while a day or hour dominated by a passing source counts less.
+A sub-stack’s misfit is √count × its L2 distance from the stack; a misfit above median + 2 × max(1.4826 MAD, 0.25 median) of the pair’s misfits gets the weight (threshold / misfit)², the others 1. This is the square of the Huber weight threshold / misfit (Huber 1981), so that a sub-stack far beyond the threshold counts less than with Huber’s. The weight is one number per sub-stack, so the waveform is not altered; when no sub-stack is downweighted the robust stack equals the linear one; with fewer than three nonempty sub-stacks it uses the linear mean, while a day or hour dominated by a passing source counts less.
 
-The weights (count × Huber weight) are stored in `stack.h5` and the jackknife of `swant disp` leaves out each sub-stack with its weight. Pairs with no joint segment have a zero trace and a `count` of 0.
+The weights (count × this weight) are stored in `stack.h5` and the jackknife of `swant disp` leaves out each sub-stack with its weight. Pairs with no joint segment have a zero trace and a `count` of 0.
 
 ## Narrowband spectral-line detection
 

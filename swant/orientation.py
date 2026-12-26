@@ -155,7 +155,9 @@ def wrap(a):
 
 
 def zero(theta):
-    """The angle nearest to all: the circular median."""
+    """The angle nearest to all: the circular median; NaN of none."""
+    if not theta.size:
+        return np.nan
     return theta[np.argmin([np.abs(wrap(theta - t)).sum() for t in theta])]
 
 
@@ -184,9 +186,9 @@ def turns(A, B, count, r, bands, velocities):
 
 
 def neighbours(turn, r):
-    """The median turn of the NEIGHBOURS nearest stations of each."""
-    known = np.isfinite(turn)
-    near = np.argsort(np.where(known, r, np.inf), axis=1)
+    """The median turn of the NEIGHBOURS nearest stations of each, of those that have one."""
+    known = np.flatnonzero(np.isfinite(turn))
+    near = known[np.argsort(r[:, known], axis=1)]
     return np.degrees([zero(np.radians(turn[q[q != k][:NEIGHBOURS]])) for k, q in enumerate(near)])
 
 
@@ -243,8 +245,9 @@ def run(cfg):
         with h5py.File(step.path("products.h5"), "w") as h:
             h["r_over_wavelength"] = (r[i, j] / np.array([q[0] for q in about])[:, None]).astype(np.float32)
             h["product"] = back.real.astype(np.float32)
-        step.say("a turn of all stations together cannot be seen here; the errors are median %.1f, at most %.1f degrees"
-                 % (np.nanmedian(error), np.nanmax(error)))  # fmt: skip
+        if np.isfinite(error).any():
+            step.say("a turn of all stations together cannot be seen here; the errors are median %.1f, at most %.1f degrees"
+                     % (np.nanmedian(error), np.nanmax(error)))  # fmt: skip
         for what in np.unique(check[check != ""]):
             step.say("WARNING: %s: %s" % (what, ", ".join(
                 "%s (%+.0f)" % (n, t) if what.startswith("turned") else n for n, t in zip(names[check == what], turn[check == what])

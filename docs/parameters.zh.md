@@ -77,7 +77,7 @@
 | `notch_hz` | `null` | 从叠加互相关中零相位陷波去掉的窄带干扰，`[[f_Hz, 半宽_Hz], ...]`；`null`：不陷波。按 `swant cc` 日志中的建议中心频率和半宽填写，核对 `figures/ccf_spectrum.png`；每条谱线由用户决定是否去掉。 |
 | `overlap` | 0.5 | 段的重叠（Welch 平均；Seats et al. 2012） |
 | `max_over_std` | 20 | 去趋势后的最大绝对振幅超过该台站日去趋势后非零残差段 RMS 中位数这么多倍的段不用（NoisePy，Jiang & Denolle 2020）。0 关闭峰值筛选。始终剔除缺数段和去趋势后残差全零的段。日志按台站给出无缺数段中没用上的比例 |
-| `stack_method` | `robust` | 子叠加的叠加方式：`robust`（每个子叠加一个 Huber 权重，Huber 1981；Pavlis & Vernon 2010：受干扰的一天或一小时权重降低，波形不变；无降权时与 `linear` 相同）或 `linear`（全部段的平均，Bensen et al. 2007）。见[方法第 3 节](methods/3_correlation.zh.md) |
+| `stack_method` | `robust` | 子叠加的叠加方式：`robust`（每个子叠加一个权重，为 Huber 权重的平方，Huber 1981；Pavlis & Vernon 2010：受干扰的一天或一小时权重降低，波形不变；无降权时与 `linear` 相同）或 `linear`（全部段的平均，Bensen et al. 2007）。见[方法第 3 节](methods/3_correlation.zh.md) |
 
 白化及谱线检测公式见[方法第 3 节](methods/3_correlation.zh.md)。
 
