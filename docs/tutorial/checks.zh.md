@@ -26,11 +26,15 @@ swant checker -c yellowstone.yaml --size 150
 swant resolution -c yellowstone.yaml --errors
 ```
 
-![平面图和剖面上的分辨长度](../figures/tutorial/resolution_length.svg)
+![六个深度的分辨长度](../figures/tutorial/resolution_length.svg)
+
+![沿两条剖面的分辨长度](../figures/tutorial/resolution_length_sections.svg)
 
 *水平分辨长度：模型的每个值是多宽范围内的平均。红：短；蓝：长。*
 
-![平面图和剖面上 Vs 的标准差](../figures/tutorial/errors.svg)
+![六个深度的 Vs 标准差](../figures/tutorial/errors.svg)
+
+![沿两条剖面的 Vs 标准差](../figures/tutorial/errors_sections.svg)
 
 *由实测走时的误差得到的 Vs 标准差。*
 

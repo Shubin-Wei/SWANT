@@ -4,6 +4,13 @@
 
 `swant inv` 把所有台对、所有周期的走时放在一起，反演三维网格上的 Vs。
 
+平滑权重决定相邻节点的速度可以相差多少。用默认值 0.15 时，这个模型出现比台站间距还窄的斑块，所以先在 `yellowstone.yaml` 里设置：
+
+```yaml
+inv:
+  weight: 0.5
+```
+
 ```bash
 swant inv -c yellowstone.yaml
 ```
@@ -52,4 +59,4 @@ swant inv -c yellowstone.yaml
 
 许多路径交叉的地方，模型有数据依据；其余地方的值来自平滑。
 
-模型有斑点或过于平滑时，换一个[平滑权重](../gallery/smoothing_weight.zh.md)。原理见[手册](../manual/6_inversion.zh.md)。下一步：[检验模型](checks.zh.md)。
+其他数据怎样选权重，见[平滑权重](../gallery/smoothing_weight.zh.md)。原理见[手册](../manual/6_inversion.zh.md)。下一步：[检验模型](checks.zh.md)。

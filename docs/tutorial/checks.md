@@ -26,11 +26,15 @@ Where the pattern comes back, structures of this size can be interpreted. Where 
 swant resolution -c yellowstone.yaml --errors
 ```
 
-![Resolution length on maps and sections](../figures/tutorial/resolution_length.svg)
+![Resolution length at six depths](../figures/tutorial/resolution_length.svg)
+
+![Resolution length along two sections](../figures/tutorial/resolution_length_sections.svg)
 
 *Horizontal resolution length: the width of the area each value is an average of. Red: short; blue: long.*
 
-![Standard deviation of Vs on maps and sections](../figures/tutorial/errors.svg)
+![Standard deviation of Vs at six depths](../figures/tutorial/errors.svg)
+
+![Standard deviation of Vs along two sections](../figures/tutorial/errors_sections.svg)
 
 *Standard deviation of Vs, from errors of the measured travel times.*
 
