@@ -1,5 +1,5 @@
 #!/bin/bash
-# Line: 81 stations 0.20 km apart (16 km).  The synthetic example in two parts, then its five figures (docs/examples/line.md):
+# Line: 81 stations 0.20 km apart (16 km).  The synthetic example in two parts, then its five figures (docs/tutorial/line.md):
 #
 #   bash run.sh WORK [CORES] [disp]    WORK: a new folder for the data and results (about 2.5 GB); CORES: default 8
 #                                      disp: start from the correlations of part 1 that an earlier run left in WORK

@@ -53,6 +53,7 @@
 | [衰减](howto/attenuation.zh.md) | `swant inv` 里 | 地层松散、频带宽，并且已知 Q |
 | [平滑权重](howto/smoothing_weight.zh.md) | `swant inv` 之后 | 解释异常强弱之前 |
 | [棋盘检验](howto/checkerboard.zh.md) | `swant inv` 之后 | 想知道多大的构造在哪些深度能恢复 |
+| [起始模型的影响](howto/starting_models.zh.md) | `swant inv` 之后 | 解释速度本身的大小之前，尤其是模型底部 |
 | [平均核与误差](howto/averaging_kernels.zh.md) | `swant inv` 之后 | 给出构造的宽度、深度或误差之前 |
 
 ```{toctree}
@@ -103,5 +104,6 @@ howto/topography.zh
 howto/attenuation.zh
 howto/smoothing_weight.zh
 howto/checkerboard.zh
+howto/starting_models.zh
 howto/averaging_kernels.zh
 ```

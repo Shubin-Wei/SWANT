@@ -4,6 +4,8 @@
 
 The inversion improves a starting model until the travel times fit. Where the data say little, the result stays near the start. `swant starts` inverts the same data from three other starting models and shows at which depths the results come together.
 
+**Where it belongs:** after `swant inv`; both waves.
+
 ## When to use it
 
 Before you interpret the velocities themselves, above all in the deepest layers. Choose the smoothing weight first.

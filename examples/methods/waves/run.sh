@@ -1,5 +1,5 @@
 #!/bin/bash
-# Travel times of rays and of waves in the inversion, over ground with two small slow bodies (docs/examples/waves.md).
+# Travel times of rays and of waves in the inversion, over ground with two small slow bodies (docs/tutorial/wave_travel_times.md).
 #
 #   bash run.sh WORK [CORES]       WORK: a new folder for the correlations and results (about 60 MB); CORES: default 8
 set -e

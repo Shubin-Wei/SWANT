@@ -1,6 +1,6 @@
 #!/bin/bash
 # Quick example: one day of noise records of 36 stations -> correlations -> phase velocities -> 3-D Vs model, and a
-# figure against the true model (docs/examples/quick.md).  The commands can also be typed one at a
+# figure against the true model (docs/quickstart.md).  The commands can also be typed one at a
 # time, with W and N set by hand.
 #
 #   bash run.sh WORK [CORES]       WORK: a new folder for the data and results (about 0.3 GB); CORES: default 8

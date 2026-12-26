@@ -1,6 +1,6 @@
 #!/bin/bash
 # The reference curve: how a wrong one shows, and a model as the reference, on the quick example
-# (docs/examples/reference.md).
+# (docs/howto/reference.md).
 #
 #   bash run.sh QUICK WORK [CORES]       QUICK: the work folder of examples/quick, after its run.sh; WORK: a new folder
 set -e

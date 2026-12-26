@@ -53,6 +53,7 @@ Every step writes a folder with `figures/`, `data/`, `log.txt` and `params.yaml`
 | [Attenuation](howto/attenuation.md) | in `swant inv` | Loose ground, a wide band, and Q is known |
 | [Smoothing weight](howto/smoothing_weight.md) | after `swant inv` | Before you interpret the strength of anomalies |
 | [Checkerboard](howto/checkerboard.md) | after `swant inv` | To see which sizes of structure come back, at which depths |
+| [Starting model](howto/starting_models.md) | after `swant inv` | Before you interpret the velocities themselves, above all near the bottom |
 | [Averaging kernels and errors](howto/averaging_kernels.md) | after `swant inv` | Before you give a width, a depth or an error of a structure |
 
 ```{toctree}
@@ -103,5 +104,6 @@ howto/topography
 howto/attenuation
 howto/smoothing_weight
 howto/checkerboard
+howto/starting_models
 howto/averaging_kernels
 ```

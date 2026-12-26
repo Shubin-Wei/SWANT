@@ -1,5 +1,5 @@
 #!/bin/bash
-# A figure of your own from the results, in Python (docs/examples/python.md): my_figure.py on the quick example.
+# A figure of your own from the results, in Python (docs/tutorial/python.md): my_figure.py on the quick example.
 #
 #   bash run.sh QUICK WORK       QUICK: the work folder of examples/quick, after its run.sh; WORK: a folder for the figure
 set -e

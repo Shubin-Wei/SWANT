@@ -1,5 +1,5 @@
 #!/bin/bash
-# Group velocities in the inversion, on the quick example (docs/examples/group_velocity.md).
+# Group velocities in the inversion, on the quick example (docs/tutorial/group_velocity.md).
 #
 #   bash run.sh QUICK WORK [CORES]       QUICK: the work folder of examples/quick, after its run.sh; WORK: a new folder
 set -e

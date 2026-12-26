@@ -1,6 +1,6 @@
 #!/bin/bash
 # Correlations computed by another program, read from SAC files, and what the wrong phase convention does
-# (docs/examples/existing_correlations.md).
+# (docs/tutorial/existing_correlations.md).
 #
 #   bash run.sh QUICK WORK [CORES]       QUICK: the work folder of examples/quick, after its run.sh; WORK: a new folder
 set -e
