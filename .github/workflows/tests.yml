@@ -1,5 +1,6 @@
 # Lint, unit tests on the supported Python versions, with the lowest versions of the dependencies and in the conda
-# environment with GMT (maps), an installed wheel and the tests of the unpacked sdist, on every push and pull request.
+# environment with GMT (maps), the quick example against its true model, an installed wheel and the tests of the unpacked
+# sdist, on every push and pull request.
 name: tests
 on: [push, pull_request]
 jobs:
@@ -68,6 +69,27 @@ jobs:
           python -c "from swant.plotting import gmt; assert gmt.available(), 'PyGMT or GMT missing'"
       - name: unit tests
         run: python -m pytest tests -q
+
+  quick:  # the example of docs/quickstart.md, from records to a model; without GMT, so without the maps
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash  # with pipefail
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install -e .
+      - name: run the example
+        run: bash examples/quick/run.sh "$RUNNER_TEMP/quick" "$(nproc)" | tee "$RUNNER_TEMP/quick.txt"
+      # docs/quickstart.md gives 0.71-0.83; 0.05 more on both sides for other processors and versions of the libraries
+      - name: correlation with the true model at the six depths down to 1 km
+        run: |
+          awk '/^recovered against true/ {table = 1; next}
+               table && $1 <= 1 {n++; if ($2 < 0.66 || $2 > 0.88) bad = 1}
+               END {exit bad || n != 6}' "$RUNNER_TEMP/quick.txt"
 
   package:
     runs-on: ubuntu-22.04
