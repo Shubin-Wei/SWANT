@@ -22,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).parents[2] / "examples" / "scripts"))
 import arrays  # noqa: E402
 import model3d as D  # noqa: E402  the true model of the examples
 import modes  # noqa: E402
-import panels  # noqa: E402
+import truth  # noqa: E402
 
 from swant import api  # noqa: E402
 from swant.plotting import colours, sections  # noqa: E402
@@ -48,7 +48,7 @@ def change(run, depths, limit=30, label="Change of Vs (%)"):
     structures."""
     cfg, places = C.run(RUNS / run / "config.yaml")
     model = C.result(cfg, "4_inv", "vs_model.csv")
-    x, y, depth, found, rows = panels.recovery(model)
+    x, y, depth, found, rows = truth.recovery(model)
     lon, lat = api.read_model(model)[:2]
     numbers("%s: depth, correlation, share of the amplitude" % run, rows)
     out = []
@@ -64,13 +64,13 @@ def velocity_maps():
     ours = api.read_maps(cfg, "phase")
     true = np.load(Path(modes.HERE, "maps_3d.npz"))
     f, x = true["freqs"], true["x"]
-    inside = np.max(np.abs(np.meshgrid(*panels.grid_km(ours.lon, ours.lat), indexing="ij")), axis=0) <= 5.7
+    inside = np.max(np.abs(np.meshgrid(*truth.grid_km(ours.lon, ours.lat), indexing="ij")), axis=0) <= 5.7
     rows = []
     for p in (0.67, 1.0, 2.0):
         k = int(np.argmin(np.abs(ours.period - p)))
         c = RegularGridInterpolator((np.log(f),), true["c"][0])([np.log(1 / ours.period[k])])[0]
         at = RegularGridInterpolator((x, x), c, bounds_error=False, fill_value=None)
-        one = np.median(at(tuple(np.meshgrid(*panels.grid_km(ours.lon, ours.lat), indexing="ij")))[inside])
+        one = np.median(at(tuple(np.meshgrid(*truth.grid_km(ours.lon, ours.lat), indexing="ij")))[inside])
         rows.append(C.Row("%.2g s" % ours.period[k], lambda a, b, at=at, one=one: 100 * (at(km(a, b)) / one - 1),
                           (ours.lon, ours.lat, 100 * (ours.values["v_kms"][:, :, k] / one - 1)), colours.CHANGE,
                           (-25, 25), "Change of c (%)"))  # fmt: skip
@@ -93,7 +93,7 @@ def line():
     """Three sections, one below the other."""
     cfg, places = C.run(RUNS / "line" / "part2" / "config.yaml")
     lon, lat, depth, values = api.read_model(C.result(cfg, "4_inv", "vs_model.csv"))
-    at = np.meshgrid(*panels.grid_km(lon, lat), depth, indexing="ij")
+    at = np.meshgrid(*truth.grid_km(lon, lat), depth, indexing="ij")
     beside = np.abs(D.anomaly(*at)) < 0.01
     v, data = values["vs_kms"], values["dws"] > 0
     found = 100 * (v / np.nanmedian(np.where(beside & data, v, np.nan), axis=(0, 1)) - 1)

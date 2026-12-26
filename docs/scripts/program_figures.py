@@ -21,7 +21,7 @@ FIGURES = {  # file in docs/figures: run, step folder, figure of SWANT (the firs
     "tutorial/fj_reference": ("tutorial/output", "3_disp", "fj_reference"),
     "tutorial/pair": ("tutorial/output", "3_disp", "pair_*"),
     "tutorial/dispersion": ("tutorial/output", "3_disp", "dispersion"),
-    "tutorial/vs_model_1d": ("tutorial/output", "4_inv", "start_model"),
+    "tutorial/vs_model_1d": ("tutorial/output", "4_inv", "vs_model_1d"),
     "tutorial/residuals": ("tutorial/output", "4_inv", "residuals"),
     "tutorial/slices": ("tutorial/output", "4_inv", "slices"),
     "tutorial/sections": ("tutorial/output", "4_inv", "sections"),

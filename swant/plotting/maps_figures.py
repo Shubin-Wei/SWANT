@@ -13,8 +13,7 @@ import numpy as np
 
 from ..inversion.project import grid_model
 from ..inversion.run import read_table
-from . import colours, maps
-from . import gmt as G
+from . import colours, maps, style
 from .inv_figures import sheets, tracks
 from .sections import Section, sections
 
@@ -30,7 +29,7 @@ def make(cfg, step):
 
 def named(periods):
     """The periods as text: "10 s", or their frequencies, "5 Hz"."""
-    long = G.by_period(1 / periods)
+    long = style.by_period(1 / periods)
     return ["%g %s" % (float("%.3g" % (t if long else 1 / t)), "s" if long else "Hz") for t in periods]
 
 

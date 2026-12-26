@@ -18,8 +18,7 @@ from ..inversion.project import VS, grid_model
 from ..inversion.run import PROJECT
 from ..step import data_dir
 from ..steps import STEPS
-from . import colours, inv_curves, maps
-from . import gmt as G
+from . import colours, inv_curves, maps, style
 from .inv_curves import _clean_period
 from .sections import Section, sections
 
@@ -186,7 +185,7 @@ def paths(cfg, pdir, sta, out, log=print):
     periods = np.asarray(c.periods_all)
     ks = np.unique(a[:, 0]).astype(int)
     ks = ks[ks <= len(c.periods_rc)] if (ks <= len(c.periods_rc)).any() else ks
-    long = G.by_period(1 / periods[ks - 1])
+    long = style.by_period(1 / periods[ks - 1])
     values = periods if long else 1 / periods
     pick = _pick_periods(ks, values)
 
