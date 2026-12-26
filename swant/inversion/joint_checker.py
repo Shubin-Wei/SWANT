@@ -9,7 +9,7 @@ two waves have different random numbers, the three models the same.  They are in
 starting model, weights of the waves, smoothing, damping and iterations: one Vs first, then Vsv and gamma.  A line array:
 the four phases of the pattern of swant checker.
 
-Results in OUTPUT/5_checker_joint_<size>km[_flip<depth>km]/data (OUTPUT: that of the Rayleigh waves):
+Results in OUTPUT/5_checker_joint_<size>km[_flip<depths>km]/data (OUTPUT: that of the Rayleigh waves):
   recovery.csv      per true model (case), parameter and depth, at the nodes where both waves have data (a line array:
                     near the stations, mean of the four phases): correlation of the recovered perturbation with the
                     pattern; slope, the share of the amplitude a that comes back: 1 is right for a parameter that has
@@ -62,6 +62,7 @@ def run(cfg, size, flip=None):
         is_line = cfg["data"]["array"] == "line"
         line = section_lines(stations, line=True)[0] if is_line else None
         shifts = checker.LINE_SHIFTS if is_line else (0.0,)
+        flips = checker.flip_depths(step, projects[0].depths, flip)
         noise = [checker.noise_sd(cfg, os.path.join(d, PROJECT))[1] for d in data]
         step.say(
             "checkerboard: cells %g km, +-%g %% of Vsv and of Vsh/Vsv%s; noise per period, Rayleigh %.3g-%.3g ms, Love"
@@ -69,7 +70,7 @@ def run(cfg, size, flip=None):
             % (
                 size,
                 100 * amplitude,
-                "" if flip is None else ", sign reversed below %g km" % flip,
+                checker.flip_text(flips),
                 *(1e3 * f(sd) for sd in noise for f in (np.min, np.max)),
                 cfg["checker"]["noise"],
             )
@@ -81,7 +82,7 @@ def run(cfg, size, flip=None):
             runs = []
             for k, shift in enumerate(shifts):
                 step.say("pattern in %s%s" % (_title(case), ", phase %d/%d" % (k + 1, len(shifts)) if is_line else ""))
-                pattern, sign = checker.true_pattern(g, projects[0].depths, size, amplitude, line, flip, shift)
+                pattern, sign = checker.true_pattern(g, projects[0].depths, size, amplitude, line, flips, shift)
                 m = invert(j, pattern * sign[:, None, None], has, noise, joint_run.gamma_terms(cfg))
                 j.say = lambda text: None  # the iterations of the first inversion only
                 runs.append(recovery(m, near))

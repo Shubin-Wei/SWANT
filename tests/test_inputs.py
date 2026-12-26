@@ -1002,13 +1002,14 @@ def test_the_checkerboard_leaves_the_fixed_nodes_and_has_at_least_two_nodes_per_
 
     assert checker.folder(1.5, None) == "5_checker_1.5km"
     assert checker.folder(1.5, 0.3, waves=True) == "5_checker_1.5km_flip0.3km_waves"
+    assert checker.folder(1.5, [0.3, 1]) == "5_checker_1.5km_flip0.3-1km"
     with pytest.raises(config.ConfigError, match="--joint has no --waves"):
         checker.run({}, 1.5, joint=True, waves=True)
     g = P.grid([(30.0, 100.0), (30.02, 100.02)], 0.25)
     z = np.array([0.0, 0.2, 0.5, 1.0])
     with pytest.raises(config.ConfigError, match="at least twice the grid spacing"):
         checker.true_pattern(g, z, 0.25, 0.1)  # sin(pi x / s) = 0 at every node x = n s
-    pattern, sign = checker.true_pattern(g, z, 0.5, 0.1, flip=0.3)
+    pattern, sign = checker.true_pattern(g, z, 0.5, 0.1, flips=[0.3])
     assert not pattern[[0, -1]].any() and not pattern[:, [0, -1]].any()  # the outer boundary stays
     assert np.abs(pattern[1:-1, 1:-1]).max() > 0.09 and list(sign) == [1, 1, -1, 0]  # and the half-space
 
@@ -1034,6 +1035,34 @@ def test_checker_pattern_line_shifts():
     pat, sign = checker.true_pattern(g, np.array([0.0, 0.5, 1.0]), 1.0, 0.1, line=ln, shift=0.5)
     assert not pat[[0, -1]].any() and not pat[:, [0, -1]].any()
     assert sign[-1] == 0.0
+
+
+def test_the_checkerboard_of_a_line_alternates_with_distance_and_depth():
+    from types import SimpleNamespace
+
+    from swant.inversion import checker
+    from swant.inversion import project as P
+
+    z = np.array([0, 0.05, 0.1, 0.15, 0.2, 0.3, 0.4, 0.6, 0.7, 1.4, 2.1, 2.8, 4.2], np.float32)
+    flips = checker.alternating_depths(z)
+    layers = np.searchsorted(flips, np.round(z[:-1].astype(float), 4), side="right")
+    assert flips == [0.1, 0.2, 0.4, 1.4] and np.bincount(layers).min() == 2
+    assert np.all(np.diff([0.0, *flips], 2) >= -1e-9)  # no layer thinner than the one above it
+    assert checker.alternating_depths([0, 1, 2]) == []  # two nodes above the half-space: one layer
+
+    step = SimpleNamespace(cfg={"data": {"array": "line"}}, derive=lambda key, value, why: value)
+    assert checker.flip_depths(step, z, None) == flips and checker.flip_depths(step, z, 0.3) == [0.3]
+    assert checker.flip_depths(step, z, [1, 0.3]) == [0.3, 1.0]
+    step.cfg["data"]["array"] = "areal"
+    assert checker.flip_depths(step, z, None) == []
+
+    g = P.grid([(35.0, 105.0), (35.0, 105.04)], 0.25)
+    line = ("A-A'", (105.0, 35.0), (105.04, 35.0))
+    pattern, sign = checker.true_pattern(g, z, 1.0, 0.1, line=line, flips=flips, shift=0.5)
+    np.testing.assert_array_equal(sign, [1, 1, -1, -1, 1, 1, -1, -1, -1, 1, 1, 1, 0])
+    x = (P.node_coords(g)[1] - 105.0) * P.KM_PER_DEG * np.cos(np.radians(35.0))
+    along = pattern[:, pattern.shape[1] // 2]
+    assert along[np.argmin(np.abs(x - 1))] * along[np.argmin(np.abs(x - 2))] < 0  # the middles of two cells
 
 
 def test_checker_average_recovery_and_line_phases(tmp_path, monkeypatch):
@@ -1111,7 +1140,7 @@ def test_checker_average_recovery_and_line_phases(tmp_path, monkeypatch):
                 "vs_max_kms": None,
             },
             "checker": {"amplitude": 0.1, "noise": "auto"},
-            "plots": {"sections": True},
+            "plots": {"sections": True, "contours": False},
             "cores": 1,
         }
         calls = []

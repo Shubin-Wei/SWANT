@@ -147,7 +147,16 @@ STEPS = {
                     help="cell size (km), at least twice the inversion grid spacing",
                 ),
             ),
-            ("--flip-depth", dict(type=float, help="reverse the pattern sign at and below this depth (km)")),
+            (
+                "--flip-depth",
+                dict(
+                    type=float,
+                    nargs="+",
+                    metavar="KM",
+                    help="reverse the sign of the pattern at each of these depths (default: a line array at depths from "
+                    "the depth nodes, an areal one nowhere)",
+                ),
+            ),
             (
                 "--joint",
                 dict(

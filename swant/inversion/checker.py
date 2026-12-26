@@ -4,10 +4,11 @@ inversion.
 The true model is the starting model of swant inv times 1 + a sin(pi x / s) sin(pi y / s) (a = checker.amplitude,
 s = the cell size given with --size, at least twice the grid spacing; a line array: 1 + a sin(pi (u / s - shift)),
 u along the line, shift in cell widths) at the nodes the inversion updates (the outer boundary and the half-space
-stay); with --flip-depth the sign of the pattern changes below that depth, to see how anomalies of different depths
-are separated.  Travel times of the true model are computed for every pair and period of the inversion (DSurfTomo's
-synthetic mode), Gaussian noise is added, and the data are inverted with the same settings as the real data.  Noise:
-checker.noise auto takes, per period, the robust standard deviation (1.4826 MAD) of the residuals the 3-D model
+stay).  With --flip-depth the sign of the pattern changes at that depth, or at each of several, to see how anomalies of
+different depths are separated; along a line it does so by default, at depths that follow from the depth nodes
+(alternating_depths), as the section shows cells in distance and depth.  Travel times of the true model are computed
+for every pair and period of the inversion (DSurfTomo's synthetic mode), Gaussian noise is added, and the data are
+inverted with the same settings as the real data.  Noise: checker.noise auto takes, per period, the robust standard deviation (1.4826 MAD) of the residuals the 3-D model
 leaves (so the synthetic data are about as noisy as the real data, Rawlinson & Spakman 2016); a number is used as
 the standard deviation in seconds for every period.  For a line array, four phases along the line (0 and 1/2 cell
 shift, both signs; Zelt 1998; Rawlinson & Spakman 2016) are inverted so the summary does not depend on where a
@@ -17,7 +18,7 @@ reports the mean and range per depth, and model.csv and figures/checker.png show
 With --waves the phase travel times of the true model are those of waves (waves.py), whatever the inversion uses: with
 rays in both, cells about a wavelength wide seem better recovered than those of the ground.
 
-Results in OUTPUT/5_checker_<size>km[_flip<depth>km][_waves]/data (the figures in its figures/):
+Results in OUTPUT/5_checker_<size>km[_flip<depths>km][_waves]/data (the figures in its figures/):
   model.csv      lon, lat, depth, true and recovered dVs (% of the starting model), DWS (0: no data), at the nodes
                  of the inversion (for a line array, the unshifted pattern)
   recovery.csv   per depth: nodes with data (DWS > 0), correlation and regression slope of recovered on true
@@ -42,7 +43,34 @@ LINE_SHIFTS = (0.0, 0.5, 1.0, 1.5)  # 0 and 1/2 cell shift, both signs (Zelt 199
 
 
 def folder(size, flip, name="5_checker", waves=False):
-    return "%s_%gkm%s%s" % (name, size, "" if flip is None else "_flip%gkm" % flip, "_waves" * waves)
+    """flip: the depth or depths of --flip-depth, in the name joined by "-"; None: not given."""
+    flipped = "" if flip is None else "_flip%skm" % "-".join("%g" % d for d in np.atleast_1d(flip))
+    return "%s_%gkm%s%s" % (name, size, flipped, "_waves" * waves)
+
+
+def alternating_depths(z):
+    """The depths at which the pattern along a line changes sign, from the depth nodes z (the last one, the half-space,
+    is fixed): layers of cells of two nodes at least, one would be mostly smoothing, and each from the second as thick
+    as all above it or thicker.  A surface wave senses the ground to a depth proportional to its wavelength, so the
+    thickness it can tell apart grows in proportion to the depth (e.g. Foti et al. 2018)."""
+    inverted = np.round(np.asarray(z, float), 4)[:-1]  # they are stored in single precision
+    flips, first = [], 0  # first: the top node of the present layer
+    while True:
+        deep = np.flatnonzero(inverted >= 2 * inverted[first])
+        after = max(first + 2, deep[0] if deep.size else len(inverted))
+        if after > len(inverted) - 2:
+            return flips
+        flips.append(float(inverted[after]))
+        first = after
+
+
+def flip_depths(step, z, flip):
+    """The depths at which the sign changes: those given (flip: a number, several, or None), else for a line array
+    alternating_depths of the nodes z."""
+    if flip is None and step.cfg["data"]["array"] == "line":
+        rule = "layers of cells of two depth nodes or more, twice as deep each time; --flip-depth sets others"
+        return step.derive("flip_depths_km", alternating_depths(z), rule)
+    return [] if flip is None else sorted(float(d) for d in np.atleast_1d(flip))
 
 
 def noise_sd(cfg, src):
@@ -76,14 +104,12 @@ def run(cfg, size, flip_depth=None, joint=False, waves=False):
     if joint:
         joint_checker.run(cfg, size, flip_depth)
         return
-    flip = flip_depth
-
-    C.check_checker(cfg, size, flip, waves)
+    C.check_checker(cfg, size, flip_depth, waves)
     src = data_dir(cfg, INV_DIR, PROJECT)
     need(cfg, INV_DIR, PROJECT, "DSurfTomo.inMeasure.dat")
     # before the step, which would remove the figures of its last run
     check_size(size, dsurf_input.read_control(os.path.join(src, "DSurfTomo.in")).dvxd)
-    with Step(cfg, folder(size, flip, waves=waves), ["data", "inv", "checker", "cores"]) as step:
+    with Step(cfg, folder(size, flip_depth, waves=waves), ["data", "inv", "checker", "cores"]) as step:
         n_cores, how = resources.cores(cfg["cores"])
         step.say("cores: %d (%s)" % (n_cores, how))
         pdir = step.path(PROJECT)
@@ -123,13 +149,14 @@ def run(cfg, size, flip_depth=None, joint=False, waves=False):
             synthetic=1,
             wave=c.wave,
         )
+        flips = flip_depths(step, z, flip_depth)
         sd = noise_file(cfg, src, pdir)
         step.say(
             "checkerboard: cells %g km, +-%g %%%s; noise per period %.3g-%.3g ms (checker.noise = %s)"
             % (
                 size,
                 100 * amp,
-                "" if flip is None else ", sign reversed below %g km" % flip,
+                flip_text(flips),
                 1e3 * np.nanmin(sd),
                 1e3 * np.nanmax(sd),
                 cfg["checker"]["noise"],
@@ -141,7 +168,7 @@ def run(cfg, size, flip_depth=None, joint=False, waves=False):
         shifts = LINE_SHIFTS if is_line else (0.0,)
         recs = []
         for idx, shift in enumerate(shifts):
-            pattern, sign = true_pattern(g, z, float(size), amp, lines[0] if is_line else None, flip, shift=shift)
+            pattern, sign = true_pattern(g, z, float(size), amp, lines[0] if is_line else None, flips, shift)
             P.write_model(os.path.join(pdir, "MOD.true"), z, vs1d, g, header=False, pattern=pattern, depth_sign=sign)
             if is_line:
                 step.say("phase %d/%d (shift %g cell)" % (idx + 1, len(shifts), shift))
@@ -212,13 +239,19 @@ def check_size(size, dvxd):
         )
 
 
-def true_pattern(g, z, size, amp, line=None, flip=None, shift=0.0):
-    """The checkerboard [ny, nx] (project.checker_pattern) and its sign at each depth z: zero at the nodes the
-    inversion keeps fixed, the outer boundary and the half-space (their perturbation cannot be recovered)."""
+def flip_text(flips):
+    return ", sign reversed at %s km" % ", ".join("%g" % d for d in flips) if flips else ""
+
+
+def true_pattern(g, z, size, amp, line=None, flips=(), shift=0.0):
+    """The checkerboard [ny, nx] (project.checker_pattern) and its sign at each depth z, reversed from each depth of
+    flips down: zero at the nodes the inversion keeps fixed, the outer boundary and the half-space (their perturbation
+    cannot be recovered)."""
     check_size(size, g["dvxd"])
     pattern = P.checker_pattern(g, size, amp, line, shift=shift)
     pattern[[0, -1], :] = pattern[:, [0, -1]] = 0.0
-    sign = np.ones(len(z)) if flip is None else np.where(z < float(flip), 1.0, -1.0)
+    depth = np.round(np.asarray(z, float), 4)  # as in alternating_depths
+    sign = (-1.0) ** np.searchsorted(np.asarray(flips, float), depth, side="right")
     sign[-1] = 0.0
     return pattern, sign
 

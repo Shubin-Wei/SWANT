@@ -54,7 +54,7 @@ def test_a_step_is_the_one_of_the_command(chain, monkeypatch):
     )
     cli.main(["checker", "-c", str(path), "--size", "4", "--flip-depth", "0.7", "--waves"])
     api.run("checker", path, size=4, flip_depth=0.7, waves=True)
-    assert calls[2:] == [(4, 0.7, True)] * 2
+    assert calls[2:] == [(4, [0.7], True), (4, 0.7, True)]
     with pytest.raises(ValueError, match="step must be one of clean, cc"):
         api.run("invert", path)
     with pytest.raises(TypeError, match="size"):
