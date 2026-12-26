@@ -5,8 +5,8 @@ import os
 import shutil
 
 from .config import ConfigError, check_joint
-from .step import Step, StepError, _finished, _record, need
-from .steps import STEPS, function, of
+from .step import FigureError, Step, StepError, _finished, _record, need
+from .steps import STEPS, of
 
 
 def finished(cfg, name):
@@ -46,7 +46,7 @@ def draw(cfg, folder):
     shutil.rmtree(step.figures, ignore_errors=True)
     os.makedirs(step.figures)
     try:
-        function(STEPS[of(folder)].figures)(cfg, step)
+        step.draw_all()
         os.makedirs(kept, exist_ok=True)
         for name in os.listdir(kept):
             if name.endswith((".png", ".pdf")):
@@ -59,6 +59,10 @@ def draw(cfg, folder):
             "%s (the results are of version %s, which may not have written it): run `swant %s` again"
             % (str(exc).rstrip("."), made, of(folder))
         ) from exc
+    except Exception as exc:
+        raise FigureError(
+            "%s not drawn again (%s: %s); the figures there are left as they were" % (kept, type(exc).__name__, exc)
+        ) from exc
     finally:
         shutil.rmtree(step.figures)
         step._release()
@@ -66,11 +70,12 @@ def draw(cfg, folder):
 
 def run(cfg, steps=None):
     """steps: names of STEPS, whose results must be up to date; None: every finished step, a note for those that are
-    not."""
+    not; FigureError at the end when figures failed."""
     if unknown := set(steps or ()) - set(STEPS):
         raise ValueError("no step %s: one of %s" % (", ".join(sorted(unknown)), ", ".join(STEPS)))
     if not os.path.isdir(cfg["output_dir"]):
         raise StepError("%s not found: no results to draw" % cfg["output_dir"])
+    failed = None
     for name in steps or STEPS:
         folders = finished(cfg, name)
         if steps and not folders:
@@ -83,3 +88,6 @@ def run(cfg, steps=None):
                 if steps:
                     raise
                 print("figures of %s left as they are: %s" % (folder, exc))
+                failed = failed or (exc if isinstance(exc, FigureError) else None)
+    if failed:
+        raise failed

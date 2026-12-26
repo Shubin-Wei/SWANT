@@ -170,14 +170,16 @@ def make(cfg, step):
     style.apply()
     dpi = int(cfg["plots"]["dpi"])
     if cfg["correlations"]["folder"]:
-        convention_figure.make(cfg, step)
+        with step.figure("phase_convention"):
+            convention_figure.make(cfg, step)
     with h5py.File(step.path("stack.h5"), "r") as h:
         fs, maxlag = float(h.attrs["fs"]), float(h.attrs["maxlag"])
         fmin, fmax = float(h.attrs["fmin"]), float(h.attrs["fmax"])
         cnt, dist, has_days = h["count"][:], h["dist_km"][:], h["days"].size > 0
         idx = np.where(cnt > 0)[0]
         if idx.size:
-            spectrum_figure(h, step, fmin, fmax, dpi)
+            with step.figure("ccf_spectrum"):
+                spectrum_figure(h, step, fmin, fmax, dpi)
         if idx.size < 2:
             return
         names = ["%s_%s" % (a.decode(), b.decode()) for a, b in zip(h["sta1"][:], h["sta2"][:])]
@@ -237,14 +239,15 @@ def make(cfg, step):
             "  ccf_sections.png: no pair within the distances shown at %s Hz (blank panels)"
             % ", ".join("%g-%g" % b for b in empty)
         )
-    sections(
-        [(acc[b], edges, dm, lag[keep], b) for b, (keep, dm, edges) in view.items()],
-        (v_fast, v_slow),
-        style.by_period(fmax),
-        step.fig("ccf_sections"),
-        dpi,
-        "Transverse component. " if cfg["data"]["wave"] == "love" else "",
-    )
+    with step.figure("ccf_sections"):
+        sections(
+            [(acc[b], edges, dm, lag[keep], b) for b, (keep, dm, edges) in view.items()],
+            (v_fast, v_slow),
+            style.by_period(fmax),
+            step.fig("ccf_sections"),
+            dpi,
+            "Transverse component. " if cfg["data"]["wave"] == "love" else "",
+        )
     branch_log(
         step,
         {b: [np.concatenate(v) if v else np.zeros(0) for v in snr[b]] for b in bs},
@@ -254,7 +257,8 @@ def make(cfg, step):
     if (
         cfg["data"]["array"] == "areal" and cfg["data"]["wave"] == "rayleigh"
     ):  # a line resolves only the slowness along it
-        noise_direction(step, beam.bands_power(step.path("stack.h5"), idx, bs, v_slow), v_fast, dpi)
+        with step.figure("noise_direction"):
+            noise_direction(step, beam.bands_power(step.path("stack.h5"), idx, bs, v_slow), v_fast, dpi)
     if not has_days:  # correlations read from files
         return
     mid = bs[len(bs) // 2]
@@ -268,12 +272,10 @@ def make(cfg, step):
         if p not in picks:
             picks.append(p)
     for p in picks:
-        try:
+        with step.figure("ccf_time_" + names[p]):
             sub_stacks(
                 step, p, names[p], float(dist[p]), xy, fs, maxlag, mid, (v_fast, v_slow), style.by_period(fmax), dpi
             )
-        except Exception as exc:  # a figure must not stop the step
-            step.say("  figure of %s not drawn: %s" % (names[p], exc))
 
 
 def tag(ax, text):

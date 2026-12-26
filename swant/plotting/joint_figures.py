@@ -41,17 +41,15 @@ SERIES = (
 def make(cfg, step):
     style.apply()
     dpi = int(cfg["plots"]["dpi"])
-    fit(_table(step.path("fit.csv")), step.fig("fit"), dpi)
+    with step.figure("fit"):
+        fit(_table(step.path("fit.csv")), step.fig("fit"), dpi)
     sta = F.inversion_stations(cfg)
     one, two = (
         np.genfromtxt(step.path(name), delimiter=",", names=True) for name in ("vs_model.csv", "anisotropic_model.csv")
     )
     one, two = (a[a["depth_km"] < a["depth_km"].max()] for a in (one, two))  # not the fixed half-space
     draw = line if cfg["data"]["array"] == "line" else areal
-    try:
-        draw(cfg, step, one, two, sta, dpi)
-    except Exception as exc:
-        step.say("  figures of the models not drawn: %s: %s" % (type(exc).__name__, exc))
+    draw(cfg, step, one, two, sta, dpi)
 
 
 def _table(path):
@@ -88,7 +86,8 @@ def fit(table, out, dpi):
 def areal(cfg, step, one, two, sta, dpi):
     lon, lat, dep, vs = _grid(one, "vs_kms")
     inside = F._inside(sta, lon, lat, len(dep), False)
-    F.slices(cfg, step, lon, lat, dep, vs, inside[:, :, 0], sta, None, name="vs_model")
+    with step.figure("vs_model", maps=True):
+        F.slices(cfg, step, lon, lat, dep, vs, inside[:, :, 0], sta, None, name="vs_model")
     gamma = _grid(two, "vsh_vsv")[3]
     seen = np.minimum(_grid(two, "dws_rayleigh")[3], _grid(two, "dws_love")[3]) > 0
     seen = binary_closing(np.pad(seen, ((1, 1), (1, 1), (0, 0)), "edge"), np.ones((3, 3, 1)))[1:-1, 1:-1]  # small gaps
@@ -108,21 +107,22 @@ def areal(cfg, step, one, two, sta, dpi):
 
     half = _limit(gamma[inside])
     tick = 0.05 if half < 0.16 else 0.1 if half < 0.31 else 0.2
-    maps.panels(
-        cfg,
-        [(x, y, gamma[:, :, k].ravel()) for k in at],
-        ["%g km" % z for z in depths],
-        sta,
-        step.fig("anisotropy"),
-        maps.G.CHECK_CPT,
-        (1 - half, 1 + half),
-        "a%gf%g" % (tick, tick / 5),
-        "Vsh/Vsv",
-        show_stations=True,
-        overlay=overlay,
-        reverse=True,
-        log=step.say,
-    )
+    with step.figure("anisotropy", maps=True):
+        maps.panels(
+            cfg,
+            [(x, y, gamma[:, :, k].ravel()) for k in at],
+            ["%g km" % z for z in depths],
+            sta,
+            step.fig("anisotropy"),
+            maps.G.CHECK_CPT,
+            (1 - half, 1 + half),
+            "a%gf%g" % (tick, tick / 5),
+            "Vsh/Vsv",
+            show_stations=True,
+            overlay=overlay,
+            reverse=True,
+            log=step.say,
+        )
 
 
 def line(cfg, step, one, two, sta, dpi):
@@ -130,7 +130,8 @@ def line(cfg, step, one, two, sta, dpi):
     track = maps.clip_section_line(maps.section_lines(sta, line=True)[0], lon, lat)
     inside = F._inside(sta, lon, lat, len(dep), True)
     vr = cfg["plots"]["vs_range_kms"] or F._nice_range(*np.nanpercentile(vs[inside], (2, 98)))
-    maps.sections(cfg, (lon, lat, dep, vs), sta, [track], vr, step.fig("vs_model"), log=step.say)
+    with step.figure("vs_model", maps=True):
+        maps.sections(cfg, (lon, lat, dep, vs), sta, [track], vr, step.fig("vs_model"), log=step.say)
     _, a, b = track
     length = maps.line_length(track)
     ve = maps.exaggeration(length, dep[-1])
@@ -171,15 +172,14 @@ def checker(cfg, step):
     style.apply()
     flip = re.search(r"_flip(.+)km$", step.folder)
     flip = float(flip[1]) if flip else None
-    recovery(_table(step.path("recovery.csv")), flip, step.fig("recovery"), int(cfg["plots"]["dpi"]))
+    with step.figure("recovery"):
+        recovery(_table(step.path("recovery.csv")), flip, step.fig("recovery"), int(cfg["plots"]["dpi"]))
     sta = F.inversion_stations(cfg)
     draw = pattern_line if cfg["data"]["array"] == "line" else pattern_maps
     for case in CASES:
         m = np.loadtxt(step.path("model_%s.csv" % case), delimiter=",", skiprows=1, ndmin=2)
-        try:
+        with step.figure("pattern_" + case, maps=True):
             draw(cfg, step, "pattern_" + case, m, sta, flip)
-        except Exception as exc:
-            step.say("  figures/pattern_%s.png not drawn: %s: %s" % (case, type(exc).__name__, exc))
 
 
 def recovery(table, flip, out, dpi):

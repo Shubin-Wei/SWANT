@@ -77,20 +77,16 @@ def make(cfg, step):
     love = cfg["data"]["wave"] == "love"
     with np.errstate(all="ignore"):
         med = np.array([np.median(m["c"][ok[:, k], k]) if ok[:, k].sum() else np.nan for k in range(len(freqs))])
-    fj_reference(ref, med, vrange, step.fig("fj_reference"), dpi, "Love phase" if love else "Phase")
-    curves(
-        m["c"], ok, freqs, ref["c"], ("Love p" if love else "P") + "hase velocity (km/s)", step.fig("phase_curves"), dpi
-    )
-    curves(
-        m["u"],
-        ok_u,
-        freqs,
-        ref["u"],
-        ("Love g" if love else "G") + "roup velocity (km/s)",
-        step.fig("group_curves"),
-        dpi,
-    )
-    rejections(m, ok, ok_u, freqs, step.fig("rejections"), dpi)
+    with step.figure("fj_reference"):
+        fj_reference(ref, med, vrange, step.fig("fj_reference"), dpi, "Love phase" if love else "Phase")
+    for name, v, good, label in (
+        ("phase_curves", "c", ok, ("Love p" if love else "P") + "hase velocity (km/s)"),
+        ("group_curves", "u", ok_u, ("Love g" if love else "G") + "roup velocity (km/s)"),
+    ):
+        with step.figure(name):
+            curves(m[v], good, freqs, ref[v], label, step.fig(name), dpi)
+    with step.figure("rejections"):
+        rejections(m, ok, ok_u, freqs, step.fig("rejections"), dpi)
     n_ok = ok.sum(axis=1)
     have = np.where(n_ok >= 3)[0]
     if have.size:
@@ -98,11 +94,11 @@ def make(cfg, step):
         for f in (0.2, 0.5, 0.85):
             part = by[int(f * (by.size - 1)) : int(f * (by.size - 1)) + max(1, by.size // 10)]
             q = int(part[np.argmax(n_ok[part])])
-            try:
-                pair(cfg, step, q, "%s_%s" % (sta1[q], sta2[q]), float(dist[q]), freqs, ref, m, ok, ok_u, vrange, dpi)
-            except Exception as exc:  # a figure must not stop the step
-                step.say("  figure of %s_%s not drawn: %s" % (sta1[q], sta2[q], exc))
-    reference_check_figure.make(cfg, step)
+            name = "%s_%s" % (sta1[q], sta2[q])
+            with step.figure("pair_" + name):
+                pair(cfg, step, q, name, float(dist[q]), freqs, ref, m, ok, ok_u, vrange, dpi)
+    with step.figure("reference_check"):
+        reference_check_figure.make(cfg, step)
 
 
 def fj_reference(ref, med, vrange, out, dpi, label="Phase"):

@@ -4,6 +4,7 @@ model) -> checker with --flip-depth.  They check the orchestration (files, cache
 the accuracy (test_measurement and the benchmark do)."""
 
 import os
+import shutil
 
 import h5py
 import numpy as np
@@ -404,7 +405,7 @@ def correlations(tmp_path_factory):
         for k, idx in (("1", iu), ("2", ju)):
             h["lon" + k] = np.array([coords[names[i]]["lon"] for i in idx])
             h["lat" + k] = np.array([coords[names[i]]["lat"] for i in idx])
-        h.attrs.update(fs=FS, maxlag=MAXLAG, fmin=0.4, fmax=16.0)
+        h.attrs.update(fs=FS, maxlag=MAXLAG, fmin=0.4, fmax=16.0, notches_hz="[]")
         h["days"] = np.array(["2026-01-0%d.h5" % (d + 1) for d in range(3)], "S")
     for d in range(3):
         with h5py.File(str(cc / "days" / ("2026-01-0%d.h5" % (d + 1))), "w") as h:
@@ -415,6 +416,7 @@ def correlations(tmp_path_factory):
         fh.write("name,network,station,longitude,latitude,elevation\n")
         for s in names:
             fh.write("%s,,%s,%.6f,%.6f,0\n" % (s, s, coords[s]["lon"], coords[s]["lat"]))
+    shutil.copy(clean_dir / "stations_used.csv", tmp / "stations.csv")
     f = grid_freqs(0.5, 10.0)
     np.savetxt(str(tmp / "curve.txt"), np.c_[f, C_TRUE(f)])
     return tmp
@@ -483,7 +485,8 @@ def _chain_config(tmp, **inv_settings):
     disp = dict(fmin_hz=1.0, fmax_hz=4.0, reference="file", reference_file="curve.txt", max_jackknife_rel=None)
     settings = dict(iterations=1, grid_km=2.0, depths_km=[0.0, 0.5, 1.0, 2.0])
     settings.update(inv_settings)
-    return _config(tmp, data=dict(velocity_range_kms=[1.5, 3.5]), disp=disp, inv=settings, checker=dict(noise=0.001))
+    data = dict(velocity_range_kms=[1.5, 3.5], station_file="stations.csv")
+    return _config(tmp, data=data, disp=disp, inv=settings, checker=dict(noise=0.001))
 
 
 def test_correlations_to_a_model_and_a_checkerboard(correlations):
@@ -526,7 +529,8 @@ def test_correlations_to_a_model_and_a_checkerboard(correlations):
     again = {p: p.stat().st_mtime_ns for p in (tmp / "out").glob("*/figures/*.png")}
     folders = {p.parts[-3] for p in again}
     assert {"3_disp", "4_inv", "5_resolution", "5_lcurve"} <= folders
-    assert {p for p in again if p.parts[-3] != "2_cc"} == drawn.keys()  # (2_cc: made without its step, no figures)
+    made = ("1_clean", "2_cc")  # without their steps: no figures before
+    assert {p for p in again if p.parts[-3] not in made} == drawn.keys()
     assert all(again[p] > drawn[p] for p in drawn)
     with pytest.raises(StepError, match="no finished results of `swant maps`"):
         redraw.run(cfg, ["maps"])

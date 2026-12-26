@@ -61,21 +61,20 @@ def make(cfg, step):
     style.apply()
     dpi = int(cfg["plots"]["dpi"])
     vs_name = VS[cfg["data"]["wave"]]
-    start_model(step, dpi, vs_name)
-    residuals(pdir, step.fig("residuals"), dpi)
+    with step.figure("start_model"):
+        start_model(step, dpi, vs_name)
+    with step.figure("residuals"):
+        residuals(pdir, step.fig("residuals"), dpi)
     a = np.loadtxt(step.path("vs_model.csv"), delimiter=",", skiprows=1)
     a = a[a[:, 2] < a[:, 2].max()]  # the fixed half-space (the last depth) is not drawn
     sta = surfdata_stations(pdir)
     lon, lat, dep, V = grid_model(a[:, :4])
     is_line = cfg["data"]["array"] == "line"
-    try:
+    with step.figure("paths", maps=not is_line):
         if is_line:
             line_paths(pdir, a, sta, step.fig("paths"), dpi)
         else:
             paths(cfg, pdir, sta, step.fig("paths"), step.say)
-    except Exception as exc:
-        kind = "line paths and DWS" if is_line else "ray paths"
-        step.say("  figures/paths.png (%s) not drawn: %s: %s" % (kind, type(exc).__name__, exc))
     draw_sections = is_line or cfg["plots"]["sections"]
     lines = (
         [maps.clip_section_line(ln, lon, lat) for ln in maps.section_lines(sta, line=is_line)]
@@ -87,10 +86,8 @@ def make(cfg, step):
     if is_line:
         step.say("  line array (data.array = line): the section along the line, no depth slices")
     else:
-        try:
+        with step.figure("slices", maps=True):
             slices(cfg, step, lon, lat, dep, V, inside[:, :, 0], sta, lines)
-        except Exception as exc:
-            step.say("  figures/slices.png not drawn: %s: %s" % (type(exc).__name__, exc))
     for old in glob.glob(step.fig("section*") + ".png"):  # lines of an earlier run
         os.remove(old)
     if not draw_sections:
@@ -98,22 +95,19 @@ def make(cfg, step):
         return
     ve = maps.exaggeration(max(maps.line_length(ln) for ln in lines), dep[-1])  # the same for every section
     for ln in lines:
-        out = step.fig("section_" + ln[0])
-        try:
+        with step.figure("section_" + ln[0], maps=True):
             maps.sections(
                 cfg,
                 (lon, lat, dep, V),
                 sta,
                 [ln],
                 vr,
-                out,
+                step.fig("section_" + ln[0]),
                 zmax=dep[-1],
                 label="%s (km/s)" % vs_name,
                 ve=ve,
                 log=step.say,
             )
-        except Exception as exc:
-            step.say("  figures/%s.png not drawn: %s: %s" % (os.path.basename(out), type(exc).__name__, exc))
 
 
 def _nice_range(lo, hi):

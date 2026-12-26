@@ -32,7 +32,7 @@ unknown key '…'
 the results are complete, the figures are not (…): `swant figures --steps …` draws them without computing again
 ```
 
-**Why.** The step wrote all its results, then drawing them failed, for example for want of memory or disk space. The command ends with exit status 3.
+**Why.** The step wrote all its results, then drawing one or more figures failed, for example for want of memory or disk space. The other figures are drawn; the log names each one that is not (`not drawn`). The command ends with exit status 3.
 
 **What to do.** Nothing has to be computed again, and the later steps can be run. The end of `log.txt` has the full error; remove the cause and run `swant figures -c my.yaml --steps` with the name of the step.
 

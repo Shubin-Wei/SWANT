@@ -28,16 +28,15 @@ def make(cfg, step):
     dpi = int(cfg["plots"]["dpi"])
     table, fits = (read_table(step.path(name), ("velocity",)) for name in ("maps.csv", "fit.csv"))
     stations = np.loadtxt(step.path("stations.csv"), delimiter=",", skiprows=1)
-    fit(fits, step.fig("fit"), dpi)
+    with step.figure("fit"):
+        fit(fits, step.fig("fit"), dpi)
     for kind in np.unique(table["velocity"]):
         t, f = table[table["velocity"] == kind], fits[fits["velocity"] == kind]
         if cfg["data"]["array"] == "line":
-            profile(t, f, kind, stations, step.fig("%s_profile" % kind), dpi)
-            continue
-        try:
+            with step.figure("%s_profile" % kind):
+                profile(t, f, kind, stations, step.fig("%s_profile" % kind), dpi)
+        else:
             map_panels(cfg, step, t, f, kind, stations)
-        except Exception as exc:
-            step.say("  figures of the %s velocity maps not drawn: %s: %s" % (kind, type(exc).__name__, exc))
 
 
 def map_panels(cfg, step, table, fits, kind, stations):
@@ -61,20 +60,21 @@ def map_panels(cfg, step, table, fits, kind, stations):
         ("v_kms", "velocity", "seis", "%s velocity (km/s)" % kind.capitalize(), False),
         ("resolution_km", "resolution", "viridis", "Resolution (km)", True),
     ):
-        maps.panels(
-            cfg,
-            layers[name],
-            labels,
-            names,
-            step.fig("%s_%s" % (kind, figure)),
-            cpt,
-            ranges[name],
-            annots[name],
-            label,
-            show_stations=True,
-            reverse=reverse,
-            log=step.say,
-        )
+        with step.figure("%s_%s" % (kind, figure), maps=True):
+            maps.panels(
+                cfg,
+                layers[name],
+                labels,
+                names,
+                step.fig("%s_%s" % (kind, figure)),
+                cpt,
+                ranges[name],
+                annots[name],
+                label,
+                show_stations=True,
+                reverse=reverse,
+                log=step.say,
+            )
 
 
 def filled(lon, lat, z):
