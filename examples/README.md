@@ -8,7 +8,7 @@ Each folder is one example with one command, `run.sh`; its page on the website e
 |---|---|---|
 | [`quick`](https://shubin-wei.github.io/SWANT/en/installation.html) | the four main steps, from records to a 3-D Vs model | 2 min |
 | [`methods/resolution`](https://shubin-wei.github.io/SWANT/en/gallery/averaging_kernels.html) | averaging kernels: what a value of the model stands for | 20 s |
-| [`methods/smoothing`](https://shubin-wei.github.io/SWANT/en/gallery/smoothing_weight.html) | smoothing weight, L-curve and checkerboard | 9 min |
+| [`methods/smoothing`](https://shubin-wei.github.io/SWANT/en/gallery/smoothing_weight.html) | smoothing weight, starting models and checkerboard | 9 min |
 | [`methods/noise_direction`](https://shubin-wei.github.io/SWANT/en/gallery/noise_direction.html) | noise from one side, and its correction | 1.5 min |
 | [`methods/noise_sources`](https://shubin-wei.github.io/SWANT/en/gallery/noise_sources.html) | a noise source inside the array | 3 min |
 | [`methods/reference`](https://shubin-wei.github.io/SWANT/en/gallery/reference_curve.html) | the reference curve: right, wrong, from a model | 40 s |

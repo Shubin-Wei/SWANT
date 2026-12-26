@@ -8,7 +8,7 @@
 |---|---|---|
 | [`quick`](https://shubin-wei.github.io/SWANT/zh/installation.zh.html) | 四个主要步骤：从记录到三维 Vs 模型 | 2 分钟 |
 | [`methods/resolution`](https://shubin-wei.github.io/SWANT/zh/gallery/averaging_kernels.zh.html) | 平均核：模型里的一个值代表什么 | 20 秒 |
-| [`methods/smoothing`](https://shubin-wei.github.io/SWANT/zh/gallery/smoothing_weight.zh.html) | 平滑权重、L 曲线和棋盘 | 9 分钟 |
+| [`methods/smoothing`](https://shubin-wei.github.io/SWANT/zh/gallery/smoothing_weight.zh.html) | 平滑权重、起始模型和棋盘 | 9 分钟 |
 | [`methods/noise_direction`](https://shubin-wei.github.io/SWANT/zh/gallery/noise_direction.zh.html) | 噪声主要来自一侧，以及怎样改正 | 1.5 分钟 |
 | [`methods/noise_sources`](https://shubin-wei.github.io/SWANT/zh/gallery/noise_sources.zh.html) | 台阵内有噪声源 | 3 分钟 |
 | [`methods/reference`](https://shubin-wei.github.io/SWANT/zh/gallery/reference_curve.zh.html) | 参考曲线：对的、错的、由模型算的 | 40 秒 |
