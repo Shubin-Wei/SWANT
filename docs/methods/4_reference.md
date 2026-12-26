@@ -43,7 +43,7 @@ The spatial sampling condition is k ≤ π/Δr, where Δr is the sampling interv
 
 At each frequency in `disp.fj_band_hz`, SWANT finds positive local peaks strictly inside `data.velocity_range_kms`. It divides their heights by the tallest candidate height at that frequency. Following the [curve objective in pysismo](https://github.com/bgoutorbe/seismic-noise-tomography/blob/master/pysismo/pscrosscorr.py#L2824), dynamic programming selects the path that maximises ΣA − w Σ(Δc)², where A is normalised height and Δc is the speed change between successive picks in km/s.
 
-A frequency whose candidates would all cost more than they add is left without a pick: near the low end, where the wavelength approaches the length of the array, the fundamental may have no peak in the velocity range, and a pick forced there would pull the frequencies above it onto weak side peaks. With guide points every frequency keeps a pick, since an optional one lets the ridge change to another mode where the fundamental is weak. At the default `disp.fj_smoothness` of 10, a 0.1 km/s step costs 0.1. A row without candidates has no pick and the search restarts after the gap. Set the weight to 0 for independent maxima, discarding any maximum on a scan edge.
+A frequency whose candidates would all cost more than they add is left without a pick: near the low end, where the wavelength approaches the length of the array, the fundamental may have no peak in the velocity range, and a pick forced there would pull the frequencies above it onto weak side peaks. With guide points this holds below the lowest and above the highest guide. Between guides every frequency keeps a pick, since an optional one lets the ridge change to another mode where the fundamental is weak. At the default `disp.fj_smoothness` of 10, a 0.1 km/s step costs 0.1. A row without candidates has no pick and the search restarts after the gap. Set the weight to 0 for independent maxima, discarding any maximum on a scan edge.
 
 ## Guide points and reference smoothing
 
@@ -63,7 +63,7 @@ Where the velocity changes strongly along a line, one curve for the whole array 
 
 1. the F-J spectrum is computed in windows moved along the line, from the pairs inside each window. Moving windows are the usual way to follow lateral changes with surface waves (Hayashi & Suzuki 2004; SWIP, Pasquet & Bodet 2017; moving subarrays of a dense noise array, Wang et al. 2020);
 2. the window is `fj_window_wavelengths` wavelengths long at every frequency, so it narrows as the frequency rises (frequency-dependent windows, Vignoli et al. 2016). A window with fewer than 30 pairs takes the 30 nearest;
-3. in each window one continuous ridge is followed from the array's curve at the lowest frequency, with the picking and smoothing described above;
+3. in each window one continuous ridge is followed from the array's curve at the lowest frequency, as with one guide point there but with a pick at every frequency, and smoothed as above;
 4. a pair's reference is the phase slowness averaged along its straight path (Woodhouse & Dziewonski 1984).
 
 Only the correlations are used, no velocity model. Areal arrays keep one curve: with a station spacing larger than the short wavelengths, a window of a few wavelengths holds too few pairs.

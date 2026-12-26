@@ -262,12 +262,15 @@ def _ridge_path(img, c, rows, candidates, weight, log_freqs=None, required=None)
     return out
 
 
-def trace(img, c, freqs, points, band=None):
+def trace(img, c, freqs, points, band=None, every_row=False):
     """Find one F-J ridge constrained by all guide points simultaneously.
 
     Each guide fixes the nearest positive interior peak in the nearest row with peaks. The score rewards
     the square root of the relative peak height and penalizes the integrated squared slope
     in log frequency and log velocity. Rows without peaks supply no pick or amplitude score.
+    Between the guides every row with peaks gets a pick.  Beyond them a row whose peaks all cost more than they add is
+    left without one, as in ridge(), unless every_row: at the lowest frequencies the ridge can leave the velocity
+    range, and picks forced there drew it off the clear ridge above them.
     -> (picks, where each guide snapped: dicts of its row, peak velocity and number of peaks in the row).
     """
     log_freqs = np.log(freqs)
@@ -310,8 +313,9 @@ def trace(img, c, freqs, points, band=None):
             v = points[idx][1]
             peaks = candidates[k]
             candidates[k] = peaks[[np.argmin(np.abs(c[peaks] - v))]]
-        every_row = np.ones(len(rows), bool)
-        out[rows] = _ridge_path(img, c, rows, candidates, 10.0, log_rows, every_row)
+        required = np.full(len(rows), every_row)
+        required[min(target_k) : max(target_k) + 1] = True
+        out[rows] = _ridge_path(img, c, rows, candidates, 10.0, log_rows, required)
     if band is not None:
         out[(freqs < band[0] * (1 - 1e-9)) | (freqs > band[1] * (1 + 1e-9))] = np.nan
     return out, snapped

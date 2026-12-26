@@ -29,6 +29,7 @@ Results of an earlier version can still be used; a step names them in its log. S
 **Corrected**
 
 - Correction for noise from one side: longer paths keep their values, and the group arrival follows the corrected velocity. **Corrected velocities change.**
+- With guide points (`disp.fj_points`), the F-J ridge leaves out frequencies at which the spectrum does not show it. Before, a pick was forced there; at the lowest frequencies this could draw the ridge onto weak peaks, and on a line spoil the reference of every pair. **Results with guide points can change; check `fj_reference.png` of earlier ones.**
 - The F-J spectrum of Love waves is no longer disturbed by stations very close to each other.
 - The inversion keeps all noticeable sensitivities on fine grids (tens of metres). **Models of small arrays change slightly.**
 - The depth range of the averaging kernels is computed from the layers that the nodes stand for.

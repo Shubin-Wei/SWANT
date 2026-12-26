@@ -991,6 +991,23 @@ def test_automatic_fj_ridge_is_not_drawn_away_by_a_row_that_does_not_resolve_it(
     np.testing.assert_allclose(picks[1:], true[1:], atol=0.02)
 
 
+def test_guided_ridge_leaves_out_rows_that_do_not_resolve_it():
+    """Below 1 Hz the ridge has left the velocity range and only a weak slow peak is left; a pick forced there drew the
+    ridge onto weak slow peaks at the frequencies above.  A row without the ridge further up is left out as well, and
+    the ridge goes on behind it."""
+    c, f = np.arange(0.4, 3.0, 0.01), np.geomspace(0.8, 14.0, 44)
+    true = 2.4 * f**-0.4
+    peak = lambda v, height: height * np.exp(-(((c - v) / 0.03) ** 2))  # noqa: E731
+    img = np.array([peak(v, 1.0) + peak(0.9, 0.2) + peak(0.6, 0.2) for v in true])
+    clear = f >= 1.0
+    clear[[20, 40]] = False
+    img[~clear] = peak(0.6, 0.2)
+    picks = fj.trace(img, c, f, [(7.0, 2.4 * 7.0**-0.4)])[0]
+    assert np.isnan(picks[f < 1.0]).all()
+    np.testing.assert_allclose(picks[clear], true[clear], atol=0.02)
+    assert np.isfinite(fj.trace(img, c, f, [(7.0, 2.4 * 7.0**-0.4)], every_row=True)[0]).all()
+
+
 def test_fj_ridge_restarts_after_gap_and_obeys_limits():
     c = np.arange(0.5, 4.1, 0.1)
     f = np.arange(1.0, 8.0)

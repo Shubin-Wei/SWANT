@@ -88,7 +88,7 @@ def node_curves(images, c_scan, freqs, c_start):
     frequencies without a pick: NaN."""
     out = np.full(images.shape[:2], np.nan)
     for i, img in enumerate(images):
-        picks, _ = fj.trace(img, c_scan, freqs, [(freqs[0], c_start)])
+        picks, _ = fj.trace(img, c_scan, freqs, [(freqs[0], c_start)], every_row=True)
         if np.isfinite(picks).sum() >= 3:
             out[i] = fj.smooth_curve(freqs, picks)
     return out
