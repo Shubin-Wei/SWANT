@@ -252,30 +252,26 @@ def test_path_too_long_for_the_cycle_count_is_not_measured():
     assert ((r["reason"] & D.REASONS["cycle_ambiguous"]) > 0).any()
 
 
-def test_rejection_figure_counts_only_the_first_reason(tmp_path, monkeypatch):
-    from matplotlib.axes import Axes
-
-    from swant.plotting import disp_figures
+def test_the_table_of_rejections_counts_only_the_first_reason(tmp_path):
+    from swant import disp_run
 
     r = D.REASONS
     phase = np.array([[0, 0], [r["path_short"] | r["snr"], 0], [r["snr"], r["snr"]], [r["no_data"]] * 2])
     group = np.array(
         [[0, 0], [r["no_reference"] | r["jackknife"], 0], [r["jackknife"], r["jackknife"]], [r["no_data"]] * 2]
     )
-    layers = []
-    monkeypatch.setattr(Axes, "stackplot", lambda ax, f, share, **kwargs: layers.append(share))
-    disp_figures.rejections(
-        dict(reason=phase, reason_u=group),
-        phase == 0,
-        group == 0,
-        np.array([1.0, 2.0]),
-        str(tmp_path / "rejections"),
-        50,
-    )
-    assert len(layers) == 2
-    for share in layers:
-        np.testing.assert_allclose(share, 100 * np.array([[1, 2], [1, 0], [1, 1]]) / 3)
-        np.testing.assert_allclose(share.sum(axis=0), 100)
+    m = dict(reason=phase, reason_u=group)
+    disp_run.write_rejections(tmp_path / "rejections.csv", phase == 0, group == 0, m, np.array([1.0, 2.0]))
+    table = np.genfromtxt(tmp_path / "rejections.csv", delimiter=",", names=True)
+    shares = {name: table[name] for name in table.dtype.names[1:] if table[name].any()}
+    want = 100 * np.array([[1, 2], [1, 0], [1, 1]]) / 3
+    for kind, reasons in (
+        ("phase", ("accepted", "path_short", "snr")),
+        ("group", ("accepted", "no_reference", "jackknife")),
+    ):
+        got = {name: v for name, v in shares.items() if name.startswith(kind)}
+        assert list(got) == ["%s_%s" % (kind, r) for r in reasons]
+        np.testing.assert_allclose(list(got.values()), want, rtol=1e-3)
 
 
 def test_jackknife_of_identical_substacks_is_zero_and_rejection_works():
@@ -1217,9 +1213,9 @@ def test_trace_reports_snapped_guides_and_preserves_picks():
     assert np.all(np.isnan(empty_picks)) and empty_snapped == []
 
 
-def test_reference_build_logs_guide_snapping_and_plots_connectors(tmp_path):
+def test_reference_build_logs_guide_snapping_and_is_drawn(tmp_path):
     from swant.config import defaults
-    from swant.plotting import disp_figures
+    from swant.plotting import disp_figures, gmt
 
     f = np.geomspace(1.0, 4.0, 15)
     c_scan = reference.scan_velocities([0.8, 3.0])
@@ -1250,15 +1246,10 @@ def test_reference_build_logs_guide_snapping_and_plots_connectors(tmp_path):
     assert "in the %.4g Hz row" % f[10] in guide_logs[2]
     assert ref["fj_guides"] is not None and len(ref["fj_guides"]) == 3
 
-    out1 = str(tmp_path / "fj_with_guides")
-    disp_figures.fj_reference(ref, None, [0.8, 3.0], out1, 100)
-    assert (tmp_path / "fj_with_guides.png").stat().st_size > 0
-
-    ref_legacy = dict(ref)
-    ref_legacy.pop("fj_guides")
-    out2 = str(tmp_path / "fj_legacy")
-    disp_figures.fj_reference(ref_legacy, None, [0.8, 3.0], out2, 100)
-    assert (tmp_path / "fj_legacy.png").stat().st_size > 0
+    if gmt.available():
+        cfg["plots"]["dpi"] = 50
+        disp_figures.fj_reference(cfg, ref, 10.0, str(tmp_path / "fj_reference"))
+        assert (tmp_path / "fj_reference.png").stat().st_size > 0
 
     curve_file = tmp_path / "curve.txt"
     curve_file.write_text("1.0 2.0\n4.0 1.2\n")
@@ -1325,22 +1316,21 @@ def test_jackknife_truncates_cycle_carry_and_implied_u_runs_first(monkeypatch):
     assert D.accepted(res["reason"][:mid_k], res["c"][:mid_k]).sum() >= 6
 
 
-def test_figures_up_to_1_hz_are_drawn_against_period():
-    from swant.plotting import style
+def test_bands_below_1_hz_are_drawn_against_period():
+    from swant.plotting import axes, style
 
     f = np.array([0.05, 0.1, 0.2])
-    for scale, x, names, band in (
-        (1, 1 / f, ("Period (s)", "Frequency (Hz)"), "5\u201320 s"),
-        (10, 10 * f, ("Frequency (Hz)", "Period (s)"), "0.5\u20132 Hz (0.5\u20132 s)"),
+    for scale, x, name, band in (
+        (1, 1 / f, "Period (s)", "5\u201320 s"),
+        (20, 20 * f, "Frequency (Hz)", "1\u20134 Hz (0.25\u20131 s)"),
     ):
-        fig, ax = style.plt.subplots()
-        style.freq_axis(ax, scale * f)
+        panel, label = axes.band_axis(scale * f, 8, (0, 1), 5)
         np.testing.assert_allclose(style.abscissa(scale * f), x)
-        assert ax.get_xlabel() == names[0] and ax.child_axes[0].get_xlabel() == names[1]
-        assert ax.get_xlim()[0] < x.min() < x.max() < ax.get_xlim()[1]
-        assert style.band_text(scale * f[0], scale * f[-1], style.by_period(scale * f[-1])) == band
-        style.plt.close(fig)
-    assert style.by_period(1.0)
+        assert label == name and panel.x[0] < x.min() < x.max() < panel.x[1]
+        assert style.band_text(scale * f[0], scale * f[-1], style.by_period(scale * f)) == band
+        ordered, values = axes.rows(scale * f, f)
+        assert (np.diff(ordered) > 0).all() and np.allclose(np.sort(x), ordered) and set(values) == set(f)
+    assert style.by_period([0.1, 5]) and not style.by_period([0.3, 5])  # where most of the band lies
 
 
 def test_a_wave_on_one_lag_side_shows_as_a_gap_between_the_sides():

@@ -1,9 +1,11 @@
 """The images of the pair figures of swant disp (swant.plotting.disp_figures)."""
 
 import numpy as np
+import pytest
 
 from swant.plotting import disp_figures as F
-from swant.plotting.style import plt
+from swant.plotting import gmt
+from swant.plotting.axes import Panel
 from swant.signal import analytic_bank
 
 
@@ -20,16 +22,21 @@ def test_the_filtered_signal_at_times_between_the_samples():
     np.testing.assert_allclose(largest[:, 0], np.abs(exact[0]).max(axis=1), rtol=0.02)
 
 
-def test_an_image_fills_the_axes_with_its_first_samples_on_the_edges():
-    fig, ax = plt.subplots(figsize=(3, 2), dpi=100)
-    v = np.linspace(1, 3, 11)
-    F._image(ax, np.tile(v[:, None], (1, 21)), (1, 3), "gray")  # the value is the velocity
-    ax.set_xscale("log")
-    ax.set_xlim(0.5, 5)
-    ax.set_ylim(1, 3)
-    fig.canvas.draw()
-    shown = np.asarray(fig.canvas.buffer_rgba())[::-1, :, 0]
-    for f, c in ((0.8, 1.2), (2.0, 2.0), (4.0, 2.7)):
-        i, j = ax.transData.transform((f, c)).astype(int)
-        assert abs(shown[j, i] / 255 - (c - 1) / 2) < 0.03
-    plt.close(fig)
+def test_an_image_lies_at_its_values_on_a_logarithmic_axis(tmp_path):
+    from PIL import Image
+
+    if not gmt.available():
+        pytest.skip("PyGMT or GMT missing")
+    f, v = np.geomspace(0.5, 5, 21), np.linspace(1, 3, 11)
+    ax = Panel((0.5, 5), (1, 3), 6, 4, log="x")
+
+    def make(canvas, relief):
+        grey = canvas.cpt("grey", ["#000000", "#ffffff"], 1, 3)
+        ax.image(canvas.fig, f, v, np.tile(v, (21, 1)) + (f[:, None] > 2), grey)  # the velocity, 1 more above 2 Hz
+
+    out = gmt.draw({"plots": {"dpi": 100, "relief": None}}, make, str(tmp_path / "image"))
+    shown = np.asarray(Image.open(out).convert("L"), float)[4:-4, 4:-4]  # without the margin of 0.1 cm
+    for x, c, want in ((0.8, 1.2, 1.2), (1.5, 2.5, 2.5), (4.0, 1.6, 2.6)):
+        i = int(np.log10(x / 0.5) * (shown.shape[1] - 1))
+        j = int((3 - c) / 2 * (shown.shape[0] - 1))
+        assert abs(shown[j, i] / 255 * 2 + 1 - want) < 0.06
