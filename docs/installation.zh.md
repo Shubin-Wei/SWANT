@@ -49,4 +49,5 @@ troubleshooting.zh
 changelog.zh
 citing.zh
 contributing.zh
+architecture.zh
 ```
