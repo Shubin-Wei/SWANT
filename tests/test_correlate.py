@@ -272,13 +272,14 @@ def test_beam_power_finds_the_azimuth_and_slowness_of_a_plane_wave(tmp_path):
     for slowness, power, _ in out.values():
         a, b = np.unravel_index(np.argmax(power), power.shape)
         assert abs(slowness[a] - 0.4) <= 0.02 and abs(beam.AZIMUTHS[b] - 60) <= 2
+    cfg = {"plots": {"dpi": 50}}
     for v_fast, faster in (
         (3.0, False),
         (2.45, False),
         (2.0, True),
     ):  # a wave of 2.5 km/s; 2.45: within the width of the lobe
         step = _Log(tmp_path)
-        noise_direction(step, out, v_fast, 50)
+        noise_direction(cfg, step, out, v_fast, True)
         assert (tmp_path / "noise_direction.png").is_file()
         assert all(("not a surface wave" in line) == faster for line in step.said) and len(step.said) == 2
 
@@ -326,23 +327,25 @@ def test_a_reused_day_follows_the_present_pair_table_and_a_skipped_day_leaves_no
     assert correlate._one_day(src)[1].endswith("skipped") and not (out / "2024-01-01.h5").exists()
 
 
-def test_record_sections_share_the_distances(tmp_path, monkeypatch):
-    """Panels of different lags show the same distances, named on the left one only (the numbers of the others ran into
-    the panel before them), up to the longest pair; few pairs one line each, many an image of distance bins."""
+def test_record_sections_show_one_pair_of_every_bin_and_the_average_of_all():
     from swant.plotting import cc_figures
 
-    figures = []
-    monkeypatch.setattr(cc_figures.style, "save", lambda fig, *args: figures.append(fig))
-    at = np.array([1.0, 2.5, 7.0, 7.5])
-    panels = [(np.random.default_rng(0).standard_normal((4, 101)), np.linspace(-t, t, 101), b)
-              for t, b in ((50, (0.5, 1.0)), (10, (1.0, 2.0)))]  # fmt: skip
-    panels[1][0][2] = 0  # an empty bin
-    for width in (None, 2.0):
-        cc_figures.sections(panels, at, width, 7.5, (3.0, 1.0), False, "", 50)
-        first, second = figures[-1].axes[:2]
-        assert first.get_ylim() == second.get_ylim() and 7.5 <= first.get_ylim()[1] < 8
-        assert first.yaxis.get_tick_params()["labelleft"] and not second.yaxis.get_tick_params()["labelleft"]
-        assert len(first.lines) == (4 + 4 if width is None else 4) and len(first.images) == (width is not None)
+    fs, n = 10.0, 401
+    rng = np.random.default_rng(0)
+    dist = np.sort(rng.uniform(1, 80, 300))
+    lag = (np.arange(n) - n // 2) / fs
+    ccf = np.exp(-(((np.abs(lag) - dist[:, None] / 4) / 0.4) ** 2)) * np.cos(2 * np.pi * lag)  # waves of 4 km/s
+    ccf[::7] = 0
+    order = np.flatnonzero(ccf.any(axis=1))
+    long = np.arange(300) % 2 == 0
+    s = cc_figures.section(ccf, order, dist, long, fs, (0.7, 1.4), 15.0)
+    assert s["width"] == 0.5 and s["wide"] == 2.0 and np.abs(s["t"]).max() <= 15 + 1e-9
+    assert set(s["at"]) <= set(dist[order]) and len(s["at"]) == len(set((s["at"] / 2).astype(int))) == len(s["traces"])
+    bins = (dist[order] / 2).astype(int)
+    assert set(bins) == set((s["at"] / 2).astype(int))
+    assert all(long[dist == d][0] for d in s["at"] if long[order][bins == int(d / 2)].any())  # the pairs with most data
+    filled = np.isin(np.arange(len(s["image"])), (dist[order] / 0.5).astype(int))
+    assert (s["image"].any(axis=1) == filled).all() and np.abs(s["image"]).max() == 1
 
 
 def test_a_colour_table_of_one_value(tmp_path):
@@ -623,30 +626,29 @@ def test_whitening_width_follows_the_segment_frequency_spacing():
     np.testing.assert_allclose(slow_ccf, ccf, atol=1e-7, rtol=1e-6)
 
 
-def test_ccf_time_figure_signal_and_noise_windows(tmp_path, monkeypatch):
+@pytest.mark.parametrize("days", (2, 30))
+def test_correlations_through_time_a_row_for_every_day_of_a_long_record(tmp_path, monkeypatch, days):
     from types import SimpleNamespace
 
     import h5py
-    from matplotlib.axes import Axes
 
     from swant.plotting import cc_figures
 
     fs, maxlag = 10.0, 10.0
-    x = np.random.default_rng(0).standard_normal((2, 201))
-    step = SimpleNamespace(path=lambda name: str(tmp_path / name), fig=lambda name: str(tmp_path / name))
+    x = np.random.default_rng(0).standard_normal((3 * days, 201))
+    start = 86400 * (20000 + np.arange(3 * days) / 3)
+    keep = np.r_[0:3, 6 : 3 * days] if days > 2 else np.arange(6)  # the second day without data
+    step = SimpleNamespace(path=lambda name: str(tmp_path / name), fig=lambda name: str(tmp_path / name), say=print)
     with h5py.File(step.path("stack.h5"), "w") as h:
         h.attrs["notches_hz"] = "[]"
-    monkeypatch.setattr(cc_figures, "_pair_rows", lambda *args: (x, np.ones(2), np.array([20000.0, 20002.0]), 1.0))
-    spans = []
-    axvspan = Axes.axvspan
+    monkeypatch.setattr(cc_figures, "_pair_rows", lambda *args: (x[keep], np.ones(len(keep)), start[keep], 28800.0))
+    drawn = []
 
-    def span(ax, a, b, **kwargs):
-        spans.append((a, b, kwargs["color"]))
-        return axvspan(ax, a, b, **kwargs)
+    def draw(cfg, make, out, log):
+        cells = dict(zip(make.__code__.co_freevars, (c.cell_contents for c in make.__closure__)))
+        drawn.append(cells["image"])
 
-    monkeypatch.setattr(Axes, "axvspan", span)
-    cc_figures.sub_stacks(
-        step, 0, "A_B", 4.0, np.array([[100.0, 30.0], [100.04, 30.0]]), fs, maxlag, (1.0, 2.0), (4.0, 2.0), False, 50
-    )
-    assert spans == [(-1, -2, "0.8"), (-4, -6, "#cfe3f5"), (1, 2, "0.8"), (4, 6, "#cfe3f5")]
-    assert (tmp_path / "ccf_time_A_B.png").exists()
+    monkeypatch.setattr(cc_figures.G, "draw", draw)
+    cc_figures.through_time({}, step, 0, "A_B", 4.0, fs, maxlag, (1.0, 2.0), (4.0, 2.0), False)
+    blank = np.isnan(drawn[0]).all(axis=1)
+    assert len(blank) == (6 if days == 2 else 30) and np.flatnonzero(blank).tolist() == ([] if days == 2 else [1])

@@ -1447,8 +1447,8 @@ def test_fragmented_index_collapse_inversion_freqs_and_period_fmt(tmp_path):
     assert np.allclose(P.inversion_freqs(1 / t), [0.5, 0.75, 1, 1.5, 2, 3, 4, 5, 7], rtol=1e-5)
 
     # 3. clean period formatting
-    assert cc_figures._fmt_period(1.0 / 0.3) == "3.3"
-    assert cc_figures._fmt_period(2.0) == "2"
+    assert cc_figures._period(1.0 / 0.3) == "3.3"
+    assert cc_figures._period(2.0) == "2"
 
 
 def test_slice_depths_include_deepest_inverted_node():
