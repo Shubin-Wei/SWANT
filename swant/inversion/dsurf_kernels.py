@@ -181,8 +181,8 @@ def depth_kernels(depths, vs, periods, minthk, workers=1, interior_only=True, nr
 class LazyKernels(Kernels):
     """Phase velocities of every column at once, node partials only for the columns asked for (``ensure``).
 
-    A row of G uses the partials of a column only where the receiver derivative field of its ray is at least ftol
-    (dsurf_rows); everywhere else the partials are multiplied by nothing.  The forward asks for the columns its rays
+    A row of G uses the partials of a column only where the receiver derivative field of its ray is above
+    its cutoff (dsurf_rows); everywhere else the partials are multiplied by nothing.  The forward asks for the columns its rays
     touch, block by block, so the columns no ray reaches (on the areal waveform synthetic used to develop 2.0.1
     62 % of the nodes had no data) cost no dispersion calculations, and G is the same as with every column's
     partials.  Equal columns are solved once, across the blocks as well, and the partials start from the dispersion
