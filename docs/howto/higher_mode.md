@@ -30,7 +30,7 @@ swant inv  -c my.yaml
 ## Look at the result
 
 - `3_disp/log.txt` lists the frequencies at which a higher mode was found; only these are corrected. It warns when the model does not fit the velocities of many paths.
-- `measurements.h5` holds `mode_delay`, the time taken off each value (NaN: not corrected), and `mode_strength`, the strength of the higher mode relative to the fundamental.
+- `measurements.h5` holds `mode_delay`, the time taken off each value (NaN: not corrected; `sigma` is that of the corrected c, for this delay), and `mode_strength`, the strength of the higher mode relative to the fundamental.
 - Compare the models before and after, and interpret changes only where the [checkerboard](checkerboard.md) shows resolution.
 
 ## Notes

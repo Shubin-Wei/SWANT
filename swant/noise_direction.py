@@ -183,7 +183,8 @@ def correct(m, stack, coords, dist, freqs, c_ref, u_ref, p, n_cores, log=print):
         )
     ok = accepted(m["reason"], c0)
     m["reason"][ok & ~np.isfinite(b)] |= R
-    m["c"] = np.where(np.isfinite(b), c0 / (1 + b), c0)
+    factor = np.where(np.isfinite(b), 1 + b, 1.0)
+    m["c"], m["sigma"] = c0 / factor, m["sigma"] / factor  # sigma: of the measurement, not of the bias
     m["direction_bias"] = np.where(ok, b, np.nan)
     for q in np.flatnonzero((m["reason"] & R).any(axis=1)):
         one_run(accepted(m["reason"][q], m["c"][q]), m["snr"][q], p["min_points"], m["reason"][q])

@@ -113,7 +113,9 @@ def test_correct_takes_the_bias_off_and_rejects_what_it_cannot_tell(tmp_path):
     m["c"], m["snr"] = c_of(FREQS) * (1 + np.where(np.isfinite(bias), bias, 0)), np.full(bias.shape, 50.0)
     m["reason"][dist[:, None] < 2 * c_of(FREQS) / FREQS] = REASONS["path_short"]
     before = m["c"].copy()
+    m["sigma"] = 0.01 * before
     E = N.correct(m, tmp_path / "stack.h5", coords, dist, FREQS, c_of(FREQS), u_of(FREQS), P, 2, lambda *_: None)
+    np.testing.assert_allclose(m["sigma"], 0.01 * m["c"])  # c / (1 + bias): the same factor
     known = (m["reason"] == 0) & np.isfinite(bias)
     assert known.sum() > 0.8 * (dist[:, None] >= 2 * c_of(FREQS) / FREQS).sum()
     e0, e1 = (np.abs(v / c_of(FREQS) - 1)[known] for v in (before, m["c"]))

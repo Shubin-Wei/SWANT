@@ -30,7 +30,7 @@ swant inv  -c my.yaml
 ## 看结果
 
 - `3_disp/log.txt` 列出找到高阶模式的频率，只改正这些频率。模型与许多路径的速度对不上时，这里有警告。
-- `measurements.h5` 中的 `mode_delay` 是每个值扣除的时间（NaN 表示没有改），`mode_strength` 是高阶与基阶的强弱比。
+- `measurements.h5` 中的 `mode_delay` 是每个值扣除的时间（NaN 表示没有改；`sigma` 已按这个扣除量换算到改正后的 c），`mode_strength` 是高阶与基阶的强弱比。
 - 比较改正前后的模型，只解释[棋盘检验](checkerboard.zh.md)能分辨的地方。
 
 ## 注意

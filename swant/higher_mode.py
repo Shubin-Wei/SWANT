@@ -222,7 +222,9 @@ def correct(m, stack, path, coords, dist, freqs, c_ref, u_ref, p, n_cores, vp_vs
     m["mode_delay"] = full = np.full(m["c"].shape, np.nan)
     full[rows] = np.where(known & ok[rows] & found & described, delay, np.nan)
     done = np.isfinite(full)
+    before = m["c"][done]
     m["c"][done] = 1 / (1 / m["c"] - full / dist[:, None])[done]
+    m["sigma"][done] *= (m["c"][done] / before) ** 2  # of the measurement, not of the delay
     s0, s1, strength = s0[at], s1[at], strength[at]
     band = freqs[found]
     if band.size:
