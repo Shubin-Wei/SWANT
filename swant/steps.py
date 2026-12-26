@@ -89,7 +89,7 @@ STEPS = {
         "5_lcurve",
         "inv",
         "inversion.lcurve:run",
-        "plotting.inv_figures:lcurve",
+        "plotting.inv_curves:lcurve",
         "(optional) smoothing-weight sweep",
         (
             (
@@ -106,7 +106,7 @@ STEPS = {
         "5_starts",
         "inv",
         "inversion.start_test:run",
-        "plotting.inv_figures:starts",
+        "plotting.inv_curves:starts",
         "(optional) other starting models",
         (
             (

@@ -1,73 +1,120 @@
-"""Maps and sections drawn with GMT (PyGMT): the station map, map panels (Vs slices, checkerboards, ray paths) and
-vertical sections of the model.
+"""Maps drawn with GMT: the station map and map panels, all with the same frame, scale bar, station symbols and relief;
+and the geometry of the station array (its hull, the lines of its sections).
 
-Model values are resampled bilinearly for display (the node values are not changed) and blanked outside the convex
-hull of the stations, over a pale hill-shaded relief when one is available; the colours are those of style.py.
+Values at the nodes of a grid are drawn as a smooth surface (cubic splines through the nodes; the node values are not
+changed), blank outside the convex hull of the stations.
 """
 
 import numpy as np
-from scipy.interpolate import RegularGridInterpolator
+from scipy.interpolate import NearestNDInterpolator, RectBivariateSpline
 
 from .. import geo
+from . import colours
 from . import gmt as G
-from . import style
 
-SECTION_SAMPLES = (1000, 400)  # samples along and down a section for display: enough for any length (bilinear)
-TOPO_GAP = 0.4  # cm between a section and the relief above it: room for the station symbols
+IMAGE_NODES = 400  # nodes across an image, for display
+OVER_RELIEF = 20  # transparency (%) of the colours over the relief
+
+
+class Frame:
+    """The map of the stations: its region, its size (cm), the intervals of its coordinates."""
+
+    def __init__(self, stations, width=None, box=None):
+        """width: cm; box: the largest (width, height) instead."""
+        self.lon = np.array([s["lon"] for s in stations.values()])
+        self.lat = np.array([s["lat"] for s in stations.values()])
+        self.region = W, E, S, N = G.region(self.lon, self.lat)
+        ratio = G.mercator_height(1.0, W, E, S, N)
+        self.width = width or min(box[0], box[1] / ratio)
+        self.height = self.width * ratio
+        # a number needs about 1.6 cm along the bottom and 1.2 cm along the side
+        self.dx = G.nice_step(E - W, max(1.5, min(5, self.width / 1.7)), (1, 2, 5, 10))
+        self.dy = G.nice_step(N - S, max(1.5, min(5, self.height / 1.3)), (1, 2, 5, 10))
+        self.km = G.scale_km(W, E, S, N)
+        self.at = dict(region=list(self.region), projection="M%.3fc" % self.width)
+
+    def symbol(self):
+        """Size (cm) of the station triangles, smaller when there are many."""
+        n = len(self.lon)
+        return (0.24 if n < 60 else 0.19 if n < 150 else 0.13) * min(1.0, 0.55 + self.width / 14)
+
+    def ground(self, fig, relief, coloured=None):
+        """The relief below the map: in light grey, or in the colour table coloured of the elevations."""
+        if relief and coloured:
+            fig.grdimage(relief["topo"], shading=relief["shade"], cmap=coloured, **self.at)
+        elif relief:
+            fig.grdimage(relief["shade"], cmap=relief["grey"], **self.at)
+
+    def finish(self, fig, stations=True, scale=True, left=True, bottom=True, name=None):
+        """What lies on top: the stations, the frame with its coordinates, the scale bar, the name of the map inside
+        its upper left corner."""
+        import pygmt
+        from pygmt.params import Position
+
+        if stations:
+            fig.plot(x=self.lon, y=self.lat, style="t%.3fc" % self.symbol(), fill="black", pen="0.3p,white", **self.at)
+        with pygmt.config(**G.MAP_FRAME, **G.geo_format(self.dx, self.dy)):
+            sides = ("W" if left else "w") + ("S" if bottom else "s") + "ne"
+            steps = ["xa%gf%g" % (self.dx, self.dx), "ya%gf%g" % (self.dy, self.dy)]
+            fig.basemap(frame=[sides, *steps], **self.at)
+        if scale:
+            with pygmt.config(**G.MAP_FRAME):
+                place = Position("BL", cstype="inside", offset=("0.55c", "0.75c"))
+                fig.scalebar(length="%gk" % self.km, position=place, fancy=True, label="km", label_alignment="right")
+        if name:
+            fig.text(
+                position="TL",
+                text=name,
+                font="9p,%s" % G.BOLD,
+                offset="0.15c/-0.15c",
+                fill="white@15",
+                clearance="0.08c",
+                **self.at,
+            )
 
 
 def station_map(cfg, stations, out, log=print, *, unused=None):
-    """Stations with cleaned data and unused table stations, each {name: dict(lon, lat)}."""
-    import pygmt
-    from pygmt.params import Box, Position
-
+    """The stations with cleaned data as black triangles, unused ones of the station table as open circles, on coloured
+    relief; each {name: dict(lon, lat)}."""
     unused = unused or {}
-    all_stations = stations | unused
-    W, E, S, N = G.region([s["lon"] for s in all_stations.values()], [s["lat"] for s in all_stations.values()])
-    width = min(12.0, 14.0 / G.mercator_height(1.0, W, E, S, N))
-    R, J = [W, E, S, N], "M%gc" % width
-    dx, dy = G.nice_step(E - W, 5 if E - W > 3 else 3), G.nice_step(N - S, 4)
-    km = G.scale_km(W, E, S, N)
-    sym = 0.2 if len(all_stations) < 120 else 0.15
+    m = Frame(stations | unused, box=(12.0, 13.0))
+    used = Frame(stations, width=m.width) if stations else None
 
     def make(cv, relief):
         fig = cv.fig
         if relief:
-            fig.grdimage(relief["topo"], shading=relief["shade"], cmap=relief["cpt"], region=R, projection=J)
+            lo, hi = np.nanpercentile(relief["topo"], (0.5, 99.9))
+            table = cv.cpt("terrain", colours.TERRAIN, float(lo), float(hi))
+            m.ground(fig, relief, table)
         if unused:
             fig.plot(
                 x=[s["lon"] for s in unused.values()],
                 y=[s["lat"] for s in unused.values()],
-                style="c%.2fc" % (1.5 * sym),
-                pen="0.8p,black",
-                region=R,
-                projection=J,
-                label="Not used (%d)" % len(unused),
+                style="c%.3fc" % m.symbol(),
+                fill="white",
+                pen="0.7p,black",
+                label="Not used (%d)+S0.24c" % len(unused),
+                **m.at,
             )
         if stations:
             fig.plot(
-                x=[s["lon"] for s in stations.values()],
-                y=[s["lat"] for s in stations.values()],
-                style="t%.2fc" % sym,
-                fill=style.RED,
-                pen="0.5p,black",
-                region=R,
-                projection=J,
-                label="With cleaned data (%d)" % len(stations),
+                x=used.lon,
+                y=used.lat,
+                style="t%.3fc" % m.symbol(),
+                fill="black",
+                pen="0.3p,white",
+                label="Used (%d)+S0.24c" % len(stations),
+                **m.at,
             )
-        with pygmt.config(**G.geo_format(dx, dy)):
-            fig.basemap(region=R, projection=J, frame=["WSne", "xa%gf%g" % (dx, dx / 4), "ya%gf%g" % (dy, dy / 4)])
-        fig.scalebar(
-            length="%gk" % km,
-            position=Position("BC", cstype="outside", offset=("0c", "1.15c")),
-            scale_loc=0.5 * (S + N),
-            label="%g km" % km,
-            fancy=True,
-            box=Box(fill="white@30", clearance="0.1c"),
-        )
-        fig.legend(position="JTC+o0/0.15c", box="+p0.3p,gray60+gwhite")
+        m.finish(fig, stations=False)
+        if unused:
+            fig.legend(position="JTR+jBR+o0c/0.15c", box=False)
+        if relief:
+            length = min(8.0, 0.7 * m.width)
+            place = "x%.3fc/-0.9c+w%.2fc/0.28c+h+jTC" % (m.width / 2, length)
+            cv.colorbar(length, 8, 9, cmap=table, position=place, frame=["xaf+lElevation (m)"])
 
-    return G.draw(cfg, make, out, log, region=(W, E, S, N), palette="gray")
+    return G.draw(cfg, make, out, log, region=m.region)
 
 
 def hull_ring(lon, lat):
@@ -96,148 +143,111 @@ def inside_polygon(x, y, ring):
     return inside
 
 
-def _image(lo, la, v, ring, factor=5):
-    """A layer given at the nodes of a regular grid, resampled bilinearly `factor` times finer, blank outside the
-    ring -> grid (xarray) for grdimage."""
+def spline(x, y, v):
+    """The surface through the nodes v [x, y]: a function (x, y) of values within the extremes of the nodes.  Nodes
+    without a value take that of the nearest one: mask them after."""
+    v = np.asarray(v, float)
+    known = np.isfinite(v)
+    if not known.all():
+        X, Y = np.meshgrid(x, y, indexing="ij")
+        v = np.where(known, v, NearestNDInterpolator(np.c_[X[known], Y[known]], v[known])(X, Y))
+    surface = RectBivariateSpline(x, y, v, kx=min(3, len(x) - 1), ky=min(3, len(y) - 1))
+    return lambda p, q: np.clip(surface(p, q, grid=False), v.min(), v.max())
+
+
+def image(lon, lat, v, ring, n=IMAGE_NODES):
+    """The nodes v [lon, lat] as a grid (xarray) for grdimage: a smooth surface, blank outside the closed ring."""
     import xarray as xr
 
-    ulo, ula = np.unique(np.round(lo, 6)), np.unique(np.round(la, 6))
-    V = np.full((ula.size, ulo.size), np.nan)
-    V[np.searchsorted(ula, np.round(la, 6)), np.searchsorted(ulo, np.round(lo, 6))] = v
-    x = np.linspace(ulo[0], ulo[-1], factor * (ulo.size - 1) + 1)
-    y = np.linspace(ula[0], ula[-1], factor * (ula.size - 1) + 1)
+    x, y = np.linspace(lon[0], lon[-1], n), np.linspace(lat[0], lat[-1], n)
     X, Y = np.meshgrid(x, y)
-    out = RegularGridInterpolator((ula, ulo), V)(np.c_[Y.ravel(), X.ravel()]).reshape(X.shape)
-    out[~inside_polygon(X, Y, ring)] = np.nan
-    return xr.DataArray(out, coords=dict(lat=y, lon=x), dims=("lat", "lon"))
+    fine = np.where(inside_polygon(X, Y, ring), spline(lon, lat, v)(X, Y), np.nan)
+    return xr.DataArray(fine, coords=dict(lat=y, lon=x), dims=("lat", "lon"))
 
 
-def panels(
-    cfg,
-    layers,
-    labels,
-    stations,
-    out,
-    cpt=None,
-    rng=None,
-    annot=None,
-    label=None,
-    ncol=4,
-    show_stations=False,
-    overlay=None,
-    log=print,
-):
-    """Map panels with the label above each; layers [(lon, lat, value) on a regular grid, or None for no image],
-    images blank outside the station hull, one colour bar; or, with rng and annot lists, one colour range [lo, hi]
-    and colour bar per panel (cpt and label: one for all or a list).  overlay(k, canvas, R, J) draws on panel k."""
-    import pygmt
-    from pygmt.params import Position
+def panels(cfg, layers, names, stations, out, table=None, limits=None, label=None, *, ncol=None, one_bar=False,
+           overlay=None, show_stations=True, log=print):  # fmt: skip
+    """Maps side by side, each with its name inside and a colour bar below it.
 
-    slon = np.array([s["lon"] for s in stations.values()])
-    slat = np.array([s["lat"] for s in stations.values()])
-    W, E, S, N = G.region(slon, slat)
-    pw = 5.0
-    PH = G.mercator_height(pw, W, E, S, N)
-    n = len(labels)
+    layers         one per map: (lon, lat, v [lon, lat]), or None for the relief alone
+    table, limits, label
+                   colours (a list of colours.py or a .cpt file), range (lo, hi) and title of the colour bar: one for all
+                   maps, or a list with one for each
+    one_bar        one colour bar below all maps (they have the same colours and range)
+    overlay        overlay(k, canvas, frame) draws on map k, below the stations; its lines take **frame.at
+    """
+    n = len(names)
+    if ncol is None:  # wide maps: two in a row
+        ncol = 2 if Frame(stations, width=1.0).height < 0.6 else 3
     ncol = min(ncol, n)
     nrow = (n + ncol - 1) // ncol
-    own = isinstance(annot, (list, tuple))  # a colour bar under every panel
-    maps, names = (v if isinstance(v, (list, tuple)) else [v] * n for v in (cpt, label))
-    gx = 1.0 if E - W > 3 else 0.45  # whole degrees fall on the corners, where the labels of two panels would meet
-    gy, x0 = 2.6 if own else 1.0, 1.8
-    y0 = 2.6 if cpt else 1.2
-    R, J = [W, E, S, N], "M%gc" % pw
-    dx, dy = G.nice_step(E - W, 3), G.nice_step(N - S, 4)
-    ring = hull_ring(slon, slat) if any(lay is not None for lay in layers) else None
+    each = lambda v, many: list(v) if many else [v] * n
+    tables = each(table, isinstance(table, (list, tuple)) and (table[0] is None or not str(table[0]).startswith("#")))
+    ranges = each(limits, limits is not None and np.ndim(limits[0]) == 1)
+    labels = each(label, isinstance(label, (list, tuple)))
+    m = Frame(stations, box=({1: 9.0, 2: 7.0}.get(ncol, 5.4), 8.0))
+    ring = hull_ring(m.lon, m.lat) if any(lay is not None for lay in layers) else None
+    own = ring is not None and not one_bar
+    gx, gy = 0.7 if own else 0.35, 2.5 if own else 0.35
+    x0, y0 = 1.8, 2.8
 
     def make(cv, relief):
         fig = cv.fig
-        if cpt:
-            cpts = [cv.cpt("v%d" % k, c, *r) for k, (c, r) in enumerate(zip(maps, rng))] if own else None
-            one = None if own else cv.cpt("v", cpt, *rng)
         for k in range(n):
             col, row = k % ncol, k // ncol
-            cv.at(x0 + col * (pw + gx), y0 + (nrow - 1 - row) * (PH + gy))
-            if relief:
-                fig.grdimage(relief["topo"], shading=relief["shade"], cmap=relief["cpt"], region=R, projection=J)
+            cv.at(x0 + col * (m.width + gx), y0 + (nrow - 1 - row) * (m.height + gy))
+            m.ground(fig, relief)
+            cpt = None
             if layers[k] is not None:
+                cpt = cv.cpt("panel%d" % k, tables[k], *ranges[k])
                 fig.grdimage(
-                    _image(*layers[k], ring),
-                    cmap=cpts[k] if own else one,
+                    image(*layers[k], ring),
+                    cmap=cpt,
                     nan_transparent=True,
-                    transparency=25 if relief else None,
-                    region=R,
-                    projection=J,
+                    transparency=OVER_RELIEF if relief else None,
+                    **m.at,
                 )
             if overlay is not None:
-                overlay(k, cv, R, J)
-            if show_stations:
-                fig.plot(x=slon, y=slat, style="t0.13c", pen="0.35p,black", region=R, projection=J)
-            with pygmt.config(**G.geo_format(dx, dy)):
-                fig.basemap(
-                    region=R,
-                    projection=J,
-                    frame=[
-                        "%s%sne" % ("W" if col == 0 else "w", "S" if row == nrow - 1 else "s"),
-                        "xa%gf%g" % (dx, dx / 4),
-                        "ya%gf%g" % (dy, dy / 4),
-                    ],
-                )
-            if own and layers[k] is not None:
-                cv.colorbar(
-                    0.8 * pw,
-                    cmap=cpts[k],
-                    position="x%.3fc/%.3fc+w%.2fc/0.25c+h+jTC+e%s"
-                    % (pw / 2, -0.75, 0.8 * pw, "" if rng[k][0] else "f"),  # from 0 up: nothing below the bar
-                    frame=["x%s+l%s" % (annot[k], names[k])],
-                )
-            fig.text(
-                position="TC",
-                text="(%s) %s" % (chr(ord("a") + k), labels[k]),
-                font="11p,%s" % G.FONT,
-                justify="BC",
-                offset="0/0.15c",
-                no_clip=True,
-                region=R,
-                projection=J,
-            )
-        total = ncol * (pw + gx) - gx
-        km = G.scale_km(W, E, S, N)  # scale bar below the panels, at the right
-        below = 2.0 if own else 1.0 if cpt else 0.6
-        cv.at(x0 + total - pw, y0 - PH - below)
-        with pygmt.config(MAP_SCALE_HEIGHT="0.12c"):
-            fig.basemap(region=R, projection=J, frame="+n")
-            fig.scalebar(
-                length="%gk" % km,
-                position=Position("TR", cstype="inside", offset=0),
-                scale_loc=0.5 * (S + N),
-                unit=True,
-            )
-        if cpt and not own:
+                overlay(k, cv, m)
+            last = k + ncol >= n  # nothing below it
+            m.finish(fig, show_stations, scale=k == 0, left=col == 0, bottom=own or last, name=names[k])
+            if own and cpt:
+                _bar(cv, cpt, ranges[k], labels[k], m.width / 2, min(5.0, 0.85 * m.width))
+        if ring is not None and one_bar:
             cv.at(x0, y0)
-            length = min(10.0, 0.6 * total)
-            cv.colorbar(
-                length,
-                10,
-                11,
-                cmap=one,
-                position="x%.3fc/%.3fc+w%.2fc/0.32c+h+jTC+e" % (total / 2, -1.0, length),
-                frame=["x%s+l%s" % (annot, label)],
-            )
+            total = ncol * (m.width + gx) - gx
+            _bar(cv, cv.cpt("bar", tables[0], *ranges[0]), ranges[0], labels[0], total / 2, min(8.0, 0.7 * total))
 
-    return G.draw(cfg, make, out, log, region=(W, E, S, N))
+    return G.draw(cfg, make, out, log, region=m.region)
+
+
+def _bar(cv, cpt, limits, label, x, length):
+    """A colour bar below the present map, its middle at x (cm); from 0 up: nothing below the bar."""
+    ends = "f" if limits[0] == 0 else ""
+    place = "x%.3fc/-0.85c+w%.2fc/0.28c+h+jTC+e%s" % (x, length, ends)
+    cv.colorbar(length, 8, 9, cmap=cpt, position=place, frame=["x%s+l%s" % (G.ticks(*limits), label)])
 
 
 def line_overlay(lines):
-    """Overlay for panels: the section lines [(name, (lon0, lat0), (lon1, lat1))] dashed, ends labelled."""
+    """Overlay for panels: the section lines [(name, (lon0, lat0), (lon1, lat1))], dashed red, their ends named."""
 
-    def draw(k, cv, R, J):
-        for nm, a, b in lines:
-            cv.fig.plot(x=[a[0], b[0]], y=[a[1], b[1]], pen="1.0p,black,-", region=R, projection=J)
-            for font in ("10p,%s,black=2p,white" % G.BOLD, "10p,%s,black" % G.BOLD):
-                cv.fig.text(x=[a[0], b[0]], y=[a[1], b[1]], text=[nm, nm + "'"], font=font, justify="CM", no_clip=True)
+    def draw(k, cv, m):
+        section_marks(cv.fig, m, lines)
 
     return draw
+
+
+def section_marks(fig, m, lines):
+    for name, a, b in lines:
+        for pen in ("2.4p,white", "1.1p,%s,6_3" % colours.RED):
+            fig.plot(x=[a[0], b[0]], y=[a[1], b[1]], pen=pen, **m.at)
+        kx = np.cos(np.radians(a[1]))
+        u = np.array([(b[0] - a[0]) * kx, b[1] - a[1]])
+        u = 0.22 * u / np.hypot(*u)  # cm: the letters beyond the ends of the line
+        for font in ("10p,%s,%s=2p,white" % (G.BOLD, colours.RED), "10p,%s,%s" % (G.BOLD, colours.RED)):
+            for p, text, side in ((a, name, -1), (b, name + "'", 1)):
+                fig.text(x=p[0], y=p[1], text=text, font=font, justify="CM", no_clip=True,
+                         offset="%.2fc/%.2fc" % tuple(side * u), **m.at)  # fmt: skip
 
 
 def clip_section_line(line, lon, lat):
@@ -285,188 +295,7 @@ def section_lines(stations, line=False):
     return out
 
 
-def exaggeration(length, zmax):
-    """Vertical exaggeration of a section: a whole number that makes it at least a quarter as high as long."""
-    return max(1.0, float(np.ceil(length / (4 * zmax))))
-
-
 def line_length(line):
     """Length (km) of a section line (name, (lon0, lat0), (lon1, lat1))."""
     _, a, b = line
     return float(geo.geodesic_km(*a, *b)[0])
-
-
-def _sample(relief, lo, la):
-    """Relief (m) at the points (lo, la), bilinear."""
-    t = relief["topo"]
-    y, x = (t.coords[d].values for d in t.dims)
-    return RegularGridInterpolator((y, x), t.values, bounds_error=False)(np.c_[la, lo])
-
-
-def sections(
-    cfg,
-    model,
-    stations,
-    lines,
-    vr,
-    out,
-    zmax=None,
-    cpt=style.VELOCITY,
-    label="Vs (km/s)",
-    contours=True,
-    titles=None,
-    ve=None,
-    log=print,
-):
-    """Vertical sections of model (lon, lat, depth, V [nlon, nlat, nz]; or a list of them, one per line) along lines
-    (section_lines), Vs in colour with contours, the relief along the line above each when available, the stations
-    within half a station spacing of the line as triangles, titles above them if given; vertical exaggeration ve
-    (default: exaggeration of the lines)."""
-    import pygmt
-    import xarray as xr
-
-    models = model if isinstance(model, list) else [model] * len(lines)
-    fs = [RegularGridInterpolator(m[:3], m[3], bounds_error=False, fill_value=np.nan) for m in models]
-    zmax = float(models[0][2][-1]) if zmax is None else float(zmax)
-    titles = titles or [None] * len(lines)
-    slon = np.array([s["lon"] for s in stations.values()])
-    slat = np.array([s["lat"] for s in stations.values()])
-    lat0 = float(np.mean(slat))
-    kx, ky = geo.km_per_degree(lat0)
-    spacing = float(np.median(geo.nearest_neighbour_km(slon, slat)))
-    lens = [float(np.hypot((b[0] - a[0]) * kx, (b[1] - a[1]) * ky)) for _, a, b in lines]
-    cm = 16.0 / max(lens)
-    ve = exaggeration(max(lens), zmax) if ve is None else ve
-    topo_h, gap = 1.3, 1.1  # gap: between the end labels and titles of one section and the annotations of the next
-    cstep = geo.nice_number((vr[1] - vr[0]) / 8, "nearest")
-    decimals = len(("%.6f" % (2 * cstep)).rstrip("0").split(".")[1])  # of the contour labels
-    zstep = geo.nice_number(zmax / 4, "nearest")
-    is_line = cfg["data"]["array"] == "line"
-    x0 = 2.0
-
-    def make(cv, relief):
-        fig = cv.fig
-        vs_cpt = cv.cpt("vs", cpt, vr[0], vr[1])
-        y = 1.6
-        boxes = []
-        for i, ((nm, a, b), L, f, title) in enumerate(reversed(list(zip(lines, lens, fs, titles)))):
-            w, hgt = L * cm, zmax * cm * ve
-            s = np.linspace(0, L, SECTION_SAMPLES[0])
-            z = np.linspace(0, zmax, SECTION_SAMPLES[1])
-            lo, la = a[0] + s / L * (b[0] - a[0]), a[1] + s / L * (b[1] - a[1])
-            S_, Z_ = np.meshgrid(s, z)
-            v = f(np.c_[np.tile(lo, z.size), np.tile(la, z.size), Z_.ravel()]).reshape(Z_.shape)
-            grid = xr.DataArray(v, coords=dict(z=z, s=s), dims=("z", "s"))
-            R, J = [0, L, 0, zmax], "X%.3fc/-%.3fc" % (w, hgt)
-            cv.at(x0, y)
-            fig.grdimage(grid, cmap=vs_cpt, nan_transparent=True, region=R, projection=J)
-            if contours:
-                with pygmt.config(FORMAT_FLOAT_MAP="%%.%df" % decimals):
-                    fig.grdcontour(
-                        grid,
-                        levels=cstep,
-                        annotation="%g+f9p,%s,gray10" % (2 * cstep, G.FONT),
-                        label_placement="d6c",
-                        pen="0.4p,gray25",
-                        region=R,
-                        projection=J,
-                    )
-            # stations near the line (all stations along the line when data.array is line)
-            x, yy = (slon - a[0]) * kx, (slat - a[1]) * ky
-            ux, uy = (b[0] - a[0]) * kx / L, (b[1] - a[1]) * ky / L
-            along, across = x * ux + yy * uy, np.abs(-x * uy + yy * ux)
-            on = (along >= -1e-6) & (along <= L + 1e-6)
-            near = on if is_line else (across <= 0.5 * spacing) & on
-            if near.any():
-                fig.plot(
-                    x=along[near],
-                    y=np.zeros(near.sum()),
-                    style="i0.25c",
-                    fill="white",
-                    pen="0.5p,black",
-                    offset="0/0.13c",
-                    no_clip=True,
-                    region=R,
-                    projection=J,
-                )
-            xl = "+lDistance along the section (km)" if i == 0 else ""
-            fig.basemap(region=R, projection=J, frame=["WSen", "xaf" + xl, "ya%gf%g+lDepth (km)" % (zstep, zstep / 2)])
-            top = y + hgt
-            if relief:
-                el = _sample(relief, lo, la)
-                km = np.nanmax(el) - np.nanmin(el) >= 1000
-                el = el / 1000 if km else el
-                d = max(0.0 if km else 10.0, float(np.nanmax(el) - np.nanmin(el)))
-                zl, zh = np.nanmin(el) - 0.15 * d, np.nanmax(el) + 0.15 * d
-                estep = G.nice_step(zh - zl, 3)
-                Rt, Jt = [0, L, zl, zh], "X%.3fc/%.3fc" % (w, topo_h)
-                cv.at(x0, top + TOPO_GAP)
-                fig.plot(x=np.r_[s, L, 0], y=np.r_[el, zl, zl], fill="gray85", region=Rt, projection=Jt)
-                fig.plot(x=s, y=el, pen="0.8p,gray30", region=Rt, projection=Jt)
-                fig.basemap(
-                    region=Rt,
-                    projection=Jt,
-                    frame=["Wsen", "xf", "ya%gf%g+lElev. (%s)" % (estep, estep / 2, "km" if km else "m")],
-                )
-                top += topo_h + TOPO_GAP
-            # end labels above the station symbols (or above the relief), the title above them
-            cv.at(x0, top)
-            lift = 0.15 if relief else 0.45
-            fig.text(
-                x=[0, L],
-                y=[0, 0],
-                text=[nm, nm + "'"],
-                font="13p,%s" % G.BOLD,
-                justify="BC",
-                offset="0/%.2fc" % lift,
-                no_clip=True,
-                region=[0, L, 0, 1],
-                projection="X%.3fc/1c" % w,
-            )
-            top += lift + 0.5
-            if title:
-                cv.at(x0, top)
-                fig.text(
-                    x=L / 2,
-                    y=0,
-                    text=title,
-                    font="14p,%s" % G.BOLD,
-                    justify="BC",
-                    offset="0/0.1c",
-                    no_clip=True,
-                    region=[0, L, 0, 1],
-                    projection="X%.3fc/1c" % w,
-                )
-                top += 0.65
-            boxes.append((y, w))
-            y = top + gap
-        bottom, upper = boxes[0][0], y - gap
-        length = min(6.0, 0.8 * (upper - bottom))
-        cv.at(x0, 0)
-        cv.colorbar(
-            length,
-            10,
-            11,
-            cmap=vs_cpt,
-            position="x%.3fc/%.3fc+w%.2fc/0.35c+jML+e"
-            % (max(w for _, w in boxes) + 0.5, 0.5 * (bottom + upper), length),
-            frame=["xa%gf%g+l%s" % (2 * cstep, cstep, label)],
-        )
-        if ve > 1:
-            cv.at(x0, 0.3)
-            fig.text(
-                position="BR",
-                text="V.E. %g:1" % ve,
-                font="10p,%s" % G.FONT,
-                justify="BR",
-                no_clip=True,
-                region=[0, 1, 0, 1],
-                projection="X%gc/1c" % boxes[0][1],
-            )
-
-    return G.draw(cfg, make, out, log, region=G.region(slon, slat))
-
-
-def colorbar_ticks(lo, hi):
-    a = geo.nice_number((hi - lo) / 4, "nearest")
-    return "a%gf%g" % (a, a / 5)

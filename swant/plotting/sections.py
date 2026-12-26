@@ -1,0 +1,184 @@
+"""Vertical sections of a model, drawn with GMT: a map of where they lie, and for each line the ground above it with the
+stations near it, then one section or several (the model, its error, a checkerboard and what came back of it ...) that
+fill their frames.
+"""
+
+import os
+from dataclasses import dataclass
+
+import numpy as np
+from scipy.interpolate import PchipInterpolator, RegularGridInterpolator
+
+from .. import geo
+from . import colours, maps
+from . import gmt as G
+
+SAMPLES = (600, 240)  # along and down a section, for display
+WIDTH = 13.0  # cm, of the longest section
+GROUND = 0.95  # cm, height of the ground above a section
+
+
+@dataclass
+class Section:
+    """One picture along a line: the model (lon, lat, depth, v [lon, lat, depth]) in the colours table over limits, the
+    title of its colour bar, and its name, written inside the lower left corner."""
+
+    line: tuple  # (name, (lon, lat) of the start, of the end), as maps.section_lines
+    model: tuple
+    table: object
+    limits: tuple
+    label: str
+    name: str = ""
+
+
+def along(model, a, b, zmax):
+    """The model under the straight line a-b, a smooth surface through the nodes of each depth and monotone between the
+    depths -> (distances (km), depths, v [depth, distance])."""
+    lon, lat, dep, v = model
+    t = np.linspace(0, 1, SAMPLES[0])
+    x, y = a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])
+    layers = np.array([maps.spline(lon, lat, v[:, :, k])(x, y) for k in range(len(dep))])
+    z = np.linspace(dep[0], zmax, SAMPLES[1])
+    return t * maps.line_length(("", a, b)), z, PchipInterpolator(dep, layers)(z)
+
+
+def directions(a, b):
+    """The compass directions of the two ends of the line a-b: ("W", "E"), ("SW", "NE") ..."""
+    names = ("N", "NE", "E", "SE", "S", "SW", "W", "NW")
+    east, north = (b[0] - a[0]) * np.cos(np.radians(a[1])), b[1] - a[1]
+    k = int(np.round(np.degrees(np.arctan2(east, north)) / 45)) % 8
+    return names[(k + 4) % 8], names[k]
+
+
+def near(stations, a, b, whole=False):
+    """Distances along the line a-b of the stations within half a station spacing of it (whole: of all stations)."""
+    lon = np.array([s["lon"] for s in stations.values()])
+    lat = np.array([s["lat"] for s in stations.values()])
+    kx, ky = geo.km_per_degree(0.5 * (a[1] + b[1]))
+    ux, uy = (b[0] - a[0]) * kx, (b[1] - a[1]) * ky
+    L = np.hypot(ux, uy)
+    x, y = (lon - a[0]) * kx, (lat - a[1]) * ky
+    s, off = (x * ux + y * uy) / L, np.abs(y * ux - x * uy) / L
+    spacing = float(np.median(geo.nearest_neighbour_km(lon, lat)))
+    return s[(s > -1e-6) & (s < L + 1e-6) & (whole | (off <= 0.5 * spacing))]
+
+
+def height(length, zmax, width):
+    """Height (cm) of a section: true to scale where that is neither flat nor taller than wide."""
+    return float(np.clip(zmax * width / length, 0.24 * width, 0.5 * width))
+
+
+def sections(cfg, rows, stations, out, zmax=None, *, where=True, contours=None, log=print):
+    """The Sections rows from top to bottom, below a map of their lines (where); those of one line, one after the other,
+    share the ground above.  One colour bar below when all have the same colours, else one beside each.  contours: the
+    interval of labelled lines of equal value; None: plots.contours."""
+    contours = cfg["plots"]["contours"] if contours is None else contours
+    zmax = float(max(r.model[2][-1] for r in rows)) if zmax is None else float(zmax)
+    lines = list({r.line[0]: r.line for r in rows}.values())
+    is_line = cfg["data"]["array"] == "line"
+    lengths = {ln[0]: maps.line_length(ln) for ln in lines}
+    longest = max(lengths.values())
+    tall = height(longest, zmax, WIDTH)
+    first = [i == 0 or rows[i - 1].line[0] != r.line[0] for i, r in enumerate(rows)]
+    last = [i == len(rows) - 1 or first[i + 1] for i in range(len(rows))]
+    one_bar = len({(str(r.table), tuple(r.limits), r.label) for r in rows}) == 1
+    m = maps.Frame(stations, box=(9.0, 7.0))
+    x0 = 2.0
+
+    def make(cv, relief):
+        y = 60.0  # cm: downwards from here
+        if where:
+            y -= m.height
+            cv.at(x0 + (WIDTH - m.width) / 2, y)
+            m.ground(cv.fig, relief)
+            if not is_line:
+                maps.section_marks(cv.fig, m, lines)
+            m.finish(cv.fig)
+            y -= 1.5
+        for i, r in enumerate(rows):
+            name, a, b = r.line
+            L, w = lengths[name], WIDTH * lengths[name] / longest
+            if first[i]:
+                y -= 0.7 + (GROUND if relief else 0.15)
+                cv.at(x0, y)
+                _ground(cv, relief, L, w, a, b, near(stations, a, b, is_line))
+                _ends(cv.fig, w, *(directions(a, b) if is_line else (name, name + "'")))
+            y -= tall + (0 if first[i] else 0.25)
+            cv.at(x0, y)
+            cpt = cv.cpt("section%d" % i, r.table, *r.limits)
+            _section(cv.fig, r, cpt, L, w, tall, zmax, contours, last[i])
+            if not one_bar:
+                h = 0.9 * tall
+                place = "x%.3fc/%.3fc+w%.2fc/0.28c+jML%s" % (w + 0.35, tall / 2, h, _ends_of_bar(r.limits))
+                step = G.ticks(*r.limits, 3)
+                cv.colorbar(h, 8, 9, cmap=cpt, position=place, frame=["x%s+l%s" % (step, r.label)])
+            if last[i]:
+                y -= 1.3
+        if one_bar:
+            r = rows[0]
+            cv.at(x0, y)
+            place = "x%.3fc/0c+w7c/0.28c+h+jTC%s" % (WIDTH / 2, _ends_of_bar(r.limits))
+            cpt = cv.cpt("bar", r.table, *r.limits)
+            cv.colorbar(7.0, 8, 9, cmap=cpt, position=place, frame=["x%s+l%s" % (G.ticks(*r.limits), r.label)])
+
+    return G.draw(cfg, make, out, log, region=m.region)
+
+
+def _ends_of_bar(limits):
+    return "+ef" if limits[0] == 0 else "+e"
+
+
+def _ground(cv, relief, L, w, a, b, at):
+    """The elevation along the line with the stations at distances at on it; without relief the stations alone."""
+    fig = cv.fig
+    if not relief:
+        fig.plot(x=at, y=np.zeros(len(at)), style="i0.2c", fill="black", no_clip=True, offset="0c/0.1c",
+                 region=[0, L, 0, 1], projection="X%.3fc/0.15c" % w)  # fmt: skip
+        return
+    topo = relief["topo"]
+    s = np.linspace(0, L, SAMPLES[0])
+    lat, lon = (topo.coords[d].values for d in topo.dims)
+    el = RegularGridInterpolator((lat, lon), topo.values, bounds_error=False)(
+        np.c_[a[1] + s / L * (b[1] - a[1]), a[0] + s / L * (b[0] - a[0])]
+    )
+    lo, hi = float(np.nanmin(el)), float(np.nanmax(el))
+    unit = "km" if hi - lo >= 1000 else "m"
+    if unit == "km":
+        el, lo, hi = el / 1000, lo / 1000, hi / 1000
+    span = max(hi - lo, 0.02 if unit == "km" else 10.0)
+    here = dict(region=[0, L, lo - 0.45 * span, hi + 0.45 * span], projection="X%.3fc/%.3fc" % (w, GROUND))
+    base = here["region"][2]
+    fig.plot(x=np.r_[0, s, L], y=np.r_[base, el, base], fill="gray60", pen="0.5p,black", **here)
+    step = G.nice_step(span, 2)
+    marks = os.path.join(cv.tmp, "elevations.txt")  # clear of the numbers of the section below
+    with open(marks, "w") as fh:
+        fh.writelines("%g a\n" % v for v in np.arange(np.ceil(lo / step), hi / step + 0.4) * step)
+    fig.basemap(frame=["Wsn", "yc%s+lElev. (%s)" % (marks, unit)], **here)
+    fig.plot(x=at, y=np.interp(at, s, el), style="i0.18c", fill="black", offset="0c/0.08c", no_clip=True, **here)
+
+
+def _ends(fig, w, start, end):
+    """The names of the ends above the present panel."""
+    for x, text, side in ((0, start, "BL"), (1, end, "BR")):
+        fig.text(x=x, y=0, text=text, font="11p,%s,%s" % (G.BOLD, colours.RED), justify=side, no_clip=True,
+                 offset="0c/%.2fc" % (GROUND + 0.12), region=[0, 1, 0, 1], projection="X%.3fc/1c" % w)  # fmt: skip
+
+
+def _section(fig, r, cpt, L, w, tall, zmax, contours, bottom):
+    import xarray as xr
+
+    s, z, v = along(r.model, r.line[1], r.line[2], zmax)
+    s = np.linspace(0, L, len(s))
+    grid = xr.DataArray(v, coords=dict(z=z, s=s), dims=("z", "s"))
+    here = dict(region=[0, L, 0, zmax], projection="X%.3fc/-%.3fc" % (w, tall))
+    fig.grdimage(grid, cmap=cpt, **here)
+    if contours:
+        step = contours if contours is not True else geo.nice_number((r.limits[1] - r.limits[0]) / 8, "nearest")
+        fig.grdcontour(grid, levels=step, annotation="%g+f7p,%s" % (2 * step, G.FONT), pen="0.35p,gray20",
+                       label_placement="d4c", **here)  # fmt: skip
+    x = "xa%gf%g" % ((G.nice_step(L, 6),) * 2)
+    depth = "ya%gf%g+lDepth (km)" % ((G.nice_step(zmax, 4),) * 2)
+    fig.basemap(frame=["WSen" if bottom else "Wsen", x + ("+lDistance (km)" if bottom else ""), depth], **here)
+    if r.name:
+        fig.text(position="BL", text=r.name, font="9p,%s" % G.BOLD, offset="0.15c/0.15c", fill="white@15",
+                 clearance="0.08c", **here)  # fmt: skip

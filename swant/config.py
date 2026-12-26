@@ -15,6 +15,8 @@ import os
 import numpy as np
 import yaml
 
+from .plotting.colours import VELOCITY
+
 TEMPLATE = os.path.join(os.path.dirname(__file__), "config_template.yaml")
 PATH_KEYS = [
     ("output_dir",),
@@ -185,6 +187,10 @@ def complete(user, path):
     if cfg["plots"]["relief"] is not None and not isinstance(cfg["plots"]["relief"], str):
         raise ConfigError("plots.relief must be auto, a grid file or null")
     paths = PATH_KEYS + ([("plots", "relief")] if cfg["plots"]["relief"] != "auto" else [])  # auto: GMT's own
+    if str(cfg["plots"]["velocity_colours"]).endswith(".cpt"):
+        paths = [*paths, ("plots", "velocity_colours")]
+    elif cfg["plots"]["velocity_colours"] not in VELOCITY:
+        raise ConfigError("plots.velocity_colours must be %s, or a .cpt file" % ", ".join(VELOCITY))
     for key in paths:
         d = cfg
         for part in key[:-1]:
@@ -523,8 +529,9 @@ def check_inv(cfg):
     f = v["qs_reference_hz"]
     if f is not None and not (_is_number(f) and f > 0):
         raise ConfigError("inv.qs_reference_hz must be a positive number (or null: 1 Hz)")
-    if not isinstance(cfg["plots"]["sections"], bool):
-        raise ConfigError("plots.sections must be true or false")
+    for key in ("sections", "contours"):
+        if not isinstance(cfg["plots"][key], bool):
+            raise ConfigError("plots.%s must be true or false" % key)
 
 
 def check_joint(cfg):

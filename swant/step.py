@@ -328,15 +328,15 @@ class Step:
             raise self.undrawn[0]
 
     @contextmanager
-    def figure(self, name, maps=False):
-        """with step.figure(name): draws figures/name.png; when that fails the others are still drawn (draw_all).
-        maps: with GMT; it is left out where PyGMT is not installed."""
+    def figure(self, name):
+        """with step.figure(name): draws figures/name.png and .pdf; when that fails the others are still drawn
+        (draw_all).  Where GMT is not installed the results come without figures."""
         try:
             yield
         except Exception as exc:
             why = "%s: %s" % (type(exc).__name__, exc)
-            if maps and not gmt.available():
-                why = "PyGMT is not installed (conda install -c conda-forge pygmt)"
+            if not gmt.available():
+                why = "GMT is not installed (conda install -c conda-forge gmt pygmt)"
             else:
                 self.undrawn.append(exc)
             self.say("  figures/%s.png not drawn: %s" % (name, why))

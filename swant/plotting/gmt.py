@@ -1,4 +1,4 @@
-"""GMT through PyGMT for the map figures: theme, relief, placing panels, saving.
+"""GMT through PyGMT for the figures: theme, relief, colour tables, placing panels, saving (PNG and PDF).
 
 Relief (plots.relief): auto uses GMT's remote @earth_relief at the resolution the map needs, 3 arc seconds for a local array (downloaded and cached by GMT; needs internet), a file
 name uses that grid, null draws no relief.  When the relief cannot be had the map is drawn without it and the log
@@ -11,18 +11,24 @@ import os
 import tempfile
 
 import numpy as np
-from matplotlib.colors import to_hex
 
-FONT, BOLD = "Helvetica", "Helvetica-Bold"  # as the other figures (style.FONTS)
-THEME = dict(
-    FONT_ANNOT_PRIMARY="9p,%s" % FONT,
-    FONT_LABEL="10p,%s" % FONT,
-    FONT_TITLE="11p,%s" % FONT,
+from . import colours
+
+FONT, BOLD = "Helvetica", "Helvetica-Bold"
+THEME = dict(  # of axes; maps add MAP_FRAME
+    FONT_ANNOT_PRIMARY="8p,%s" % BOLD,
+    FONT_LABEL="9p,%s" % FONT,
+    FONT_TITLE="10p,%s" % BOLD,
     MAP_FRAME_TYPE="plain",
-    MAP_FRAME_PEN="0.5p",
-    MAP_TICK_LENGTH_PRIMARY="0.07c",
-    MAP_ANNOT_OFFSET_PRIMARY="0.06c",
+    MAP_FRAME_PEN="0.7p",
+    MAP_TICK_PEN="0.6p",
+    MAP_TICK_LENGTH_PRIMARY="3p",
+    MAP_ANNOT_OFFSET_PRIMARY="3p",
+    MAP_LABEL_OFFSET="4p",
     PS_LINE_JOIN="round",
+)
+MAP_FRAME = dict(  # a thin black and white frame, a chequered scale bar
+    MAP_FRAME_TYPE="fancy", MAP_FRAME_WIDTH="2.2p", MAP_FRAME_PEN="0.6p", MAP_SCALE_HEIGHT="3.2p"
 )
 
 
@@ -64,22 +70,21 @@ class Canvas:
         self.x = self.y = 0.0
         self.tmp = tmp
 
-    def cpt(self, name, cmap, lo, hi):
-        """A continuous colour table over [lo, hi] from a colour map of style.py or a table of GMT -> its file (in the
-        figure's temporary folder)."""
+    def cpt(self, name, table, lo, hi):
+        """A continuous colour table over [lo, hi] from a list of colours or a colour table file (its range stretched to
+        [lo, hi]) -> its file, in the figure's temporary folder."""
         import pygmt
 
         path = os.path.join(self.tmp, name + ".cpt")
         if hi <= lo:  # one value everywhere (a uniform model): a range of 1 % around it
             w = 0.005 * max(abs(lo), 1e-6)
             lo, hi = lo - w, hi + w
-        if not isinstance(cmap, str):
-            at = np.linspace(0, 1, 33)
-            nodes = ["%.5f %s" % (t, to_hex(c)) for t, c in zip(at, cmap(at))]
-            cmap = os.path.join(self.tmp, name + "_colours.cpt")
-            with open(cmap, "w") as fh:
+        if not isinstance(table, str):
+            nodes = ["%.5f %s" % pair for pair in zip(np.linspace(0, 1, len(table)), table)]
+            table = os.path.join(self.tmp, name + "_colours.cpt")
+            with open(table, "w") as fh:
                 fh.writelines("%s %s\n" % pair for pair in zip(nodes[:-1], nodes[1:]))
-        pygmt.makecpt(cmap=cmap, series=[lo, hi], background=True, output=path)
+        pygmt.makecpt(cmap=table, series=[lo, hi], background=True, output=path)
         return path
 
     def at(self, x, y):
@@ -115,11 +120,10 @@ def relief_source(setting, region):
     return "@earth_relief_" + (enough or ["03s"])[-1]
 
 
-def relief(canvas, src, region, palette="pale"):
-    """dict(topo, shade, cpt) of the relief cut to region (a little wider): when it has fewer than RELIEF_SAMPLES nodes
-    across, smoothed (Gaussian, 5 nodes wide) and resampled (bicubic) to that, so that it shows no blocks; its hill
-    shading and a grey colour table, pale under
-    model maps (palette "pale"), darker under the station map ("gray")."""
+def relief(canvas, src, region):
+    """dict(topo, shade, grey) of the relief cut to region (a little wider): the grid (when it has fewer than
+    RELIEF_SAMPLES nodes across, smoothed (Gaussian, 5 nodes wide) and resampled (bicubic) to that, so that it shows no
+    blocks), its hill shading, and the colour table that draws the shading alone in light grey."""
     import pygmt
 
     W, E, S, N = region
@@ -130,23 +134,15 @@ def relief(canvas, src, region, palette="pale"):
     if x.size < RELIEF_SAMPLES:  # zoomed in: the 1-arc-second steps and stripes of the DEM would show in the shading
         topo = pygmt.grdfilter(grid=topo, filter="g%.10g" % (5 * step * 111.195), distance="geo_flatearth1")  # km
         topo = pygmt.grdsample(grid=topo, spacing=step / math.ceil(RELIEF_SAMPLES / x.size))
-    shade = pygmt.grdgradient(grid=topo, azimuth=315, normalize="t0.4")
-    a, b = float(topo.min()), float(topo.max())
-    b = b if b > a else a + 1
-    if palette == "pale":
-        cpt = canvas.cpt("relief", "gray", a - 2.5 * (b - a) - 1, b + 0.3 * (b - a) + 1)
-    else:
-        cpt = canvas.cpt("relief", "gray", a - 0.8 * (b - a), b + 0.15 * (b - a))
-    return dict(topo=topo, shade=shade, cpt=cpt)
+    shade = pygmt.grdgradient(grid=topo, azimuth=315, normalize="e0.4")
+    return dict(topo=topo, shade=shade, grey=canvas.cpt("shade", colours.SHADE, -1, 1))
 
 
-def draw(cfg, make, out, log=print, region=None, palette="pale"):
+def draw(cfg, make, out, log=print, region=None):
     """make(canvas, relief or None) draws the figure, with the relief of region (W, E, S, N) if possible, else without
-    it (and said so) -> out.png."""
+    it (and said so) -> out.png and out.pdf (vector)."""
     import pygmt
 
-    if not available():
-        raise RuntimeError("PyGMT is not installed (conda install -c conda-forge pygmt): map not drawn")
     src = relief_source(cfg["plots"]["relief"], region) if region else None
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     for attempt in [src, None] if src else [None]:
@@ -154,10 +150,11 @@ def draw(cfg, make, out, log=print, region=None, palette="pale"):
             canvas = Canvas(tmp)
             try:
                 with pygmt.config(**THEME):
-                    make(canvas, attempt and relief(canvas, attempt, region, palette))
-                    canvas.fig.savefig(out + ".png", dpi=int(cfg["plots"]["dpi"]), crop="+m0.1c")  # margin: descenders
+                    make(canvas, attempt and relief(canvas, attempt, region))
+                    for ending in (".png", ".pdf"):  # margin: descenders
+                        canvas.fig.savefig(out + ending, dpi=int(cfg["plots"]["dpi"]), crop="+m0.1c")
                 return out + ".png"
-            except pygmt.exceptions.GMTError as exc:
+            except (pygmt.exceptions.GMTError, ValueError) as exc:  # ValueError: a tile that is no grid
                 if attempt is None:
                     raise
                 lines = [ln for ln in str(exc).splitlines() if ln.strip()] or ["?"]
@@ -186,10 +183,10 @@ def mercator_height(width, W, E, S, N):
     return width * (ys(N) - ys(S)) / np.radians(E - W)
 
 
-def nice_step(span, n=4):
+def nice_step(span, n=4, steps=(1, 2, 2.5, 5, 10)):
     raw = span / n
     p = 10 ** np.floor(np.log10(raw))
-    for m in (1, 2, 2.5, 5, 10):
+    for m in steps:
         if m * p >= raw:
             return m * p
     return 10 * p
@@ -203,7 +200,17 @@ def scale_km(W, E, S, N):
     return nice_number(width_km / 5, "down", (1.0, 2.0, 5.0))
 
 
+def ticks(lo, hi, n=4):
+    """GMT annotation and tick intervals of a colour bar or axis over [lo, hi], about n numbers."""
+    from ..geo import nice_number
+
+    a = nice_number((hi - lo) / n, "nearest")
+    return "a%gf%g" % (a, a / 5)
+
+
 def geo_format(*steps):
-    """GMT settings for decimal-degree annotations with as many decimals as the steps need."""
+    """GMT settings of the coordinates of a map: whole degrees, or as many decimals as the steps need (two at least).
+    The format ddd.xxxF of GMT writes 35.025 as 35.25."""
     nd = max(len(("%.6f" % s).rstrip("0").split(".")[1]) for s in steps)
-    return dict(FORMAT_GEO_MAP="DF", FORMAT_FLOAT_OUT="%%.%df" % nd, FORMAT_FLOAT_MAP="%%.%df" % nd)
+    number = "%%.%df" % (max(nd, 2) if nd else 0)
+    return dict(FORMAT_GEO_MAP="DF", FORMAT_FLOAT_OUT=number, FORMAT_FLOAT_MAP=number)

@@ -139,8 +139,10 @@ cores: auto                     # 80% of idle CPUs; or set a positive integer to
 
 # ADVANCED — figure appearance
 plots:
+  velocity_colours: lu2025      # colours of velocities: lu2025, rdylbu, birkey2025, soft_rainbow or a .cpt file
   relief: auto                  # GMT remote relief or SWANT_RELIEF; grid file; null: no relief
   sections: true                # draw principal-axis sections for areal arrays; line arrays always have a section
+  contours: false               # true: labelled lines of equal velocity on the sections
   vs_range_kms: null            # section Vs colour range [lo, hi] (km/s); null: 2–98% under stations
-  slice_depths_km: null         # map slice depths (km); null: inverted depth nodes, at most 12
-  dpi: 300                      # PNG resolution
+  slice_depths_km: null         # map slice depths (km); null: at most 6 of the inverted depth nodes
+  dpi: 300                      # resolution of the PNG files (every figure is also written as PDF)

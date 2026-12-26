@@ -1,5 +1,5 @@
 # The environment of SWANT (Linux): conda env create -f environment.yml && conda activate swant
-# The lower bounds are those of pyproject.toml (dependencies and the extra "maps").
+# The lower bounds are those of pyproject.toml.
 # It installs SWANT itself from this checkout (pip -e .); then check the installation with: swant check
 name: swant
 channels:
@@ -14,9 +14,9 @@ dependencies:
   - matplotlib-base>=3.7  # without the Qt GUI (figures are written to files)
   - pyyaml>=6.0
   - threadpoolctl>=3.0
-  - gmt>=6.4          # maps, through PyGMT (optional: without them the maps are not drawn)
+  - gmt>=6.4          # the figures, through PyGMT
   - pygmt>=0.19        # Figure.scalebar
-  - xarray              # the grids of the maps (swant.plotting.maps)
+  - xarray              # the grids of the images
   - ghostscript
   - pytest
   - pip
