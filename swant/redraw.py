@@ -5,6 +5,7 @@ import os
 import shutil
 
 from .config import ConfigError, check_joint
+from .plotting import gmt
 from .step import FigureError, Step, StepError, _finished, _record, need
 from .steps import STEPS, of
 
@@ -75,6 +76,10 @@ def run(cfg, steps=None):
         raise ValueError("no step %s: one of %s" % (", ".join(sorted(unknown)), ", ".join(STEPS)))
     if not os.path.isdir(cfg["output_dir"]):
         raise StepError("%s not found: no results to draw" % cfg["output_dir"])
+    if not gmt.available():
+        raise StepError(
+            "GMT is not installed (conda install -c conda-forge gmt pygmt): the figures are left as they are"
+        )
     failed = None
     for name in steps or STEPS:
         folders = finished(cfg, name)
@@ -82,7 +87,10 @@ def run(cfg, steps=None):
             raise StepError("no finished results of `swant %s` in %s" % (name, cfg["output_dir"]))
         for folder in folders:
             try:
-                check(cfg, folder)
+                try:
+                    check(cfg, folder)
+                except FileNotFoundError as exc:  # an input of the step
+                    raise StepError("%s not found" % exc.filename) from exc
                 draw(cfg, folder)
             except (StepError, ConfigError) as exc:
                 if steps:

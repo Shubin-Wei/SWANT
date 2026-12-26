@@ -11,7 +11,7 @@ import pytest
 
 from swant import cli, config, redraw, steps
 from swant.plotting import clean_figures
-from swant.step import FigureError, Step, _record, need
+from swant.step import FigureError, Step, StepError, _record, need
 
 DOCS = Path(__file__).parents[1] / "docs"
 
@@ -125,6 +125,17 @@ def test_maps_are_left_out_without_pygmt(cfg, monkeypatch, capsys):
     with Step(cfg, "1_clean", ["data", "clean"]) as step:
         step.draw()
     assert "figures/stations.png not drawn: GMT is not installed" in capsys.readouterr().out
+
+
+def test_without_gmt_the_figures_there_are_kept(cfg, monkeypatch):
+    with Step(cfg, "1_clean", ["data", "clean"]) as step:
+        old = Path(step.fig("stations.png"))
+        old.parent.mkdir(exist_ok=True)
+        old.write_text("old")
+    monkeypatch.setattr("swant.plotting.gmt.available", lambda: None)
+    with pytest.raises(StepError, match="GMT is not installed"):
+        redraw.run(cfg, ["clean"])
+    assert old.read_text() == "old"
 
 
 def test_a_step_that_fails_before_its_figures_is_not_finished(cfg):

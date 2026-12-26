@@ -223,7 +223,7 @@ def check():
     import importlib
 
     ok = True
-    for mod in ("numpy", "scipy", "numba", "h5py", "obspy", "yaml", "threadpoolctl"):
+    for mod in ("numpy", "scipy", "numba", "h5py", "obspy", "yaml", "threadpoolctl", "xarray"):
         try:
             m = importlib.import_module(mod)
             print("  %-10s %s" % (mod, getattr(m, "__version__", "")))
@@ -234,5 +234,6 @@ def check():
 
     v = gmt.available()
     print("  %-10s %s" % ("pygmt", v or "MISSING (no figures; conda install -c conda-forge gmt pygmt)"))
-    print("swant %s: %s" % (__version__, "ready" if ok else "a package is missing (see above)"))
+    ready = "ready" if v else "ready, but draws no figures without GMT"
+    print("swant %s: %s" % (__version__, ready if ok else "a package is missing (see above)"))
     return 0 if ok else 1
