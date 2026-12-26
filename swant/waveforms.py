@@ -298,6 +298,23 @@ def merge_on_grid(traces, t0, raw_fs, rejected=None):
     ]
 
 
+def read_raw(rows, t0):
+    """The raw samples of one channel (rows: its index rows) in the UTC day starting at t0, NaN in gaps."""
+    import obspy
+
+    fs = rows[0]["fs"]
+    out = np.full(int(round(DAY * fs)), np.nan, np.float32)
+    want = tuple(rows[0][k] for k in ("network", "station", "location", "channel"))
+    for path in sorted({r["file"] for r in rows if r["end"] > t0 and r["start"] < t0 + DAY}):
+        for tr in read_quiet(path, starttime=obspy.UTCDateTime(t0), endtime=obspy.UTCDateTime(t0 + DAY)):
+            s = tr.stats
+            if (s.network, s.station, s.location, s.channel) == want and abs(s.sampling_rate - fs) < 1e-6:
+                k = max(0, int(round((s.starttime.timestamp - t0) * fs)))
+                d = np.asarray(tr.data[: out.size - k])
+                out[k : k + d.size] = d
+    return out
+
+
 def decimation(raw_fs, fs):
     """The whole factor q = raw_fs / fs, or None: swant clean only decimates."""
     q = int(round(raw_fs / fs))

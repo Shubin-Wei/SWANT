@@ -18,6 +18,7 @@ Results in OUTPUT/1_clean/data (the figures in OUTPUT/1_clean/figures):
                        (swant.horizontals), both NaN where either channel has no valid sample.
                        A day written with the same settings and response files from the same raw files, read for
                        the same stations and channels, is reused.
+  psd/, spectra.csv    power spectral density of the records (swant.psd)
 """
 
 import hashlib
@@ -33,7 +34,7 @@ import h5py
 import numpy as np
 
 from . import config as C
-from . import horizontals, init, input_lists, resources, stations, waveforms
+from . import horizontals, init, input_lists, psd, resources, stations, waveforms
 from . import records as R
 from .step import Step, files_sha1
 
@@ -136,6 +137,15 @@ def _init(shared, threads, active, day_workers):
 
 
 def _one_day(t0):
+    """Clean a day, or reuse it, and write its power spectral density."""
+    name, message, hours, rejected = _clean_day(t0)
+    if hours:
+        out = os.path.join(G["out_dir"], "..", "psd", name + ".h5")
+        psd.write_day(os.path.join(G["out_dir"], name + ".h5"), out, G["threads"])
+    return name, message, hours, rejected
+
+
+def _clean_day(t0):
     opt, recs = G["opt"], G["records"]
     G["day_workers"][G["day_index"][t0]] = os.getpid()
     name = R.day_name(t0)
@@ -206,6 +216,21 @@ def settings(cfg):
     return dict(
         fs=float(c["fs_hz"]), response=resp or "none", prefilter_hz=pre, response_sha1=digest, format=DAY_FORMAT
     )
+
+
+def write_spectra(cfg, step, hours, parts):
+    """spectra.csv: the day with most data of the station with the middle noise level.  parts: its records by station,
+    for each component."""
+    level = psd.levels(step.path("psd"), psd.band(cfg))
+    if not level:  # no hour without gaps
+        return
+    name = psd.middle(level)
+    day = max(hours, key=lambda d: hours[d].get(name, 0.0))
+    t0 = float(np.datetime64(day).astype("datetime64[s]").astype(np.int64))
+    raw = np.array([waveforms.read_raw(part[name], t0) for part in parts])
+    _, x, ok, attrs = load_day(step.path("days", day + ".h5"), [name])
+    clean = np.where(ok[0], x[0], np.nan)
+    psd.write_spectra(step.path("spectra.csv"), name, day, raw, parts[0][name][0]["fs"], clean, float(attrs["fs"]))
 
 
 def _write_availability(path, hours, names, day_names):
@@ -414,6 +439,8 @@ def run(cfg):
         for f in sorted(set(os.listdir(out_dir)) - keep):  # days outside the present selection
             os.remove(os.path.join(out_dir, f))
             step.say("  removed %s (not a day of this run)" % f)
+        for f in set(os.listdir(step.path("psd"))) - keep if keep else ():
+            os.remove(step.path("psd", f))
         day_names = [R.day_name(t) for t in days if hours[R.day_name(t)]]
         total = {s: sum(hours[d].get(s, 0.0) for d in day_names) for s in names}
         used = [s for s in names if total[s] > 0]
@@ -440,6 +467,8 @@ def run(cfg):
                 extra[s].update(oriented[s])
         stations.write_csv(step.path("stations_used.csv"), {s: table[s] for s in used}, extra)
         _write_availability(step.path("availability.csv"), hours, used, day_names)
+        if used:
+            write_spectra(cfg, step, hours, (recs, second) if love else (recs,))
         step.number("stations with data", len(used))
         step.number("days", len(day_names))
         step.number("hours of data (all stations)", round(sum(total.values()), 1))

@@ -122,7 +122,7 @@ def test_maps_are_left_out_without_pygmt(cfg, monkeypatch, capsys):
     monkeypatch.setattr("swant.plotting.gmt.available", lambda: None)
     with Step(cfg, "1_clean", ["data", "clean"]) as step:
         step.draw()
-    assert "figures/stations.png not drawn: PyGMT is not installed" in capsys.readouterr().out
+    assert "figures/stations.png not drawn: GMT is not installed" in capsys.readouterr().out
 
 
 def test_a_step_that_fails_before_its_figures_is_not_finished(cfg):
