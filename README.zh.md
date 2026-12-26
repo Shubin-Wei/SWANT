@@ -3,7 +3,7 @@
     <img src="docs/_static/logo/logo-light.svg" alt="SWANT" height="72">
 </picture></h1>
 
-**面波背景噪声成像，适用于从局部密集台阵到区域台网：从连续记录到三维横波速度模型。**
+**面波背景噪声成像，适用于从局部密集台阵到区域台网。**
 
 [![tests](https://github.com/Shubin-Wei/SWANT/actions/workflows/tests.yml/badge.svg)](https://github.com/Shubin-Wei/SWANT/actions/workflows/tests.yml)
 [![docs](https://img.shields.io/badge/docs-website-blue)](https://shubin-wei.github.io/SWANT/zh/)
@@ -12,9 +12,9 @@
 
 中文 | [English](README.md)
 
-SWANT 把台阵的连续地震记录变成三维横波速度（Vs）模型，每一步一条命令。面状台阵和测线都能用，瑞雷波和 Love 波都能测。
+SWANT 用背景噪声里的面波给地下成像，每一步一条命令，面状台阵和测线都能用。输入是连续记录或现成的互相关，可以得到（[各有一篇教程](https://shubin-wei.github.io/SWANT/zh/tutorial.zh.html)）：由瑞雷波求三维 Vs，由 Love 波求三维 Vsh，两种波联合求径向各向异性，以及相速度和群速度分布图。反演还可以使用群速度，或用波动走时代替射线走时。
 
-**教程、示例和参考都在网站上：[shubin-wei.github.io/SWANT](https://shubin-wei.github.io/SWANT/zh/)**
+**文档：[shubin-wei.github.io/SWANT](https://shubin-wei.github.io/SWANT/zh/)**，包括[图库](https://shubin-wei.github.io/SWANT/zh/gallery.zh.html)，以及[与真实模型和已发表结果的对比](https://shubin-wei.github.io/SWANT/zh/comparison.zh.html)
 
 ![一个台阵的互相关、频散和 Vs 模型](docs/figures/home.png)
 

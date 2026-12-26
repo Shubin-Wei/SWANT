@@ -2,86 +2,103 @@
 
 [中文](index.zh.md) | English
 
-**SWANT** (*Surface-Wave Ambient Noise Tomography*) images shear-wave velocity (Vs) from ambient seismic noise. It covers the whole way from continuous records to a 3-D model: cleaning, cross-correlation, phase and group velocities, inversion and resolution tests, with one command per step. It works for areal arrays and lines, from dense local arrays to regional networks, with Rayleigh and Love waves.
+**SWANT** (*Surface-Wave Ambient Noise Tomography*) images the ground with the surface waves in ambient seismic noise. It takes continuous records or existing correlations through cross-correlation and dispersion measurement to velocity maps, 3-D shear-velocity models and radial anisotropy, with one command per step. It works for areal arrays and lines, from dense local arrays to regional networks.
 
-![Correlations, dispersion and Vs model of one array](figures/home.png)
+## Imaging methods
 
-## Quickstart
+::::{grid} 2 2 3 3
+:gutter: 4
+:class-container: gallery
 
-Install SWANT with [conda](https://docs.conda.io/projects/conda/en/latest/user-guide/index.html):
+:::{grid-item-card} Rayleigh waves: Vs
+:img-top: figures/gallery/quick.png
+:img-alt: True and recovered Vs
+:link: tutorial/rayleigh
+:link-type: doc
+
+3-D shear velocity from vertical records
+:::
+
+:::{grid-item-card} Love waves: Vsh
+:img-top: figures/gallery/love.png
+:img-alt: True and recovered Vsh
+:link: tutorial/love
+:link-type: doc
+
+3-D Vsh from two horizontal channels
+:::
+
+:::{grid-item-card} Joint inversion: Vsv and Vsh/Vsv
+:img-top: figures/gallery/joint.png
+:img-alt: Recovered Vsh/Vsv
+:link: tutorial/joint
+:link-type: doc
+
+Radial anisotropy from both waves
+:::
+
+:::{grid-item-card} Phase and group velocity maps
+:img-top: figures/gallery/maps.png
+:img-alt: Phase-velocity maps
+:link: tutorial/velocity_maps
+:link-type: doc
+
+One map for each period, without depth
+:::
+
+:::{grid-item-card} Inversion of group velocities
+:img-top: figures/gallery/group_velocity.png
+:img-alt: Models from phase and group velocities
+:link: tutorial/group_velocity
+:link-type: doc
+
+Vs from group velocities, alone or with phase velocities
+:::
+
+:::{grid-item-card} Inversion with wave travel times
+:img-top: figures/gallery/waves.png
+:img-alt: Models with rays and with waves
+:link: tutorial/wave_travel_times
+:link-type: doc
+
+For bodies about as small as the wavelength
+:::
+::::
+
+Each method has a tutorial that can be followed on its own, with a comparison against the known answer. [Results compared](comparison.md) collects these comparisons and those with published models. Further pages cover [areal arrays, lines, regional networks and existing correlations](tutorial.md#data-and-arrays), and [corrections and tests](tutorial.md#corrections-and-tests) such as noise from one side, topography, checkerboards and averaging kernels.
+
+## Where to start
+
+| You want to | Start with |
+|---|---|
+| see what the program gives | the [gallery](gallery.md) and the [comparisons](comparison.md) |
+| try it | [installation](installation.md), then the [quick start](quickstart.md): a model in two minutes from synthetic records |
+| process your own data | the [tutorials](tutorial.md), by the result you want |
+| look up a setting or a formula | [parameters](parameters.md) and [methods](methods.md) |
+| learn about noise and surface waves | the [background](basics.md), seven short chapters |
+
+## Install
+
+Linux, with [conda](https://docs.conda.io/projects/conda/en/latest/user-guide/index.html) and git:
 
 ```bash
 git clone https://github.com/Shubin-Wei/SWANT.git
 cd SWANT
 conda env create -f environment.yml
 conda activate swant
+swant check
 ```
 
-Then process your records:
+## Help and citation
 
-```bash
-swant init -o my.yaml --raw raw --stations stations.txt --out output
-swant clean -c my.yaml      # prepare the records
-swant cc    -c my.yaml      # cross-correlate and stack
-swant disp  -c my.yaml      # measure phase and group velocities
-swant inv   -c my.yaml      # invert for Vs
-```
-
-No data at hand? The [quick start](quickstart.md) makes a small data set and takes it through all steps in about three minutes.
-
-## Documentation
-
-- [Quick start](quickstart.md): a first model in a few minutes
-- [Tutorial](tutorial.md): every step with its figures and settings
-- [Gallery](gallery.md): examples to run and adapt
-- [How-to guides](howto.md): Love waves, radial anisotropy, topography, open data and more
-- [Background](basics.md): ambient noise and surface waves in seven short chapters
-- [Parameters](parameters.md), [files](files.md), [Python functions](api.md) and [methods](methods.md): the reference
-
-## Getting help
-
-Look in [Troubleshooting](troubleshooting.md) first. For questions and bug reports, [open an issue](https://github.com/Shubin-Wei/SWANT/issues) on GitHub.
-
-## Citing SWANT
-
-If SWANT contributes to a publication, please cite the software and the methods you used: see [How to cite](citing.md).
+Look in [Troubleshooting](troubleshooting.md) first. For questions and bug reports, [open an issue](https://github.com/Shubin-Wei/SWANT/issues) on GitHub. If SWANT contributes to a publication, please cite the software and the methods you used: see [How to cite](citing.md).
 
 ```{toctree}
 :hidden:
-:caption: Getting started
 
-installation
-quickstart
-```
-
-```{toctree}
-:hidden:
-:caption: User guide
-
-tutorial
-gallery
-howto
-basics
-```
-
-```{toctree}
-:hidden:
-:caption: Reference
-
-parameters
-files
-api
-methods
-limits
-references
-```
-
-```{toctree}
-:hidden:
-:caption: Help and development
-
-troubleshooting
-changelog
-contributing
-citing
+Install <installation>
+Tutorials <tutorial>
+Gallery <gallery>
+Results compared <comparison>
+Methods and parameters <reference>
 ```
