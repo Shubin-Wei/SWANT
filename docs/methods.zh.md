@@ -1,10 +1,8 @@
-# 方法：原理、公式和出处
+# 方法原理
 
 中文 | [English](methods.md)
 
-这几页逐步说明每一步计算什么、为什么这样算、依据是什么，每步一页。每页开头先讲这一步做什么、怎样看结果好坏。配置里每个数的依据见[参数](parameters.zh.md)，怎样运行见[教程](tutorial.zh.md)。
-
-凡是约定取值而不是理论推出的，文中都标为“约定”。
+逐步说明每一步计算什么、公式和出处，每步一页。怎样运行见[教程](tutorial.zh.md)，各项设置见[参数](parameters.zh.md)。标为“约定”的取值是人为选定的，不是由理论推出的。
 
 ## 1. 为什么噪声互相关能得到面波
 
@@ -34,11 +32,9 @@ F-J 谱、基阶的拾取、测线的局部参考、用模型作参考：[第 4 
 
 棋盘检验和平均核：[第 7 页](methods/7_resolution.zh.md)。
 
-## 结果能信到什么程度
+## 适用条件
 
-- [局限](limits.zh.md)：这套方法做不到什么，影响有多大。
-- [合成数据上的准确度](accuracy.zh.md)：两个示例上每一步的误差。
-- [检验到什么程度](tests.zh.md)：每项功能用合成数据、实测数据检验过没有。
+结果依赖哪些条件，不满足时有什么表现：[适用条件](limits.zh.md)。
 
 ## 参考文献
 
@@ -58,5 +54,4 @@ methods/6_inversion.zh
 methods/6b_joint_inversion.zh
 methods/6c_period_maps.zh
 methods/7_resolution.zh
-references.zh
 ```

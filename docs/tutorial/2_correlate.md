@@ -1,4 +1,4 @@
-# 2. Cross-correlate and stack
+# 2. Correlate and stack
 
 [中文](2_correlate.zh.md) | English
 
@@ -6,25 +6,32 @@
 swant cc -c my.yaml
 ```
 
-CC splits the cleaned recordings into overlapping segments, screens and whitens them, then correlates the two records of each pair. Stacking combines the correlations over time to enhance repeatable arrivals. Sub-stacks preserve temporal information for the dispersion uncertainty estimate.
+The records are cut into segments, whitened, correlated for every pair of stations and stacked. The stack brings out the surface waves that travel between the two stations.
 
-Watch the completed days (`day ... [n/N]`), followed by stacking and plotting. Check the station and pair counts and the `segments not used ... per station` and `robust stack` log lines.
+## Look for the surface waves
 
-## Look at the figures
+`figures/ccf_sections.png` shows the correlations of all pairs, sorted by distance, in several frequency bands.
 
-| Inspect in `output/2_cc/figures/` | What to look for and how to respond |
+![Correlations against distance in four frequency bands](../figures/tutorial/ccf_sections.png)
+
+Surface waves form a V: they arrive later at larger distance, at positive and negative lags, between the dashed lines of the velocity range. Here they are clear from 0.3 to 1 Hz, weaker from 1 to 2 Hz and absent above 2 Hz.
+
+| What you see | What to do |
 |---|---|
-| `ccf_sections.png` | In each band, coherent arrivals should move away from zero lag as distance increases, broadly between the velocity guides. Note the distances at which surface waves remain visible, checking the distance and lag limits of each panel. Repeated vertical stripes may indicate narrowband interference. Weak far-offset arrivals at high frequencies are common. |
-| `ccf_spectrum.png` | Inspect prominent narrow peaks relative to the local background and the spectral-line warnings in the log. If interference is identified, set `cc.notch_hz` to the appropriate suggested [centre frequency, half-width] pairs, rerun CC and compare the spectrum and arrival moveout. |
-| `ccf_time_*.png` | Selected pairs in the middle band: the stack above the sub-stacks against time. Grey shading marks expected signal arrivals, blue the late-lag noise window. Arrivals that stay at the same lag through the record indicate repeatability. The `robust stack` log reports downweighting in the final stack. |
-| `noise_direction.png` | Areal arrays: beam power of the noise against the azimuth it comes from and its slowness (radius). Surface waves form a ring at 1/phase velocity; a ring filled on one side indicates directional noise and possible velocity bias (`disp.direction_correction: true` estimates and removes it; [methods section 5](../methods/5_dispersion.md)). Power at the centre is steep body waves or a signal common to the stations. |
+| no V in a band | leave this band out later (`disp.fmin_hz`, `disp.fmax_hz`), or use more days |
+| the V is cut off at the largest lag | raise `cc.maxlag_s` and `cc.segment_s` |
+| vertical stripes at all distances | look at `ccf_spectrum.png` for narrow lines and set `cc.notch_hz` to the values suggested in the log |
 
-If several pairs show anomalies on the same dates, examine the recording coverage in `1_clean/data/availability.csv`. Trim anomalous end days with `data.start_date` and `data.end_date`; for interior anomalies inspect robust downweighting and compare continuous intervals if necessary. Use `data.exclude_stations` for persistent station problems (use full names as in the station results table).
+## Look at the direction of the noise
 
-## Settings to decide here
+For an areal array `figures/noise_direction.png` shows where the noise comes from. The radius is the slowness, so surface waves form a ring.
 
-Keep `disp.branch: symmetric` for the first measurements. It averages the positive-lag signal and the reversed negative-lag signal. The `branches` lines of the log report how many eligible pairs exceed the SNR threshold on both branches or only one. Consider `stronger` only when one branch dominates and the symmetric component yields few measurements. Directional noise can bias either choice.
+![Beam power of the noise by direction and slowness](../figures/tutorial/beam_power.png)
 
-If arrivals are clipped by the maximum lag, increase the lag and segment length and rerun CC. Otherwise continue to dispersion, using the first-pass reference and group arrivals to refine a broad initial velocity range ([step 3](3_dispersion.md)). See [How `swant init` chooses its suggestions](../init_rules.md#band-lag-segment-and-sub-stack-length) for the window rules, spectral diagnostics and stacking settings.
+A ring filled all round means noise from all sides, as here in (a) and (b). When only one side is filled, consider [the correction for noise from one side](../howto/noise_direction.md).
 
-The principles are in [methods section 3](../methods/3_correlation.md).
+## Check the stability in time
+
+`figures/ccf_time_*.png` shows a few pairs through time. The arrivals stay at the same lag when the clocks are right and the noise is steady. If they jump on some dates, look at the records of these days, or leave them out.
+
+How the correlations are computed is described in [Methods 3](../methods/3_correlation.md). Next: [measure dispersion](3_dispersion.md).

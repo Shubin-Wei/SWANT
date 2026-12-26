@@ -2,7 +2,7 @@
 
 [中文](README.zh.md) | English
 
-Each folder is one example with one command, `run.sh`; its page on the website says what you should see and what not to trust. Begin with `quick`.
+Each folder is one example with one command, `run.sh`; its page on the website explains the commands and the results. Begin with `quick`.
 
 | Folder | What it shows | Time, 8 cores |
 |---|---|---|

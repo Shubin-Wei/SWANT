@@ -1,4 +1,4 @@
-"""Accuracy of an example run against its known answer: the numbers of the table in docs/accuracy.md.
+"""Accuracy of an example run against its known answer: printed as tables.
 
     python score.py WORK/part1/config.yaml      part 1 (layered model): the truth from modes_layered.csv
     python score.py WORK/part2/config.yaml      part 2 (structures): the truth from WORK/part2/pairs_true.csv

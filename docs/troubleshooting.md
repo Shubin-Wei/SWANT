@@ -200,7 +200,7 @@ WARNING: the reference phase velocity rises with frequency at …-… Hz
 
 **Why.** Phase velocities of real ground rarely do this. The picks usually follow scattered peaks where the ridge is not clear, or change to a higher mode.
 
-**What to do.** Look at `fj_reference.png`. Limit `disp.fj_band_hz` to the clear ridge, or put [guide points](tutorial/3_dispersion.md#look-at-the-results-in-this-order) on it.
+**What to do.** Look at `fj_reference.png`. Limit `disp.fj_band_hz` to the clear ridge, or put [guide points](tutorial/3_dispersion.md#check-the-reference-curve) on it.
 
 ### The reference and the group velocities disagree
 
@@ -230,7 +230,7 @@ WARNING: the positive and the negative lags differ by a quarter of a cycle or mo
 
 **Why.** On one side other waves are as strong as the direct wave, or the direct wave is missing.
 
-**What to do.** Look at `noise_direction.png`: noise from one direction explains the second case. For the first, [look for sources near the array](howto/noise_sources.md) and leave the frequencies out with `inv.band_hz` ([background](limits.md#what-the-error-does-not-contain)).
+**What to do.** Look at `noise_direction.png`: noise from one direction explains the second case. For the first, [look for sources near the array](howto/noise_sources.md) and leave the frequencies out with `inv.band_hz` ([background](limits.md#errors-of-the-velocities)).
 
 ## `swant inv` and the steps after it
 

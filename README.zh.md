@@ -16,9 +16,9 @@ SWANT 把台阵的连续地震记录变成三维横波速度（Vs）模型，每
 
 **教程、示例和参考都在网站上：[shubin-wei.github.io/SWANT](https://shubin-wei.github.io/SWANT/zh/)**
 
-![合成台阵的真实 Vs 与反演结果：0.3 km 深的平面图和一条剖面](docs/figures/home.png)
+![一个台阵的互相关、频散和 Vs 模型](docs/figures/home.png)
 
-*答案已知的检验：100 台，约 14 × 14 km。左为真实模型，右为 SWANT 的反演结果。红色比周围慢，蓝色比周围快。*
+*100 个台站的合成台阵：互相关、频散曲线和 Vs 模型。*
 
 ## 安装
 
@@ -32,9 +32,9 @@ conda activate swant
 swant check
 ```
 
-## 最短的例子
+## 快速开始
 
-36 个台站一天的合成噪声，从记录做到三维 Vs 模型，8 核约三分钟。在仓库目录里运行：
+36 个台站一天的合成噪声，从记录到三维 Vs 模型，8 核约三分钟。在仓库目录里运行：
 
 ```bash
 python examples/scripts/make_quick.py ../swant_quick --cores 8
@@ -48,7 +48,7 @@ swant disp  -c my.yaml      # 测量相速度和群速度
 swant inv   -c my.yaml      # 反演 Vs
 ```
 
-图在 `output/<步骤>/figures/`。图上应该看到什么、怎样用自己的记录，见[快速开始](https://shubin-wei.github.io/SWANT/zh/quickstart.zh.html)。
+图在 `output/<步骤>/figures/`。图怎样看、怎样用自己的记录，见[快速开始](https://shubin-wei.github.io/SWANT/zh/quickstart.zh.html)。
 
 ## 引用
 

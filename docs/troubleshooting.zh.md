@@ -200,7 +200,7 @@ WARNING: the reference phase velocity rises with frequency at …-… Hz
 
 **为什么。** 真实地层的相速度很少这样。多半是脊不清楚的地方拾取到了零散的峰，或者跳到了高阶模式。
 
-**怎么办。** 看 `fj_reference.png`。把 `disp.fj_band_hz` 限制在脊清楚的频段，或在脊上给[引导点](tutorial/3_dispersion.zh.md#按这个顺序看结果)。
+**怎么办。** 看 `fj_reference.png`。把 `disp.fj_band_hz` 限制在脊清楚的频段，或在脊上给[引导点](tutorial/3_dispersion.zh.md#核对参考曲线)。
 
 ### 参考曲线与群速度不符
 
@@ -230,7 +230,7 @@ WARNING: the positive and the negative lags differ by a quarter of a cycle or mo
 
 **为什么。** 其中一侧有与直达波一样强的其他波，或者没有直达波。
 
-**怎么办。** 看 `noise_direction.png`：噪声只来自一个方向时，属于后一种。前一种情况要[找台阵附近的源](howto/noise_sources.zh.md)，并用 `inv.band_hz` 去掉这些频率（[背景](limits.zh.md#误差里不包含什么)）。
+**怎么办。** 看 `noise_direction.png`：噪声只来自一个方向时，属于后一种。前一种情况要[找台阵附近的源](howto/noise_sources.zh.md)，并用 `inv.band_hz` 去掉这些频率（[背景](limits.zh.md#速度的误差)）。
 
 ## `swant inv` 及以后各步
 

@@ -2,113 +2,49 @@
 
 中文 | [English](index.md)
 
-SWANT（*Surface-Wave Ambient Noise Tomography*，面波背景噪声成像）把台阵的连续地震记录变成三维横波速度（Vs）模型，每一步一条命令。
+**SWANT**（*Surface-Wave Ambient Noise Tomography*，面波背景噪声成像）用背景噪声得到地下横波速度（Vs）。它包含从连续记录到三维模型的全部步骤：数据清洗、互相关、相速度和群速度测量、反演、分辨率检验，每一步一条命令。面状台阵和测线都能用，从局部密集台阵到区域台网都适用，支持瑞雷波和 Love 波。
 
-::::{div} home-buttons
-:::{button-ref} quickstart.zh
-:ref-type: doc
-:color: primary
+![一个台阵的互相关、频散和 Vs 模型](figures/home.png)
 
-快速上手
-:::
-:::{button-ref} gallery.zh
-:ref-type: doc
-:color: primary
-:outline:
+## 快速上手
 
-示例图库
-:::
-::::
+用 [conda](https://docs.conda.io/projects/conda/en/latest/user-guide/index.html) 安装：
 
-:::{div} home-figure
-![合成台阵的真实 Vs 与反演结果：0.3 km 深的平面图和一条剖面](figures/home.png)
+```bash
+git clone https://github.com/Shubin-Wei/SWANT.git
+cd SWANT
+conda env create -f environment.yml
+conda activate swant
+```
 
-*答案已知的检验：100 台，约 14 × 14 km。左为真实模型，右为反演结果；红色比周围慢，蓝色比周围快。盆地、断裂带和深部的高速体都在原来的位置上，但边界变模糊，幅度也变小（[这个示例](examples/areal.zh.md)、[准确度](accuracy.zh.md)）。*
-:::
+然后处理自己的记录：
 
-::::{grid} 1 2 4 4
-:gutter: 3
-:class-container: home-entries
+```bash
+swant init -o my.yaml --raw raw --stations stations.txt --out output
+swant clean -c my.yaml      # 清洗记录
+swant cc    -c my.yaml      # 互相关与叠加
+swant disp  -c my.yaml      # 测相速度和群速度
+swant inv   -c my.yaml      # 反演 Vs
+```
 
-:::{grid-item-card} 第一次用
-:link: quickstart.zh
-:link-type: doc
+手头没有数据？[快速开始](quickstart.zh.md)会生成一份小数据，约三分钟走完全部步骤。
 
-装好以后，用一天的噪声约三分钟做出一个模型。
-:::
+## 文档
 
-:::{grid-item-card} 学基础
-:link: basics.zh
-:link-type: doc
+- [快速开始](quickstart.zh.md)：几分钟得到第一个模型
+- [教程](tutorial.zh.md)：每一步的图和参数
+- [示例图库](gallery.zh.md)：可以直接运行、照着改的例子
+- [操作指南](howto.zh.md)：Love 波、径向各向异性、地形、公开数据等
+- [基础知识](basics.zh.md)：背景噪声和面波，共七篇短文
+- [参数](parameters.zh.md)、[文件](files.zh.md)、[Python 函数](api.zh.md)、[方法原理](methods.zh.md)：供查阅
 
-噪声里为什么有波，面波能看到什么，成像受什么限制。
-:::
+## 获取帮助
 
-:::{grid-item-card} 处理自己的数据
-:link: tutorial.zh
-:link-type: doc
+先查[常见报错](troubleshooting.zh.md)。提问和报告问题请在 GitHub 上[新建 issue](https://github.com/Shubin-Wei/SWANT/issues)。
 
-一步一页：运行什么命令，看哪些图，不对劲时怎么办。
-:::
+## 引用
 
-:::{grid-item-card} 查参数
-:link: parameters.zh
-:link-type: doc
-
-每个设置的默认值，以及为什么取这个值。
-:::
-::::
-
-## 从记录到模型
-
-:::{div} home-steps
-| 步骤 | 命令 | 得到什么 |
-|---|---|---|
-| [准备](tutorial/0_prepare.zh.md) | `swant init` | 配置文件，里面已填好建议值 |
-| [清洗](tutorial/1_clean.zh.md) | `swant clean` | 干净的逐日记录和台站图 |
-| [互相关](tutorial/2_correlate.zh.md) | `swant cc` | 所有台对之间的波 |
-| [测频散](tutorial/3_dispersion.zh.md) | `swant disp` | 每个台对的相速度和群速度 |
-| [反演](tutorial/4_inversion.zh.md) | `swant inv` | 三维 Vs 模型：平面图、剖面和数据表 |
-| [检验](tutorial/5_resolution.zh.md) | `swant checker`、`swant resolution` | 哪些深度上的哪些构造可信 |
-:::
-
-每一步都写出设置、日志、结果和图，检查之后再做下一步。面状台阵和测线都能用，从局部密集（节点）台阵到区域台网都适用。Love 波、径向各向异性、速度图、噪声源等见[方法怎么用](howto.zh.md)；全部命令见[参数](parameters.zh.md#命令行选项)。
-
-## 示例
-
-::::{grid} 1 2 3 3
-:gutter: 3
-:class-container: gallery
-
-:::{grid-item-card} 从原始记录到三维模型
-:img-top: ../examples/quick/figures/quick.png
-:img-alt: 从原始记录到三维模型
-:link: examples/quick.zh
-:link-type: doc
-
-36 个台一天的记录，四个主要步骤。
-:::
-
-:::{grid-item-card} 台阵内有噪声源
-:img-top: ../examples/methods/noise_sources/figures/noise_sources.png
-:img-alt: 台阵内有噪声源
-:link: examples/noise_sources.zh
-:link-type: doc
-
-找到它，以及它对速度的影响。
-:::
-
-:::{grid-item-card} 完整的测线
-:img-top: ../examples/workflows/line/figures/5_inversion.png
-:img-alt: 完整的测线
-:link: examples/line.zh
-:link-type: doc
-
-16 km 上 81 个台。
-:::
-::::
-
-[示例图库](gallery.zh.md)里有全部示例。
+成果用到 SWANT 时，请引用本软件和所用的方法，写法见[怎样引用](citing.zh.md)。
 
 ```{toctree}
 :hidden:
@@ -136,7 +72,8 @@ parameters.zh
 files.zh
 api.zh
 methods.zh
-reliability.zh
+limits.zh
+references.zh
 ```
 
 ```{toctree}

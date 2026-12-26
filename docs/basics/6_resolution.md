@@ -26,7 +26,7 @@ The test asks: *if the ground looked like this, would I see it?*
 
 ![Checkerboards of two sizes](figures/6_two_sizes.png)
 
-*64 stations with a spacing of 2 km, straight paths, errors of 1 %. Top: patterns of 4 and 1 km. Bottom: what the inversion returns; the number is the share of the amplitude recovered. Script: `docs/scripts/basics_6_resolution.py`.*
+*64 stations with a spacing of 2 km, straight paths, errors of 1 %. Top: patterns of 4 and 1 km. Bottom: what the inversion returns; the number is the share of the amplitude recovered.*
 
 The large pattern comes back almost whole. Of the small one, a third of the amplitude is left, and the squares are distorted: structures of 1 km in this model could not be trusted.
 
@@ -46,7 +46,7 @@ The synthetic data are made with the assumptions of the inversion. Whatever is w
 
 ![The same checkerboard with rays and with waves](figures/6_rays_and_waves.png)
 
-*A pattern as large as the wavelength (2 km), inverted along rays. (b) Travel times computed along rays too, as in an ordinary checkerboard; (c) travel times of waves, which also feel the ground beside the path (first-order scattering in two dimensions). Same script.*
+*A pattern as large as the wavelength (2 km), inverted along rays. (b) Travel times computed along rays too, as in an ordinary checkerboard; (c) travel times of waves, which also feel the ground beside the path (first-order scattering in two dimensions).*
 
 The ordinary test promises 65 % of the amplitude, waves leave 30 %. For structures of about one wavelength and smaller, a checkerboard computed with rays is too optimistic; the figures of [Limits](../howto/wave_travel_times.md) say by how much on single paths. `swant checker --waves` computes the test with the travel times of waves ([tutorial, step 5](../tutorial/5_resolution.md)).
 

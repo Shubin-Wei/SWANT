@@ -16,22 +16,20 @@ After the quick example:
 bash examples/methods/noise_sources/run.sh /path/to/quick /path/to/noise_sources 8
 ```
 
-## What you should see
+## Result
 
 ![Search for the source; errors of the phase velocities without and with it](../../examples/methods/noise_sources/figures/noise_sources.png)
 
 *(a) How well a source at each point explains the correlations; circle: the true source, cross: the one found. (b) Error of the phase velocities of all pairs, median and 5–95 %, without the source (quick example) and with it.*
 
-SWANT's own figure is `output/5_sources/figures/sources.png`; `sources.csv` and `affected_paths.csv` beside it hold the place and the pairs disturbed.
+SWANT's own figure is `output/5_sources/figures/sources.png`.
 
-- The source is found 0.27 km from its true place, less than a tenth of the wavelength in this band (3.5 km). Its ratio is 2.66, well above the limit of 1.11 that noise without a local source stays below.
-- 250 of 255 paths are listed as disturbed: the whole measurement suffers, not a few pairs.
-- The phase velocities get worse: the median error doubles, from 0.59 to 1.29 %, and the largest grow far more; 95 % of the values are within 2.2 % without the source and only within 23 % with it (b).
+- The source is found 0.27 km from its true place, a small distance against the wavelength of 3.5 km.
+- `affected_paths.csv` lists 250 of 255 paths as disturbed.
+- The median error of the phase velocities rises from 0.59 to 1.29 %, and some values are off by much more (b). For such data, use a period without the source, or leave out the disturbed paths.
 
-## What not to trust
+## See also
 
-- Any velocity of a disturbed path. `swant sources` changes nothing: it does not correct the correlations or the velocities.
-- An empty map as proof that there is no local source. Weaker sources are often missed ([how often](../methods/3b_noise_sources.md#accuracy-on-synthetic-data)).
-- The place to better than the bright spot around the cross.
-
-**See also**: [Find noise sources near the array](../howto/noise_sources.md) · [methods section 3b](../methods/3b_noise_sources.md) · [noise from one side](noise_direction.md)
+- [Find noise sources near the array](../howto/noise_sources.md)
+- [Methods 3b](../methods/3b_noise_sources.md)
+- [Noise from one side](noise_direction.md)

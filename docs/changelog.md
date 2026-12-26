@@ -2,9 +2,9 @@
 
 [中文](changelog.zh.md) | English
 
-What matters to a user: what is new, what changes the numbers, and what to do when updating. The full lists are in the [release notes](https://github.com/Shubin-Wei/SWANT/releases). `swant --version` prints your version.
+What is new, what changes the numbers, and what to do when you update. `swant --version` prints your version.
 
-After an update, results made by another version are named when a step reads them. Start again from `swant clean` when a paper needs all numbers from one version.
+Results of an earlier version can still be used; a step names them in its log. Start again from `swant clean` when all numbers of a paper should come from one version.
 
 ## Not yet released
 
@@ -25,6 +25,18 @@ After an update, results made by another version are named when a step reads the
 - A step notices raw records and correlation files that were changed after it had read them.
 - The later steps run without the raw records.
 - Vs stays below 6.8 km/s, where Brocher's (2005) relations end. A model beyond it, for instance one in m/s, is refused; before, the calculation did not end.
+
+**Corrected**
+
+- Correction for noise from one side: longer paths keep their values, and the group arrival follows the corrected velocity. **Corrected velocities change.**
+- The F-J spectrum of Love waves is no longer disturbed by stations very close to each other.
+- The inversion keeps all noticeable sensitivities on fine grids (tens of metres). **Models of small arrays change slightly.**
+- The depth range of the averaging kernels is computed from the layers that the nodes stand for.
+- Vertical channels are recognised by a dip beyond 45° when their polarity is set.
+- Frequencies outside the band of an instrument response no longer give empty records.
+- When only the figures of a step fail, its results are kept, and `swant figures` draws them later.
+
+After the update, run `swant cc` again for correlations measured on one side only.
 
 ## 4.0.0 (2026-12-24)
 
@@ -53,54 +65,13 @@ The program is now called SWANT; it was `lant`.
 
 - Results were still used after a change of `data.array`, of the starting model file or of the source of the correlations.
 
-## 3.11.0 (2026-12-22)
+## Earlier versions
 
-- New: `swant download` ([open data centres](howto/download.md)), `swant resolution` ([averaging kernels](howto/averaging_kernels.md)), and for line arrays a reference curve of each part of the line.
-- `noise_direction.png` shows the beam power of the noise.
-- Corrected: short paths were 1.4–1.9 % slow at the ends of the band. **Measured values and models change.**
+- **3.11** (2026-12-22): `swant download`, `swant resolution`, and a reference curve that changes along a line.
+- **3.9** (2026-12-20): values that do not fit a smooth map of their frequency are rejected, which removes most wrong cycle counts.
+- **3.8** (2026-12-19): narrow spectral lines are found and notches suggested.
+- **3.7** (2026-12-19): the smoothing no longer depends on the grid spacing; `inv.weight` is 0.15 by default.
+- **3.5** (2026-12-17): robust stack, Modified F-J spectrum, inversion of relative residuals. An `inv.weight` of an earlier version cannot be carried over.
+- **3.0** (2026-11-27): one command per step. Projects of 2.x are not read.
 
-## 3.10.0 (2026-12-20)
-
-- `--velocity` of `init` is optional.
-
-## 3.9.0 (2026-12-20)
-
-- Most wrong cycle counts are removed: values that do not fit a smooth map of their frequency are rejected. **Fewer phase velocities are accepted, and far fewer are off by half a cycle.**
-- A line checkerboard is averaged over four positions of the pattern.
-- Corrected: `clean` could crash with many cores.
-
-## 3.8.0 (2026-12-19)
-
-- `cc` finds narrow spectral lines and suggests notches (`ccf_spectrum.png`). `disp` shows to which peak each guide point moved. `clean` names the stations it does not use, with the reason.
-
-## 3.7.0 (2026-12-19)
-
-- The smoothing of the inversion no longer depends on the grid spacing; `inv.weight` is 0.15 by default. **Models change.**
-- Corrected: the reference curve could take meaningless values at the end of the picks.
-
-## 3.6.0 (2026-12-18)
-
-- New rules for leaving out segments and for whitening; the phase measurement ends at a jump of a cycle. **Correlations and velocities change.**
-- New: `inv.vp_vs_ratio`, a constant Vp/Vs.
-
-## 3.5.0 (2026-12-17)
-
-- Robust stack, Modified F-J spectrum, and an inversion of relative residuals with dimensionless weights. **An `inv.weight` of an earlier version cannot be carried over.** The inversion is about four times faster.
-
-## 3.4.0 to 3.4.2 (2026-12-10 to 12-12)
-
-- Corrections after several reviews: earlier results were used after a change of settings, and the checkerboard was one node off. **Measurements and models change.**
-- New: `lcurve`, the L-curve of the smoothing weight.
-
-## 3.3.0 to 3.3.2 (2026-12-09)
-
-- `disp.snr_min` is 10 instead of 5. In the synthetic tests, less than 1 % of the accepted phase velocities is now off by half a period or more; before, about 7 %.
-- New: two examples to run, and the accuracy on synthetic data.
-
-## 3.0.0 to 3.2.0 (2026-11-27 to 12-08)
-
-- Rebuilt with one command per step, each inspected before the next. 3.1 added `clean` and group velocities; since 3.2 a step folder holds the figures, `params.yaml` and `log.txt`, and all other results in `data/`. Projects of 2.x are not read.
-
-## 1.5.0 to 2.0.2 (2026-11-11 to 11-16)
-
-- The first public versions; since 2.0.0 entirely in Python.
+The full lists are in the [release notes](https://github.com/Shubin-Wei/SWANT/releases).

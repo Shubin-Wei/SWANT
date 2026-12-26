@@ -2,19 +2,22 @@
 
 [中文](noise_direction.zh.md) | English
 
-## What it does
-
-Noise that comes mostly from one side makes some paths too fast and others too slow. On an areal array SWANT can estimate where the energy comes from and take the bias off the phase velocities of Rayleigh waves.
+When most of the noise comes from one side, some paths are measured too fast and others too slow. For an areal array SWANT can estimate where the energy comes from and take the resulting bias off the phase velocities.
 
 ## When to use it
 
-- An areal array, Rayleigh waves, and nearly all of the energy from one or two sectors in `2_cc/figures/noise_direction.png`. With a ring that is unevenly but smoothly filled the bias is small to begin with.
-- Not for a strong source inside or near the array: look for it with [swant sources](noise_sources.md).
-- Not available for line arrays, which do not show where the noise comes from, for Love waves, or together with `disp.higher_mode_model`.
+- You have an areal array and Rayleigh waves.
+- In `2_cc/figures/noise_direction.png` nearly all the energy lies in one or two sectors.
 
-## How to run it
+Where the energy is uneven but changes gradually around the ring, the bias is small and no correction is needed. For a strong source inside or beside the array, use [`swant sources`](noise_sources.md) instead.
 
-Keep a copy of the first `3_disp`. Then switch the correction on in the configuration and measure again:
+![Energy of the noise by azimuth; errors of the phase velocities by azimuth of the path, before and after the correction](../../examples/methods/noise_direction/figures/noise_direction.png)
+
+*Synthetic array with most of the noise from one 45° sector. Without the correction the error depends on the azimuth of the path.*
+
+## Run it
+
+Keep a copy of the first `3_disp`, switch the correction on and measure again:
 
 ```yaml
 disp:
@@ -26,26 +29,24 @@ swant disp -c my.yaml
 swant inv  -c my.yaml
 ```
 
-`swant disp` then takes about two to five times as long.
+`swant disp` takes two to five times as long as without the correction.
 
-## What to look at
+## Look at the result
 
-- `3_disp/figures/phase_curves.png`, against that of the first run: how far the median and the spread of the curves have moved.
-- `direction_bias` in `measurements.h5` is the bias taken off each value, and `noise_energy` the energy estimated for every azimuth. Compare its peaks with those of `noise_direction.png`.
-- `rejections.png`: values under `source_direction` lie on paths where the direct wave no longer leads the arrival.
+- `3_disp/figures/phase_curves.png`: compare the median and the spread of the curves with those of the first run.
+- `measurements.h5`: `direction_bias` is what was taken off each value, and `noise_energy` the estimated energy by azimuth. Its peak should agree with `noise_direction.png`.
+- `rejections.png`: values under `source_direction` belong to paths along which the direct wave is not the main arrival.
 
-## Limits
+## Notes
 
-Without the correction, phase velocities are measured as if the noise came evenly from all sides (Tsai 2009 derives the bias when it does not); choosing one side of the correlation with `disp.branch` does not remove the bias. The correction assumes plane waves from far away, so it does not describe sources inside or near the array. It removes less where higher modes are strong or the ground changes much sideways.
-
-- A frequency needs at least 90 accepted pairs. Group velocities are not corrected.
-- With 80 % of the energy from a 45° sector, the median bias over 15° of path azimuth was 6.0 % on synthetic data and 1.4 % after the correction; with energy varying smoothly by a factor of about 4.5 it was 0.04 % at most before ([methods section 5](../methods/5_dispersion.md#uneven-noise-sources-phase-only)).
-- Vsh/Vsv from the joint inversion stays uncertain with one-sided noise, also after the correction ([what not to interpret](joint_inversion.md#what-not-to-interpret)).
+- The correction assumes distant noise, arriving as plane waves. It does not describe sources inside or near the array.
+- A frequency needs at least 90 accepted pairs.
+- Strong higher modes or strong lateral variation leave part of the bias.
+- Group velocities are not corrected.
+- It is not available for line arrays, for Love waves, or together with `disp.higher_mode_model`.
 
 ## See also
 
 - Example: [Noise from one side](../examples/noise_direction.md)
-- Principle: [methods section 5](../methods/5_dispersion.md#uneven-noise-sources-phase-only)
-- How `noise_direction.png` is made: [methods section 3](../methods/3_correlation.md#noise-direction)
-- Settings: `disp.direction_correction`, `disp.branch` in [Parameters](../parameters.md#disp-step-3)
-- Data it was tried on: [What has been tested](../tests.md)
+- Method: [Methods 5](../methods/5_dispersion.md#uneven-noise-sources-phase-only)
+- Settings: [Parameters](../parameters.md#disp-step-3)

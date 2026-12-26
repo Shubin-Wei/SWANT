@@ -16,9 +16,9 @@ SWANT turns the continuous records of a seismic array into a 3-D shear-wave velo
 
 **Tutorial, examples and reference: [shubin-wei.github.io/SWANT](https://shubin-wei.github.io/SWANT/en/)**
 
-![True Vs and the model recovered from it on a synthetic array: maps at 0.3 km depth and a section](docs/figures/home.png)
+![Correlations, dispersion and Vs model of one array](docs/figures/home.png)
 
-*A test with a known answer: 100 stations over about 14 × 14 km. Left: the true model; right: what SWANT recovers. Red is slower than the surroundings, blue faster.*
+*Correlations, dispersion curves and the Vs model of a synthetic array of 100 stations.*
 
 ## Install
 
@@ -32,9 +32,9 @@ conda activate swant
 swant check
 ```
 
-## Shortest example
+## Quickstart
 
-One day of synthetic noise at 36 stations, from the records to a 3-D Vs model in about three minutes on 8 cores. In the folder of the repository:
+One day of synthetic noise at 36 stations, from records to a 3-D Vs model in about three minutes on 8 cores. In the folder of the repository:
 
 ```bash
 python examples/scripts/make_quick.py ../swant_quick --cores 8
@@ -48,7 +48,7 @@ swant disp  -c my.yaml      # measure phase and group velocities
 swant inv   -c my.yaml      # invert for Vs
 ```
 
-The figures are in `output/<step>/figures/`. What you should see in them, and how to begin with your own records: [quick start](https://shubin-wei.github.io/SWANT/en/quickstart.html).
+The figures are in `output/<step>/figures/`. How to read them and how to start with your own records: [quick start](https://shubin-wei.github.io/SWANT/en/quickstart.html).
 
 ## Citation
 

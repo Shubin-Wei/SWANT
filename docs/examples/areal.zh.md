@@ -1,14 +1,14 @@
-# 完整的面状台阵
+# 100 个台站的面状台阵
 
 中文 | [English](areal.md)
 
-100 个台、两天的记录，走完每一步，并与已知答案比较。[精度](../accuracy.zh.md)一页的数字就来自这个示例和[测线示例](line.zh.md)。
+100 个台站、两天的记录，走完每一步，并与已知的真实模型比较。
 
 | 数据 | 用时 | 内存 | 磁盘 |
 |---|---|---|---|
 | 合成：100 个台 48 小时的垂向记录；穿过三维模型的互相关 | 从互相关开始 21 分钟（8 核）；全部 35 分钟（14 核） | 2.7 GB | 3.5 GB |
 
-## 怎样运行
+## 怎么跑
 
 ```bash
 bash examples/workflows/areal/run.sh /path/to/work_areal 8
@@ -29,7 +29,7 @@ swant lcurve -c /path/to/work_areal/part2/config.yaml --weights 0.2 0.5 1 2 5
 
 `run.sh` 跑完后，工作文件夹里有 `figures/`（下面五张图，`chain_figures.py` 画）、`score.txt`（误差，`score.py` 算），以及 `part1/output/`、`part2/output/` 里 SWANT 自己的结果。
 
-## 应该看到什么
+## 结果
 
 ![面阵示例的噪声源、台站和构造](../../examples/workflows/areal/figures/1_setup.png)
 
@@ -51,11 +51,10 @@ swant lcurve -c /path/to/work_areal/part2/config.yaml --weights 0.2 0.5 1 2 5
 
 *第二部分：三个深度上真实与恢复的 Vs 扰动，以及恢复的 2.5 km 棋盘。虚线是真实构造的轮廓，细线是输入棋盘的格子。*
 
-构造的位置都对。幅度偏小：地表恢复了约 0.8，0.5–1 km 约 0.4，1.5 km 约 0.3，因为平滑把异常摊开了；棋盘的损失与此相同。
+所有构造的位置都对。平滑使幅度变小：地表为真值的 0.8 倍，0.5–1.5 km 为 0.3–0.4 倍。棋盘上减小的程度相同，所以处理自己的数据时，可以由棋盘估计幅度会减小多少。
 
-## 哪些不能信
+## 相关页面
 
-- 幅度：只当下限，这样的模型主要用来读位置。
-- 不要以为实际情况也这么简单。第二部分的波沿直线传播，没有弯曲和散射，实际数据更难。
-
-**相关页面**：[精度](../accuracy.zh.md) · [局限](../limits.zh.md) · [教程](../tutorial.zh.md) · [平滑权重与棋盘](smoothing.zh.md)
+- [适用条件](../limits.zh.md)
+- [教程](../tutorial.zh.md)
+- [平滑权重与棋盘](smoothing.zh.md)

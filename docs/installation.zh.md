@@ -14,11 +14,11 @@ swant check
 
 整个过程约十分钟，主要是下载。conda 低于 23.10 时（`conda --version`），光是求解依赖就可能超过半小时：改用 `mamba env create -f environment.yml`，或先升级 conda。
 
-`environment.yml` 已包含 `pip -e .`，创建环境时会从刚克隆的仓库以可编辑模式安装 SWANT。激活环境后，运行 `command -v swant` 和 `swant --version` 核对终端所用命令的路径及版本号。运行 `python -c 'import swant; print(swant.__file__)'` 核对 Python 实际导入的包所在位置，该路径应位于刚克隆的仓库内。
+SWANT 从克隆的文件夹安装，请保留这个文件夹。`swant check` 列出找到的程序包，并说明缺了什么。
 
-## 装成与我们完全相同的版本
+## 固定程序包版本
 
-`environment.yml` 装的是各个包的最新版本。要用与本版本测试时完全相同的一套包来重复结果（Linux，x86-64），改用完整清单创建环境：
+`environment.yml` 装的是各个包的最新版本。需要固定版本时（Linux，x86-64），例如以后要重复同一个结果，改用完整清单创建环境：
 
 ```bash
 conda create -n swant --file conda-linux-64.lock
@@ -29,7 +29,7 @@ swant check
 
 ## 地图
 
-地图由 GMT 通过 PyGMT 绘制（环境里已包含两者；用 pip 时装 `.[maps]` 并另装 GMT 库）；没有它们时仍可计算并输出数据，地图和剖面可能无法绘制。
+平面图和剖面由 GMT 通过 PyGMT 绘制，环境里已包含两者。用 pip 安装时，要加上 `.[maps]` 并另装 GMT 库；没有它们也能计算，只是不画这些图。
 
 ## 更新
 

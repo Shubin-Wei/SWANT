@@ -2,19 +2,22 @@
 
 中文 | [English](noise_direction.md)
 
-## 做什么
+噪声主要来自一侧时，有些路径测得偏快，有些偏慢。对面状台阵，SWANT 可以估计能量的来向，并从相速度中扣除由此产生的偏差。
 
-噪声主要来自一侧时，有些路径测得偏快，有些偏慢。对面状台阵，SWANT 可以估计能量的来向，并从瑞雷波相速度中扣除由此产生的偏差。
+## 什么时候用
 
-## 什么时候用，什么时候不用
+- 面状台阵，瑞雷波。
+- `2_cc/figures/noise_direction.png` 上能量几乎全部来自一两个扇区。
 
-- 面状台阵、瑞雷波，并且 `2_cc/figures/noise_direction.png` 上能量几乎全部来自一两个扇区。环上强弱不均但变化平缓时，偏差本来就小。
-- 台阵内部或近旁有强源时不要用，应该用 [swant sources](noise_sources.zh.md) 去找。
-- 测线看不出噪声来向，不能用；Love 波不能用；也不能与 `disp.higher_mode_model` 一起用。
+环上强弱不均但变化平缓时，偏差本来就小，不需要改正。台阵内部或近旁有强源时，改用 [`swant sources`](noise_sources.zh.md)。
+
+![噪声能量随方位的分布；改正前后相速度误差随路径方位的变化](../../examples/methods/noise_direction/figures/noise_direction.png)
+
+*合成台阵，大部分噪声来自一个 45° 扇区。不改正时，误差随路径方位变化。*
 
 ## 怎么跑
 
-先保存一份第一次的 `3_disp`，再在配置里打开改正，重新测量：
+先保存一份第一次的 `3_disp`，再打开改正，重新测量：
 
 ```yaml
 disp:
@@ -26,26 +29,24 @@ swant disp -c my.yaml
 swant inv  -c my.yaml
 ```
 
-这时 `swant disp` 的用时变为原来的二到五倍。
+`swant disp` 的用时变为原来的二到五倍。
 
-## 看哪张图，怎样判断
+## 看结果
 
-- `3_disp/figures/phase_curves.png`，与第一次的比较：曲线的中位数和离散范围移动了多少。
-- `measurements.h5` 中的 `direction_bias` 是每个值扣除的偏差，`noise_energy` 是估计出的各方位能量。把它的峰与 `noise_direction.png` 上的方位对照。
-- `rejections.png`：归入 `source_direction` 的值，所在路径上的直达波已不是到时里最主要的波。
+- `3_disp/figures/phase_curves.png`：与第一次比较曲线的中位数和离散范围。
+- `measurements.h5`：`direction_bias` 是每个值扣除的偏差，`noise_energy` 是估计出的各方位能量，它的峰应与 `noise_direction.png` 一致。
+- `rejections.png`：归入 `source_direction` 的值，所在路径上的直达波不是最主要的到时。
 
-## 局限
+## 注意
 
-不做改正时，相速度按噪声均匀地来自四面八方测量；不均匀时的偏差见 Tsai（2009），用 `disp.branch` 只取互相关的一侧并不能去掉它。改正的前提是噪声以平面波的形式从远处来，不能描述台阵内部或近旁的噪声源；高阶模式较强或地下横向变化剧烈时，扣除不完全。
-
-- 一个频率至少要有 90 个被接受的台对。群速度不做改正。
-- 80 % 的能量来自一个 45° 扇区时，合成数据上每 15° 路径方位内的中位偏差最大 6.0 %，改正后为 1.4 %；能量随方位平缓变化、强弱相差约 4.5 倍时，改正之前最多也只有 0.04 %（[方法第 5 节](../methods/5_dispersion.zh.md#噪声源不均匀的改正仅相速度)）。
-- 噪声偏在一侧时，联合反演得到的 Vsh/Vsv 改正以后仍不可靠（[哪些不要解释](joint_inversion.zh.md#哪些不要解释)）。
+- 改正的前提是噪声从远处以平面波的形式到来，不能描述台阵内部或近旁的源。
+- 一个频率至少要有 90 个被接受的台对。
+- 高阶模式较强或地下横向变化剧烈时，会留下一部分偏差。
+- 群速度不做改正。
+- 不能用于测线和 Love 波，也不能与 `disp.higher_mode_model` 同时使用。
 
 ## 相关页面
 
 - 示例：[噪声主要来自一侧](../examples/noise_direction.zh.md)
-- 原理：[方法第 5 节](../methods/5_dispersion.zh.md#噪声源不均匀的改正仅相速度)
-- `noise_direction.png` 怎样得到：[方法第 3 节](../methods/3_correlation.zh.md#噪声方向)
-- 设置：[参数](../parameters.zh.md#disp第-3-步)中的 `disp.direction_correction`、`disp.branch`
-- 在哪些数据上试过：[检验到什么程度](../tests.zh.md)
+- 方法：[方法第 5 节](../methods/5_dispersion.zh.md#噪声源不均匀的改正仅相速度)
+- 设置：[参数](../parameters.zh.md#disp第-3-步)

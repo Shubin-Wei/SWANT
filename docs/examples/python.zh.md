@@ -1,4 +1,4 @@
-# 用 Python 画自己的图
+# 用 Python 画图
 
 中文 | [English](python.md)
 
@@ -8,7 +8,7 @@ SWANT 自带的图是用来检查的，写论文时总要画自己的图。这�
 |---|---|---|---|
 | [快速示例](quick.zh.md)的结果，或任何面状台阵的结果 | 4 秒 | 0.2 GB | 1 MB |
 
-## 怎样运行
+## 怎么跑
 
 做完快速示例后运行；也可以换成自己面状台阵的配置文件：
 
@@ -35,17 +35,15 @@ curves = api.read_dispersion(cfg)                  # 一张表：sta1, sta2, fre
 print(len(curves), "velocities, columns:", curves.dtype.names)
 ```
 
-## 应该看到什么
+## 结果
 
 ![用 Python 画的互相关、相速度、平面图和垂直剖面](../../examples/methods/python/figures/my_figure.png)
 
 *(a) 按台间距分组平均的互相关，叠加两个速度的到时。(b) 所有台对的相速度、中位数和参考曲线。(c) 0.4 km 深的 Vs，三角形是台站。(d) 沿黑线的 Vs 剖面。*
 
-`my_figure.py` 里编号的几段互不依赖，留下需要的就行。互相关的频段（`BAND`）、等速度线（`SPEEDS`）、深度和剖面的两端，都要按自己的台阵改。
+`my_figure.py` 里四个编号的部分互不相关，需要哪个就留哪个。互相关的频带（`BAND`）、等速度线（`SPEEDS`）、深度和剖面端点按自己的台阵修改。
 
-## 哪些不能信
+## 相关页面
 
-- 没有射线经过的地方。脚本取颜色范围时不算 `dws` 为 0 的节点，但仍把整个模型画出来；要看的是有台站的那一片。
-- 光滑图上的细微变化。节点之间的颜色是插值出来的，本身不含信息。
-
-**相关页面**：[Python 函数](../api.zh.md) · [输出文件](../files.zh.md)
+- [Python 函数](../api.zh.md)
+- [输出文件](../files.zh.md)

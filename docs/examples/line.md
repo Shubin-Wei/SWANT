@@ -1,4 +1,4 @@
-# A full line
+# A line of 81 stations
 
 [中文](line.zh.md) | English
 
@@ -16,7 +16,7 @@ bash examples/workflows/line/run.sh /path/to/work_line 8
 
 To repeat it from the measurements on, add `disp` as the third word. The two parts, the scripts and the files written are those of the [areal example](areal.md#run-it); `swant init` gets `--array line`. The settings that differ are in `examples/workflows/line/settings.yaml`. The smoothing weight, 0.2, is the corner of the L-curve.
 
-## What you should see
+## Result
 
 ![Noise sources, stations and structures of the line example](../../examples/workflows/line/figures/1_setup.png)
 
@@ -38,12 +38,9 @@ To repeat it from the measurements on, add `disp` as the third word. The two par
 
 *Part 2: (a) true section, (b) recovered, (c) recovered checkerboard.*
 
-The basin and the fault zone are recovered, with r 0.85–0.96 down to 0.4 km and 0.67–0.79 at 0.5–1.5 km.
+The basin and the fault zone are recovered, with r 0.85–0.96 down to 0.4 km. The pluton at 0.6–1.6 km is not: a single line has too few long paths to fix the depth of a body there, and a fast patch appears below it. The checkerboard still looks good at this depth because its cells do not change with depth; [`--flip-depth`](../howto/checkerboard.md) tests that.
 
-## What not to trust
+## See also
 
-- **The pluton is not recovered.** A fast body appears below its true depth, and slow ground on both sides of it that is not in the true model.
-- A good checkerboard as proof of a deep structure. It looks good at the same depth (r 0.98 at 1 km): its cells are the same from top to bottom, which is easier to recover than a body that ends at some depth.
-- Anything beside the line.
-
-**See also**: [accuracy](../accuracy.md) · [limits](../limits.md) · [Test the resolution with a checkerboard](../howto/checkerboard.md)
+- [Assumptions and limitations](../limits.md)
+- [Test the resolution with a checkerboard](../howto/checkerboard.md)

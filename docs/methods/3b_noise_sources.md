@@ -36,20 +36,4 @@ The wave of the source gives a pair an arrival at the lag |Dⱼ − Dᵢ|/c. Whe
 
 The list says where a spurious wave exists, not how much it changes a velocity. Where it is weak, or far enough ahead of the direct wave to be left out by the group window, the measured velocity is right.
 
-## Accuracy on synthetic data
-
-Correlations of 13 to 100 stations, with apertures of 2 to 14 wavelengths, one or two sources at random places, random errors of 5 % and velocities that vary either smoothly (rms 5 %) or in blocks with sharp edges (±6 %). The share is that of the source in the energy of the records; 111 sets for every share and place.
-
-| Share of the source | Inside: named | Place off, median (95 %) | Beside: named | Azimuth off, median (95 %) |
-|---|---|---|---|---|
-| 5 % | 32 % | 0.08 (0.20) wavelengths | 5 % | too few |
-| 10 % | 92 % | 0.06 (0.18) | 46 % | 1.2° (4.8°) |
-| 20 % | 99 % | 0.06 (0.14) | 69 % | 1.6° (5.0°) |
-| 40 % | 100 % | 0.06 (0.15) | 72 % | 1.7° (4.7°) |
-
-- **False alarms.** In 555 sets of even noise no source was named inside the array; one beside it was named in 2 of 278 sets with smooth velocities and in 8 of 277 with sharp blocks. With noise from a preferred direction (111 sets): 1 inside; beside, none in smooth velocities and 7 of 56 in blocks.
-- **Two sources** inside the array were both named in 160 of 166 sets, and a third that was not there in 5.
-- **A scatterer** in even noise was named at its place in 1 of 166 sets.
-- **Sources at 1.6 to 6 apertures** were named in 9 of 111 sets, nearly always as a direction only (azimuth off by 0.2–11°); in the others they counted as distant noise.
-
 The papers cited are in the [references](../references.md).

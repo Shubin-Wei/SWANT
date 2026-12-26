@@ -10,7 +10,7 @@ Filter a surface wave to a narrow band around one frequency. What remains is a *
 
 ![A wave packet and one of its crests](figures/3_packet_and_crest.png)
 
-*A packet around 1 Hz in the ground of [page 2](2_surface_waves.md). Circles: the middle of the packet; diamonds: one and the same crest. Script: `docs/scripts/basics_3_phase_group.py`.*
+*A packet around 1 Hz in the ground of [page 2](2_surface_waves.md). Circles: the middle of the packet; diamonds: one and the same crest.*
 
 Follow the diamonds. At 2 km the crest is behind the middle of the packet, at 10 km it is ahead: the crest moves through the packet.
 
@@ -19,7 +19,7 @@ Follow the diamonds. At 2 km the crest is behind the middle of the packet, at 10
 
 In ground whose speed decreases with frequency, as here, c is larger than U. Without dispersion the two are equal.
 
-Both are measured from the same correlation. For U one reads the time at which the envelope is largest: U = distance / time. The envelope is broad, so its top is known only roughly. For c one reads the *phase*, the position within the oscillation. This is much finer: in the synthetic tests of SWANT the typical error of c is a few tenths of a percent or less, that of U about one percent ([Accuracy](../accuracy.md)). Phase velocities also reach a little deeper at the same frequency. This is why most studies rely on c.
+Both are measured from the same correlation. For U one reads the time at which the envelope is largest: U = distance / time. The envelope is broad, so its top is known only roughly. For c one reads the *phase*, the position within the oscillation. This is much finer: the typical error of c is a few tenths of a percent, that of U about one percent. Phase velocities also reach a little deeper at the same frequency. This is why most studies rely on c.
 
 ## The price: the number of cycles
 
@@ -33,7 +33,7 @@ Here t is the travel time of the crest, t_phase the part of it that the phase gi
 
 ![Velocities allowed by one phase](figures/3_number_of_cycles.png)
 
-*One pair, 8 km apart. All points of one frequency come from the same measured phase, each with another number of cycles. Same script.*
+*One pair, 8 km apart. All points of one frequency come from the same measured phase, each with another number of cycles.*
 
 - **At low frequency the choices lie far apart.** At 0.5 Hz the neighbours of the right curve (blue) are at about 1.2 and 3 km/s. Rough knowledge is enough to choose.
 - **At high frequency they crowd together.** Neighbours differ by about one wavelength divided by the distance, here 5 % at 2 Hz. The reference in the figure is 6 % too fast; at 2 Hz it lies closer to a wrong curve than to the right one.

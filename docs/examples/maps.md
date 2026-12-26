@@ -1,4 +1,4 @@
-# Maps of phase velocity
+# Phase-velocity maps
 
 [中文](maps.zh.md) | English
 
@@ -16,22 +16,20 @@ After the quick example, on its work folder:
 bash examples/methods/maps/run.sh /path/to/quick 8
 ```
 
-## What you should see
+## Result
 
 ![True and recovered phase-velocity maps at three periods, and their resolution](../../examples/methods/maps/figures/maps.png)
 
 *(a–c) True phase velocity at three periods, in percent of its median. (d–f) The maps of `swant maps`. (g–i) Their resolution: the width of the area a value is an average of.*
 
-SWANT's own figures, with the maps of up to 12 periods and the fit, are in `output/5_maps/figures/`.
+SWANT's own figures are in `output/5_maps/figures/`.
 
-- Neighbouring periods show similar maps that change gradually; the basin fades with the period, because longer waves reach below it.
+- Neighbouring periods look similar and change gradually. The basin fades towards long periods, because longer waves reach below it.
 - From 0.67 to 2 s the maps correlate with the true ones by 0.72–0.89 and recover 56–73 % of the amplitude.
-- The resolution is about 1 km at 0.67 and 1 s and 1.7 km at 2 s under the stations and coarser at the edges.
+- White spots in (g–i) are places no ray resolves, also inside the array. At short periods the first arrival goes around the slow basin.
 
-## What not to trust
+## See also
 
-- White spots in (g–i), also inside the array: no ray resolves the ground there. In the middle of the basin at the shortest periods the first arrival goes around the slow ground, and the map shows it less slow than it is, or fast.
-- The shortest period, which few pairs reach.
-- The maps as a model of depth. A period is not a depth.
-
-**See also**: [Map phase and group velocities](../howto/velocity_maps.md) · [methods section 6c](../methods/6c_period_maps.md) · [regional network](regional.md)
+- [Map phase and group velocities](../howto/velocity_maps.md)
+- [Methods 6c](../methods/6c_period_maps.md)
+- [Regional network](regional.md)

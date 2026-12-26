@@ -1,4 +1,4 @@
-# Averaging kernels: what a value of the model stands for
+# Averaging kernels
 
 [中文](resolution.zh.md) | English
 
@@ -16,7 +16,7 @@ After the quick example, on its work folder:
 bash examples/methods/resolution/run.sh /path/to/quick 8
 ```
 
-## What you should see
+## Result
 
 ![Averaging kernels and the averaged true model](../../examples/methods/resolution/figures/resolution.png)
 
@@ -24,10 +24,11 @@ bash examples/methods/resolution/run.sh /path/to/quick 8
 
 SWANT's own figures and the table of all nodes are in `output/5_resolution/`.
 
-The value at 0.4 km is an average over about 0.5 km of depth; the one at 1 km over more than 2 km, so the model cannot tell where a structure at that depth begins or ends. Panel (c) is the check: the true model averaged with the kernels agrees with SWANT to 0.07 km/s at every depth but the last, although both differ from the true layers.
+- The value at 0.4 km averages over about 0.5 km of depth, and the one at 1 km over more than 2 km. The model cannot tell where a structure at 1 km begins or ends.
+- In (c) the true model averaged with the kernels agrees with the SWANT model. Compare a borehole with your model in the same way.
 
-## What not to trust
+## See also
 
-Do not interpret single layers below about 0.8 km here, nor the last node (2 km), which also takes up what lies below it.
-
-**See also**: [Averaging kernels](../howto/averaging_kernels.md) · [methods section 7](../methods/7_resolution.md) · [smoothing weight and checkerboard](smoothing.md)
+- [Averaging kernels](../howto/averaging_kernels.md)
+- [Methods 7](../methods/7_resolution.md)
+- [Smoothing weight and checkerboard](smoothing.md)

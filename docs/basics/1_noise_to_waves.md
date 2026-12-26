@@ -24,7 +24,7 @@ Panel (a) shows one minute of computed noise at two stations 6 km apart: 200 sou
 
 ![Noise at two stations and its correlation](figures/1_noise_to_wave.png)
 
-*(a) One minute of computed noise at A and B; (b)–(d) correlation of 1 minute, 1 hour and 10 hours (black), and the curve expected for even noise (orange). Script: `docs/scripts/basics_1_noise.py`.*
+*(a) One minute of computed noise at A and B; (b)–(d) correlation of 1 minute, 1 hour and 10 hours (black), and the curve expected for even noise (orange).*
 
 One minute gives almost only chance. With more time, what is common to every minute adds up, and the chance part does not. After ten hours the correlation (black) follows the curve expected for noise that comes equally from all sides (orange). It holds two wave trains:
 
@@ -39,7 +39,7 @@ The sources are not on the line between the stations, so why does the travel tim
 
 ![Correlation by source direction](figures/1_source_directions.png)
 
-*(a) The correlation for a source in each direction, red positive, blue negative; (b) the sum. Same script.*
+*(a) The correlation for a source in each direction, red positive, blue negative; (b) the sum.*
 
 - **Source in line with the stations (0° or 180°).** The wave passes one station, then the other: the delay is the full travel time.
 - **Source at the side (90°).** The wave reaches both stations at once: the delay is zero.

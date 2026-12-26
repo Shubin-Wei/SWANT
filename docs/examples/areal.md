@@ -1,8 +1,8 @@
-# A full areal array
+# An areal array of 100 stations
 
 [中文](areal.zh.md) | English
 
-100 stations and two days of records, through every step, against a known answer. The numbers on the page about [accuracy](../accuracy.md) come from this example and from the [line](line.md).
+An areal array of 100 stations with two days of records, taken through every step and compared with the known model.
 
 | Data | Time | Memory | Disk |
 |---|---|---|---|
@@ -21,15 +21,11 @@ The stations are a 10 × 10 grid 1.5 km apart, each node moved at random. The ex
 - **Part 1, layers only** (`examples/scripts/models.txt`): 48 h of vertical records from point sources spread over a disk three times the radius of the array, with local noise, glitches, gaps and a station without records (`make_waveforms.py`). Then `swant init`, `clean`, `cc`, `disp`, against the true curves.
 - **Part 2, layers and structures** (those of the [quick example](quick.md#the-true-model)): records through this model would need a 3-D wavefield simulation, so the correlations of the same pairs are computed from theory (`make_ccfs.py`), with the fundamental and the first higher mode. Then `swant disp`, `inv` and `checker --size 2.5`, against the true model.
 
-Settings that differ from those of `swant init` are in `examples/workflows/areal/settings.yaml`, with the reason. The L-curve has no sharp corner, and SWANT then recommends no weight; 1.0 is where it bends most. To repeat it (71 min on 10 cores):
+Settings that differ from those of `swant init` are in `examples/workflows/areal/settings.yaml`, with the reason.
 
-```bash
-swant lcurve -c /path/to/work_areal/part2/config.yaml --weights 0.2 0.5 1 2 5
-```
+After `run.sh` the work folder holds `figures/` (the five below, by `chain_figures.py`), `score.txt` (the comparison with the known model, by `score.py`) and SWANT's own results in `part1/output/` and `part2/output/`.
 
-After `run.sh` the work folder holds `figures/` (the five below, by `chain_figures.py`), `score.txt` (the errors, by `score.py`) and SWANT's own results in `part1/output/` and `part2/output/`.
-
-## What you should see
+## Result
 
 ![Noise sources, stations and structures of the areal example](../../examples/workflows/areal/figures/1_setup.png)
 
@@ -51,11 +47,10 @@ After `run.sh` the work folder holds `figures/` (the five below, by `chain_figur
 
 *Part 2: true and recovered Vs perturbation, and the recovered 2.5 km checkerboard, at three depths. Dashed: outlines of the true structures; thin lines: cells of the input checkerboard.*
 
-All structures are in place. Their amplitude is too small, 0.8 of the true one at the surface, 0.4 at 0.5–1 km and 0.3 at 1.5 km, because the smoothing spreads them; the checkerboard shows the same loss.
+All structures are in place. Smoothing lowers their amplitude, to 0.8 of the true one at the surface and 0.3–0.4 at 0.5–1.5 km, and the checkerboard shows the same loss: with your own data it tells you how much to expect.
 
-## What not to trust
+## See also
 
-- The amplitudes: take them as lower limits, and read positions from such a model.
-- The ground as easy as this. The waves of part 2 run along straight paths and do not bend or scatter; real data are harder.
-
-**See also**: [accuracy](../accuracy.md) · [limits](../limits.md) · [tutorial](../tutorial.md) · [smoothing weight and checkerboard](smoothing.md)
+- [Assumptions and limitations](../limits.md)
+- [Tutorial](../tutorial.md)
+- [Smoothing weight and checkerboard](smoothing.md)

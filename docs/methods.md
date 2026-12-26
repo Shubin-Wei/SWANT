@@ -1,10 +1,8 @@
-# Methods: principles, formulas and sources
+# Methods
 
 [中文](methods.zh.md) | English
 
-These pages say what every step computes, why, and on what it rests, one page per step. Each page begins with what the step does and how to tell a good result. The basis of every number in the configuration is in [Parameters](parameters.md), and how to run the steps in the [tutorial](tutorial.md) and in [How to use each method](howto.md).
-
-A value that is a choice rather than a result of theory is marked "convention".
+What every step computes, with the formulas and their sources, one page per step. How to run the steps is in the [tutorial](tutorial.md), and the settings are in [Parameters](parameters.md). A value marked "convention" is a choice that does not follow from theory.
 
 ## 1. Why correlations of noise give surface waves
 
@@ -34,11 +32,9 @@ Periods, depths, starting model, forward calculation, the inversion and its regu
 
 Checkerboards and averaging kernels: [page 7](methods/7_resolution.md).
 
-## How far to trust the results
+## Assumptions
 
-- [Limits](limits.md): what the method cannot do, with the size of the effects.
-- [Accuracy on synthetic data](accuracy.md): the errors of every step on the two examples.
-- [What has been tested](tests.md): for each function, synthetic data, measured data, or not checked.
+What the results rest on, and how a departure shows: [Assumptions and limitations](limits.md).
 
 ## References
 
@@ -58,5 +54,4 @@ methods/6_inversion
 methods/6b_joint_inversion
 methods/6c_period_maps
 methods/7_resolution
-references
 ```

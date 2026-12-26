@@ -1,24 +1,45 @@
-# 4. 反演走时
+# 4. 反演 Vs
 
 中文 | [English](4_inversion.md)
 
-从相速度曲线可信的部分和台对数选择 `inv.band_hz`。默认反演相走时，由频散中位数拟合一维起始模型，并推导水平间距和深度节点。有独立场地资料时可指定有物理依据的 `inv.vp_vs_ratio` 或起始模型（[局限](../limits.zh.md)）。
+把 `inv.band_hz` 设为上一步里曲线平滑、台对较多的频率范围，然后运行：
 
 ```bash
 swant inv -c my.yaml
 ```
 
-日志给出每周期所需台对数（按总台对数取 5–50）和选中的周期（每种速度类型至少两个周期，共至少三个周期）。覆盖不足时返回频散检查。每轮迭代报告深度核与走时计算（`depth kernels and travel times`）、求解线性方程组（`solving the linear system (LSMR)`）及残差。阶段内可能一段时间无新输出。`end of the iterations` 一行写明是否收敛；若为 `NOT CONVERGED` 且次数已用满，加大 `inv.iterations` 再比较。
+所有台对、所有周期的走时一起反演，得到一个三维模型。起始模型、网格和深度都由数据推出。日志里 `end of the iterations` 那一行说明反演是否收敛；如果迭代次数用完了，就加大 `inv.iterations`。
 
-## 看结果
+## 核对起始模型
 
-| 检查 `output/4_inv/` 中的文件 | 判断方法及处理 |
-|---|---|
-| `figures/start_model.png`、`data/start_fit.csv` | (a) 平均实测频散（圆点）与起始模型的频散曲线：拟合差时检查测量频带、材料属性和起始模型。(b) 起始模型与最终模型的中位数及 16–84 % 范围：反演相对起点改变了多少。各周期台对数见表。 |
-| `figures/residuals.png`、`data/residuals.csv` | 比较同一批保留走时的起始及最终残差 RMS 和各周期数据量。持续拟合差的周期应返回频散检查。 |
-| `figures/paths.png` | 检查路径覆盖范围。测线显示沿线的路径和深度灵敏度。 |
-| `figures/slices.png`、`figures/section_A.png`、`figures/section_B.png` | 检查覆盖范围内的连贯结构（线状测线只有剖面 A；垂向放大倍数 V.E. 标在剖面图上）。对照 `data/vs_model.csv` 中的 DWS（走时偏导数绝对值之和，反映相对数据灵敏度）；反演节点 DWS 为零即无直接灵敏度，末深度为固定半空间。每张切片的色标按本层速度范围拉满：先看色标上的数值，1–2 % 的起伏同样会占满整个色标。 |
+在 `figures/start_model.png` 上，起始模型的曲线（红）应当穿过实测的平均值（点）。图 (b) 显示最终模型相对它改动了多少。
 
-看日志的最短波长和约束深度（约该波长的三分之一至一半）。更浅的节点主要代表平均速度；深部构造结合分辨率检验解释。
+![平均频散和起始模型](../figures/tutorial/start_model.png)
 
-解释异常的强弱之前，先[选择平滑权重](../howto/smoothing_weight.zh.md)。原理见[方法第 6 节](../methods/6_inversion.zh.md)。
+如果有当地的模型，可以用 `inv.start_model_file` 给出。
+
+## 核对拟合
+
+`figures/residuals.png` 比较反演前后的走时残差。最终的残差应当集中在零附近。
+
+![走时残差](../figures/tutorial/residuals.png)
+
+`data/residuals.csv` 列出每个周期的残差。如果某个周期明显比相邻的差，就回头检查它的测量。
+
+## 看模型
+
+`figures/slices.png` 是各个深度的 Vs。每张图有自己的色标，比较两个深度时要看数字。
+
+![八个深度的 Vs](../figures/tutorial/slices.png)
+
+`figures/section_A.png` 和 `section_B.png` 是沿平面图上虚线的垂直剖面。
+
+![Vs 垂直剖面](../figures/tutorial/section.png)
+
+`figures/paths.png` 显示几个周期的路径，有路径交叉的地方模型才可靠。数值在 `data/vs_model.csv` 里。
+
+## 选择平滑程度
+
+`inv.weight` 控制模型的平滑程度，默认值适合第一次运行。解释异常的强弱之前，先用 [`swant lcurve`](../howto/smoothing_weight.zh.md) 比较几个取值。
+
+反演的原理见[方法 6](../methods/6_inversion.zh.md)。下一步：[检验分辨率](5_resolution.zh.md)。

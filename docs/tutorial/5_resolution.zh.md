@@ -1,38 +1,38 @@
-# 5. 检验分辨率，解释模型
+# 5. 检验分辨率
 
 中文 | [English](5_resolution.md)
 
-两项检验说明模型能看清什么，在最终的 `swant inv` 之后各做一次。
+有两种检验说明台阵能分辨什么构造：棋盘针对给定的尺寸，平均核针对模型的每一个点。
 
-## 棋盘检验
-
-查看 `4_inv/log.txt` 中 `grid: ... every ... km` 的水平间距，选至少为其两倍的格宽。例如网格间距不大于 0.75 km 时，做两个尺寸：
+## 棋盘
 
 ```bash
-swant checker -c my.yaml --size 1.5
 swant checker -c my.yaml --size 3
 ```
 
-对比 `5_checker_<size>km/figures/checker.png` 中输入和恢复的图案，再看 `data/recovery.csv` 各深度的相关系数和斜率：接近 1 时，这么大的构造在该深度能恢复。垂向分辨率、小于两个波长的格子等见[棋盘检验](../howto/checkerboard.zh.md)。
+把模型换成 3 km 宽、快慢相间的格子，计算它沿实际路径的走时，再用同样的方法反演。`5_checker_3km/figures/checker.png` 显示恢复的结果。
+
+![输入的图案和八个深度上恢复的棋盘](../figures/tutorial/checker.png)
+
+图案能恢复的深度上，这个尺寸的构造可以分辨。这里到约 1.5 km 都能恢复，2 km 处变弱。建议试两三个尺寸，每个都不小于网格间距的两倍（见 `4_inv/log.txt` 里 `grid:` 那一行）。`data/recovery.csv` 给出每个深度的相关系数和幅度恢复的比例。详见[棋盘检验](../howto/checkerboard.zh.md)。
 
 ## 平均核
-
-棋盘检验给出的是某一种图案的恢复情况。要看最终模型上一个节点的值是哪个范围的平均，运行：
 
 ```bash
 swant resolution -c my.yaml
 ```
 
-看 `5_resolution/figures/resolution.png` 和日志中各深度的汇总：水平分辨率，以及每个值平均了哪个深度范围。平均核中心比节点浅的地方，那里的值主要重复较浅的构造。每幅图怎样看、Vs 的标准差怎样求，见[平均核](../howto/averaging_kernels.zh.md)。
+模型的每个值都是某个体积内的平均。`5_resolution/figures/resolution.png` 画出三个深度上的这个体积，(a–c) 是平面图，(d–f) 是剖面。
+
+![三个深度的平均核及汇总](../figures/tutorial/resolution.png)
+
+图 (g) 显示模型的每个值来自哪些深度，图 (h) 是各深度的水平分辨率。在这个模型里，0.4 km 处的值约是 0.5 km 深度范围内的平均，1 km 处的值则是 2 km 以上范围的平均。详见[平均核](../howto/averaging_kernels.zh.md)。
 
 ## 解释模型
 
-解释实际模型时结合以下几项：
+- 解释大于该深度分辨率、并且有路径交叉的构造。
+- 平滑会把异常摊开，所以模型里的幅度通常比实际小。
+- 用不同的 `inv.weight` 比较，始终存在的构造才有数据支持。
+- 这两种检验都假定测量值是对的，所以要先检查[频散曲线](3_dispersion.zh.md)。
 
-- **覆盖**：路径图及 DWS 显示具有直接灵敏度的区域。
-- **拟合**：查看残差、各周期的 `var_reduction_pct` 和 `robust_sd_final_s`；拟合较差的周期返回频散检查。
-- **速度上下限**：若节点达到速度限值，解释幅度前核对对应数据和所设限值。
-- **平均范围**：每个深度的模型值按 `swant resolution` 给出的宽度和深度范围理解为平均值。
-- **分辨率**：逐深度比较多个格宽。图案恢复良好表示该尺度在所用路径与正则化下可恢复；同时检查实际频散中的方向性噪声、高阶干扰和整周数错误。
-
-另见[局限](../limits.zh.md)，以及[与合成真值的对比](../accuracy.zh.md)。
+检验的原理见[方法 7](../methods/7_resolution.zh.md)。

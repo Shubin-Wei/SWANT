@@ -19,7 +19,7 @@ Each velocity is an average over a range of depths, and the ranges of different 
 
 ![Many models that fit one curve](figures/5_many_models.png)
 
-*(a) A curve with random errors of 1 % (bars: two standard errors), and the curves of 67 models. (b) The models: inversions from random starts with nodes at random depths, all with a misfit of less than 1.2 %. Black: the true ground. Script: `docs/scripts/basics_5_inversion.py`.*
+*(a) A curve with random errors of 1 % (bars: two standard errors), and the curves of 67 models. (b) The models: inversions from random starts with nodes at random depths, all with a misfit of less than 1.2 %. Black: the true ground.*
 
 What the models have in common can be believed, what differs cannot:
 
@@ -35,7 +35,7 @@ To obtain one model, the inversion needs a rule beyond the data. The usual rule 
 
 ![Three weights of the smoothing](figures/5_smoothing.png)
 
-*Inversion of the same curve with three smoothing weights, 23 nodes. Same script.*
+*Inversion of the same curve with three smoothing weights, 23 nodes.*
 
 - **Too little (a).** The misfit is smallest, but the model swings wildly: it fits the errors of the data.
 - **In between (b).** The misfit is as large as the errors of the data, 1 %, and the model is close to the truth.

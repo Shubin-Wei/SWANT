@@ -31,7 +31,7 @@ Every page exists twice, `page.md` in English and `page.zh.md` in Chinese, with 
 |---|---|
 | `docs/basics` | concepts, for readers new to ambient noise |
 | `docs/tutorial` | the main line, one page per step |
-| `docs/howto` | one page per method: when, how, what to look at, limits |
+| `docs/howto` | one page per task: when to use it, how to run it, how to read the result |
 | `docs/methods` | principles, formulas and sources |
 | `docs/examples`, `examples` | the pages and the code of the examples |
 | `docs/scripts` | the scripts that draw the figures of the documents |

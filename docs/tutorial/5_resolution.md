@@ -1,38 +1,38 @@
-# 5. Test the resolution and interpret the model
+# 5. Test the resolution
 
 [中文](5_resolution.zh.md) | English
 
-Two tests say what the model can show. Run both after the final `swant inv`.
+Two tests tell which structures the array can show: the checkerboard for a given size, and the averaging kernels for each point of the model.
 
 ## Checkerboard
 
-Read the horizontal spacing in the `grid: ... every ... km` line in `4_inv/log.txt`. Choose cell sizes at least twice that spacing. For example, with spacing no greater than 0.75 km, test two sizes:
-
 ```bash
-swant checker -c my.yaml --size 1.5
 swant checker -c my.yaml --size 3
 ```
 
-Compare the input and recovered patterns in `5_checker_<size>km/figures/checker.png`, and read the correlation and slope per depth in `data/recovery.csv`: near 1, structures of that size come back at that depth. More, including vertical resolution and cells narrower than two wavelengths: [Checkerboard](../howto/checkerboard.md).
+The model is replaced by a pattern of fast and slow cells 3 km wide, and its travel times along your paths are inverted as the data were. `5_checker_3km/figures/checker.png` shows what comes back.
+
+![Input pattern and recovered checkerboard at eight depths](../figures/tutorial/checker.png)
+
+At depths where the pattern returns, structures of this size are resolved. Here it returns down to about 1.5 km and fades at 2 km. Try two or three sizes, each at least twice the grid spacing (the line `grid:` in `4_inv/log.txt`). `data/recovery.csv` gives the correlation and the share of the amplitude recovered at each depth. More: [checkerboard](../howto/checkerboard.md).
 
 ## Averaging kernels
-
-The checkerboard shows how one pattern comes back. To see what the value at a node of the final model is an average of, run:
 
 ```bash
 swant resolution -c my.yaml
 ```
 
-Read `5_resolution/figures/resolution.png` and the summary per depth in the log: the horizontal resolution, and the depth range that each value averages. Where the centre of the kernel is shallower than the node, the value there mostly repeats the shallower structure. How to read each panel, and the standard deviation of Vs: [Averaging kernels](../howto/averaging_kernels.md).
+Every value of the model is an average over some volume. `5_resolution/figures/resolution.png` shows this volume for three depths, on a map (a–c) and in a section (d–f).
+
+![Averaging kernels at three depths and their summary](../figures/tutorial/resolution.png)
+
+Panel (g) shows from which depths each model value comes, and (h) the horizontal resolution at each depth. In this model a value at 0.4 km averages over about 0.5 km of depth, and one at 1 km over more than 2 km. More: [averaging kernels](../howto/averaging_kernels.md).
 
 ## Interpret the model
 
-Interpret the actual model using these diagnostics together:
+- Interpret structures that are larger than the resolution at their depth and lie where paths cross.
+- Smoothing spreads anomalies, so their amplitudes are usually lower than those of the ground.
+- Compare models with different `inv.weight`: structures that stay are supported by the data.
+- The tests take the measurements as correct. Check the [dispersion curves](3_dispersion.md) first.
 
-- **Coverage:** paths and DWS identify regions with direct sensitivity.
-- **Fit:** inspect residuals and `var_reduction_pct` and `robust_sd_final_s` per period; return to the dispersion checks for poorly fitted periods.
-- **Velocity bounds:** if nodes reach the model limits, investigate their associated data and the chosen bounds before interpreting their amplitudes.
-- **Averaging:** at each depth read the model as an average over the width and depth range of `swant resolution`.
-- **Resolution:** compare multiple checkerboard sizes at each depth. A well-recovered pattern supports resolution of features of that scale under the tested geometry and regularization. Check the observed dispersion for directional-noise, higher-mode and phase-cycle errors.
-
-See also the [limits](../limits.md), and the [comparison with synthetic truth](../accuracy.md).
+The tests are described in [Methods 7](../methods/7_resolution.md).

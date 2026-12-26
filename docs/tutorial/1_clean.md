@@ -1,4 +1,4 @@
-# 1. Clean the recordings
+# 1. Clean the records
 
 [中文](1_clean.zh.md) | English
 
@@ -6,16 +6,24 @@
 swant clean -c my.yaml
 ```
 
-Clean matches records to stations, puts them on a UTC day sampling grid, removes offsets and, if requested, instrument responses, and decimates after low-pass filtering. Gaps are preserved.
+This step matches the records with the stations, puts them on one time grid for each UTC day, removes offsets and, if asked, the instrument response, and lowers the sampling rate. Gaps stay gaps.
 
-The log reports the estimated disk use and number of overlapping pairs with fewer than three sub-stacks for the selected dates. Check these before proceeding. During reading it reports `station-days read`, elapsed and remaining time about once a minute; when the count does not advance it lists the station-days currently being read.
+## Check the stations
 
-| Inspect in `output/1_clean/` | What to look for and how to respond |
+`figures/stations.png` shows every station of the table. Filled triangles have cleaned data; open circles were not used.
+
+![Map of the stations](../figures/tutorial/stations.png)
+
+- A station in the wrong place: correct its coordinates in the station table.
+- A station not used: `log.txt` gives the reason, for instance a code that does not match or records that cannot be read.
+
+## Check the times
+
+| File in `data/` | What to look for |
 |---|---|
-| `figures/stations.png` | Stations should be in their expected locations. Red triangles have cleaned data, open circles were unused. Correct misplaced coordinates and check the log for unused stations. If the map is missing, compare the station table with `data/stations_used.csv`. |
-| `data/record_index.csv` | Check `start_utc` and `end_utc` for recorder clock errors. |
-| `data/availability.csv`, `log.txt` | Check actual valid recording hours and station coverage against the init estimates. The log gives unused stations, reasons and dates. Investigate missing records, wrong clocks, unreadable files or conflicting sensors. Adjust dates or exclude persistently problematic stations as needed. |
+| `availability.csv` | the hours of valid data of each station and day |
+| `record_index.csv` | start and end of every record; a wrong clock shows here |
 
-Continue when the stations, timing and coverage are consistent with your deployment. The cleaned daily HDF5 arrays and `stations_used.csv` are the inputs to correlation.
+Shorten the period with `data.start_date` and `data.end_date`, or leave out a faulty station with `data.exclude_stations`.
 
-What the step does to the records, and why, is in [methods section 2](../methods/2_cleaning.md).
+How the records are processed is described in [Methods 2](../methods/2_cleaning.md). Next: [correlate and stack](2_correlate.md).

@@ -20,7 +20,7 @@ A phase velocity needs a path of about two wavelengths ([page 3](3_phase_and_gro
 
 ![What aperture and spacing decide](figures/7_aperture_and_spacing.png)
 
-*(a) Share of the station pairs that hold two wavelengths, against a third of the wavelength, for square arrays of 49 stations. (b) Amplitude recovered of checkerboards of different size, array 12 km wide, straight paths, errors of 1 %. Script: `docs/scripts/basics_7_array.py`.*
+*(a) Share of the station pairs that hold two wavelengths, against a third of the wavelength, for square arrays of 49 stations. (b) Amplitude recovered of checkerboards of different size, array 12 km wide, straight paths, errors of 1 %.*
 
 In (a), an array 12 km wide has a longest distance of 14.5 km. A tenth of its pairs reaches a depth of 1.7 km, about an eighth of the longest distance. For a target at 2 km depth, plan an aperture of 15 to 20 km.
 
@@ -43,7 +43,7 @@ The wave adds up with time, the chance part only grows with its square root. So 
 
 ![Signal-to-noise ratio against time](figures/7_recording_time.png)
 
-*Correlations of random noise at two stations 6 km apart, in two bands; medians of 8 trials. Same script.*
+*Correlations of random noise at two stations 6 km apart, in two bands; medians of 8 trials.*
 
 The figure holds for noise that is even and always there. Real records need longer, and how much longer cannot be computed beforehand: it depends on the strength and direction of the noise, on the losses in the ground, and on disturbances at the stations. Longer paths and higher frequencies need more time. Two published cases as a guide:
 

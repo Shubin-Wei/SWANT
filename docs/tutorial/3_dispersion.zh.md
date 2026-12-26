@@ -1,73 +1,65 @@
-# 3. 测量频散
+# 3. 测频散
 
 中文 | [English](3_dispersion.md)
-
-频散指波速随频率变化。相速度 c 为相位传播速度，群速度 U 为波包传播速度。参考曲线指导基阶瑞雷波及相位整周数（相位所属周期分支）的选择。默认用频率—贝塞尔（F-J）谱在频率—相速度图上显示相干能量。
-
-## 选择频带
-
-| 频带设置 | 作用 |
-|---|---|
-| `cc.fmin_hz`、`cc.fmax_hz` | 互相关处理频带。 |
-| `disp.fmin_hz`、`disp.fmax_hz` | 测量频率，默认由互相关频带向内收。 |
-| `disp.fj_band_hz` | F-J 参考频段；用 F-J 作参考时也限定可测频率。 |
-| `inv.band_hz` | 选择反演使用的合格测量。 |
-
-首次默认用全部台对计算 F-J 谱。若远台距主要贡献噪声，可由 `ccf_sections.png` 的可见到时范围设置 `disp.fj_max_distance_km`（只限制 F-J，需保留至少两种台距）。
-
-## 运行
 
 ```bash
 swant disp -c my.yaml
 ```
 
-日志报告 F-J 参考及已测量的台对数（`pairs measured: n / N`），随后进行相走时空间一致性质控并出图。若子叠加不足三组，默认刀切质控会使频散停止；检查记录覆盖，缩短 `cc.substack_hours` 后重跑互相关。见[初始化怎样给出建议值](../init_rules.zh.md#频带时延段长和子叠加)。
+频率低的面波穿透更深，通常也更快。这一步在各个频率上测量每个台对的相速度和群速度。
 
-## 按这个顺序看结果
+## 核对参考曲线
 
-按以下顺序检查 `output/3_disp/`。
+波的相位每过一周重复一次，需要一条参考曲线来确定是哪一周。SWANT 在整个台阵的频率–贝塞尔（F-J）谱上拾取它。在 `figures/fj_reference.png` 上，黑线应当沿着基阶的脊走，通常就是最下面那条连续的脊。
 
-1. **`figures/fj_reference.png`** —— 黑色曲线应沿物理上合理的基阶脊。
+![F-J 谱和参考曲线](../figures/tutorial/fj_reference.png)
 
-   ![F-J 参考谱判读示例](../figures/fj_guide.png)
+走得不对时，有两项设置可以改：
 
-   - 基阶脊通常位于高阶模式下方（见图中标注）。结合跨频率的连续性、互相关到时及已有资料，辨别低速噪声瓣和空间假频。
-   - 自动拾取沿着错误的脊时，在基阶脊上选择引导点。在原有的 `disp` 节中修改该键并保留其他设置，例如：
+![F-J 谱上的引导点和频带上限](../figures/fj_guide.png)
 
-     ```yaml
-     disp:
-       fj_points: [[0.45, 2.6], [2.0, 1.4]]
-     ```
+- **黑线走到了别的脊上**（图 a）。在正确的脊上给一个或几个点 `[频率, 速度]`：
 
-     用自己图上的 [频率 Hz, 相速度 km/s] 替换上述坐标。红色加号为引导点，实心圆为吸附峰。若吸附到其他脊，将引导点移到基阶的清晰峰附近。
-   - 若基阶脊中断或出现空间假频（如图 b 的 2 Hz 以上），将 `disp.fj_band_hz` 限于清晰频段。测线的空间假频提示也可用于选频；无可靠基阶脊时，[提供可信的模型或曲线](../howto/reference.zh.md)。
-   - 修改参考设置后重跑频散并核对图。参考构建想在反演深度之前先看实测速度的分布图，可运行 `swant maps`（[方法第 6c 节](../methods/6c_period_maps.zh.md)），这一步可选。
+  ```yaml
+  disp:
+    fj_points: [[0.45, 2.6], [2.0, 1.4]]
+  ```
 
-原理见[方法第 4 节](../methods/4_reference.zh.md)。
+- **脊在频带中间就断了**（图 b）。限制参考曲线的频带：
 
-   `figures/reference_check.png` 把参考曲线与由实测群速度积分得到的曲线放在一起比较（[方法第 4 节](../methods/4_reference.zh.md)）。日志有警告时，到所列频率上查看脊；没有警告不等于参考一定正确。
-2. **`figures/phase_curves.png`、`figures/group_curves.png`** —— 目标频带内应有连贯曲线、合理的中位数及足够台对（下方台对数图）。偏离参考很大或突然跳变可能是整周数错误；对比 16–84% 范围及 `data/median_vs_reference.csv`。接近参考的光滑曲线也可能存在整周数错误。
+  ```yaml
+  disp:
+    fj_band_hz: [0.3, 2.0]
+  ```
 
-3. **`figures/rejections.png`** —— 检查主要剔除原因（深灰色为通过比例）。图把每个有互相关的台对在各频率、各速度类型下归为一项；日志统计所有适用原因。
+完全看不到可用的脊时，可以[自己给模型或曲线](../howto/reference.zh.md)。`figures/reference_check.png` 把参考曲线与测得的群速度作比较，不一致的频率会在日志里给出警告。
 
-   | 原因 | 先检查 |
-   |---|---|
-   | `path_short` | 可用的路径长度，低频常受短路径限制。 |
-   | `snr`、`no_arrival` | 互相关到时、时间及参考到时窗。 |
-   | `no_reference` | 参考曲线的覆盖频段。 |
-   | `cycle_ambiguous`、`phase_slip`、`tomographic_residual` | 基阶脊、相速度拾取的连续性及空间一致性。 |
-   | `jackknife` | 时间覆盖和子叠加的重复性。 |
+## 看频散曲线
 
-   相速度与群速度分别质控。首轮保留质控门限；完整原因表及逐台对查询示例见[输入与输出文件](../files.zh.md#值被剔除的原因)。
+`figures/phase_curves.png` 和 `group_curves.png` 画出所有台对被接受的曲线、它们的中位数，以及每个频率的台对数。
 
-4. **`figures/pair_*.png`** —— 示例台对的群速度拾取应沿连贯能量脊，相速度沿连续相位峰。结合波形检查到时窗。这些图从有合格相速度的台对中抽取，其他台对可查保存的测量及导出的互相关。
+![所有台对的相速度](../figures/tutorial/phase_curves.png)
 
-## 调整与比较
+好的曲线是平滑的，围绕参考曲线成一束；地下横向变化大的地方，这一束会宽一些。如果上方或下方另有一束，说明整周数可能错了，要核对那里的参考曲线。记下台对较多的频率范围，反演时要用。
 
-首轮结束后，结合互相关到时、基阶脊和群波包，按需调整 `data.velocity_range_kms`，确保到时窗覆盖较慢的群波包。仅改速度范围时可直接重跑频散；重画或重跑互相关可更新其诊断图。若需缩短时延窗或段长，按[建议值的规则](../init_rules.zh.md#频带时延段长和子叠加)核对晚时延噪声窗，再重跑互相关和频散。仅收窄测量频带时修改 `disp.fmin_hz`、`disp.fmax_hz`。
+## 看单个台对
 
-比较重跑结果时，日志 `against the previous dispersion.csv` 给出新增、失去的测量，以及两次均接受的相走时中改变超过半周期的比例（提示整周选择可能变化）。核对参考及相应频段；参考不确定时，可避开相应反演频带，或提高 `disp.reference_error`，使定整周数的路径更短。
+`figures/pair_*.png` 显示几个台对是怎样测的：波形、沿能量脊拾取的群速度、沿波峰拾取的相速度。
 
-参考曲线、频散结果及覆盖满足反演要求后继续。`data/dispersion.csv` 包含至少一种速度通过质控的台对—频率行，未通过的速度留空；`measurements.h5` 保存测量及剔除标记，`reference.csv` 记录参考曲线。
+![一个台对的测量](../figures/tutorial/pair.png)
 
-原理见[方法第 4 节](../methods/4_reference.zh.md)（参考曲线）和[方法第 5 节](../methods/5_dispersion.zh.md)（测量）。
+## 剔除的值很多时
+
+`figures/rejections.png` 显示各个频率上值被剔除的原因。
+
+| 原因 | 怎么办 |
+|---|---|
+| `path_short` | 不用管，相对这个波长台间距太短 |
+| `snr`、`no_arrival` | 增加天数，或者把频带收窄到 `ccf_sections.png` 上看得到波的范围 |
+| `no_reference` | 把参考曲线延伸到这些频率 |
+| `cycle_ambiguous`、`phase_slip`、`tomographic_residual` | 核对参考曲线 |
+| `jackknife` | 测量值随时间变化，看 `ccf_time_*.png` |
+
+全部原因见[文件](../files.zh.md#值被剔除的原因)。
+
+测量方法见[方法 4](../methods/4_reference.zh.md)和[方法 5](../methods/5_dispersion.zh.md)。想在反演之前先看速度的平面分布，可以运行 [`swant maps`](../howto/velocity_maps.zh.md)。下一步：[反演 Vs](4_inversion.zh.md)。

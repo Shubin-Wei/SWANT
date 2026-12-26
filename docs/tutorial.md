@@ -1,27 +1,20 @@
-# Tutorial: from records to a 3-D model
+# Tutorial
 
 [中文](tutorial.zh.md) | English
 
-The main line takes you from continuous records to a 3-D Vs model and tells, after each step, which figures to look at and what to do when they do not look right. Single methods that branch off from it have [pages of their own](howto.md). To see the program work on small synthetic data first, use the [quick start](quickstart.md).
+The tutorial follows one data set through all steps: what each command does, which figures to look at, and which settings to change when they do not look right. The figures are those SWANT draws for the data of the [quick start](quickstart.md), so you can make them yourself; with your own records they look alike.
 
-Run one step at a time and inspect its results before continuing. In the commands below, `raw` is your waveform folder, `stations.txt` your station table, and `output` the results folder. Use a new output directory for a new project.
-
-Processing steps write `figures/` (diagnostics), `data/` (results), `log.txt` (progress and warnings), and `params.yaml` (settings, derived values and completion status). GMT/PyGMT is needed for maps and sections. If a map is absent, consult the log and the corresponding CSV table.
-
-## Main line
-
-| Step | Command | The question to answer before going on |
+| Step | Command | Result |
 |---|---|---|
-| [0. Prepare inputs and configuration](tutorial/0_prepare.md) | `swant init` | Do the dates, stations, band and disk use suit the deployment? |
-| [1. Clean the recordings](tutorial/1_clean.md) | `swant clean` | Are all stations there, at the right place and time? |
-| [2. Cross-correlate and stack](tutorial/2_correlate.md) | `swant cc` | In which band and up to which distance are surface waves visible? |
-| [3. Measure dispersion](tutorial/3_dispersion.md) | `swant disp` | Does the reference follow the fundamental mode, and are the curves coherent? |
-| [4. Invert the travel times](tutorial/4_inversion.md) | `swant inv` | Does the model fit the data, and has the inversion converged? |
-| [5. Test the resolution and interpret the model](tutorial/5_resolution.md) | `swant checker`, `swant resolution` | Which structures, at which depths, can be trusted? |
-| [6. Reruns, exports and troubleshooting](tutorial/6_reruns.md) | | From which step on must be rerun after a change? |
+| [Prepare the input](tutorial/0_prepare.md) | `swant init` | a configuration file |
+| [Clean the records](tutorial/1_clean.md) | `swant clean` | daily records on one time grid |
+| [Correlate and stack](tutorial/2_correlate.md) | `swant cc` | one correlation for each pair of stations |
+| [Measure dispersion](tutorial/3_dispersion.md) | `swant disp` | phase and group velocities of each pair |
+| [Invert for Vs](tutorial/4_inversion.md) | `swant inv` | the 3-D model |
+| [Test the resolution](tutorial/5_resolution.md) | `swant checker`, `swant resolution` | the size of the structures the model can show |
+| [Rerun, redraw and export](tutorial/6_reruns.md) | `swant figures`, `swant export-sac` | |
 
-## Optional topics
-Pages on single methods, such as Love waves, the smoothing weight or noise from one side, are in [How to use each method](howto.md). When a command stops with a message you do not understand, look in [Troubleshooting](troubleshooting.md).
+Every step writes a folder with `figures/`, `data/`, `log.txt` and `params.yaml` (the settings used). Look at the figures of a step before you start the next one.
 
 ```{toctree}
 :hidden:

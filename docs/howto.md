@@ -1,15 +1,15 @@
-# How to use each method
+# How-to guides
 
 [中文](howto.zh.md) | English
 
-One page per method, beside the main line of the [tutorial](tutorial.md). Every page has the same parts: what it does, when to use it and when not, commands to copy, the figures to look at, the limits with their numbers, and links to the example, the principle and the settings.
+One page per task beyond the main steps of the [tutorial](tutorial.md): when to use it, how to run it and how to read the result.
 
 ## Input
 
 | Page | When you need it |
 |---|---|
 | [Download records from open data centres](howto/download.md) | You have no records of your own, or want to add a permanent network |
-| [Start from correlations computed elsewhere](howto/existing_correlations.md) | A data set gives correlations and not records |
+| [Start from existing correlations](howto/existing_correlations.md) | A data set gives correlations and not records |
 
 ## Measurement
 
@@ -30,7 +30,7 @@ One page per method, beside the main line of the [tutorial](tutorial.md). Every 
 | [Map phase and group velocities](howto/velocity_maps.md) | To see the measurements as maps before any depth is involved |
 | [Choose the smoothing weight](howto/smoothing_weight.md) | Before you interpret the strength of anomalies |
 | [Invert Rayleigh and Love waves together](howto/joint_inversion.md) | You want Vsv, Vsh and radial anisotropy |
-| [Image bodies about as small as the wavelength](howto/wave_travel_times.md) | Structures up to about two wavelengths wide matter |
+| [Image bodies as small as the wavelength](howto/wave_travel_times.md) | Structures up to about two wavelengths wide matter |
 | [Account for attenuation](howto/attenuation.md) | Loose ground, a wide band, and Q is known |
 
 ## Resolution
@@ -38,7 +38,7 @@ One page per method, beside the main line of the [tutorial](tutorial.md). Every 
 | Page | When you need it |
 |---|---|
 | [Test the resolution with a checkerboard](howto/checkerboard.md) | To see which sizes of structure come back, at which depths |
-| [See what each value of the model is an average of](howto/averaging_kernels.md) | Before you give a width, a depth or an error of a structure |
+| [See what each model value averages](howto/averaging_kernels.md) | Before you give a width, a depth or an error of a structure |
 
 ```{toctree}
 :hidden:

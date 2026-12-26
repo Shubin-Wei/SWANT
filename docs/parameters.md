@@ -139,7 +139,7 @@ Set in the configuration of the Rayleigh waves; needs a finished `swant inv` of 
 | Key | Default | Meaning and basis |
 |---|---|---|
 | `love_config` | `null` | the configuration file of the Love waves of the same array (`data.wave: love`, an `output_dir` of its own); relative paths start from this file's folder. Required by `swant joint` only |
-| `gamma_weight` | 0.15 | dimensionless smoothing weight of Vsh/Vsv, as `inv.weight` for Vs. On two synthetic arrays with small errors 0.05–0.3 changed the median error of Vsh/Vsv by less than 0.5 percentage points; where the two waves disagree, its ratio to `inv.weight` decides how strong the anomalies come out: try several values of both ([methods section 6b](methods/6b_joint_inversion.md)) |
+| `gamma_weight` | 0.15 | dimensionless smoothing weight of Vsh/Vsv, as `inv.weight` for Vs. Where the two waves disagree, its ratio to `inv.weight` decides how strong the anomalies come out: try several values of both ([methods section 6b](methods/6b_joint_inversion.md)) |
 | `gamma_damping` | 0.03 | damping of Vsh/Vsv towards 1. In one-dimensional tests with 10 % of anisotropy the deepest node kept 9 % with 0.03, 4 % with 0.1 and 1.5 % with 0.3 |
 
 The result files are described in [Output files](files.md#5_joint).

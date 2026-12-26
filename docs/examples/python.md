@@ -1,4 +1,4 @@
-# Draw your own figures in Python
+# Your own figures in Python
 
 [中文](python.zh.md) | English
 
@@ -35,17 +35,15 @@ curves = api.read_dispersion(cfg)                  # a table: sta1, sta2, freque
 print(len(curves), "velocities, columns:", curves.dtype.names)
 ```
 
-## What you should see
+## Result
 
 ![Correlations, phase velocities, a map slice and a vertical section, drawn from Python](../../examples/methods/python/figures/my_figure.png)
 
 *(a) Correlations averaged in bins of distance, with the arrival times of two velocities. (b) Phase velocities of all pairs, their median, and the reference. (c) Vs at 0.4 km; triangles: stations. (d) Vs along the black line.*
 
-The four numbered blocks of `my_figure.py` are independent: keep the one you need. Change the band of the correlations (`BAND`), the lines of constant velocity (`SPEEDS`), the depth and the ends of the section to suit your array.
+The four numbered blocks of `my_figure.py` are independent, so keep the one you need. Change the band of the correlations (`BAND`), the lines of constant velocity (`SPEEDS`), the depth and the ends of the section to suit your array.
 
-## What not to trust
+## See also
 
-- Places without rays. The script leaves nodes with `dws` 0 out of the range of the colours, but draws the whole model; the area with stations is what counts.
-- Fine steps in a smooth picture. The colours between the nodes are interpolated and hold no information of their own.
-
-**See also**: [Python functions](../api.md) · [Output files](../files.md#output-files)
+- [Python functions](../api.md)
+- [Output files](../files.md#output-files)

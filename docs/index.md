@@ -2,113 +2,49 @@
 
 [中文](index.zh.md) | English
 
-SWANT (*Surface-Wave Ambient Noise Tomography*) turns the continuous records of a seismic array into a 3-D model of shear-wave velocity (Vs), with one command per step.
+**SWANT** (*Surface-Wave Ambient Noise Tomography*) images shear-wave velocity (Vs) from ambient seismic noise. It covers the whole way from continuous records to a 3-D model: cleaning, cross-correlation, phase and group velocities, inversion and resolution tests, with one command per step. It works for areal arrays and lines, from dense local arrays to regional networks, with Rayleigh and Love waves.
 
-::::{div} home-buttons
-:::{button-ref} quickstart
-:ref-type: doc
-:color: primary
+![Correlations, dispersion and Vs model of one array](figures/home.png)
 
-Quick start
-:::
-:::{button-ref} gallery
-:ref-type: doc
-:color: primary
-:outline:
+## Quickstart
 
-Example gallery
-:::
-::::
+Install SWANT with [conda](https://docs.conda.io/projects/conda/en/latest/user-guide/index.html):
 
-:::{div} home-figure
-![True and recovered Vs of a synthetic array, at 0.3 km depth and in a section](figures/home.png)
+```bash
+git clone https://github.com/Shubin-Wei/SWANT.git
+cd SWANT
+conda env create -f environment.yml
+conda activate swant
+```
 
-*A test with a known answer: 100 stations over about 14 × 14 km. Red is slower and blue is faster than the surroundings. The basin, the fault zone and the deep fast body come back at their places, blurred and weaker than they are ([the example](examples/areal.md), [accuracy](accuracy.md)).*
-:::
+Then process your records:
 
-::::{grid} 1 2 4 4
-:gutter: 3
-:class-container: home-entries
+```bash
+swant init -o my.yaml --raw raw --stations stations.txt --out output
+swant clean -c my.yaml      # prepare the records
+swant cc    -c my.yaml      # cross-correlate and stack
+swant disp  -c my.yaml      # measure phase and group velocities
+swant inv   -c my.yaml      # invert for Vs
+```
 
-:::{grid-item-card} First time here
-:link: quickstart
-:link-type: doc
+No data at hand? The [quick start](quickstart.md) makes a small data set and takes it through all steps in about three minutes.
 
-Install, then go from one day of noise to a model in about three minutes.
-:::
+## Documentation
 
-:::{grid-item-card} Learn the basics
-:link: basics
-:link-type: doc
+- [Quick start](quickstart.md): a first model in a few minutes
+- [Tutorial](tutorial.md): every step with its figures and settings
+- [Gallery](gallery.md): examples to run and adapt
+- [How-to guides](howto.md): Love waves, radial anisotropy, topography, open data and more
+- [Background](basics.md): ambient noise and surface waves in seven short chapters
+- [Parameters](parameters.md), [files](files.md), [Python functions](api.md) and [methods](methods.md): the reference
 
-Why noise gives waves, what surface waves see, and what limits the picture.
-:::
+## Getting help
 
-:::{grid-item-card} Process your own data
-:link: tutorial
-:link-type: doc
+Look in [Troubleshooting](troubleshooting.md) first. For questions and bug reports, [open an issue](https://github.com/Shubin-Wei/SWANT/issues) on GitHub.
 
-One page per step: the command, the figures to check, what to do when they look wrong.
-:::
+## Citing SWANT
 
-:::{grid-item-card} Look up a setting
-:link: parameters
-:link-type: doc
-
-Every setting with its default and the reason for it.
-:::
-::::
-
-## From records to a model
-
-:::{div} home-steps
-| Step | Command | What you get |
-|---|---|---|
-| [Prepare](tutorial/0_prepare.md) | `swant init` | a configuration file with suggested settings |
-| [Clean](tutorial/1_clean.md) | `swant clean` | clean daily records and a map of the stations |
-| [Correlate](tutorial/2_correlate.md) | `swant cc` | the waves between all pairs of stations |
-| [Measure](tutorial/3_dispersion.md) | `swant disp` | phase and group velocities of every pair |
-| [Invert](tutorial/4_inversion.md) | `swant inv` | the 3-D Vs model, as maps, sections and a table |
-| [Test](tutorial/5_resolution.md) | `swant checker`, `swant resolution` | which structures can be trusted, at which depths |
-:::
-
-Every step writes its settings, log, results and figures, to be looked at before the next one. It works for areal arrays and lines, from local dense (nodal) arrays to regional networks. Love waves, radial anisotropy, velocity maps, noise sources and more: [How to use each method](howto.md); all commands: [Parameters](parameters.md#options-on-the-command-line).
-
-## Examples
-
-::::{grid} 1 2 3 3
-:gutter: 3
-:class-container: gallery
-
-:::{grid-item-card} From records to a 3-D model
-:img-top: ../examples/quick/figures/quick.png
-:img-alt: From records to a 3-D model
-:link: examples/quick
-:link-type: doc
-
-One day of records of 36 stations, the four main steps.
-:::
-
-:::{grid-item-card} A noise source inside the array
-:img-top: ../examples/methods/noise_sources/figures/noise_sources.png
-:img-alt: A noise source inside the array
-:link: examples/noise_sources
-:link-type: doc
-
-Finding it, and what it does to the velocities.
-:::
-
-:::{grid-item-card} A full line
-:img-top: ../examples/workflows/line/figures/5_inversion.png
-:img-alt: A full line
-:link: examples/line
-:link-type: doc
-
-81 stations over 16 km.
-:::
-::::
-
-All examples are in the [gallery](gallery.md).
+If SWANT contributes to a publication, please cite the software and the methods you used: see [How to cite](citing.md).
 
 ```{toctree}
 :hidden:
@@ -136,7 +72,8 @@ parameters
 files
 api
 methods
-reliability
+limits
+references
 ```
 
 ```{toctree}

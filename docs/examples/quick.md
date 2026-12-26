@@ -1,4 +1,4 @@
-# Quick example: from records to a 3-D model
+# From records to a 3-D model
 
 [中文](quick.zh.md) | English
 
@@ -40,7 +40,7 @@ A recovered model is compared with the truth by two numbers for each depth: the 
 
 The waves are synthesised along straight paths through maps of phase and group velocity, in the fundamental mode. Bending and scattering of the waves are not part of the test, so real data are harder than this example.
 
-## What you should see
+## Result
 
 After each step look at its figures, in `output/`:
 
@@ -60,11 +60,12 @@ After each step look at its figures, in `output/`:
 
 *(a) Correlations against distance. (b) Phase velocities of all pairs and the reference. (c–e) True Vs perturbation. (f–h) Recovered.*
 
-The basin, the fault zone and the pluton are all at their places, with r 0.71–0.83 and 49–76 % of the true amplitude down to 1 km. Your numbers, printed by the last command, should be the same to the second decimal.
+The basin, the fault zone and the pluton are at their places, with r 0.71–0.83 and 49–74 % of the true amplitude down to 1 km. The last command prints these numbers; yours should agree to the second decimal. The edges are blurred and the amplitudes lower than the true ones, as smoothing does in every tomographic model.
 
-## What not to trust
+The other [examples](../gallery.md) continue from this folder, so keep it.
 
-- The edges are blurred, and amplitudes are lower limits.
-- At 1 km a weak shadow of the basin remains, although the basin ends at 0.6 km. Below about 0.8 km a value of the model is an average over more than 1 km of depth, as the example on [averaging kernels](resolution.md) shows.
+## See also
 
-**See also**: [tutorial](../tutorial.md) · [Python example](python.md) · [basics, page 6](../basics/6_resolution.md)
+- [Tutorial](../tutorial.md)
+- [Python example](python.md)
+- [Background, chapter 6](../basics/6_resolution.md)

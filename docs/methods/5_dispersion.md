@@ -26,7 +26,7 @@ With `disp.alpha_mode: distance`, α follows the pair distance as EGFAnalysisTim
 
 With the default `disp.alpha_mode: wavelength`, α = clip(max(α_dist, 5 √(max(N_λ, 3)/3)), 5, 50), where N_λ = r f / c_ref, so short paths keep filters wide enough to avoid zero-lag leakage and paths of many wavelengths use narrower ones.
 
-The basis is the filter width of the best time resolution (Inston et al. 1971; Cara 1973): where the arrival time varies about linearly with frequency, the filtered wave packet is shortest at α = π N_λ (c/U) |d ln U / d ln f|, proportional to N_λ. On the reference curves of four synthetic data sets the median of α/N_λ is 1.8–2.0; the second pass uses 5/3, and the first, before other waves are suppressed, the square root, between a constant and the proportional width.
+The basis is the filter width of the best time resolution (Inston et al. 1971; Cara 1973): where the arrival time varies about linearly with frequency, the filtered wave packet is shortest at α = π N_λ (c/U) |d ln U / d ln f|, proportional to N_λ. On typical reference curves α/N_λ is 1.8–2.0; the second pass uses 5/3, and the first, before other waves are suppressed, the square root, between a constant and the proportional width.
 
 ## Step 3. Group arrival, signal-to-noise ratio and group velocity
 
@@ -46,7 +46,7 @@ The filter is that of Herrin & Goforth (1977) and FTAN: the spectrum (of the iso
 
 Reading the phase of the narrow-band signal at t_g instead is biased when the group delay changes inside the filter band. t_g here and in step 6 is the group-time curve of step 3, at the instantaneous frequencies, as AFTAN builds the filter from the measured group-velocity curve: where the dispersion is steep, the envelope maxima at the filter centres are off by up to a period, and a Ψ built from them turns the phase by up to half a cycle, enough for the cycle count to slip.
 
-Beyond the ends of the measured run the group times go on with the shape of the reference group velocity, joined to the end values: the Gaussian filters near the ends reach these frequencies, and with constant times there the dispersion left in the pulse made c too slow at 2–3 wavelengths (by 1.4–1.9 % on the layered model of the examples with the fundamental alone and no noise; 0.1–0.6 % with the reference's shape).
+Beyond the ends of the measured run the group times go on with the shape of the reference group velocity, joined to the end values: the Gaussian filters near the ends reach these frequencies, and with constant times there the dispersion left in the pulse would make c too slow by 1–2 % at 2–3 wavelengths.
 
 ## Step 5. Phase travel time
 
@@ -90,14 +90,14 @@ All thresholds are in `disp`. They are applied to c and U separately (the cycle 
 
 | Criterion | Default | Basis |
 |---|---|---|
-| SNR ≥ `snr_min` | 10 | Bensen et al. (2007) and Lin et al. (2008) use 10; EGFAnalysisTimeFreq 5. On synthetic lines, where every pair has a local reference ([section 4](4_reference.md)), 5 accepts about 1.7 times as many values without more cycle errors; on areal arrays it raises the cycle errors (1.2 against 0.3 %) |
+| SNR ≥ `snr_min` | 10 | Bensen et al. (2007) and Lin et al. (2008) use 10; EGFAnalysisTimeFreq 5. On a line, where every pair has a local reference ([section 4](4_reference.md)), 5 keeps more values; on an areal array it lets more cycle errors through |
 | path ≥ `min_wavelengths` × λ for c, `group_min_wavelengths` × λ for U (c: λ = c_ref/f before the measurement, then again with the measured c; U: λ = c_ref/f) | 2 / 3 | far-field approximation: Bensen et al. (2007) require 3 for group velocities; Luo et al. (2015) show that 1–2 wavelengths suffice for phase velocities |
 | σ ≤ `max_jackknife_rel` × c (or × U) | 2 % | convention; `null` switches it off. For c the run ends at the first frequency that fails it: the tracked cycle count is not carried across a value that does not repeat over time |
 | one run of at least `min_points` frequencies | 6 | longest passing segment per pair and velocity kind, breaking ties by mean SNR; length a convention |
 
 ## Spatial consistency (phase only)
 
-With `disp.tomographic_qc: true` (default), fit an overly smooth dispersion map at each frequency to the initially accepted phase travel times, then reject measurements whose travel-time residual departs from the median residual at that frequency by more than three standard deviations (Bensen et al. 2008; Moschetti et al. 2007; reason `tomographic_residual`). The standard deviation is the robust 1.4826 × median absolute deviation, as in the tomography QC of surfpy (`raytomo/tomorun.py`): Bensen et al. (2008) use the RMS, which the outliers themselves inflate (on the synthetic sets of [Accuracy on synthetic data](../accuracy.md) the RMS form left about twice as many values off by half a cycle).
+With `disp.tomographic_qc: true` (default), fit an overly smooth dispersion map at each frequency to the initially accepted phase travel times, then reject measurements whose travel-time residual departs from the median residual at that frequency by more than three standard deviations (Bensen et al. 2008; Moschetti et al. 2007; reason `tomographic_residual`). The standard deviation is the robust 1.4826 × median absolute deviation, as in the tomography QC of surfpy (`raytomo/tomorun.py`): Bensen et al. (2008) use the RMS, which the outliers themselves inflate.
 
 SWANT fits slowness on a coarse grid in local planar coordinates whose spacing is the larger of twice the median nearest-neighbour station spacing and the wavelength of the median measured phase velocity at that frequency. Bilinear slowness is integrated along straight paths. Skip the check with fewer than ten paths or as many active grid vertices as paths. Retain the longest passing segment per pair again. A real localized anomaly can also leave a large residual, and spatially coherent cycle errors may survive this check.
 
@@ -117,7 +117,7 @@ Even energy gives J₀(kr). Where E varies slowly, the relative change of c is E
 
 Values are rejected (reason `source_direction`) where the synthetic correlation gives no velocity, or where the phases for E and for even energy differ by a quarter of a cycle or more: the direct wave between the stations then no longer leads the arrival. Whitened records have the same power at every station whatever their gain, distance to the sources and attenuation on the way, so all correlations share one scale, which cancels in the bias. Local noise and the attenuation between the two stations still weaken single correlations; they do not follow the azimuth of the path and enter the least squares as misfit. `measurements.h5` stores the bias taken off (`direction_bias`) and E (`noise_energy`, against `noise_azimuth_deg`). Group velocities are not corrected.
 
-On synthetic plane-wave correlations of 100 stations over a medium with lateral structure and two modes, the median bias over 15° of path azimuth was at most 0.04 % for energy varying smoothly by a factor of about 4.5 (0.4 % on paths of 2–3 wavelengths), and 6.0 % with 80 % of the energy from a 45° sector; the correction left 0.03 % (0.12 %) and 1.4 %, and reduced the values off by half a cycle or more in the second case from 4.3 to 2.3 %. With even energy it changed nothing (median error 0.19 % in both). On correlations made by `swant cc` from simulated records (80 % of the sources in a 45° sector, the others all around the array, layered medium) the energy peaked in that sector but only at 2–4 times its mean, the bias was small to begin with, and the median error of c was about 0.33 % with and without the correction: it matters when nearly all of the energy comes from one or two sectors. It multiplies the time of `swant disp` by about two to five.
+The bias is well below 1 % where the energy varies smoothly with azimuth, and reaches about 6 % on some azimuths where 80 % of it comes from one 45° sector; the correction then takes off about three quarters. It therefore matters when nearly all of the energy comes from one or two sectors. It multiplies the time of `swant disp` by about two to five.
 
 ## First higher mode (phase only)
 
@@ -130,19 +130,12 @@ C(f)=\frac{J_0(k_0 r)+q\,J_0(k_1 r)}{1+q}, \qquad k_i=2\pi f/c_i
 with q the strength of the higher over the fundamental mode.
 
 1. **Velocities**: c₀ and c₁ of every column of the model (the root search of the inversion's forward calculation, continued to the next root), their slowness averaged along the straight path of each pair.
-2. **Levels**: the model was inverted from biased velocities, so its c₀ is off where the correction matters most. At each frequency one factor on the c₀ of all pairs, one on their c₁ and the two strengths are fitted to the correlation spectra of all pairs longer than one wavelength. The higher mode is followed in frequency from where it improves the fit most; it ends where the model does not have it, or where the Bayesian information criterion (Schwarz 1978) no longer prefers it. SWANT found no published precedent for this step.
+2. **Levels**: the model was inverted from biased velocities, so its c₀ is off where the correction matters most. At each frequency one factor on the c₀ of all pairs, one on their c₁ and the two strengths are fitted to the correlation spectra of all pairs longer than one wavelength. The higher mode is followed in frequency from where it improves the fit most; it ends where the model does not have it, or where the Bayesian information criterion (Schwarz 1978) no longer prefers it. This step is SWANT's own.
 3. **Bias**: the synthetic of each pair goes through the filters of the pair's own measurement; its phase time less r/c₀ is subtracted from the measured one. This is done twice, the second time with the corrected c of the pair in place of c₀. Only frequencies where step 2 finds the higher mode are corrected.
 
 A value is left as it was where the corrected c differs from the levelled model by a quarter of a cycle or more along the path, and so are all values of a frequency where this happens on more than 18 % of the paths: with phase errors that large the subtraction no longer reduces the mean square error (derivation in `swant/higher_mode.py`). The log gives their number and warns of these frequencies. `measurements.h5` stores what was subtracted (`mode_delay`, in seconds; NaN: not corrected) and q (`mode_strength`). A 1-D model is refused, and so is the combination with `disp.direction_correction`.
 
-Results on synthetic correlations with two modes, each corrected with the model of its own first inversion:
-
-| Data | Frequencies | Median error of c, before → after |
-|---|---|---|
-| Line, higher mode of varying strength along the line | 0.80 / 0.90 / 1.00 / 1.10 Hz | −1.3 / −2.5 / −3.0 / −1.9 % → −0.2 / −0.6 / −0.7 / −0.6 % |
-| Areal array, median of the absolute error | 0.7–1.5 Hz | 0.70 % → 0.40 % |
-
-No additional value is half a cycle or more off. On the line, values at the lower edge of the corrected band (0.70 Hz) scatter more than before (68 % within 1.8 instead of 1.3 %). With models 5 % too fast or too slow, or with their anomalies halved or removed, the bias at 0.8–1.5 Hz was reduced or the values were left unchanged. The effect on the inverted model is mixed ([Limits](../limits.md)).
+The correction takes off most of the bias, typically from 1–3 % to below 1 %. It is only as good as the first model, and the inverted model does not gain structures that the first inversion could not resolve.
 
 ## Steep ground (`data.topography`)
 
@@ -156,24 +149,10 @@ The phase time is the integral of ds/c. The group time is the derivative of the 
 
 `swant disp` uses these lengths along the straight path in the F-J spectrum and for c and U; `dispersion.csv` gains the columns `stretch_c` and `stretch_u`, length on the ground over `dist_km`. `swant inv` and `swant maps` trace the rays over the ground: the eikonal equation on the map then becomes elliptically anisotropic, |∇T|² − (∇h·∇T)²/(1 + |∇h|²) = 1/c², and is solved by fast marching with the direction of ∇T from a first march (`swant/inversion/dsurf_terrain.py`). On an inclined plane, and against shortest paths found by direct minimisation on rough ground with rms slopes up to 0.2, the times are as accurate as on level ground (largest error 0.4–0.7 % with nodes 1 km apart).
 
-On synthetic correlations of 49 stations in mountains (rms slope 0.3) above a layered model:
-
-| | Phase velocity, median error | Group velocity, median error |
-|---|---|---|
-| distances on the map | −1.5 % | −2.1 % |
-| distances on the ground | −0.01 % | +0.3 % |
-| the same model under level ground | −0.1 % | +0.1 % |
-
-The inverted Vs with the ground distances is, in the median at every depth, within 0.1 % of that of the level array; with map distances it was up to 2.9 % lower above 0.7 km, and its scatter below the stations up to four times larger. The log names the frequencies at which the correction cannot be trusted; the condition and what is left out are in [Work in steep terrain](../howto/topography.md#limits).
-
-How to get the elevation grid and switch this on: [Work in steep terrain](../howto/topography.md).
+With a root-mean-square slope of 0.3, distances on the map make the velocities about 2 % too low. The smoothing leaves out relief that is short against the wavelength, which scatters the waves; the log names the frequencies at which this part matters. How to get the elevation grid and switch the correction on: [Work in steep terrain](../howto/topography.md).
 
 ## Rejected values
 
 Every rejected value keeps its reasons (bit masks `reason` and `reason_u` in `measurements.h5`; names in `swant.dispersion.REASONS`). `median_vs_reference.csv` compares median accepted velocities with the reference. Large or abrupt departures warrant checking the reference and cycle tracking; a small deviation alone is insufficient evidence of accuracy.
-
-## Accuracy on exact correlations
-
-On exact correlations (J₀ spectra of a dispersive medium, `tests/test_measurement.py`, SNR threshold 5, jackknife QC disabled, default adaptive filtering): c within 0.4 % (95 %) beyond 5 wavelengths and 1.5 % at 3–5 wavelengths; U within 1 % (95 %), with absolute median bias below 0.7 % in the test (filter bandwidth affects the envelope peak).
 
 Love waves are measured in the same way on the transverse component; what differs is in [5b. Love waves](5b_love_waves.md).

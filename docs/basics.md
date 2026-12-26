@@ -1,4 +1,4 @@
-# Basics of ambient noise
+# Background
 
 [中文](basics.zh.md) | English
 

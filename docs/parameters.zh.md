@@ -139,7 +139,7 @@
 | 键 | 默认 | 含义与依据 |
 |---|---|---|
 | `love_config` | `null` | 同一台阵 Love 波的配置文件（`data.wave: love`，另用一个 `output_dir`）；相对路径从本文件所在的文件夹算起。只有 `swant joint` 需要 |
-| `gamma_weight` | 0.15 | Vsh/Vsv 的无量纲平滑权重，含义同 Vs 的 `inv.weight`。在两套误差很小的合成台阵上，取 0.05–0.3 时 Vsh/Vsv 误差中位数相差不到 0.5 个百分点；两种波互相矛盾时，它与 `inv.weight` 之比决定异常的强弱，两个权重都要换几个值看（[方法第 6b 节](methods/6b_joint_inversion.zh.md)） |
+| `gamma_weight` | 0.15 | Vsh/Vsv 的无量纲平滑权重，含义同 Vs 的 `inv.weight`。两种波互相矛盾时，它与 `inv.weight` 之比决定异常的强弱，两个权重都要换几个值看（[方法第 6b 节](methods/6b_joint_inversion.zh.md)） |
 | `gamma_damping` | 0.03 | 把 Vsh/Vsv 拉向 1 的阻尼。一维算例中真实各向异性为 10 %，最深节点在阻尼 0.03 时保留 9 %，0.1 时 4 %，0.3 时 1.5 % |
 
 结果文件的说明见[输出文件](files.zh.md#5_joint)。

@@ -10,7 +10,7 @@ A surface wave travels along the ground, and its motion dies out downwards. How 
 
 ![Depth sensitivity of Rayleigh waves](figures/2_depth_sensitivity.png)
 
-*(a) The ground used on these pages, soft at the top. (b) How strongly the speed of the Rayleigh wave reacts to the S velocity (Vs) at each depth, for three frequencies. Triangles: a third of the wavelength. Script: `docs/scripts/basics_2_surface_waves.py`.*
+*(a) The ground used on these pages, soft at the top. (b) How strongly the speed of the Rayleigh wave reacts to the S velocity (Vs) at each depth, for three frequencies. Triangles: a third of the wavelength.*
 
 In this ground:
 
@@ -26,7 +26,7 @@ In most places deep ground is stiffer and faster than shallow ground. A low freq
 
 ![Dispersion curves](figures/2_dispersion.png)
 
-*Dispersion of the fundamental mode for the same ground. Solid: phase velocity, dashed: group velocity ([page 3](3_phase_and_group.md)). Same script.*
+*Dispersion of the fundamental mode for the same ground. Solid: phase velocity, dashed: group velocity ([page 3](3_phase_and_group.md)).*
 
 This is what makes surface waves useful. Measuring the speed at many frequencies is measuring averages over many depth ranges, and from these the velocity at depth can be worked out ([page 5](5_dispersion_to_vs.md)). In a uniform ground there would be no dispersion, and the curve would be flat.
 

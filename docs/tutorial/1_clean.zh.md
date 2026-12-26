@@ -6,16 +6,24 @@
 swant clean -c my.yaml
 ```
 
-按台站匹配记录，放在 UTC 日采样网格上，去偏置，按需去仪器响应，低通后降采样。缺数保持原状。
+这一步把记录和台站对应起来，按 UTC 日放到统一的时间网格上，去掉零漂，需要时去仪器响应，再降低采样率。缺数的地方保持空缺。
 
-开始时日志给出所选日期的磁盘量估计及不足三组子叠加的重叠台对数，核对是否符合预期。读取期间约每分钟打印已读台站日数（`station-days read`）、已用时间及预计剩余时间；计数停滞时会列出正在读的台站日。
+## 看台站
 
-| 检查 `output/1_clean/` 中的文件 | 判断方法及处理 |
+`figures/stations.png` 画出台站表里的所有台站。实心三角有清洗后的数据，空心圆没有用上。
+
+![台站分布图](../figures/tutorial/stations.png)
+
+- 台站位置不对：改正台站表里的坐标。
+- 台站没有用上：`log.txt` 写明了原因，例如代码对不上，或者记录读不出来。
+
+## 看时间
+
+| `data/` 里的文件 | 看什么 |
 |---|---|
-| `figures/stations.png` | 台站应位于预期位置。红色三角为有清洗数据的台站，空心圆为未使用的台站。坐标错位时修正坐标，未使用的台站核对日志。缺图时对照台站表和 `data/stations_used.csv`。 |
-| `data/record_index.csv` | 查看 `start_utc` 和 `end_utc` 排查记录仪时钟错误。 |
-| `data/availability.csv`、`log.txt` | 核对实际有效记录小时数及台站覆盖，与 init 估计对比。日志逐个报告未使用的台站、原因和日期。排查缺数、时钟错误、无法读取的文件或传感器冲突，按需调整日期或排除持续异常的台站。 |
+| `availability.csv` | 每个台每天有多少小时有效数据 |
+| `record_index.csv` | 每段记录的起止时间，时钟错误在这里能看出来 |
 
-台站位置、时间和覆盖符合预期后继续。清洗得到的每日 HDF5 数组及 `stations_used.csv` 为互相关的输入。
+可以用 `data.start_date` 和 `data.end_date` 缩短时段，用 `data.exclude_stations` 去掉有问题的台站。
 
-这一步对记录做了什么、为什么这样做，见[方法第 2 节](../methods/2_cleaning.zh.md)。
+记录怎样处理见[方法 2](../methods/2_cleaning.zh.md)。下一步：[互相关与叠加](2_correlate.zh.md)。

@@ -1,4 +1,4 @@
-# Vsv 与 Vsh/Vsv
+# 径向各向异性
 
 中文 | [English](joint.md)
 
@@ -8,7 +8,7 @@
 |---|---|---|---|
 | 合成的互相关（SAC 文件），36 个台的 ZZ、TT、RR，含 2 % 的噪声 | 9 分钟 | 0.7 GB | 0.1 GB |
 
-## 怎样运行
+## 怎么跑
 
 ```bash
 bash examples/methods/joint/run.sh /path/to/joint 8
@@ -18,20 +18,19 @@ bash examples/methods/joint/run.sh /path/to/joint 8
 
 与 `swant init` 建议值不同的设置都在 `run.sh` 里：`disp.fmax_hz: 4`，再高 F-J 谱的能量脊就断了（`3_disp/figures/fj_reference.png`）；`inv.grid_km: 0.7`，台间距的三分之一，代替更密的自动网格；`plots.dpi: 150`，节省时间。
 
-## 应该看到什么
+## 结果
 
 ![联合反演：拟合、随深度的 Vsh/Vsv、真实与恢复的 Vsh/Vsv](../../examples/methods/joint/figures/joint.png)
 
 *(a) 走时的拟合残差：每种波单独反演、两种波共用一个 Vs、两种波用 Vsv 和 Vsh/Vsv。(b) Vsh/Vsv 随深度的变化，两个区域和其余部分的中位数。(c–h) 真实与恢复的 Vsh/Vsv。*
 
-`swant joint` 的第一段（两种波共用一个 Vs）可能以 `NOT CONVERGED: ... the bounds of Vs leave no update that lowers the objective` 结束：一个 Vs 拟合不了两种波，有的节点已到 `inv.vs_min_kms` 或 `inv.vs_max_kms`。
+- 一个 Vs 不能同时拟合两种波 (a)。放开 Vsh/Vsv 后，残差与每种波单独反演时相近。这是存在各向异性的依据，应当先看它，再看平面图。
+- 0.3 km 以浅，两个区域的位置和强弱都对 (b, f)。再往下比值的分辨变差：+10 % 逐渐消失，−10 % 延伸得过深。
+- 只用一个 Vs 的那一步可能打印 `NOT CONVERGED`：一个 Vs 拟合不了两种波，有些节点到了 Vs 的上下限。
+- 两个区域以外，比值与 1 最多相差 0.03，所以这样小的差别不要解释。
 
-- 一个 Vs 拟合不了两种波（a）；放开 Vsh/Vsv 后，残差接近每种波单独反演时的大小。这才是各向异性的证据，先看它，再看平面图。
-- 两个区域的位置都对，0.3 km 以浅的大小与真值相差在 0.03 以内（b、f）。
+## 相关页面
 
-## 哪些不能信
-
-- 0.3 km 以下的 Vsh/Vsv。+10 % 的那个从 0.4 km 起变弱（g），到 0.75 km 已经没有了；−10 % 的那个到 0.75 km 都像是对的，但一直延伸到 1 km 以下，而真实模型在那里没有各向异性（h）。
-- 百分之几的差别。两个区域以外应该是 1，实际最多差 0.03：波分辨不了的薄层看起来就像各向异性。用快速示例那样较窄的频段（到 2 Hz）时，地表处的这种误差约 0.1，和各向异性本身一样大。
-
-**相关页面**：[瑞雷波与 Love 波联合反演](../howto/joint_inversion.zh.md) · [方法第 6b 节](../methods/6b_joint_inversion.zh.md) · [Love 波与 Vsh](love.zh.md)
+- [瑞雷波与 Love 波联合反演](../howto/joint_inversion.zh.md)
+- [方法第 6b 节](../methods/6b_joint_inversion.zh.md)
+- [Love 波与 Vsh](love.zh.md)

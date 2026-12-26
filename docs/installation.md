@@ -14,11 +14,11 @@ swant check
 
 This takes about ten minutes, most of it the download. With a conda older than 23.10 finding the packages alone can take more than half an hour (`conda --version`): use `mamba env create -f environment.yml` instead, or update conda.
 
-`environment.yml` includes `pip -e .`, so creating the environment also installs SWANT in editable mode from the cloned repository. After activating the environment, run `command -v swant` and `swant --version` to check the launcher path and version. Run `python -c 'import swant; print(swant.__file__)'` to check the package location; it should point into the cloned checkout.
+SWANT is installed from the cloned folder, so keep the folder. `swant check` lists the packages found and says what is missing.
 
-## The same versions as ours
+## Fixed package versions
 
-`environment.yml` takes the newest version of every package. To repeat a result with exactly the packages that the tests of this version ran with (Linux, x86-64), create the environment from the full list instead:
+`environment.yml` installs the newest version of every package. For an environment with fixed versions (Linux, x86-64), for example to repeat a result later, use the full list instead:
 
 ```bash
 conda create -n swant --file conda-linux-64.lock
@@ -29,7 +29,7 @@ swant check
 
 ## Maps
 
-GMT through PyGMT (both installed by the environment; with pip, the extra `.[maps]` and a GMT library) draws the maps; without them data processing continues, but maps and sections may be absent.
+Maps and sections are drawn with GMT through PyGMT. The environment includes both. If you install with pip, add the extra `.[maps]` and a GMT library; the data are processed without them, but the maps are left out.
 
 ## Update
 

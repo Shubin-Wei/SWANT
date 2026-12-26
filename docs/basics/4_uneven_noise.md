@@ -14,7 +14,7 @@ The second effect is on the *time*. The travel time comes out right because the 
 
 ![Noise energy by direction, and the error of the velocity](figures/4_noise_from_one_side.png)
 
-*Computed for paths of 4 wavelengths. (a) Noise energy that varies smoothly, 4.5 times stronger from the east; (b) 80 % of the energy from a sector of 45°. (c) Error of the phase velocity measured by SWANT, against the azimuth of the path; missing points: no value accepted. Script: `docs/scripts/basics_4_uneven_noise.py`.*
+*Computed for paths of 4 wavelengths. (a) Noise energy that varies smoothly, 4.5 times stronger from the east; (b) 80 % of the energy from a sector of 45°. (c) Error of the phase velocity measured by SWANT, against the azimuth of the path; missing points: no value accepted.*
 
 - **Smooth variation hardly matters.** With the noise of (a) the error stays below 0.1 %, although the energy differs by a factor of 4.5. This is why noise tomography works at all in the real world.
 - **A strong and narrow beam matters.** With the noise of (b) paths *along* the beam are off by about 1 % or less. Paths *beside* it are off by up to 10 % and more: no strong source lies near their line, so the beam itself is recorded. It crosses the path at an angle and seems too fast. Where the error passes half a period, the number of cycles jumps ([page 3](3_phase_and_group.md)) and the sign turns round.
@@ -37,7 +37,7 @@ with U the group velocity. This is the true travel time only if the source lies 
 
 ![Correlations without and with a source inside the array](figures/4_source_inside.png)
 
-*Correlations of all pairs of 13 stations, sorted by distance. (a) Distant noise only; (b) with a source in the array that makes 15 % of the recorded energy. Dashed: the wave between the stations; dots: where the wave of the source is expected. Same script.*
+*Correlations of all pairs of 13 stations, sorted by distance. (a) Distant noise only; (b) with a source in the array that makes 15 % of the recorded energy. Dashed: the wave between the stations; dots: where the wave of the source is expected.*
 
 In (b) the wave between the stations is still there, but nearly every pair has a second, earlier arrival. Three things are typical:
 

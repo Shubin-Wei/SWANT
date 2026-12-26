@@ -20,8 +20,6 @@ Travel times of this model are computed for the same pairs and periods, Gaussian
 
 `recovery.csv` gives, per depth, the correlation and the through-origin regression slope of recovered on true perturbation (Σ true × recovered / Σ true²) at the nodes with data (DWS > 0); for a line array, only nodes within half a horizontal grid spacing of a station are counted, because values away from the line come from smoothing. The slope quantifies the overall amplitude recovery at that size. DWS (derivative weight sum) is the sum of absolute travel-time derivatives with respect to a model node. Lateral resolution widens with depth as the sensitive surface-wave wavelengths grow and long-period path counts decrease, so resolution depends on scale and depth, motivating tests at sizes matching shallow to deep wavelengths (Lévêque et al. 1993; Rawlinson & Spakman 2016).
 
-What the test cannot show, such as wrong cycle counts and cells narrower than about two wavelengths, is in [Checkerboard](../howto/checkerboard.md#limits).
-
 ### Line-array patterns
 
 For a line array (`data.array: line`): the pattern is 1 + a sin(π(u/s − shift)), u along the line and shift in cell widths, so the line sees the full amplitude wherever it lies in the grid; because only nodes near stations are scored, a single pattern depends on where anomaly peaks and zero-crossings fall relative to stations and to the synthetic noise realization, so `swant checker` runs four along-line phases (0 and 1/2 cell shift, both polarities; Zelt 1998; Rawlinson & Spakman 2016). `recovery.csv` holds the four-phase mean, the log reports the mean and min–max range per depth, and `model.csv` and the along-line sections in `checker.png` show the unshifted pattern.
@@ -55,10 +53,6 @@ For the relative perturbation δVs / Vs₀, `resolution.csv` gives of each kerne
 
 The figure shows kernels of three depths as a map and a section each (as Zaroli 2019), and the contribution of every depth layer to every depth.
 
-On the line example (part 2) the final Vs differs from the true model by a median of 6.5 % at the nodes, and by 2.5 % from the true model averaged with the kernels: most of the difference is averaging. On the areal example the two numbers are 4.9 % and 1.1 %. The remainder contains the errors of the measurements ([Limits](../limits.md)) and the linearization.
-
-A formal standard deviation, from (GᵀG + P)⁻¹ and independent residuals, is not given: it takes the errors of the travel times for independent and unbiased, and on the line example (then with `inv.weight` 0.5) two of them covered the averaged truth at 50 % of the nodes instead of 95 %. Repeating the inversion on resampled stations (the pigeonhole bootstrap of Owen 2007) is not offered either: on the areal example, on a 0.4 km grid, two standard deviations covered 74 %. Most of the difference there remains when the measured velocities are replaced by the true ones, so it is a bias of the inversion that resampling cannot show.
-
 ## Errors of Vs (`swant resolution --errors`)
 
 With `--errors` the command
@@ -74,16 +68,6 @@ adds to `resolution.csv` the standard deviation of Vs (`sd_percent`) and its fiv
 
 The scatter of Vp is usually the largest part, and grows with depth.
 
-What is published and what is our own: the variance of `random` and the amount of scatter in `vp` are from the papers named in the table. That the scatter acts as one factor at all depths is our assumption. The parts `steps`, `half_space` and `linear`, and adding the squares of the five as if they were independent, are our own derivation, for which we found no earlier use. The option is therefore off by default.
+The variance of `random` and the scatter in `vp` follow the papers named in the table; that the scatter acts as one factor at all depths is an assumption. The parts `steps`, `half_space` and `linear`, and adding the squares of the five, are SWANT's own derivation. The option is off by default.
 
-On synthetic data, share of the nodes where the averaged truth lies within one and two standard deviations (68 % and 95 % for independent, normally distributed errors), and the medians over the nodes:
-
-| Data | Difference | Standard deviation | Within 1 | Within 2 | Within 2, random part only |
-|---|---|---|---|---|---|
-| Areal example (0.4 km grid) | 1.2 % | 4.3 % | 76 % | 94 % | 34 % |
-| Line example | 2.5 % | 5.0 % | 75 % | 92 % | 35 % |
-| Areal array, compact bodies | 0.9 % | 3.5 % | 100 % | 100 % | 29 % |
-| Line, blocks with sharp sides | 1.2 % | 2.9 % | 75 % | 85 % | 52 % |
-| the same, Vp off Brocher's by ±0.32 and ±1.15 times its scatter | 2.4 % | 3.2 % | 67 % | 85 % | 30 % |
-
-In all but the last row the true Vp is Brocher's, so the `vp` part is too large there. Between blocks with sharp sides the estimate is too small in the uppermost 0.06 km (57–71 % within two). At the deepest nodes it is mostly too large. Errors that all pairs have in common are not in it: directional noise, a wrong reference, attenuation. 1 % in all velocities changed Vs by 0.6–0.9 % at most depths of a synthetic line, and by 2.6 % at its deepest node.
+Errors that all pairs have in common are not in it: directional noise, a wrong reference, attenuation. An error of 1 % in all velocities changes Vs by about 1 % at most depths, and by more at the deepest nodes. Next to sharp steps of velocity near the surface the estimate can be too small.

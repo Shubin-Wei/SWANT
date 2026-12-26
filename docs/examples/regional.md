@@ -1,4 +1,4 @@
-# Open records of a regional network
+# A regional network from open data
 
 [中文](regional.zh.md) | English
 
@@ -30,7 +30,7 @@ Two settings differ from those of `swant init` (`examples/workflows/regional/set
 - `disp.fj_band_hz: [0.024, 0.15]`. Above 0.15 Hz the F-J spectrum has no ridge at this station spacing. In a first run without it, `swant disp` warned that the reference disagrees with the group velocities.
 - `inv.weight: 0.5`. `swant lcurve` finds no corner between 0.05 and 5. With the default 0.15 the model has patches smaller than the station spacing.
 
-## What you should see
+## Result
 
 ![Phase velocities against the published maps](../../examples/workflows/regional/figures/comparison.png)
 
@@ -40,15 +40,13 @@ Two settings differ from those of `swant init` (`examples/workflows/regional/set
 
 *(a–c) Vs at three depths, in percent of the median. (d–f) The recovered 100 km checkerboard; lines: cells of the input.*
 
-- The two sets of phase velocities agree to 0.5 % in the median from 10 to 25 s, and to 1.0 % at 8 s. SWANT is a little slower at every period.
-- The spread of the differences between pairs is 1.1–1.7 %. The maps of both show the same structures at 8–15 s (correlation 0.79–0.91), less well at 20 and 25 s (0.7), where the velocity varies by only 1 %.
-- The geology fits: slow in the Uinta Basin (40.3° N, 110° W) and in the basins of southern Wyoming, fast between them below the eastern Uinta Mountains.
-- The 100 km cells come back with r 0.96 down to 10 km and 0.76 at 40 km; the share of the amplitude falls from 0.8 to 0.4.
+- The phase velocities agree with the published ones to 0.5 % in the median from 10 to 25 s, and to 1.0 % at 8 s.
+- Both sets of maps show the same structures at 8–15 s (correlation 0.79–0.91).
+- The model is slow in the Uinta Basin (40.3° N, 110° W) and in the basins of southern Wyoming, and fast between them below the eastern Uinta Mountains.
+- The checkerboard returns down to 40 km, with less of its amplitude at depth. Interpret structures of 100 km and more within the network.
 
-## What not to trust
+## See also
 
-- Structures smaller than about 100 km, and everything outside the stations.
-- Amplitudes below about 20 km, less than 0.7 of which are recovered, and the depth of the Moho: phase velocities at these periods do not fix a sharp boundary.
-- The agreement as an independent proof. Both use the noise recorded by one network and could share its bias. The weight was set with the comparison known; the phase velocities of the pairs do not depend on it.
-
-**See also**: [Download records](../howto/download.md) · [tutorial](../tutorial.md) · [Map phase and group velocities](../howto/velocity_maps.md)
+- [Download records](../howto/download.md)
+- [Tutorial](../tutorial.md)
+- [Map phase and group velocities](../howto/velocity_maps.md)

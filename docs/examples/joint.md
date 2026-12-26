@@ -1,4 +1,4 @@
-# Vsv and Vsh/Vsv
+# Radial anisotropy
 
 [中文](joint.zh.md) | English
 
@@ -18,20 +18,19 @@ The layers and structures are those of the [quick example](quick.md#the-true-mod
 
 Settings that differ from those of `swant init`, all in `run.sh`: `disp.fmax_hz: 4`, above which the ridge of the F-J spectrum breaks up (`3_disp/figures/fj_reference.png`); `inv.grid_km: 0.7`, a third of the station spacing, instead of the finer automatic grid; `plots.dpi: 150` to save time.
 
-## What you should see
+## Result
 
 ![Joint inversion: fit, Vsh/Vsv at depth, true and recovered Vsh/Vsv](../../examples/methods/joint/figures/joint.png)
 
 *(a) Misfit of the travel times of each wave inverted alone, of both with one Vs, and of both with Vsv and Vsh/Vsv. (b) Vsh/Vsv against depth, medians of the two areas and of the rest. (c–h) True and recovered Vsh/Vsv.*
 
-The first part of `swant joint` (one Vs for both waves) may end with `NOT CONVERGED: ... the bounds of Vs leave no update that lowers the objective`: one Vs cannot fit both waves, and some nodes have reached `inv.vs_min_kms` or `inv.vs_max_kms`.
-
 - One Vs cannot fit both waves (a). With Vsh/Vsv free, the misfit is nearly that of each wave alone. This is the evidence for anisotropy; look at it before the maps.
-- Both areas are in the right place with the right size, to 0.03, down to 0.3 km (b, f).
+- Both areas are in the right place with the right strength down to 0.3 km (b, f). Below, the ratio is less well resolved: the +10 % fades and the −10 % reaches too deep.
+- `swant joint` may print `NOT CONVERGED` for the part with one Vs: a single Vs cannot fit both waves, and some nodes reach the limits of Vs.
+- Outside the two areas the ratio differs from 1 by up to 0.03, which is why such small values should not be interpreted.
 
-## What not to trust
+## See also
 
-- Vsh/Vsv below 0.3 km. The +10 % fades from 0.4 km on (g) and is gone at 0.75 km. The −10 % looks right down to 0.75 km but goes on below 1 km, where the true model has no anisotropy (h).
-- Differences of a few percent. Outside the areas the ratio is off by up to 0.03 where it should be 1: thin layers that the waves cannot resolve look like anisotropy. With the narrower band of the quick example (up to 2 Hz) this error grows to about 0.1 at the surface, as large as the anisotropy itself.
-
-**See also**: [Invert Rayleigh and Love waves together](../howto/joint_inversion.md) · [methods section 6b](../methods/6b_joint_inversion.md) · [Love waves and Vsh](love.md)
+- [Invert Rayleigh and Love waves together](../howto/joint_inversion.md)
+- [Methods 6b](../methods/6b_joint_inversion.md)
+- [Love waves and Vsh](love.md)

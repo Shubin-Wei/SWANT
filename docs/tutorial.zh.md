@@ -1,27 +1,20 @@
-# 教程：从原始记录到三维模型
+# 教程
 
 中文 | [English](tutorial.md)
 
-主线从连续记录一直做到三维 Vs 模型，每一步都说明该看哪些图、不对劲时怎么办。从主线分出去的单项方法各有[单独的页面](howto.zh.md)。想先在小的合成数据上看程序怎样工作，用[快速开始](quickstart.zh.md)。
+教程用同一份数据走完全部步骤：每条命令做什么，看哪些图，图不对时改哪些设置。图都是 SWANT 对[快速开始](quickstart.zh.md)那份数据画的，你可以自己做出来；换成自己的记录，图的样子也差不多。
 
-按顺序运行每一步，检查结果后再继续。以下命令中，`raw` 是波形目录，`stations.txt` 是台站表，`output` 是结果目录。新项目使用新的结果目录。
-
-处理步骤写出 `figures/`（质控图）、`data/`（结果）、`log.txt`（进度和警告）和 `params.yaml`（设置、推导值及完成状态）。地图和剖面需要 GMT/PyGMT；缺图时查看日志及对应的 CSV 表。
-
-## 主线
-
-| 步骤 | 命令 | 继续之前要回答的问题 |
+| 步骤 | 命令 | 得到什么 |
 |---|---|---|
-| [0. 准备输入和配置](tutorial/0_prepare.zh.md) | `swant init` | 日期、台站、频带和磁盘用量符合这次布设吗？ |
-| [1. 清洗记录](tutorial/1_clean.zh.md) | `swant clean` | 台站是否齐全，位置和时间对不对？ |
-| [2. 互相关和叠加](tutorial/2_correlate.zh.md) | `swant cc` | 在哪个频带、多远的台距以内能看到面波？ |
-| [3. 测量频散](tutorial/3_dispersion.zh.md) | `swant disp` | 参考曲线是否沿着基阶，各台对的曲线是否连贯？ |
-| [4. 反演走时](tutorial/4_inversion.zh.md) | `swant inv` | 模型能否拟合数据，反演是否收敛？ |
-| [5. 检验分辨率，解释模型](tutorial/5_resolution.zh.md) | `swant checker`、`swant resolution` | 哪些深度上的哪些构造可信？ |
-| [6. 重跑、导出与故障排查](tutorial/6_reruns.zh.md) | | 改了设置以后要从哪一步重跑？ |
+| [准备输入](tutorial/0_prepare.zh.md) | `swant init` | 配置文件 |
+| [清洗记录](tutorial/1_clean.zh.md) | `swant clean` | 时间对齐的逐日记录 |
+| [互相关与叠加](tutorial/2_correlate.zh.md) | `swant cc` | 每个台对一条互相关 |
+| [测频散](tutorial/3_dispersion.zh.md) | `swant disp` | 每个台对的相速度和群速度 |
+| [反演 Vs](tutorial/4_inversion.zh.md) | `swant inv` | 三维模型 |
+| [检验分辨率](tutorial/5_resolution.zh.md) | `swant checker`、`swant resolution` | 模型能分辨多大的构造 |
+| [重跑、重画与导出](tutorial/6_reruns.zh.md) | `swant figures`、`swant export-sac` | |
 
-## 选做专题
-Love 波、平滑权重、噪声来向不均匀等单项方法，见[方法怎么用](howto.zh.md)。命令停下来、看不懂提示时，查[常见报错](troubleshooting.zh.md)。
+每一步写一个文件夹，里面有 `figures/`、`data/`、`log.txt` 和 `params.yaml`（用到的设置）。看过这一步的图，再开始下一步。
 
 ```{toctree}
 :hidden:

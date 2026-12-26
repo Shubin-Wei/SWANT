@@ -2,51 +2,45 @@
 
 [中文](love_waves.zh.md) | English
 
-## What it does
-
-The two horizontal channels are turned to the direction across each path, where Love waves move the ground, and their phase and group velocities are measured and inverted for Vsh. Rayleigh and Love waves are two separate runs: one configuration and one output folder each, from the same records and station table.
+With `--wave love` SWANT turns the two horizontal channels across each path, the direction in which Love waves move the ground, and measures and inverts them for Vsh. Rayleigh and Love waves are two runs from the same records, each with its own configuration and output folder.
 
 ## When to use it
 
-- The stations have two horizontal channels whose azimuths are known, and you want Vsh, or later the [radial anisotropy](joint_inversion.md).
-- Not when the azimuths cannot be checked: a wrong azimuth mixes Rayleigh into Love waves, and the figures do not show it.
+- The stations have two horizontal channels with known azimuths.
+- You want Vsh, or [Vsh/Vsv](joint_inversion.md) from both waves.
 
-## How to run it
+## Run it
 
 ```bash
 swant init -o my_love.yaml --raw raw --stations stations.txt --out output_love --wave love
 swant clean  -c my_love.yaml
-swant orient -c my_love.yaml
+swant orient -c my_love.yaml      # check the azimuths before going on
 swant cc     -c my_love.yaml
 swant disp   -c my_love.yaml
 swant inv    -c my_love.yaml
 ```
-`swant orient` names the stations whose azimuths disagree with those of the others, whose channels are exchanged, or that have a dead channel. Compare them with the field notes and correct them before going on ([Check the azimuths](azimuths.md)).
 
-Channels: `data.horizontal_channels` gives the codes of the two channels (default `*[N1]` and `*[E2]`; `--horizontal FIRST SECOND` for others, e.g. `--horizontal "DPN" "DPE"`). Channels ending in N and E are taken as north and east. Those ending in 1 and 2 need their azimuths, from a StationXML file given with `--response` or the SAC header `cmpaz`; `swant clean` stops and names the stations without one.
+**Channels.** The codes are `*[N1]` and `*[E2]` by default; give others with `--horizontal`, for example `--horizontal "DPN" "DPE"`. Channels ending in N and E are taken as north and east. Those ending in 1 and 2 need azimuths, from a StationXML file (`--response`) or the SAC header `cmpaz`.
 
-If the Rayleigh waves of the array have been inverted, use their starting model and depths for `swant inv` ([methods section 6](../methods/6_inversion.md#love-waves)): copy `4_inv/data/start_model.csv` of the Rayleigh waves beside the configuration, name it in `inv.start_model_file`, and give its depths in `inv.depths_km`.
+**Starting model.** When the Rayleigh waves of the array have been inverted, start from their model: copy `4_inv/data/start_model.csv` beside the configuration, name it in `inv.start_model_file`, and give its depths in `inv.depths_km`.
 
-From a data centre, `swant download ... --wave love` fetches both horizontal channels with the responses that hold their azimuths.
+## Look at the result
 
-## What to look at
+The figures are read as in the [tutorial](../tutorial.md), with these differences:
 
-The checks are those of the [tutorial](../tutorial.md), on the Love figures:
+- `2_cc` shows the transverse correlations. Some Rayleigh energy remains at short distances.
+- `3_disp/figures/fj_reference.png` uses both components, which removes the Rayleigh waves, so its ridges are Love modes. Choose guide points and band from this figure, not from the Rayleigh run.
+- `4_inv/figures/start_model.png` deserves a closer look than for Rayleigh waves, because more of the starting model remains in the result.
 
-- **`2_cc`**: the figures show the transverse correlations. `stack.h5` holds them as `ccf`, and the radial ones as `ccf_rr`. Some Rayleigh energy remains at short distances. There is no `noise_direction.png`.
-- **`3_disp`**: the F-J spectrum uses both components, which removes the Rayleigh waves, so its ridges are Love modes. `disp.direction_correction` is not available. Guide points, band and quality settings are chosen as in [step 3](../tutorial/3_dispersion.md), from the Love figures: Love velocities and suitable bands differ from those of Rayleigh waves.
-- **`4_inv/figures/start_model.png`**: the 3-D inversion keeps much of the error left in the starting model, so look at this figure first.
+## Notes
 
-## Limits
-
-- `disp.direction_correction` is refused: with uneven noise the energy of Rayleigh waves crossing the path at an angle also enters TT, and TT alone cannot separate the two. `noise_direction.png` is not drawn: the transverse direction differs from pair to pair, and the TT correlations of an array do not form one beam.
-- `swant orient` cannot see a turn of the whole array, so check how the instruments were oriented.
-- Some Rayleigh energy remains on short paths: at 2 wavelengths it can shift c by up to about 0.6 % when both waves are equally strong, more where Rayleigh waves are stronger. Raise `disp.min_wavelengths` to 4 where that matters ([methods section 5b](../methods/5b_love_waves.md)).
-- Love waves sense shallower than Rayleigh waves of the same length. With its own starting model the inversion is much less accurate than that of Rayleigh waves: a median error of 6.4 % against 5.7 % on a synthetic line, 11.2 % against 4.5 % on an areal array with a wide slow basin ([methods section 6](../methods/6_inversion.md#love-waves)).
+- Check the azimuths. A wrong one mixes Rayleigh waves into the measurement, and the figures do not show it ([Check the azimuths](azimuths.md)).
+- Love waves sense shallower depths than Rayleigh waves of the same length. The starting model of the Rayleigh waves therefore helps.
+- On short paths Rayleigh waves can still shift the phase velocity, by about 0.6 % at 2 wavelengths when both waves are equally strong. Raise `disp.min_wavelengths` to 4 where this matters.
+- `disp.direction_correction` and `swant sources` are for Rayleigh waves only.
 
 ## See also
 
 - Example: [Love waves and Vsh](../examples/love.md)
-- Principle: [methods section 5b](../methods/5b_love_waves.md)
+- Method: [Methods 5b](../methods/5b_love_waves.md)
 - Settings: [Parameters](../parameters.md#data)
-- Both waves together: [Joint inversion](joint_inversion.md)

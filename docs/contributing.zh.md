@@ -31,7 +31,7 @@ python -m pytest tests
 |---|---|
 | `docs/basics` | 概念，写给刚接触背景噪声的读者 |
 | `docs/tutorial` | 主线，一步一页 |
-| `docs/howto` | 每种方法一页：什么时候用、怎么跑、看什么、局限 |
+| `docs/howto` | 每件事一页：什么时候用、怎么跑、怎样看结果 |
 | `docs/methods` | 原理、公式和出处 |
 | `docs/examples`、`examples` | 示例的说明页和代码 |
 | `docs/scripts` | 画文档插图的脚本 |

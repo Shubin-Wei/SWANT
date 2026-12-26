@@ -1,24 +1,45 @@
-# 4. Invert the travel times
+# 4. Invert for Vs
 
 [中文](4_inversion.zh.md) | English
 
-Choose `inv.band_hz` from the reliable portion of the phase curves and their pair counts. By default SWANT inverts phase travel times, fits a 1-D starting model to the median dispersion and derives the horizontal spacing and depth nodes. Choose a physically justified `inv.vp_vs_ratio` or starting model if independent site information is available ([Limits](../limits.md)).
+Set `inv.band_hz` to the range with smooth curves and many pairs from the step before, then run:
 
 ```bash
 swant inv -c my.yaml
 ```
 
-The log gives the minimum pairs per period (5–50, depending on the number of pairs) and the periods retained (at least two per selected velocity kind and three in total). If coverage is insufficient, return to dispersion. During iterations it reports the stages `depth kernels and travel times`, `solving the linear system (LSMR)` and residuals. Each stage can take time without new lines. The line `end of the iterations` says whether the inversion converged; after `NOT CONVERGED` with all iterations used, raise `inv.iterations` and compare.
+The travel times of all pairs and periods are inverted together for one 3-D model. The starting model, the grid and the depths are derived from the data. The line `end of the iterations` in the log says whether the inversion has converged; if all iterations were used, raise `inv.iterations`.
 
-## Look at the results
+## Check the starting model
 
-| Inspect in `output/4_inv/` | What to look for and how to respond |
-|---|---|
-| `figures/start_model.png`, `data/start_fit.csv` | (a) The average measured dispersion (dots) and the curve of the starting model: a poor fit calls for revisiting the measurement band, material properties and starting model. (b) The starting model with the median and the 16–84 % range of the final model: how far the inversion moved from its start. The table gives the number of pairs per period. |
-| `figures/residuals.png`, `data/residuals.csv` | Compare starting and final RMS residuals on common retained data and the counts per period. Investigate persistent poor fits by checking dispersion at those periods. |
-| `figures/paths.png` | Check where paths constrain the model. A line array shows paths and depth sensitivity along the line. |
-| `figures/slices.png`, `figures/section_A.png`, `figures/section_B.png` | Inspect coherent structures in the sampled region (a line array shows section A only; the vertical exaggeration, V.E., is printed on the sections). Compare with `data/vs_model.csv` and its DWS (derivative weight sum, sum of absolute travel-time derivatives for a model node); zero DWS at an inverted node indicates no direct data sensitivity. The last depth is a fixed half-space. Each slice has its own colour range, stretched to its velocities: read the numbers on the colour bar, since variations of 1–2 % also fill the whole scale. |
+In `figures/start_model.png` the curve of the starting model (red) should pass through the measured averages (dots). Panel (b) shows how far the final model has moved from it.
 
-Read the shortest wavelength and shallowest constrained depth (approximately one third to half of that wavelength) in the log. Shallower nodes mainly represent an average velocity. Interpret structures at depth with resolution tests.
+![Average dispersion and starting model](../figures/tutorial/start_model.png)
 
-Before you interpret the strength of the anomalies, [choose the smoothing weight](../howto/smoothing_weight.md). The principles are in [methods section 6](../methods/6_inversion.md).
+If you have a model of your site, give it with `inv.start_model_file`.
+
+## Check the fit
+
+`figures/residuals.png` compares the travel-time residuals before and after the inversion. The final ones should be narrow and centred at zero.
+
+![Travel-time residuals](../figures/tutorial/residuals.png)
+
+`data/residuals.csv` lists them for each period. When one period fits much worse than its neighbours, go back to its measurements.
+
+## Look at the model
+
+`figures/slices.png` shows Vs at each depth. Every map has its own colour scale; read the numbers before you compare two depths.
+
+![Vs at eight depths](../figures/tutorial/slices.png)
+
+`figures/section_A.png` and `section_B.png` are vertical sections along the dashed lines of the maps.
+
+![Vertical section of Vs](../figures/tutorial/section.png)
+
+`figures/paths.png` shows the paths at some periods; the model is reliable where paths cross. The values are in `data/vs_model.csv`.
+
+## Choose the smoothing
+
+`inv.weight` controls how smooth the model is. The default is a good start. Before you interpret the strength of the anomalies, compare several values with [`swant lcurve`](../howto/smoothing_weight.md).
+
+The inversion is described in [Methods 6](../methods/6_inversion.md). Next: [test the resolution](5_resolution.md).
