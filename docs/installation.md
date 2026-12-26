@@ -43,6 +43,4 @@ swant --version
 
 ## The documentation on your computer
 
-## The documentation on your computer
-
 The pages can be read as they are on GitHub. How to build this website locally is in [Contributing](contributing.md#change-the-documents).
