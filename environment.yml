@@ -11,7 +11,6 @@ dependencies:
   - numba>=0.61
   - h5py>=3.8
   - obspy>=1.5
-  - matplotlib-base>=3.7  # without the Qt GUI (figures are written to files)
   - pyyaml>=6.0
   - threadpoolctl>=3.0
   - gmt>=6.4          # the figures, through PyGMT
