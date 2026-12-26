@@ -51,7 +51,7 @@ For the relative perturbation δVs / Vs₀, `resolution.csv` gives of each kerne
 - the centre and thickness of the depth range averaged: centre and spread of Backus & Gilbert (1970) of the kernel summed over each depth, 12 ∫(z − z_c)² A² dz / (∫A dz)², which is L for a boxcar of length L. The layer of a node reaches to the middles of the intervals above and below it, that of the first node from the surface;
 - its sum: 1 where a uniform perturbation is recovered in full, 0 where the starting model stays.
 
-The figure shows kernels of three depths as a map and a section each (as Zaroli 2019), and the contribution of every depth layer to every depth.
+The figure shows kernels of up to three depths as a map and a section each (as Zaroli 2019), and the contribution of every depth layer to every depth.
 
 ## Errors of Vs (`swant resolution --errors`)
 

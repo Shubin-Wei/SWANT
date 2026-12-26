@@ -28,9 +28,9 @@ swant resolution -c my.yaml --errors      # also the standard deviation of Vs
 
 In `5_resolution/figures/resolution.png`:
 
-- **(a–f)** The kernel of the node nearest to the centre of the array (cross) at three depths, on a map and in a section. When it lies beside or above the cross, so does the ground the value comes from.
-- **(g)** Each row is one depth of the model and shows how much of its value comes from each true depth. The black frame marks the depth itself.
-- **(h)** The horizontal resolution at each depth, and the distance from the node to the centre of the kernel.
+- **Upper two rows.** The kernel of the node nearest to the centre of the array (cross) at up to three depths, on a map and in a section. When it lies beside or above the cross, so does the ground the value comes from.
+- **Lower left.** Each row is one depth of the model and shows how much of its value comes from each true depth. The black frame marks the depth itself; contributions within ±5 % have no number.
+- **Lower right.** The horizontal resolution at each depth, and the distance from the node to the centre of the kernel.
 
 Structures narrower than the horizontal resolution, or thinner than the depth range, are smeared out. `data/resolution.csv` gives the numbers for every node.
 
