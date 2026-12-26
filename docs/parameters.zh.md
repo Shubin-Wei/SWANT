@@ -212,7 +212,7 @@
 
 ### `swant resolution`
 
-`swant resolution` 读取已完成的 `4_inv`，只有一个选项 `--nodes`（默认 500），即最多计算的节点数：各深度都保留，台阵下方的节点在水平方向均匀抽稀；增加节点对各深度的中位数和耗时影响很小。要求 `inv.damping` > 0，内存中存放一个（走时个数）² × 8 字节的矩阵，21 800 个走时为 3.8 GB。两个示例用 10 核分别耗时 40 秒（11 000 个走时）和 7 分钟（21 800 个走时、81 000 个节点）。原理见[方法第 7 节](methods/7_resolution.zh.md#平均核swant-resolution)。
+`swant resolution` 读取已完成的 `4_inv`。选项：`--nodes N`（默认 500，最多计算的节点数）、`--errors`（另外给出 Vs 的标准差及其各部分，见[方法第 7 节](methods/7_resolution.zh.md#vs-的误差swant-resolution---errors)）。各深度都保留，台阵下方的节点在水平方向均匀抽稀；增加节点对各深度的中位数和耗时影响很小。要求 `inv.damping` > 0，内存中存放一个（走时个数）² × 8 字节的矩阵，21 800 个走时为 3.8 GB。两个示例用 10 核分别耗时 40 秒（11 000 个走时）和 7 分钟（21 800 个走时、81 000 个节点）。原理见[方法第 7 节](methods/7_resolution.zh.md#平均核swant-resolution)。
 
 ### `swant checker`
 

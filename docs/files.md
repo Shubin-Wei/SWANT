@@ -69,6 +69,7 @@ output/<step>/data/        results:
   5_resolution        resolution.csv, depth_kernels.csv, centre_kernels.h5
   5_checker_<size>km[_waves]  model.csv, recovery.csv
   5_joint             vs_model.csv, anisotropic_model.csv, fit.csv
+  5_checker_joint_<size>km  recovery.csv, model_<case>.csv
 ```
 
 With a model/file reference, `3_disp/data/reference_input_*` stores a copy of the input, and with `disp.higher_mode_model`, `3_disp/data/higher_mode_input_*` a copy of that model. `2_cc/data/phase_convention.csv` is written when the correlations are read from files. With `--flip-depth`, the checkerboard folder gains a `_flip<depth>km` suffix. Main arrays are HDF5 and tables are CSV; `swant export-sac` exports the stacked correlations. `4_inv/data/dsurftomo/` is a DSurfTomo-format project.
@@ -83,7 +84,7 @@ Grid dimensions in the log (latitude × longitude) include the fixed outer ring.
 
 ### `5_joint`
 
-Results in `5_joint/data`: `vs_model.csv` (one Vs), `anisotropic_model.csv` (Vsv, Vsh, Vsh/Vsv, the Voigt mean √((2 Vsv² + Vsh²)/3) and the anisotropy 2 (Vsh − Vsv)/(Vsh + Vsv) in percent), both with the DWS of each wave (`dws_*`, 0: the wave has no data at the node), the second also with the share of Vsh/Vsv that comes back and the depths it comes from (`ratio_*`, [methods section 6b](methods/6b_joint_inversion.md#how-deep-the-ratio-can-be-read)), and `fit.csv` (per wave and period: `rms_*` and `mean_*` of the relative travel-time residuals, predicted − observed, in percent, `ratio_*` their weighted mean square relative to the wave inverted alone).
+Results in `5_joint/data`: `vs_model.csv` (one Vs), `anisotropic_model.csv` (Vsv, Vsh, Vsh/Vsv, the Voigt mean √((2 Vsv² + Vsh²)/3) and the anisotropy in percent, 200 (Vsh − Vsv)/(Vsh + Vsv)), both with the DWS of each wave (`dws_*`, 0: the wave has no data at the node), the second also with the share of Vsh/Vsv that comes back and the depths it comes from (`ratio_*`, [methods section 6b](methods/6b_joint_inversion.md#how-deep-the-ratio-can-be-read)), and `fit.csv` (per wave and period: `rms_*` and `mean_*` of the relative travel-time residuals, predicted − observed, in percent, `ratio_*` their weighted mean square relative to the wave inverted alone).
 
 ### Why a value was rejected
 
