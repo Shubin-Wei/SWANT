@@ -171,6 +171,7 @@ def configs(tmp_path, love=None, rayleigh=None):
         (None, dict(data=dict(wave="love")), "started with the configuration of the Rayleigh waves"),
         (dict(inv=dict(vp_vs_ratio=1.8)), None, "inv.vp_vs_ratio is None for the Rayleigh waves and 1.8 for the Love"),
         (dict(data=dict(array="line")), None, "data.array is areal for the Rayleigh waves and line for the Love"),
+        (dict(data=dict(topography="dem.nc")), None, "data.topography is None for the Rayleigh waves and .*dem.nc for"),
         (dict(inv=dict(data="both")), None, "phase velocities only; .*love.yaml has inv.data: both"),
         (None, dict(joint=dict(gamma_weight=-1)), "must be >= 0"),
     ],

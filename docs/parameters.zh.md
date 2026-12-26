@@ -134,7 +134,7 @@
 
 ## joint（`swant joint`）
 
-写在瑞雷波的配置里；两种波都要先跑完 `swant inv`，`inv.data` 为 `phase`，`data.array`、`inv.vp_vs_ratio`、`inv.qs` 和 `inv.qs_reference_hz` 相同。网格、深度节点、起始模型、Vs 的平滑、阻尼、上下限和迭代次数都用瑞雷波的 `inv`。见[方法第 6b 节](methods/6b_joint_inversion.zh.md)。
+写在瑞雷波的配置里；两种波都要先跑完 `swant inv`，`inv.data` 为 `phase`，`data.array`、`data.topography`、`inv.vp_vs_ratio`、`inv.qs` 和 `inv.qs_reference_hz` 相同。网格、深度节点、起始模型、Vs 的平滑、阻尼、上下限和迭代次数都用瑞雷波的 `inv`。见[方法第 6b 节](methods/6b_joint_inversion.zh.md)。
 
 | 键 | 默认 | 含义与依据 |
 |---|---|---|

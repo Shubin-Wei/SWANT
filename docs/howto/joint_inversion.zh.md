@@ -16,7 +16,7 @@
 开始之前：
 
 - 两种波各自跑完第 0 至 4 步，各用一个配置和一个输出目录（[Love 波](love_waves.zh.md)）。
-- 两份配置的 `inv.data` 都是 `phase`，`data.array`、`inv.vp_vs_ratio`、`inv.qs` 和 `inv.qs_reference_hz` 相同。
+- 两份配置的 `inv.data` 都是 `phase`，`data.array`、`data.topography`、`inv.vp_vs_ratio`、`inv.qs` 和 `inv.qs_reference_hz` 相同。
 - 再核对一次水平分量的方位角。方位角填错会把瑞雷波混进 Love 波，从拟合上看不出来。
 
 在瑞雷波的配置里写明 Love 波的配置：

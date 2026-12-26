@@ -540,7 +540,8 @@ def check_joint(cfg):
                 "swant joint takes phase velocities only; %s has inv.data: %s. Set inv.data: phase there and run"
                 " `swant inv` again" % (c["_file"], c["inv"]["data"])
             )
-    for section, key in (("data", "array"), ("inv", "vp_vs_ratio"), ("inv", "qs"), ("inv", "qs_reference_hz")):
+    same = ("data.array", "data.topography", "inv.vp_vs_ratio", "inv.qs", "inv.qs_reference_hz")
+    for section, key in (k.split(".") for k in same):  # inv.travel_times may differ: each wave has its own (joint.py)
         a, b = cfg[section][key], love[section][key]
         if a != b:
             raise ConfigError(

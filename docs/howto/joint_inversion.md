@@ -16,7 +16,7 @@
 Before you start:
 
 - Run steps 0 to 4 for both waves, each with its own configuration and output folder ([Love waves](love_waves.md)).
-- In both configurations `inv.data` is `phase`, and `data.array`, `inv.vp_vs_ratio`, `inv.qs` and `inv.qs_reference_hz` are the same.
+- In both configurations `inv.data` is `phase`, and `data.array`, `data.topography`, `inv.vp_vs_ratio`, `inv.qs` and `inv.qs_reference_hz` are the same.
 - Check the azimuths of the horizontal components once more. A wrong azimuth mixes Rayleigh into Love waves, and the fit does not show it.
 
 In the configuration of the Rayleigh waves, name that of the Love waves:

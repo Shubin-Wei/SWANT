@@ -134,7 +134,7 @@ The formats of the reference files are in [Input files](files.md#reference-files
 
 ## joint (`swant joint`)
 
-Set in the configuration of the Rayleigh waves; needs a finished `swant inv` of both waves with `inv.data: phase` and the same `data.array`, `inv.vp_vs_ratio`, `inv.qs` and `inv.qs_reference_hz`. Grid, depth nodes, starting model, Vs smoothing, damping and bounds and the number of iterations are those of the Rayleigh waves' `inv`. See [methods, section 6b](methods/6b_joint_inversion.md).
+Set in the configuration of the Rayleigh waves; needs a finished `swant inv` of both waves with `inv.data: phase` and the same `data.array`, `data.topography`, `inv.vp_vs_ratio`, `inv.qs` and `inv.qs_reference_hz`. Grid, depth nodes, starting model, Vs smoothing, damping and bounds and the number of iterations are those of the Rayleigh waves' `inv`. See [methods, section 6b](methods/6b_joint_inversion.md).
 
 | Key | Default | Meaning and basis |
 |---|---|---|
