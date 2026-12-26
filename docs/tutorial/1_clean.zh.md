@@ -1,4 +1,4 @@
-# 1. 清洗记录
+# 清洗记录
 
 中文 | [English](1_clean.md)
 
@@ -26,4 +26,4 @@ swant clean -c my.yaml
 
 可以用 `data.start_date` 和 `data.end_date` 缩短时段，用 `data.exclude_stations` 去掉有问题的台站。
 
-记录怎样处理见[方法 2](../methods/2_cleaning.zh.md)。下一步：[互相关与叠加](2_correlate.zh.md)。
+记录怎样处理见[方法 2](../methods/2_cleaning.zh.md)。下一步：[互相关与叠加](2_correlate.zh.md)；测 Love 波时先[检查方位角](../howto/azimuths.zh.md)。

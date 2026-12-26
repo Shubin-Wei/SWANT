@@ -93,7 +93,7 @@ reference x 0.7  [1.21 1.17 1.12 1.07 1.02 0.98 0.9  0.85 0.81 0.78 0.75]
 
 - 参考曲线、F-J 谱，以及用群速度核对：[方法第 4 节](../methods/4_reference.zh.md)
 - 测量的每一步：[方法第 5 节](../methods/5_dispersion.zh.md)
-- 怎样检查参考曲线（整个处理中最要紧的一项）：[教程第 3 步](../tutorial/3_dispersion.zh.md)
+- 怎样检查参考曲线（整个处理中最要紧的一项）：[测频散](../tutorial/3_dispersion.zh.md)
 - 下一页：[4. 噪声不均匀](4_uneven_noise.zh.md)
 
 ## 文献

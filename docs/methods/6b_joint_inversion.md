@@ -4,7 +4,7 @@
 
 **What it does.** The phase travel times of both waves are inverted together, first for one Vs and then for Vsv and the ratio γ = Vsh/Vsv at every node. The ratio measures radial anisotropy.
 
-How to run it, how to tell whether the data ask for anisotropy, and what not to interpret: [Invert Rayleigh and Love waves together](../howto/joint_inversion.md).
+How to run it, how to tell whether the data ask for anisotropy, and what not to interpret: [Invert Rayleigh and Love waves together](../tutorial/joint.md).
 
 ## The two models
 

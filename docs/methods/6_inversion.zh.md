@@ -90,7 +90,7 @@ r = t_obs − t_pred 为走时残差，t_obs 为观测走时，G 为走时导数
 
 ## 波的走时（`inv.travel_times: waves`）
 
-默认的走时及其导数沿射线计算。波长为 λ 的波感受的是射线两侧一条带，宽约 √(λ × 距离)；经过比 λ 小的异常体时，延迟比穿过它的射线小得多，按射线反演，这样的异常体会偏弱（[反演与波长差不多大的异常体](../howto/wave_travel_times.zh.md#什么时候用)）。设为 `waves` 时，相速度走时由波本身算出（`swant/inversion/waves.py`）。在一个周期的相速度图 c 上，不计向其他模式的转换，面波满足（Wielandt 1993；Tape et al. 2007；Peter et al. 2007）
+默认的走时及其导数沿射线计算。波长为 λ 的波感受的是射线两侧一条带，宽约 √(λ × 距离)；经过比 λ 小的异常体时，延迟比穿过它的射线小得多，按射线反演，这样的异常体会偏弱（[反演与波长差不多大的异常体](../tutorial/wave_travel_times.zh.md#什么时候用)）。设为 `waves` 时，相速度走时由波本身算出（`swant/inversion/waves.py`）。在一个周期的相速度图 c 上，不计向其他模式的转换，面波满足（Wielandt 1993；Tape et al. 2007；Peter et al. 2007）
 
 ```math
 \nabla^2 G + \frac{\omega^2}{c^2}\,G = -\delta(\mathbf{x}-\mathbf{x}_A)
@@ -108,7 +108,7 @@ G_AB 是 A 处的源在台站 B 产生的场，也就是两台互相关收敛到
 - 测量用的滤波器通过的是大约一个周期长的波包。在离射线较远处散射的波到得比波包晚，不影响测得的相位；导数因此乘以滤波器在该延迟处的包络（Zhou et al. 2004 第 3.3 节用他们的窗函数作同样处理），矩阵也因此保持稀疏；
 - 方程在每个波长 10 个节点的正方形网格上求解，用四阶九点格式和吸收边界（Chen et al. 2013；Berenger 1994）。在均匀的图上，走时与精确值相差不超过 0.0014 个周期；
 - 群速度走时仍沿射线计算；
-- 用时和内存都会增加：见[反演与波长差不多大的异常体](../howto/wave_travel_times.zh.md)。
+- 用时和内存都会增加：见[反演与波长差不多大的异常体](../tutorial/wave_travel_times.zh.md)。
 
 `swant maps`、`swant lcurve`、`swant checker`、`swant resolution` 和 `swant joint` 都采用这一设置。
 

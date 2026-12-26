@@ -2,86 +2,103 @@
 
 中文 | [English](index.md)
 
-**SWANT**（*Surface-Wave Ambient Noise Tomography*，面波背景噪声成像）用背景噪声得到地下横波速度（Vs）。它包含从连续记录到三维模型的全部步骤：数据清洗、互相关、相速度和群速度测量、反演、分辨率检验，每一步一条命令。面状台阵和测线都能用，从局部密集台阵到区域台网都适用，支持瑞雷波和 Love 波。
+**SWANT**（*Surface-Wave Ambient Noise Tomography*，面波背景噪声成像）用背景噪声里的面波给地下成像。输入是连续记录或现成的互相关，经过互相关和频散测量，得到各周期的速度分布图、三维横波速度模型和径向各向异性，每一步一条命令。面状台阵和测线都能用，从局部密集台阵到区域台网都适用。
 
-![一个台阵的互相关、频散和 Vs 模型](figures/home.png)
+## 成像方法
 
-## 快速上手
+::::{grid} 2 2 3 3
+:gutter: 4
+:class-container: gallery
 
-用 [conda](https://docs.conda.io/projects/conda/en/latest/user-guide/index.html) 安装：
+:::{grid-item-card} 瑞雷波：Vs
+:img-top: figures/gallery/quick.png
+:img-alt: 真实与恢复的 Vs
+:link: tutorial/rayleigh.zh
+:link-type: doc
+
+用垂直分量记录求三维横波速度
+:::
+
+:::{grid-item-card} Love 波：Vsh
+:img-top: figures/gallery/love.png
+:img-alt: 真实与恢复的 Vsh
+:link: tutorial/love.zh
+:link-type: doc
+
+用两个水平分量求三维 Vsh
+:::
+
+:::{grid-item-card} 联合反演：Vsv 和 Vsh/Vsv
+:img-top: figures/gallery/joint.png
+:img-alt: 恢复的 Vsh/Vsv
+:link: tutorial/joint.zh
+:link-type: doc
+
+两种波一起反演，求径向各向异性
+:::
+
+:::{grid-item-card} 相速度和群速度分布图
+:img-top: figures/gallery/maps.png
+:img-alt: 相速度分布图
+:link: tutorial/velocity_maps.zh
+:link-type: doc
+
+每个周期一张图，不涉及深度
+:::
+
+:::{grid-item-card} 群速度反演
+:img-top: figures/gallery/group_velocity.png
+:img-alt: 相速度和群速度各自得到的模型
+:link: tutorial/group_velocity.zh
+:link-type: doc
+
+单用群速度，或与相速度一起求 Vs
+:::
+
+:::{grid-item-card} 波动走时反演
+:img-top: figures/gallery/waves.png
+:img-alt: 按射线和按波动得到的模型
+:link: tutorial/wave_travel_times.zh
+:link-type: doc
+
+用于大小与波长相近的异常体
+:::
+::::
+
+每种方法都有一篇可以单独跟着做完的教程，并与已知答案作对比。[结果对比](comparison.zh.md)汇总这些对比，以及与已发表模型的对比。另有[面状台阵、测线、区域台网和现成互相关](tutorial.zh.md#数据与台阵)的做法，以及噪声方向、地形、棋盘、平均核等[改正与检验](tutorial.zh.md#改正与检验)。
+
+## 从哪里开始
+
+| 想做什么 | 从这里开始 |
+|---|---|
+| 看看程序能给出什么 | [图库](gallery.zh.md)和[结果对比](comparison.zh.md) |
+| 装上试试 | [安装](installation.zh.md)，然后[快速开始](quickstart.zh.md)：用合成记录两分钟得到一个模型 |
+| 处理自己的数据 | [教程](tutorial.zh.md)，按想得到的结果选一篇 |
+| 查某项设置或公式 | [参数](parameters.zh.md)和[方法原理](methods.zh.md) |
+| 了解噪声和面波 | [基础知识](basics.zh.md)，七篇短文 |
+
+## 安装
+
+需要 Linux、[conda](https://docs.conda.io/projects/conda/en/latest/user-guide/index.html) 和 git：
 
 ```bash
 git clone https://github.com/Shubin-Wei/SWANT.git
 cd SWANT
 conda env create -f environment.yml
 conda activate swant
+swant check
 ```
 
-然后处理自己的记录：
+## 帮助与引用
 
-```bash
-swant init -o my.yaml --raw raw --stations stations.txt --out output
-swant clean -c my.yaml      # 清洗记录
-swant cc    -c my.yaml      # 互相关与叠加
-swant disp  -c my.yaml      # 测相速度和群速度
-swant inv   -c my.yaml      # 反演 Vs
-```
-
-手头没有数据？[快速开始](quickstart.zh.md)会生成一份小数据，约三分钟走完全部步骤。
-
-## 文档
-
-- [快速开始](quickstart.zh.md)：几分钟得到第一个模型
-- [教程](tutorial.zh.md)：每一步的图和参数
-- [示例图库](gallery.zh.md)：可以直接运行、照着改的例子
-- [操作指南](howto.zh.md)：Love 波、径向各向异性、地形、公开数据等
-- [基础知识](basics.zh.md)：背景噪声和面波，共七篇短文
-- [参数](parameters.zh.md)、[文件](files.zh.md)、[Python 函数](api.zh.md)、[方法原理](methods.zh.md)：供查阅
-
-## 获取帮助
-
-先查[常见报错](troubleshooting.zh.md)。提问和报告问题请在 GitHub 上[新建 issue](https://github.com/Shubin-Wei/SWANT/issues)。
-
-## 引用
-
-成果用到 SWANT 时，请引用本软件和所用的方法，写法见[怎样引用](citing.zh.md)。
+先查[常见报错](troubleshooting.zh.md)。提问和报告问题请在 GitHub 上[新建 issue](https://github.com/Shubin-Wei/SWANT/issues)。成果用到 SWANT 时，请引用本软件和所用的方法，写法见[怎样引用](citing.zh.md)。
 
 ```{toctree}
 :hidden:
-:caption: 入门
 
-installation.zh
-quickstart.zh
-```
-
-```{toctree}
-:hidden:
-:caption: 使用指南
-
-tutorial.zh
-gallery.zh
-howto.zh
-basics.zh
-```
-
-```{toctree}
-:hidden:
-:caption: 参考
-
-parameters.zh
-files.zh
-api.zh
-methods.zh
-limits.zh
-references.zh
-```
-
-```{toctree}
-:hidden:
-:caption: 帮助与开发
-
-troubleshooting.zh
-changelog.zh
-contributing.zh
-citing.zh
+安装 <installation.zh>
+教程 <tutorial.zh>
+图库 <gallery.zh>
+结果对比 <comparison.zh>
+原理与参数 <reference.zh>
 ```

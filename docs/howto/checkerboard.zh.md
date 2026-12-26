@@ -4,6 +4,8 @@
 
 `swant checker` 在起始模型上叠加快慢相间的格子，按你的路径计算走时，加上与你的数据相当的噪声，再反演回来。图案能恢复的地方，就能分辨这种大小的构造。
 
+**用在哪一步：** 最终的 `swant inv` 或 `swant joint` 之后；两种波都适用。
+
 ![输入的图案和八个深度上恢复的棋盘](../figures/tutorial/checker.png)
 
 ## 什么时候用
@@ -23,7 +25,7 @@ swant checker -c my.yaml --size 3
 |---|---|
 | `--flip-depth 0.5` | 图案在这一深度反号，检验垂向分辨率 |
 | `--waves` | 按波而不是按射线计算；格子小于约两个波长时使用 |
-| `--joint` | 检验[联合反演](joint_inversion.zh.md)，用瑞雷波的配置 |
+| `--joint` | 检验[联合反演](../tutorial/joint.zh.md)，用瑞雷波的配置 |
 
 ## 看结果
 
@@ -34,6 +36,8 @@ swant checker -c my.yaml --size 3
 - 测线把图案移到四个位置各做一次，表中给出平均值和范围。
 - 加 `--joint` 时，`recovery.png` 还给出 Vsv 的异常有多少被当成了 Vsh/Vsv，以及反过来有多少。
 
+[平滑权重](smoothing_weight.zh.md#与真实模型对比)一页的图 (c) 里，3 km 的棋盘在 1 km 以浅，按射线和按波计算的结果相近（恢复振幅的 0.69 和 0.75）。到 1.5 km，波长已大于格子，按射线仍恢复 0.62，按波只恢复 0.37：按射线计算的结果偏好。
+
 ## 注意
 
 - 棋盘反映的是路径和平滑能做到什么。它假定测量是对的，频散曲线要另外检查。
@@ -43,6 +47,6 @@ swant checker -c my.yaml --size 3
 ## 相关页面
 
 - 基础知识：[分辨率](../basics/6_resolution.zh.md)
-- 示例：[平滑权重与棋盘](../examples/smoothing.zh.md)
+- [平滑权重](smoothing_weight.zh.md)
 - 方法：[方法第 7 节](../methods/7_resolution.zh.md)
 - 选项：[参数](../parameters.zh.md#swant-checker)

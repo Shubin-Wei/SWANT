@@ -1,4 +1,4 @@
-# 0. Prepare the input
+# Prepare the input
 
 [中文](0_prepare.zh.md) | English
 
@@ -6,7 +6,7 @@
 
 ## Records and stations
 
-The records are continuous recordings of the vertical component (for [Love waves](../howto/love_waves.md), of two horizontal components) in a format that ObsPy reads, in any folder layout. The station table has a header and is separated by commas or spaces; StationXML works too:
+The records are continuous recordings of the vertical component (for [Love waves](love.md), of two horizontal components) in a format that ObsPy reads, in any folder layout. The station table has a header and is separated by commas or spaces; StationXML works too:
 
 ```text
 network station longitude latitude elevation
@@ -23,6 +23,7 @@ swant init -o my.yaml --raw raw --stations stations.txt --out output
 
 | Option | Use it when |
 |---|---|
+| `--wave love` | you measure Love waves; the default is Rayleigh waves |
 | `--array line` | the stations form a line |
 | `--velocity SLOW FAST` | you know the range of phase velocities at your site (km/s) |
 | `--channel "*Z"` | the records hold several channels |
@@ -46,3 +47,5 @@ Open `my.yaml` and look at these before the first run; keep the others for now.
 | `plots.relief` | `null` for maps without terrain |
 
 Paths in the file are relative to the folder of the file. [`example.yaml`](../../examples/example.yaml) is a complete configuration, [Parameters](../parameters.md) describes every setting, and [How `swant init` chooses its suggestions](../init_rules.md) explains the suggested values.
+
+Next: [clean the records](1_clean.md).

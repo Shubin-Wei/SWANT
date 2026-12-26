@@ -30,11 +30,14 @@ python -m pytest tests
 | 文件夹 | 内容 |
 |---|---|
 | `docs/basics` | 概念，写给刚接触背景噪声的读者 |
-| `docs/tutorial` | 主线，一步一页 |
-| `docs/howto` | 每件事一页：什么时候用、怎么跑、怎样看结果 |
+| `docs/tutorial` | 每种成像方法一篇完整的教程，共同的步骤，以及每类台阵或数据一页 |
+| `docs/howto` | 改正与检验：用在哪一步、什么时候用、怎样看结果 |
+| `docs/comparison` | 与真值、与已发表结果的对比，注明程序版本 |
 | `docs/methods` | 原理、公式和出处 |
-| `docs/examples`、`examples` | 示例的说明页和代码 |
+| `examples` | 示例的代码，说明在对应方法的页面里 |
 | `docs/scripts` | 画文档插图的脚本 |
+
+页面换了位置时，在 `docs/moved.txt` 里加一行，旧网址就仍能跳到新页。
 
 提交之前两种语言都要生成一遍；加 `-W` 时，断掉的链接会报错：
 

@@ -10,7 +10,7 @@
 
 **新增**
 
-- `inv.travel_times: waves`：相位走时按有限波长的波计算，不用射线（[什么时候有用](howto/wave_travel_times.zh.md)）。`swant checker --waves` 用这样的走时检验射线反演。
+- `inv.travel_times: waves`：相位走时按有限波长的波计算，不用射线（[什么时候有用](tutorial/wave_travel_times.zh.md)）。`swant checker --waves` 用这样的走时检验射线反演。
 - `data.topography`：路径沿地面走，不再是海平面上的直线（[地形](howto/topography.zh.md)）。
 - `swant orient`：把各台水平通道的方位角相互核对（[方位角](howto/azimuths.zh.md)）。
 - `disp.higher_mode_model`：从速度里去掉第一高阶模式造成的偏差（[高阶模式](howto/higher_mode.zh.md)）。
@@ -52,8 +52,8 @@
 
 **新增**
 
-- [Love 波](howto/love_waves.zh.md)，以及与瑞雷波的[联合反演](howto/joint_inversion.zh.md)，得到径向各向异性。
-- [单个周期的速度分布图](howto/velocity_maps.zh.md)、[找局部噪声源](howto/noise_sources.zh.md)，可以读入[别的程序算的互相关](howto/existing_correlations.zh.md)。
+- [Love 波](tutorial/love.zh.md)，以及与瑞雷波的[联合反演](tutorial/joint.zh.md)，得到径向各向异性。
+- [单个周期的速度分布图](tutorial/velocity_maps.zh.md)、[找局部噪声源](howto/noise_sources.zh.md)，可以读入[别的程序算的互相关](tutorial/existing_correlations.zh.md)。
 - [噪声不均匀的校正](howto/noise_direction.zh.md)，用群速度核对参考曲线。
 - `swant figures` 只重画图，不重新计算；[Python 函数](api.zh.md)。
 

@@ -3,7 +3,7 @@
     <img src="docs/_static/logo/logo-light.svg" alt="SWANT" height="72">
 </picture></h1>
 
-**Surface-Wave Ambient Noise Tomography, from local dense arrays to regional networks: from continuous records to a 3-D shear-velocity model.**
+**Surface-Wave Ambient Noise Tomography, from local dense arrays to regional networks.**
 
 [![tests](https://github.com/Shubin-Wei/SWANT/actions/workflows/tests.yml/badge.svg)](https://github.com/Shubin-Wei/SWANT/actions/workflows/tests.yml)
 [![docs](https://img.shields.io/badge/docs-website-blue)](https://shubin-wei.github.io/SWANT/en/)
@@ -12,9 +12,9 @@
 
 [中文](README.zh.md) | English
 
-SWANT turns the continuous records of a seismic array into a 3-D shear-wave velocity (Vs) model, one command per step. It works for areal arrays and lines, with Rayleigh and Love waves.
+SWANT images the ground with the surface waves in ambient seismic noise, one command per step, for areal arrays and lines. From continuous records or existing correlations it gives, [each with its own tutorial](https://shubin-wei.github.io/SWANT/en/tutorial.html): 3-D Vs from Rayleigh waves, 3-D Vsh from Love waves, radial anisotropy from both together, and maps of phase and group velocity. The inversion can use group velocities, and travel times of waves instead of rays.
 
-**Tutorial, examples and reference: [shubin-wei.github.io/SWANT](https://shubin-wei.github.io/SWANT/en/)**
+**Documentation: [shubin-wei.github.io/SWANT](https://shubin-wei.github.io/SWANT/en/)**, with a [gallery](https://shubin-wei.github.io/SWANT/en/gallery.html) and [comparisons with true and published models](https://shubin-wei.github.io/SWANT/en/comparison.html)
 
 ![Correlations, dispersion and Vs model of one array](docs/figures/home.png)
 

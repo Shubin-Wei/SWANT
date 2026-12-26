@@ -94,7 +94,7 @@ The columns are the minutes used, the lag of the largest value, and its height i
 `swant cc` does this for all pairs of an array, one day after another. It first evens out the spectrum of each record (*whitening*), so that no single frequency dominates, and drops segments with strong disturbances.
 
 - Formulas and conditions: [Methods 1](../methods/1_principle.md); segments, whitening and stacking: [Methods 3](../methods/3_correlation.md)
-- Doing it, and judging the result: [Tutorial 2](../tutorial/2_correlate.md)
+- Doing it, and judging the result: [Correlate and stack](../tutorial/2_correlate.md)
 - Next: [2. Surface waves](2_surface_waves.md)
 
 ## Literature

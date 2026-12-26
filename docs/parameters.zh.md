@@ -172,21 +172,21 @@
 
 | 命令 | 作用 | 结果目录 |
 |---|---|---|
-| `swant download` | 从公开数据中心下载记录、响应和台站表（[做法](howto/download.zh.md)） | 由 `-o` 指定 |
+| `swant download` | 从公开数据中心下载记录、响应和台站表（[做法](tutorial/download.zh.md)） | 由 `-o` 指定 |
 | `swant init` | 写配置文件，并按记录给出推荐值（[做法](tutorial/0_prepare.zh.md)） | – |
-| `swant clean` | 匹配台站，清理每日记录并降采样（[第 1 步](tutorial/1_clean.zh.md)） | `1_clean` |
+| `swant clean` | 匹配台站，清理每日记录并降采样（[做法](tutorial/1_clean.zh.md)） | `1_clean` |
 | `swant orient` | 核对水平通道的方位角（[做法](howto/azimuths.zh.md)） | `5_orientation` |
-| `swant cc` | 计算并叠加台对的互相关（[第 2 步](tutorial/2_correlate.zh.md)） | `2_cc` |
-| `swant disp` | 测量相速度和群速度（[第 3 步](tutorial/3_dispersion.zh.md)） | `3_disp` |
+| `swant cc` | 计算并叠加台对的互相关（[做法](tutorial/2_correlate.zh.md)） | `2_cc` |
+| `swant disp` | 测量相速度和群速度（[做法](tutorial/3_dispersion.zh.md)） | `3_disp` |
 | `swant sources` | 找台阵附近的噪声源（[做法](howto/noise_sources.zh.md)） | `5_sources` |
-| `swant maps` | 单个周期的速度分布图（[做法](howto/velocity_maps.zh.md)） | `5_maps` |
-| `swant inv` | 由走时反演三维 Vs 模型（[第 4 步](tutorial/4_inversion.zh.md)） | `4_inv` |
+| `swant maps` | 单个周期的速度分布图（[做法](tutorial/velocity_maps.zh.md)） | `5_maps` |
+| `swant inv` | 由走时反演三维 Vs 模型（[做法](tutorial/rayleigh.zh.md)） | `4_inv` |
 | `swant lcurve` | 比较不同的平滑权重（[做法](howto/smoothing_weight.zh.md)） | `5_lcurve` |
 | `swant starts` | 换起始模型再反演（[做法](howto/starting_models.zh.md)） | `5_starts` |
 | `swant checker` | 棋盘测试（[做法](howto/checkerboard.zh.md)） | `5_checker_<尺寸>km` |
 | `swant resolution` | 平均核（[做法](howto/averaging_kernels.zh.md)） | `5_resolution` |
-| `swant joint` | 瑞雷波和 Love 波联合反演（[做法](howto/joint_inversion.zh.md)） | `5_joint` |
-| `swant figures` | 重画已完成步骤的图（[做法](tutorial/6_reruns.zh.md)） | – |
+| `swant joint` | 瑞雷波和 Love 波联合反演（[做法](tutorial/joint.zh.md)） | `5_joint` |
+| `swant figures` | 重画已完成步骤的图（[做法](tutorial/reruns.zh.md)） | – |
 | `swant export-sac` | 把叠加后的互相关写成 SAC 文件 | 由 `-o` 指定 |
 | `swant check` | 检查安装（[做法](installation.zh.md)） | – |
 
@@ -222,9 +222,3 @@
 ### `swant checker`
 
 命令的选项：`--size KM`（必填；棋盘只说明所选格子能否分辨，应多试几个尺寸；至少为 `swant inv` 网格间距的 2 倍）、`--flip-depth KM`（该深度以下图案反号）、`--waves`（不论 `inv.travel_times` 怎样设，棋盘的相速度走时都按波计算；格子小于约两个波长时用；结果在 `5_checker_<size>km_waves`）、`--joint`（检验 `swant joint`，图案分别放在 Vsv 和 Vsh/Vsv 两者、只放前者、只放后者；两种波都跑完 `swant inv` 后用瑞雷波的配置运行；结果在 `5_checker_joint_<格子>km`）。见[方法第 7 节](methods/7_resolution.zh.md)。
-
-```{toctree}
-:hidden:
-
-init_rules.zh
-```

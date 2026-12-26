@@ -97,7 +97,7 @@ two wavelengths fit from 0.47 Hz (longest pair) and from 8.6 Hz (neighbours)
 ## 在 SWANT 里
 
 - `swant init` 按什么规则建议频带、时延和采样率：[初始化怎样给出建议值](../init_rules.zh.md)
-- 准备输入文件：[教程第 0 步](../tutorial/0_prepare.zh.md)
+- 准备输入文件：[准备输入](../tutorial/0_prepare.zh.md)
 - 棋盘检验要在反演之后才能做；想先用合成数据熟悉整个流程，从[快速开始](../quickstart.zh.md)入手
 
 ## 文献

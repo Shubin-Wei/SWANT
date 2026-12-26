@@ -97,7 +97,7 @@ Slow and fast ground differ much: at 0.5 Hz nearly all pairs are long enough if 
 ## In SWANT
 
 - The rules by which `swant init` proposes band, time lag and sampling: [How init chooses](../init_rules.md)
-- Preparing the input: [Tutorial 0](../tutorial/0_prepare.md)
+- Preparing the input: [Prepare the input](../tutorial/0_prepare.md)
 - `swant checker` needs a finished inversion; to try the whole chain on synthetic data first, begin with the [quick start](../quickstart.md)
 
 ## Literature

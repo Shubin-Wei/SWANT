@@ -1,4 +1,4 @@
-# 3. 测频散
+# 测频散
 
 中文 | [English](3_dispersion.md)
 
@@ -64,4 +64,4 @@ swant disp -c my.yaml
 
 全部原因见[文件](../files.zh.md#值被剔除的原因)。
 
-测量方法见[方法 4](../methods/4_reference.zh.md)和[方法 5](../methods/5_dispersion.zh.md)。想在反演之前先看速度的平面分布，可以运行 [`swant maps`](../howto/velocity_maps.zh.md)。下一步：[反演 Vs](4_inversion.zh.md)。
+测量方法见[方法 4](../methods/4_reference.zh.md)和[方法 5](../methods/5_dispersion.zh.md)。下一步：反演 Vs（[瑞雷波](rayleigh.zh.md#5-反演-vs)）或 Vsh（[Love 波](love.zh.md#5-从瑞雷波的模型开始)），或者不求深度，直接[画速度分布图](velocity_maps.zh.md#3-反演分布图)。

@@ -4,6 +4,8 @@
 
 Every value of a tomographic model is an average over some width and depth range. `swant resolution` computes this range, the averaging kernel, for the nodes of your model. With `--errors` it also gives the standard deviation of Vs.
 
+**Where it belongs:** after the final `swant inv`; both waves.
+
 ![Averaging kernels at three depths and their summary](../figures/tutorial/resolution.png)
 
 ## When to use it
@@ -36,6 +38,28 @@ Structures narrower than the horizontal resolution, or thinner than the depth ra
 
 Average the log over the depth range of the kernel (`resolution.csv` gives its centre and thickness), and average the slowness 1/Vs instead of Vs: long waves see thin layers as one softer medium (Backus 1962).
 
+## Compared with the true model
+
+On the results of the [quick start](../quickstart.md) (20 s on 8 cores):
+
+```bash
+bash examples/methods/resolution/run.sh ../swant_quick 8
+```
+
+![Averaging kernels and the averaged true model](../../examples/methods/resolution/figures/resolution.png)
+
+*(a, b) Averaging kernel of the node at the cross, 0.4 km deep, on a map (summed over depth) and in a section. (d, e) The same for the node at 1 km. Grey lines: outlines of the structures. (c) Vs at the cross. (f) Thickness and width of the kernels, medians of all nodes.*
+
+| Vs (km/s) at the cross | Truth | Truth averaged with the kernel | SWANT |
+|---|---|---|---|
+| 0.4 km | 1.85 | 1.81 | 1.79 |
+| 1.0 km | 2.80 | 2.46 | 2.39 |
+| 2.0 km | 3.15 | 3.13 | 3.29 |
+
+*SWANT 4.0.0.*
+
+The value at 0.4 km averages over about 0.5 km of depth, and the one at 1 km over 2.2 km. The model therefore cannot tell where a structure at 1 km begins or ends. At 0.4 and 1 km the model agrees with the averaged truth within 3 %; compared with the truth itself the value at 1 km would seem 0.4 km/s too slow. At 2 km, near the bottom of the model, it is 5 % too fast.
+
 ## Notes
 
 - The kernels contain the paths, the weights, the smoothing and the damping. They take the measurements as correct.
@@ -47,5 +71,5 @@ Average the log over the depth range of the kernel (`resolution.csv` gives its c
 ## See also
 
 - Background: [Resolution](../basics/6_resolution.md)
-- Example: [Averaging kernels](../examples/resolution.md)
+- [Checkerboard](checkerboard.md)
 - Method: [Methods 7](../methods/7_resolution.md#averaging-kernels-swant-resolution)

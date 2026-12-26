@@ -30,11 +30,14 @@ Every page exists twice, `page.md` in English and `page.zh.md` in Chinese, with 
 | Folder | Holds |
 |---|---|
 | `docs/basics` | concepts, for readers new to ambient noise |
-| `docs/tutorial` | the main line, one page per step |
-| `docs/howto` | one page per task: when to use it, how to run it, how to read the result |
+| `docs/tutorial` | one complete tutorial for each imaging method, the steps they share, and one page for each kind of array or data |
+| `docs/howto` | corrections and tests: in which step they belong, when to use them, how to read the result |
+| `docs/comparison` | results against the truth and against published ones, with the version of the program |
 | `docs/methods` | principles, formulas and sources |
-| `docs/examples`, `examples` | the pages and the code of the examples |
+| `examples` | the code of the examples; the page of the method explains it |
 | `docs/scripts` | the scripts that draw the figures of the documents |
+
+A page that moves gets a line in `docs/moved.txt`, so that its old address still leads to it.
 
 Build both languages before you send a change; `-W` turns a broken link into an error:
 

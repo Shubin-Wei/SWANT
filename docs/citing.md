@@ -15,4 +15,4 @@ Cite the methods you used, and the program.
 | 3-D inversion | Fang et al. (2015); Rawlinson & Sambridge (2005) for the travel times; Herrmann (2013) for the dispersion calculation |
 | Vp and density from Vs (unless `inv.vp_vs_ratio` is set) | Brocher (2005) |
 
-The [page of each method](howto.md) links to its principle, which names the papers of the other functions. All publications with their DOI are in the [References](references.md).
+The [page of each method](tutorial.md) links to its principle, which names the papers of the other functions. All publications with their DOI are in the [References](references.md).

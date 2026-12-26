@@ -93,7 +93,7 @@ With 10 % of error the reference does its work, and the result does not depend o
 
 - The reference, F-J spectra and the check against the group velocities: [Methods 4](../methods/4_reference.md)
 - Every step of the measurement: [Methods 5](../methods/5_dispersion.md)
-- Looking at the reference, the most important check of all: [Tutorial 3](../tutorial/3_dispersion.md)
+- Looking at the reference, the most important check of all: [Measure dispersion](../tutorial/3_dispersion.md)
 - Next: [4. Uneven noise](4_uneven_noise.md)
 
 ## Literature

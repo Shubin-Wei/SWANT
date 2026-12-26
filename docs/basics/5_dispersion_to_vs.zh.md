@@ -93,7 +93,7 @@ Vs at 1.55 km: 2.23 and 1.55 km/s
 ## 在 SWANT 里
 
 - 求极小的是什么，起始模型、网格怎样定，何时停止：[方法第 6 节](../methods/6_inversion.zh.md)
-- 怎样运行、怎样看残差：[教程第 4 步](../tutorial/4_inversion.zh.md)
+- 怎样运行、怎样看残差：[瑞雷波：三维 Vs](../tutorial/rayleigh.zh.md)
 - Vp、密度等假定：[局限](../limits.zh.md#vpvs-和密度)
 - 下一页：[6. 分辨率](6_resolution.zh.md)
 

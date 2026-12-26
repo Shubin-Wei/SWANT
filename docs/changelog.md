@@ -10,7 +10,7 @@ Results of an earlier version can still be used; a step names them in its log. S
 
 **New**
 
-- `inv.travel_times: waves`: phase travel times of waves of finite length instead of rays ([when it helps](howto/wave_travel_times.md)). `swant checker --waves` tests ray inversion with such times.
+- `inv.travel_times: waves`: phase travel times of waves of finite length instead of rays ([when it helps](tutorial/wave_travel_times.md)). `swant checker --waves` tests ray inversion with such times.
 - `data.topography`: paths along the ground instead of straight lines at sea level ([topography](howto/topography.md)).
 - `swant orient`: compares the azimuths of the horizontal channels with each other ([azimuths](howto/azimuths.md)).
 - `disp.higher_mode_model`: takes the bias by the first higher mode off the velocities ([higher mode](howto/higher_mode.md)).
@@ -52,8 +52,8 @@ The program is now called SWANT; it was `lant`.
 
 **New**
 
-- [Love waves](howto/love_waves.md), and the [joint inversion](howto/joint_inversion.md) with Rayleigh waves for radial anisotropy.
-- [Velocity maps of single periods](howto/velocity_maps.md), a [search for local noise sources](howto/noise_sources.md), and [correlations computed elsewhere](howto/existing_correlations.md) as input.
+- [Love waves](tutorial/love.md), and the [joint inversion](tutorial/joint.md) with Rayleigh waves for radial anisotropy.
+- [Velocity maps of single periods](tutorial/velocity_maps.md), a [search for local noise sources](howto/noise_sources.md), and [correlations computed elsewhere](tutorial/existing_correlations.md) as input.
 - [Correction for uneven noise](howto/noise_direction.md), and a check of the reference curve against the group velocities.
 - `swant figures` draws the figures again without computing; [Python functions](api.md).
 

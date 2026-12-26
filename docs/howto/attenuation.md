@@ -4,6 +4,8 @@
 
 Ground that absorbs energy lets high frequencies travel slightly faster than low ones. With the quality factor Q of S waves in `inv.qs`, SWANT takes this part out of the velocities before the inversion, so that it does not turn into structure.
 
+**Where it belongs:** `swant inv`; both waves.
+
 ## When to use it
 
 - The band is wide and the ground loose (low Q), and you know Q from other work. SWANT does not measure Q.

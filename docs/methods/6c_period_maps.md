@@ -2,7 +2,7 @@
 
 [中文](6c_period_maps.zh.md) | English
 
-**What it does.** For every period and each kind of velocity, the travel times of all pairs are inverted for one map of that velocity, without depth. How to run it, how to read the figures and what not to interpret: [Map phase and group velocities](../howto/velocity_maps.md).
+**What it does.** For every period and each kind of velocity, the travel times of all pairs are inverted for one map of that velocity, without depth. How to run it, how to read the figures and what not to interpret: [Map phase and group velocities](../tutorial/velocity_maps.md).
 
 ## Method
 
