@@ -52,7 +52,7 @@ With measured data there is no known truth. A published result is another estima
 | 40 | 3.427 | 3.439 | −0.3 | 0.24 | −2.1 | +3.4 | −0.40 |
 | 50 | 3.541 | 3.630 | −2.4 | −0.05 | −4.6 | +2.7 | −0.31 |
 
-*SWANT 3.11.0. Vs and radial anisotropy are means over the nodes.*
+*SWANT 3.11.0; with 4.1.0 the anisotropy is −1.8 % at 40 km and −4.5 % at 50 km. Vs and radial anisotropy are means over the nodes. The tests below were made with 4.1.0.*
 
 | Relative misfit (%) | Each wave alone | One Vs | Vsv and Vsh/Vsv |
 |---|---|---|---|
@@ -62,9 +62,10 @@ With measured data there is no known truth. A published result is another estima
 **What follows.**
 
 - **Vs** agrees on average within 2.4 % from 15 to 50 km. Above 10 km SWANT is 5–8 % faster. The pattern agrees moderately at 8–30 km and not at 50 km.
-- **Radial anisotropy at 40–50 km has the opposite sign.** SWANT finds Vsh < Vsv, the published model Vsh > Vsv. Without the shift of 5 km the signs are still opposite.
-- When travel times are computed from the published model and inverted by SWANT along the same paths, its positive sign comes back (+3.3 % at 40 km, +4.0 % at 50 km). The difference therefore comes from the measured travel times and not from the inversion.
-- Raising the Love velocities at long periods by 1 % turns the result at 40 and 50 km positive (+0.9 and +0.5 %). An error of this size in either set of measurements is enough to change the sign.
+- **Radial anisotropy has the same sign at 20 km and opposite signs at 40–50 km.** Without the shift of 5 km the signs are still opposite.
+- When travel times are computed from the published model and inverted by SWANT along the same paths, its positive sign comes back (+2.9 % at 40 km, +3.4 % at 50 km).
+- The measured Love velocities differ from those the published model predicts by about 1 %: they are faster at 7–13 s and, with the first definition above, slower at 20–33 s. This is enough to turn the sign: Love waves of 8–18 s that are 1 % faster raise the anisotropy at 20 km by 3.3 and lower it at 50 km by 6.8 percentage points.
+- The values at 40 and 50 km are averages over nearly the whole crust. Holding them at +3 % adds only 0.01–0.02 percentage points to the misfit of either wave.
 - One Vs for both waves fits nearly as well as each wave alone, so these data hardly ask for anisotropy.
 
-These data do not fix the sign of the radial anisotropy below 30 km. For your own data this means: compare the fit with one Vs first, and [test](../tutorial/joint.md#read-the-result) how far a small change of the velocities moves the deepest nodes.
+These correlations do not fix the sign of the radial anisotropy below 30 km, neither the negative nor the positive one, and it should not be interpreted there. For your own data this means: compare the fit with one Vs first, and [test](../tutorial/joint.md#read-the-result) how far a small change of the velocities moves the deepest nodes.
