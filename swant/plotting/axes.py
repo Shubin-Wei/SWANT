@@ -55,6 +55,21 @@ class Panel:
         grid = xr.DataArray(fine, coords=dict(y=nodes[1], x=nodes[0]), dims=("y", "x"))
         fig.grdimage(grid, cmap=cpt, region=[*lim[0], *lim[1]], projection=flat, nan_transparent=True)
 
+    def cells(self, fig, x, y, v, cpt):
+        """The values v [x, y] at evenly spaced x and y (on the axes), each filling its cell; NaN: blank."""
+        import xarray as xr
+
+        flat = self.at["projection"].replace("cl", "c")
+        lim, at = [], []
+        for name, value, ends in (("x", x, self.x), ("y", y, self.y)):
+            log = np.log10 if name in self.log else np.asarray
+            lim += [float(e) for e in log(np.array(ends, float))]
+            step = np.ptp(lim[-2:]) / len(value)
+            at.append(lim[-2] + step * (np.arange(len(value)) + 0.5))
+        grid = xr.DataArray(v.T, coords=dict(y=at[1], x=at[0]), dims=("y", "x"))
+        grid.gmt.registration = 1  # pixels
+        fig.grdimage(grid, cmap=cpt, region=lim, projection=flat, nan_transparent=True, interpolation="n")
+
     def grid(self, fig, x, y):
         """Pale lines at the values x and y, on top of an image."""
         for v in x:

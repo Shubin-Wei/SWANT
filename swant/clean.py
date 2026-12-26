@@ -218,14 +218,16 @@ def settings(cfg):
     )
 
 
-def write_spectra(cfg, step, hours, parts):
-    """spectra.csv: the day with most data of the station with the middle noise level.  parts: its records by station,
-    for each component."""
-    level = psd.levels(step.path("psd"), psd.band(cfg))
-    if not level:  # no hour without gaps
+def write_spectra(cfg, step, parts):
+    """spectra.csv: the day with most hours of the station with the middle noise level; no file when no hour of it is
+    without gaps.  parts: its records by station, for each component."""
+    if os.path.exists(step.path("spectra.csv")):
+        os.remove(step.path("spectra.csv"))
+    level, best = psd.levels(step.path("psd"), psd.band(cfg))
+    if not level:
         return
     name = psd.middle(level)
-    day = max(hours, key=lambda d: hours[d].get(name, 0.0))
+    day = best[name]
     t0 = float(np.datetime64(day).astype("datetime64[s]").astype(np.int64))
     raw = np.array([waveforms.read_raw(part[name], t0) for part in parts])
     _, x, ok, attrs = load_day(step.path("days", day + ".h5"), [name])
@@ -468,7 +470,7 @@ def run(cfg):
         stations.write_csv(step.path("stations_used.csv"), {s: table[s] for s in used}, extra)
         _write_availability(step.path("availability.csv"), hours, used, day_names)
         if used:
-            write_spectra(cfg, step, hours, (recs, second) if love else (recs,))
+            write_spectra(cfg, step, (recs, second) if love else (recs,))
         step.number("stations with data", len(used))
         step.number("days", len(day_names))
         step.number("hours of data (all stations)", round(sum(total.values()), 1))

@@ -40,3 +40,17 @@ def test_an_image_lies_at_its_values_on_a_logarithmic_axis(tmp_path):
         i = int(np.log10(x / 0.5) * (shown.shape[1] - 1))
         j = int((3 - c) / 2 * (shown.shape[0] - 1))
         assert abs(shown[j, i] / 255 * 2 + 1 - want) < 0.06
+
+
+@pytest.mark.skipif(not gmt.available(), reason="needs PyGMT")
+def test_a_lone_hour_fills_its_cell(tmp_path):
+    from PIL import Image
+
+    v = np.full((10, 4), np.nan)
+    v[3] = 1.0
+    ax = Panel((0, 10), (0.1, 10), 5, 3, log="y")
+    make = lambda cv, relief: ax.cells(cv.fig, np.arange(10) + 0.5, np.geomspace(0.1, 10, 4), v,
+                                       cv.cpt("dark", ["#000040", "#ffff80"], 1, 3))  # fmt: skip
+    out = gmt.draw({"plots": {"dpi": 200, "relief": None}}, make, str(tmp_path / "cells"))
+    dark = np.asarray(Image.open(out).convert("L"), float) < 128
+    assert abs(dark.any(axis=0).sum() - 0.5 / 2.54 * 200) <= 3 and abs(dark.any(axis=1).sum() - 3 / 2.54 * 200) <= 3

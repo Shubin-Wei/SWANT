@@ -29,18 +29,22 @@ def make(cfg, step):
     with step.figure("stations"):
         unused = {name: s for name, s in ST.read_table(cfg["data"]["station_file"]).items() if name not in sta}
         maps.station_map(cfg, sta, step.fig("stations"), step.say, unused=unused)
-    if not os.path.exists(step.path("spectra.csv")):  # results of an earlier version, or no hour without gaps
+    if not os.path.isdir(step.path("psd")):  # results of an earlier version
         step.say("  no power spectral densities in %s: `swant clean` writes them" % step.data)
+        return
+    if not psd.levels(step.path("psd"), psd.band(cfg))[0]:
+        step.say("  no power spectral densities to draw: every hour of the records has gaps")
         return
     with step.figure("spectrogram"):
         spectrogram(cfg, step)
-    with step.figure("spectra"):
-        spectra(cfg, step)
+    if os.path.exists(step.path("spectra.csv")):
+        with step.figure("spectra"):
+            spectra(cfg, step)
 
 
 def spectrogram(cfg, step):
     band = psd.band(cfg)
-    level = psd.levels(step.path("psd"), band)
+    level, _ = psd.levels(step.path("psd"), band)
     order = sorted(level, key=level.get)
     names = list(dict.fromkeys([order[0], psd.middle(level), order[-1]]))
     t0, f, v = psd.read(step.path("psd"), names)
@@ -51,8 +55,8 @@ def spectrogram(cfg, step):
     inside = (f >= lo) & (f <= min(hi, 0.4 * float(cfg["clean"]["fs_hz"])))  # below the corner of the low-pass
     f, v = f[inside], v[:, :, inside]
     t = t0 + 3600.0 * hours * (np.arange(v.shape[1]) + 0.5)
+    fine = np.geomspace(f[0], f[-1], 300)  # smooth in frequency; in time a cell for each hour or day
     ends = t0, t0 + 3600.0 * hours * v.shape[1]
-    at = np.r_[ends[0], t, ends[1]]  # the outer hours to the frame
     w, h, gap = 13.0, 3.2, 0.75
     n = len(names)
 
@@ -61,10 +65,10 @@ def spectrogram(cfg, step):
         for k, name in enumerate(names):
             cv.at(1.8, 1.6 + (n - 1 - k) * (h + gap))
             ax = Panel(ends, (f[0], f[-1]), w, h, log="y")
-            image = v[k][np.r_[0, 0 : len(t), len(t) - 1]]
+            image = np.array([np.interp(np.log(fine), np.log(f), row) for row in v[k]])
             lo, hi = np.nanpercentile(image, (2, 99.5))
             cpt = cv.cpt("psd%d" % k, colours.RECORDS, lo, hi)
-            ax.image(fig, at, f, image, cpt, n=(max(700, v.shape[1]), 300))
+            ax.cells(fig, t, fine, image, cpt)
             marks, label, at_marks = dates(cv, "dates", *ends, 6.5)
             ax.grid(fig, at_marks, style.nice_log_ticks(f[0], f[-1]))
             ax.frame(fig, label, "Frequency (Hz)", bottom=k == n - 1, x=marks)

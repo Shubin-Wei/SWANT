@@ -312,6 +312,8 @@ def read_raw(rows, t0):
                 k = max(0, int(round((s.starttime.timestamp - t0) * fs)))
                 d = np.asarray(tr.data[: out.size - k])
                 out[k : k + d.size] = d
+    t = t0 + np.arange(out.size) / fs  # the station's time at this place
+    out[(t < rows[0].get("on", -np.inf)) | (t >= rows[0].get("off", np.inf))] = np.nan
     return out
 
 
