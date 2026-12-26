@@ -50,8 +50,8 @@ def smoothing_scale(project):
     nodes grow with their spacing; times this, they are the change over a third of a wavelength."""
     c, m = project.control, project.measurements
     period = np.zeros(m.observed.size)
-    for (k, s, _), (_, _, row) in m.receivers.items():
-        period[int(row)] = c.periods_all[m.period[k, s] - 1]
+    for (k, _, _), (_, _, row) in m.receivers.items():
+        period[int(row)] = c.periods_all[k]
     used = period > 0  # the rows the data file assigned to a source line
     wavelength = np.asarray(m.distance, np.float64)[used] / np.asarray(m.observed, np.float64)[used] * period[used]
     return float(np.median(wavelength) / 3 / (float(c.dvxd) * KM_PER_DEG))
