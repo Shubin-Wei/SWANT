@@ -330,8 +330,10 @@ class Step:
         out["status"], out["started"], out["finished"] = self.status, self.started, self.finished
         out["upstream"] = self.upstream  # when each earlier step finished: which of its results this run used
         out["environment"] = self.environment
-        with open(os.path.join(self.dir, "params.yaml"), "w") as fh:
+        path = os.path.join(self.dir, "params.yaml")
+        with open(path + ".tmp", "w") as fh:
             yaml.safe_dump(_plain(out), fh, sort_keys=False, allow_unicode=True)
+        os.replace(path + ".tmp", path)  # whole at any time, for other runs that read it and when this one is killed
 
 
 def summary_text(numbers):
