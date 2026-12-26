@@ -1,25 +1,14 @@
-"""Figures of swant inv (4_inv/figures), swant lcurve (5_lcurve/figures) and swant starts (5_starts/figures):
+"""Figures of swant inv (4_inv/figures); start_model and residuals: inv_curves.
 
-start_model.png  what the 3-D inversion starts from: (a) the average measured curve and that of the 1-D starting model
-                 (they should agree); (b) the starting model and the final 3-D model (median and 16-84 % of the nodes
-                 with data at each depth): how far the inversion moved from it
-residuals.png    travel-time residuals of the starting and the final model (the travel times kept for both)
-paths.png        the paths of the shortest, a middle and the longest period (GMT); a line array, where the paths lie on
-                 top of each other on a map, as two sections along the line instead: (a) every path from station to
-                 station at its period (spread within the period's row), period growing downwards like the depth it
-                 senses; (b) the derivative weight sum (DWS, the sum of the derivatives of all travel times with
-                 respect to a node: path density and depth kernels together) of the inversion along the line
-slices.png       Vs at the slice depths (plots.slice_depths_km), each with its own colour range, with the two
-                 section lines (GMT); not for a line array
-section_A.png    Vs along the two principal directions of the station distribution through its centre, one figure
-section_B.png    each (a line array: section_A.png along the line), with contours, the relief along the line and the stations near it (GMT)
+paths        the paths of a short, a middle and a long period (an areal array)
+slices       Vs at up to SLICES depths, each with its own colour range; more depths (plots.slice_depths_km): slices_2 ...
+sections     Vs along the two principal directions of the station distribution through its centre, below a map of them
+             and the ground with the stations near them; a line array: along the line
+coverage     the derivative weight sum (DWS, the sum of the derivatives of all travel times with respect to a node: path
+             density and depth kernels together) along the same sections
 (data.wave: love: the velocity is labelled Vsh)
-lcurve.png       the residual against the roughness of the final model for every weight of swant lcurve
-starts.png       swant starts: (a) the starting models, (b) the mean of the final model of each at every depth (as Xie et
-                 al. 2021, fig. 12), (c) the standard deviation among the four before and after the inversion
 """
 
-import glob
 import os
 
 import numpy as np
@@ -29,19 +18,33 @@ from ..inversion.project import VS, grid_model
 from ..inversion.run import PROJECT
 from ..step import data_dir
 from ..steps import STEPS
-from . import inv_curves, maps, style
-from .style import plt
+from . import colours, inv_curves, maps
+from . import gmt as G
+from .inv_curves import _clean_period
+from .sections import Section, sections
 
-MAX_SLICES = 12  # depth slices drawn at most (three rows of four): every inverted node up to that
+SLICES = 6  # maps in one figure at most
 
 
 def slice_depths(cfg, dep):
+    """The depth nodes to draw: those nearest plots.slice_depths_km, else SLICES of dep, the inverted ones (the fixed
+    half-space below them is not drawn)."""
     want = cfg["plots"]["slice_depths_km"]
     if want:
         return [float(dep[np.argmin(np.abs(dep - z))]) for z in want]
-    # dep: the depths of the inverted nodes (the fixed half-space below them is not drawn)
-    idx = np.unique(np.round(np.linspace(0, len(dep) - 1, min(MAX_SLICES, len(dep)))).astype(int))
-    return [float(dep[i]) for i in idx]
+    return spread(dep, SLICES)
+
+
+def spread(values, most):
+    """At most so many of the values, evenly spread from the first to the last."""
+    at = np.unique(np.linspace(0, len(values) - 1, min(most, len(values))).round().astype(int))
+    return [float(values[i]) for i in at]
+
+
+def sheets(name, items, most=SLICES):
+    """The items in figures of at most so many: (name, the first), (name_2, the next) ..."""
+    for i in range(0, len(items), most):
+        yield name + ("_%d" % (i // most + 1) if i else ""), items[i : i + most]
 
 
 def surfdata_stations(pdir):
@@ -60,90 +63,77 @@ def inversion_stations(cfg):
 
 def make(cfg, step):
     pdir = step.path(PROJECT)
-    style.apply()
     dpi = int(cfg["plots"]["dpi"])
-    vs_name = VS[cfg["data"]["wave"]]
+    name = VS[cfg["data"]["wave"]]
     with step.figure("start_model"):
-        inv_curves.start_model(step, dpi, vs_name)
+        inv_curves.start_model(step, dpi, name)
     with step.figure("residuals"):
         inv_curves.residuals(pdir, step.fig("residuals"), dpi)
     a = np.loadtxt(step.path("vs_model.csv"), delimiter=",", skiprows=1)
     a = a[a[:, 2] < a[:, 2].max()]  # the fixed half-space (the last depth) is not drawn
     sta = surfdata_stations(pdir)
-    lon, lat, dep, V = grid_model(a[:, :4])
     is_line = cfg["data"]["array"] == "line"
-    with step.figure("paths", maps=not is_line):
-        if is_line:
-            line_paths(pdir, a, sta, step.fig("paths"), dpi)
-        else:
-            paths(cfg, pdir, sta, step.fig("paths"), step.say)
-    draw_sections = is_line or cfg["plots"]["sections"]
-    lines = (
-        [maps.clip_section_line(ln, lon, lat) for ln in maps.section_lines(sta, line=is_line)]
-        if draw_sections
-        else None
-    )
-    inside = _inside(sta, lon, lat, len(dep), is_line) & np.isfinite(V)
-    vr = cfg["plots"]["vs_range_kms"] or style.velocity_range(V[inside])
+    model = grid_model(a[:, :4])
     if is_line:
         step.say("  line array (data.array = line): the section along the line, no depth slices")
     else:
-        with step.figure("slices", maps=True):
-            slices(cfg, step, lon, lat, dep, V, inside[:, :, 0], sta, lines)
-    for old in glob.glob(step.fig("section*") + ".png"):  # lines of an earlier run
-        os.remove(old)
-    if not draw_sections:
+        with step.figure("paths"):
+            paths(cfg, pdir, sta, step.fig("paths"), step.say)
+        slices(cfg, step, model, sta)
+    if not is_line and not cfg["plots"]["sections"]:
         step.say("  sections skipped (plots.sections = false)")
         return
-    ve = maps.exaggeration(max(maps.line_length(ln) for ln in lines), dep[-1])  # the same for every section
-    for ln in lines:
-        with step.figure("section_" + ln[0], maps=True):
-            maps.sections(
+    with step.figure("sections"):
+        limits = cfg["plots"]["vs_range_kms"] or velocity_range(model, sta, is_line)
+        rows = [Section(ln, model, colours.velocity(cfg), limits, "%s (km/s)" % name) for ln in tracks(cfg, sta, model)]
+        sections(cfg, rows, sta, step.fig("sections"), log=step.say)
+    with step.figure("coverage"):
+        coverage(cfg, grid_model(a[:, [0, 1, 2, 5]]), sta, step.fig("coverage"), step.say)
+
+
+def tracks(cfg, sta, model):
+    """The section lines of the array inside the grid of the model (lon, lat, ...)."""
+    lines = maps.section_lines(sta, line=cfg["data"]["array"] == "line")
+    return [maps.clip_section_line(ln, *model[:2]) for ln in lines]
+
+
+def velocity_range(model, sta, is_line):
+    """maps.velocity_range of the model under the stations."""
+    lon, lat, dep, v = model
+    return maps.velocity_range(v[_inside(sta, lon, lat, len(dep), is_line)])
+
+
+def slices(cfg, step, model, sta, name="slices"):
+    """Vs at the slice depths, each with its own colour range, as depth slices are usually drawn when Vs changes much
+    more with depth than laterally (e.g. Fang et al. 2015)."""
+    lon, lat, dep, v = model
+    inside = _inside(sta, lon, lat, 1, False)[:, :, 0]
+    for figure, depths in sheets(name, slice_depths(cfg, dep)):
+        layers = [v[:, :, int(np.argmin(np.abs(dep - z)))] for z in depths]
+        with step.figure(figure):
+            maps.panels(
                 cfg,
-                (lon, lat, dep, V),
+                [(lon, lat, layer) for layer in layers],
+                ["%g km" % z for z in depths],
                 sta,
-                [ln],
-                vr,
-                step.fig("section_" + ln[0]),
-                zmax=dep[-1],
-                label="%s (km/s)" % vs_name,
-                ve=ve,
+                step.fig(figure),
+                [colours.velocity(cfg)] * len(layers),
+                [maps.velocity_range(layer[inside]) for layer in layers],
+                "%s (km/s)" % VS[cfg["data"]["wave"]],
                 log=step.say,
             )
 
 
-def _nice_range(lo, hi):
-    if hi <= lo:
-        return float(lo), float(hi)
-    s = geo.nice_number((hi - lo) / 10, "nearest", (1.0, 2.0, 5.0))
-    return float("%.6g" % (s * np.floor(lo / s + 1e-9))), float("%.6g" % (s * np.ceil(hi / s - 1e-9)))
-
-
-def slices(cfg, step, lon, lat, dep, V, inside, sta, lines, name="slices"):
-    """Vs at the slice depths, each with its own colour range (style.velocity_range of the nodes under the stations), as depth
-    slices are usually drawn when Vs changes much more with depth than laterally (e.g. Fang et al. 2015)."""
-    LO, LA = np.meshgrid(lon, lat, indexing="ij")
-    layers, ranges, annots = [], [], []
-    for z in slice_depths(cfg, dep):
-        vz = V[:, :, int(np.argmin(np.abs(dep - z)))]
-        lo, hi = style.velocity_range(vz[inside])
-        layers.append((LO.ravel(), LA.ravel(), vz.ravel()))
-        ranges.append((lo, hi))
-        annots.append(maps.colorbar_ticks(lo, hi))
-    labels = ["%g km" % z for z in slice_depths(cfg, dep)]
-    maps.panels(
-        cfg,
-        layers,
-        labels,
-        sta,
-        step.fig(name),
-        style.VELOCITY,
-        ranges,
-        annots,
-        "%s (km/s)" % VS[cfg["data"]["wave"]],
-        overlay=maps.line_overlay(lines) if lines else None,
-        log=step.say,
-    )
+def coverage(cfg, model, sta, out, log=print):
+    lon, lat, dep, dws = model
+    is_line = cfg["data"]["array"] == "line"
+    seen = dws[_inside(sta, lon, lat, len(dep), is_line)]
+    lo, hi = np.log10(np.percentile(seen[seen > 0], (2, 100)))
+    model = lon, lat, dep, np.log10(np.maximum(dws, 10**lo))
+    limits = np.floor(2 * lo) / 2, np.ceil(2 * hi) / 2
+    label = "log@-10@- of the derivative weight sum"
+    rows = [Section(ln, model, colours.COVERAGE, limits, label) for ln in tracks(cfg, sta, model)]
+    sections(cfg, rows, sta, out, where=not is_line, contours=False, log=log)
 
 
 def _inside(sta, lon, lat, nz, line):
@@ -189,139 +179,24 @@ def read_paths(pdir):
     return c, np.array(rows)
 
 
-def line_paths(pdir, model, sta, out, dpi):
-    """Paths (a) and DWS (b) along a line array (see the module docstring)."""
-    from matplotlib.colors import LogNorm
-    from scipy.interpolate import RegularGridInterpolator
-
+def paths(cfg, pdir, sta, out, log=print):
+    """The paths of a short, a middle and a long period: those of the phase velocities, or of the group velocities where
+    only these were inverted."""
     c, a = read_paths(pdir)
-    nrc = len(c.periods_rc)
-    lon, lat, dep, W = grid_model(model[:, [0, 1, 2, 5]])
-    ((_, p0, p1),) = [maps.clip_section_line(maps.section_lines(sta, line=True)[0], lon, lat)]
-    kx, ky = geo.km_per_degree(0.5 * (p0[1] + p1[1]))
-    L = float(np.hypot((p1[0] - p0[0]) * kx, (p1[1] - p0[1]) * ky))
-    ux, uy = (p1[0] - p0[0]) * kx / L, (p1[1] - p0[1]) * ky / L
-
-    def along(lon, lat):
-        return (lon - p0[0]) * kx * ux + (lat - p0[1]) * ky * uy
-
-    zmax = float(dep[-1])
-    ve = max(1.0, float(np.ceil(L / (6 * zmax))))
-    w = 9.0
-    fig = plt.figure(figsize=(w + 1.2, 3.6 + w * zmax * ve / L))
-    gs = fig.add_gridspec(
-        2, 2, height_ratios=[3.6, w * zmax * ve / L], width_ratios=[1, 0.018], hspace=0.14, wspace=0.08
-    )
-    ax = fig.add_subplot(gs[0, 0])
-    bx = fig.add_subplot(gs[1, 0], sharex=ax)
     periods = np.asarray(c.periods_all)
     ks = np.unique(a[:, 0]).astype(int)
-    t = np.array(sorted({float(periods[k - 1]) for k in ks}))
-    edges = np.sqrt(t[1:] * t[:-1])  # rows of the periods: half-way (geometric) to their neighbours
-    lo = np.r_[t[0] ** 1.5 / edges[0] ** 0.5 if t.size > 1 else t[0] / 1.2, edges]
-    hi = np.r_[edges, t[-1] ** 1.5 / edges[-1] ** 0.5 if t.size > 1 else t[-1] * 1.2]
-    both = {round(float(periods[k - 1]), 6) for k in ks if k <= nrc} & {
-        round(float(periods[k - 1]), 6) for k in ks if k > nrc
-    }  # periods with phase and group paths: phase in the upper half of the row, group in the lower
-    for kind, col in (("phase", "k"), ("group", style.RED)):
-        for k in ks[(ks <= nrc) if kind == "phase" else (ks > nrc)]:
-            m = a[a[:, 0] == k]
-            x0, x1 = np.sort(np.c_[along(m[:, 1], m[:, 2]), along(m[:, 3], m[:, 4])], axis=1).T
-            o = np.lexsort((x1, x0))
-            j = int(np.searchsorted(t, float(periods[k - 1]) * (1 - 1e-9)))
-            r0, r1 = lo[j], hi[j]
-            if round(float(periods[k - 1]), 6) in both:
-                mid = np.sqrt(r0 * r1)
-                r0, r1 = (r0, mid) if kind == "phase" else (mid, r1)
-            y = np.geomspace(r0 * (r1 / r0) ** 0.08, r1 / (r1 / r0) ** 0.08, len(m))
-            ax.hlines(y, x0[o], x1[o], color=col, lw=0.4, alpha=float(np.clip(60.0 / len(m), 0.15, 0.9)))
-            ax.text(
-                1.005,
-                np.sqrt(r0 * r1),
-                "%d" % len(m),
-                transform=ax.get_yaxis_transform(),
-                va="center",
-                fontsize=9,
-                color=col,
-            )
-    ax.set_yscale("log")
-    ax.set_ylim(hi[-1], lo[0])
-    ax.set_yticks(t)
-    # a label where it does not touch the one below it (the rows of close periods are narrow)
-    gap = 1.3 * plt.rcParams["ytick.labelsize"] / 72 / 3.6 * np.log(hi[-1] / lo[0])  # a label's height in ln T
-    keep, last = [], np.inf
-    for v in t[::-1]:
-        keep.append(np.log(last / v) >= gap)
-        last = v if keep[-1] else last
-    period = style.by_period(1 / periods.min())
-    ax.set_yticklabels(["%g" % float("%.3g" % (v if period else 1 / v)) if k else "" for v, k in zip(t, keep[::-1])])
-    ax.minorticks_off()
-    ax.set_ylabel("Period (s)" if period else "Frequency (Hz)")
-    if (ks > nrc).any():  # above the frame: the paths fill it
-        ax.legend(
-            [plt.Line2D([], [], color="k"), plt.Line2D([], [], color=style.RED)],
-            ["phase", "group"],
-            loc="lower right",
-            bbox_to_anchor=(1.0, 1.0),
-            ncol=2,
-            frameon=False,
-            borderaxespad=0.1,
-        )
-    ax.set_title("(a) paths, number of each at the right", loc="left", fontsize=13)
-    s = np.linspace(0, L, 400)
-    z = np.linspace(0, zmax, 200)
-    f = RegularGridInterpolator((lon, lat, dep), W, bounds_error=False, fill_value=np.nan)
-    _, Z = np.meshgrid(s, z)
-    d = f(np.c_[np.tile(p0[0] + s * ux / kx, z.size), np.tile(p0[1] + s * uy / ky, z.size), Z.ravel()])
-    d = d.reshape(Z.shape)
-    d = np.ma.masked_where(~np.isfinite(d) | (d <= 0), d)
-    if d.count() == 0:
-        raise ValueError("no node along the line has data (DWS 0 everywhere)")
-    lo, hi = np.percentile(d.compressed(), [2, 100])
-    pm = bx.pcolormesh(
-        s,
-        z,
-        d,
-        shading="gouraud",
-        cmap=style.AMOUNT,
-        norm=LogNorm(lo if lo < hi else hi / 10, hi),  # one value everywhere: from a decade below it
-        rasterized=True,
-    )
-    bx.set_ylim(zmax, 0)
-    bx.set_xlim(0, L)
-    bx.set_ylabel("Depth (km)")
-    bx.set_xlabel("Distance along the line (km)")
-    bx.set_title("(b) derivative weight sum" + (", V.E. %g:1" % ve if ve > 1 else ""), loc="left", fontsize=13)
-    xs = along(np.array([v["lon"] for v in sta.values()]), np.array([v["lat"] for v in sta.values()]))
-    bx.plot(xs, np.zeros_like(xs), "v", ms=5, mfc="white", mec="k", mew=0.6, clip_on=False, zorder=5)
-    ax.tick_params(labelbottom=False)
-    cb = fig.colorbar(pm, cax=fig.add_subplot(gs[1, 1]))
-    cb.set_label("DWS")
-    style.save(fig, out, dpi)
-
-
-def paths(cfg, pdir, sta, out, log=print):
-    """The paths of the shortest, a middle and the longest period (GMT)."""
-    c, a = read_paths(pdir)
-    nrc = len(c.periods_rc)
-    ks = np.unique(a[:, 0]).astype(int)
-    periods = c.periods_all
-    values = style.abscissa(1 / np.asarray(periods))
-    unit = "s" if style.by_period(1 / min(periods)) else "Hz"
+    ks = ks[ks <= len(c.periods_rc)] if (ks <= len(c.periods_rc)).any() else ks
+    long = G.by_period(1 / periods[ks - 1])
+    values = periods if long else 1 / periods
     pick = _pick_periods(ks, values)
-    labels = [
-        "%g %s %s, %d paths"
-        % (float("%.4g" % values[k - 1]), unit, "phase" if k <= nrc else "group", (a[:, 0] == k).sum())
-        for k in pick
-    ]
 
-    def overlay(i, cv, R, J):
-        m = a[a[:, 0] == pick[i]]
+    def overlay(i, cv, m):
+        rows = a[a[:, 0] == pick[i]]
         path = os.path.join(cv.tmp, "paths%d.txt" % i)
         with open(path, "w") as fh:  # one segment per path
-            for r in m:
+            for r in rows:
                 fh.write(">\n%.6f %.6f\n%.6f %.6f\n" % tuple(r[1:]))
-        pen, tr = (0.3, 50) if len(m) < 1000 else (0.15, 85)
-        cv.fig.plot(data=path, pen="%gp,black" % pen, transparency=tr, region=R, projection=J)
+        cv.fig.plot(data=path, pen="0.25p,gray35", transparency=50 if len(rows) < 3000 else 75, **m.at)
 
-    maps.panels(cfg, [None] * len(pick), labels, sta, out, ncol=3, show_stations=True, overlay=overlay, log=log)
+    names = ["%g %s" % (float("%.3g" % values[k - 1]), "s" if long else "Hz") for k in pick]
+    maps.panels(cfg, [None] * len(pick), names, sta, out, ncol=3, overlay=overlay, log=log)

@@ -1481,13 +1481,13 @@ def test_fragmented_index_collapse_inversion_freqs_and_period_fmt(tmp_path):
 
 
 def test_slice_depths_include_deepest_inverted_node():
-    """The depths drawn are those of the inverted nodes (vs_model.csv's last depth, the fixed half-space, is left out
-    before): the deepest of them is drawn."""
+    """Six of the inverted nodes (vs_model.csv's last depth, the fixed half-space, is left out before), from the
+    first to the deepest."""
     from swant.config import defaults
     from swant.plotting import inv_figures
 
     dep = np.array([0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.75, 1.0, 1.5, 2.0])
-    assert inv_figures.slice_depths(defaults(), dep) == list(dep)
+    assert inv_figures.slice_depths(defaults(), dep) == [0.0, 0.2, 0.4, 0.5, 1.0, 2.0]
 
 
 def _kill_self():

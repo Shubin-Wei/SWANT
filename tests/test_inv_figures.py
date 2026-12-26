@@ -5,7 +5,7 @@ import pytest
 
 from swant import config, step
 from swant.inversion import project as P
-from swant.plotting import inv_figures, maps, style
+from swant.plotting import colours, gmt, inv_curves, inv_figures, maps, sections
 
 
 def _write_line_project(tmp_path):
@@ -36,16 +36,6 @@ def _write_line_project(tmp_path):
         "OUT": dict(lon=10.01, lat=20.08, elev=0.0),
     }
     return pdir, model, sta
-
-
-def test_line_paths_masks_nan_outside_model_grid(tmp_path):
-    style.apply()
-    pdir, model, sta = _write_line_project(tmp_path)
-    sub = model[model[:, 2] < 1.0].copy()
-    sub[0, 5] = np.nan  # NaN DWS inside the grid must be masked before percentile
-    out = tmp_path / "paths"
-    inv_figures.line_paths(str(pdir), sub, sta, str(out), 50)
-    assert (tmp_path / "paths.png").is_file()
 
 
 def test_clip_section_line_trims_endpoints_to_grid_bounds():
@@ -105,16 +95,59 @@ def test_inv_figures_make_logs_figure_name_and_exception_type(tmp_path, monkeypa
     cfg["plots"]["dpi"] = 50
     cfg["plots"]["relief"] = None
 
-    monkeypatch.setattr(inv_figures, "start_model", lambda *args: None)
-    monkeypatch.setattr(inv_figures, "residuals", lambda *args: None)
+    monkeypatch.setattr(inv_curves, "start_model", lambda *args: None)
+    monkeypatch.setattr(inv_curves, "residuals", lambda *args: None)
     monkeypatch.setattr(inv_figures, "surfdata_stations", lambda *args: sta)
 
-    def fail_paths(*args):
+    def fail(*args, **kwargs):
         raise ValueError("bad range")
 
-    monkeypatch.setattr(inv_figures, "line_paths", fail_paths)
-    sections = []
-    monkeypatch.setattr(inv_figures.maps, "sections", lambda *args, **kwargs: sections.append(args))
+    drawn = []
+    monkeypatch.setattr(inv_figures, "sections", fail)
+    monkeypatch.setattr(inv_figures, "coverage", lambda *args: drawn.append(args))
     inv_figures.make(cfg, Step())
-    assert "  figures/paths.png not drawn: ValueError: bad range" in said
-    assert [str(exc) for exc in Step.undrawn] == ["bad range"] and len(sections) == 1  # the others are drawn
+    assert "  figures/sections.png not drawn: ValueError: bad range" in said
+    assert [str(exc) for exc in Step.undrawn] == ["bad range"] and len(drawn) == 1  # the others are drawn
+
+
+def test_depths_and_figures_of_the_slices():
+    cfg, dep = config.defaults(), np.arange(12.0)
+    assert inv_figures.slice_depths(cfg, dep) == [0, 2, 4, 7, 9, 11]
+    cfg["plots"]["slice_depths_km"] = [0.4, 3.2, 3.9, 5, 6, 7, 8, 9]  # the nearest nodes, six in a figure
+    figures = dict(inv_figures.sheets("slices", inv_figures.slice_depths(cfg, dep)))
+    assert figures == {"slices": [0, 3, 4, 5, 6, 7], "slices_2": [8, 9]}
+
+
+def test_a_section_goes_through_the_values_of_the_nodes():
+    lon, lat, dep = np.linspace(10, 11, 5), np.linspace(20, 21, 5), np.array([0.0, 1.0, 3.0])
+    v = np.add.outer(np.add.outer(lon, lat), dep)
+    s, z, along = sections.along((lon, lat, dep, v), (10, 20), (11, 21), 3.0)
+    np.testing.assert_allclose(along[0, [0, -1]], [30, 32])
+    np.testing.assert_allclose(along[-1, [0, -1]], [33, 35])
+    one = sections.along((np.array([0.0, s[-1]]), dep, np.array([dep, dep + 2])), (10, 20), (11, 21), 3.0)
+    np.testing.assert_allclose(one[2] + 30, along)
+    assert sections.directions((10, 20), (10.1, 21)) == ("S", "N")
+
+
+def test_a_line_is_cut_to_the_area_of_the_values():
+    ring = np.array([(0, 0), (2, 0), (2, 2), (0, 2), (0, 0)])
+    name, a, b = maps.clip_to_ring(("A", (-1, 1), (5, 1)), ring)
+    np.testing.assert_allclose([*a, *b], [0, 1, 2, 1], atol=0.01)
+    with pytest.raises(ValueError, match="does not cross"):
+        maps.clip_to_ring(("A", (3, 0), (3, 2)), ring)
+
+
+@pytest.mark.skipif(not gmt.available(), reason="needs PyGMT")
+def test_sections_without_a_station_near_them(tmp_path):
+    corners = {
+        k: dict(lon=105 + 0.1 * i, lat=35 + 0.08 * j) for k, (i, j) in enumerate([(0, 0), (0, 1), (1, 0), (1, 1)])
+    }
+    lon, lat, dep = np.linspace(105, 105.1, 5), np.linspace(35, 35.08, 5), np.arange(3.0)
+    lines = [("A", (105.02, 35.04), (105.08, 35.04))]
+    assert len(sections.near(corners, *lines[0][1:])) == 0
+    cfg = config.defaults()
+    cfg["plots"].update(relief=None, dpi=50)
+    model = lon, lat, dep, np.ones((5, 5, 3)) + dep
+    rows = [sections.Section(line, model, colours.velocity(cfg), (1, 3), "Vs (km/s)") for line in lines]
+    sections.sections(cfg, rows, corners, str(tmp_path / "sections"))
+    assert (tmp_path / "sections.png").exists() and (tmp_path / "sections.pdf").exists()

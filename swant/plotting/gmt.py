@@ -165,6 +165,12 @@ def draw(cfg, make, out, log=print, region=None):
                 log("  relief %s not available (%s): %s drawn without relief" % (attempt, why, os.path.basename(out)))
 
 
+def by_period(f):
+    """Whether values at the frequencies f (Hz; or the ends of a band) are given by their period: when the middle of the
+    band (on a logarithmic axis) is below 1 Hz."""
+    return bool(np.sqrt(np.min(f) * np.max(f)) < 1.0)
+
+
 def region(lon, lat, pad=0.1, min_pad=0.005, min_aspect=0.4):
     """Map region around the points, the shorter side widened to min_aspect of the longer (a line is not a strip)."""
     W, E, S, N = min(lon), max(lon), min(lat), max(lat)
@@ -195,12 +201,12 @@ def nice_step(span, n=4, steps=(1, 2, 2.5, 5, 10)):
     return 10 * p
 
 
-def scale_km(W, E, S, N):
-    """Length of the scale bar: about a fifth of the map width, on 1-2-5 x 10^k km (any size of array)."""
+def scale_km(W, E, S, N, part=1 / 3):
+    """Length of the scale bar: up to that part of the map width, on 1-2-5 x 10^k km (any size of array)."""
     from ..geo import nice_number
 
     width_km = (E - W) * 111.195 * np.cos(np.radians(0.5 * (S + N)))
-    return nice_number(width_km / 5, "down", (1.0, 2.0, 5.0))
+    return nice_number(width_km * part, "down", (1.0, 2.0, 5.0))
 
 
 def ticks(lo, hi, n=4):
