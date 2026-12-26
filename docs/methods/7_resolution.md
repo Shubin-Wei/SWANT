@@ -50,7 +50,7 @@ For the relative perturbation δVs / Vs₀, `resolution.csv` gives of each kerne
 
 - the horizontal resolution: two standard deviations of the Gaussian that fits the kernel summed over depth (Levshin et al. 2005), at least the grid spacing. The Gaussian is centred at the node, so for a kernel displaced from its node this number is too small and has to be read with the next one;
 - the centre offset: the horizontal distance from the node to the centre of the same kernel, x_c = ∫x A² dS / ∫A² dS, about which the spread of Backus & Gilbert (1970) is smallest. Fichtner & Trampert (2011) call such a displacement distortion. Where it is not small against the horizontal resolution, the value belongs beside the node;
-- the centre and thickness of the depth range averaged: centre and spread of Backus & Gilbert (1970) of the kernel summed over each depth, 12 ∫(z − z_c)² A² dz / (∫A dz)², which is L for a boxcar of length L;
+- the centre and thickness of the depth range averaged: centre and spread of Backus & Gilbert (1970) of the kernel summed over each depth, 12 ∫(z − z_c)² A² dz / (∫A dz)², which is L for a boxcar of length L. The layer of a node reaches to the middles of the intervals above and below it, that of the first node from the surface;
 - its sum: 1 where a uniform perturbation is recovered in full, 0 where the starting model stays.
 
 The figure shows kernels of three depths as a map and a section each (as Zaroli 2019), and the contribution of every depth layer to every depth.

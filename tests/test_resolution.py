@@ -57,13 +57,20 @@ def test_the_centre_offset_is_the_shift_of_the_kernel_from_its_node():
     xy = np.c_[x.ravel(), y.ravel()]
     node = int(np.argmin(np.hypot(*xy.T)))
     kernel = np.exp(-0.5 * (np.hypot(*(xy - (0.6, -0.8)).T) / 0.3) ** 2)
-    shape = R.summarize(np.r_[0.5 * kernel, 0.5 * kernel], node, (2, 31, 31), xy, np.ones(2), np.arange(2.0), 0.2)
+    shape = R.summarize(np.r_[0.5 * kernel, 0.5 * kernel], node, (2, 31, 31), xy, np.ones(2), 0.2)
     assert shape[1] == pytest.approx(1.0, abs=1e-6)
 
 
 def test_depth_spread_of_a_boxcar_is_its_length():
     cells = np.full(10, 0.1)
-    depths = 0.05 + 0.1 * np.arange(10)
-    kernel = np.where((depths > 0.3) & (depths < 0.7), 0.1, 0.0)
-    centre, thickness = R.depth_centre_and_thickness(kernel, cells, depths)
+    kernel = np.where((np.arange(10) > 2) & (np.arange(10) < 7), 0.1, 0.0)  # from 0.3 to 0.7
+    centre, thickness = R.depth_centre_and_thickness(kernel, cells)
     assert centre == pytest.approx(0.5) and thickness == pytest.approx(0.4)
+
+
+def test_the_cells_of_uneven_nodes_reach_from_the_surface_to_the_middles_of_the_intervals():
+    depths = np.array([0, 0.1, 0.3, 0.8, 1.5])
+    cells = np.diff(np.r_[0, 0.5 * (depths[:-1] + depths[1:])])
+    kernel = np.where(depths[:-1] < 0.8, cells, 0.0)  # an average over the cells of the first three nodes: 0-0.55 km
+    centre, thickness = R.depth_centre_and_thickness(kernel, cells)
+    assert centre == pytest.approx(0.275) and thickness == pytest.approx(0.55)

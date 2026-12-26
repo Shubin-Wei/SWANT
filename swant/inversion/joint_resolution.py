@@ -42,5 +42,5 @@ def of_model(inversion, state, vsv, gamma, smooth_gamma):
     out = np.full((len(kernels), 3), np.nan)
     out[:, 0] = kernels.sum(axis=1)
     for i in np.flatnonzero(out[:, 0]):
-        out[i, 1:] = depth_centre_and_thickness(kernels[i], cells, depths[:-1])
+        out[i, 1:] = depth_centre_and_thickness(kernels[i], cells)
     return out

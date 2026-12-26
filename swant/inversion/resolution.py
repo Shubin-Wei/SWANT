@@ -174,12 +174,14 @@ def horizontal_centre(kernel, xy):
     return power @ xy / power.sum()
 
 
-def depth_centre_and_thickness(kernel, thickness, depths):
+def depth_centre_and_thickness(kernel, thickness):
     """Centre and spread (Backus & Gilbert 1970) of the kernel [nz], whose values are integrals over cells of the
-    given thickness: 12 integral (z - centre)^2 A^2 dz / (integral A dz)^2, L for a boxcar of length L."""
+    given thickness, one below the other from the surface: 12 integral (z - centre)^2 A^2 dz / (integral A dz)^2, L for a
+    boxcar of length L."""
+    middle = np.cumsum(thickness) - thickness / 2  # not the depth of the node: that of the first is the surface
     power = kernel**2 / thickness  # A^2 dz
-    centre = np.sum(depths * power) / power.sum()
-    second = np.sum(((depths - centre) ** 2 + thickness**2 / 12) * power)  # within a cell A is constant
+    centre = np.sum(middle * power) / power.sum()
+    second = np.sum(((middle - centre) ** 2 + thickness**2 / 12) * power)  # within a cell A is constant
     return float(centre), float(12 * second / kernel.sum() ** 2)
 
 
@@ -214,7 +216,7 @@ def nearest_column(nodes, xy, stations, ky, kx):
     return columns[np.argmin(np.hypot(*(xy[columns] - middle).T))]
 
 
-def summarize(kernel, node, shape, xy, cells, depths, spacing):
+def summarize(kernel, node, shape, xy, cells, spacing):
     """horizontal_resolution, the distance of horizontal_centre from the node, depth_centre_and_thickness and the sum
     of one kernel [n] of the relative perturbation."""
     k = kernel.reshape(shape[0], -1)
@@ -224,7 +226,7 @@ def summarize(kernel, node, shape, xy, cells, depths, spacing):
     return (
         across,
         float(np.hypot(*(horizontal_centre(flat, xy) - xy[at]))),
-        *depth_centre_and_thickness(k.sum(axis=1), cells, depths),
+        *depth_centre_and_thickness(k.sum(axis=1), cells),
         float(kernel.sum()),
     )
 
@@ -267,7 +269,7 @@ def run(cfg, nodes=NODES, errors=False):
             layers.append(relative.reshape(nz, -1).sum(axis=1))
             if node % len(xy) == centre:
                 column.append(relative.reshape(nz, ny, nx))
-            shape = summarize(relative, node, (nz, ny, nx), xy, np.diff(edges), depths[:-1], spacing)
+            shape = summarize(relative, node, (nz, ny, nx), xy, np.diff(edges), spacing)
             k, j, i = np.unravel_index(node, (nz, ny, nx))
             rows.append((lon[j], lat[i], depths[k], project.vs[k, j + 1, i + 1], *shape))
         table = np.array(rows)
