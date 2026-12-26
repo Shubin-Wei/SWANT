@@ -32,7 +32,9 @@ With measured data there is no known truth. A published result is another estima
 
 **Published result.** Their model of Vs and radial anisotropy, from adjoint tomography of the same correlations ([doi:10.1029/2026GL123600](https://doi.org/10.1029/2026GL123600)).
 
-**What was done.** `swant cc` read the correlations; `disp`, `inv` and `joint` followed for both waves. This gave 24 348 phase velocities of Rayleigh and 16 358 of Love waves. The two models were compared at 559 nodes inside the array that rays of both waves cross. Two things had to be assumed about the published model. Its depths were taken 5 km deeper below the ground than written, as if they counted from sea level: with this shift the model predicts the measured travel times to 0.7 % on average, without it they come out 1.0–1.9 % too short. Its radial anisotropy was read as 200 (Vsh − Vsv) / (Vsh + Vsv), in percent; the other common definition, 100 (Vsh² / Vsv² − 1), has the same sign.
+**What was done.** `swant cc` read the correlations; `disp`, `inv` and `joint` followed for both waves. This gave 24 348 phase velocities of Rayleigh and 16 358 of Love waves. The two models were compared at 559 nodes inside the array that rays of both waves cross. The paper defines radial anisotropy as 100 (Vsh − Vsv) / Vs, in percent, with the Voigt average Vs. SWANT divides by the mean of Vsh and Vsv instead, which changes values up to 10 % by less than 0.2 percentage points.
+
+The text of the paper does not say where its depths start, so this had to be assumed. They were taken 5 km deeper below the ground than written, as if they counted from sea level: with this shift the model predicts the measured travel times to 0.7 % on average, without it they come out 1.0–1.9 % too short.
 
 ![Mean Vs and radial anisotropy against depth, and the misfit](figures/published_profiles.png)
 
@@ -45,9 +47,9 @@ With measured data there is no known truth. A published result is another estima
 **What follows.**
 
 - **Vs** agrees on average within 2.3 % from 15 to 50 km. From 6 to 10 km SWANT is 5–8 % faster. The pattern agrees moderately at 8–30 km (correlation 0.36–0.53) and not at 50 km (−0.10).
-- **Radial anisotropy has the same sign at 20 km and opposite signs at 40–50 km.** The patterns agree little at any depth (correlation 0.13–0.27 down to 20 km, −0.14 to −0.45 below). Without the shift of 5 km the signs are still opposite.
+- **Radial anisotropy has the same sign at 20 km and opposite signs at 40–50 km.** The patterns agree little at any depth (correlation 0.13–0.27 down to 20 km, −0.14 to −0.45 below). Without the shift of 5 km the signs are still opposite. The authors give 2.5 % as the smallest anisotropy their data resolve; the published mean is 2.7–3.4 % at 30–50 km.
 - When travel times are computed from the published model and inverted by SWANT along the same paths, its positive sign comes back (+2.9 % at 40 km, +3.4 % at 50 km).
-- The measured Love velocities differ from those the published model predicts by about 1 %: they are faster at 7–13 s and, with the first definition above, slower at 20–33 s. This is enough to turn the sign: Love waves of 8–18 s that are 1 % faster raise the anisotropy at 20 km by 3.3 and lower it at 50 km by 6.8 percentage points.
+- The measured Love velocities differ from those the published model predicts by about 1 %: they are faster at 7–13 s and slower at 20–33 s. This is enough to turn the sign: Love waves of 8–18 s that are 1 % faster raise the anisotropy at 20 km by 3.3 and lower it at 50 km by 6.8 percentage points.
 - The values at 40 and 50 km are averages over nearly the whole crust. Holding them at +3 % adds only 0.01–0.02 percentage points to the misfit of either wave.
 - One Vs for both waves fits nearly as well as each wave alone, so these data hardly ask for anisotropy.
 

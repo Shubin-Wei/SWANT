@@ -50,7 +50,9 @@ MAPS = {
 }
 # relative misfit (%) of the joint run of southern Tibet, from its log, SWANT 4.1.0
 MISFIT = {"each wave alone": (1.14, 1.04), "one Vs": (1.27, 1.09), "Vsv, Vsh/Vsv": (1.19, 0.98)}
-SHIFT = 5.0  # km: the depths of the published model count from sea level, ours from the ground
+SHIFT = (
+    5.0  # km, added to the depths of the published model: they are taken to count from sea level, ours from the ground
+)
 
 
 def recovery():
