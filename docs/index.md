@@ -4,68 +4,50 @@
 
 **SWANT** (*Surface-Wave Ambient Noise Tomography*) images the ground with the surface waves in ambient seismic noise. It takes continuous records or existing correlations through cross-correlation and dispersion measurement to velocity maps, 3-D shear-velocity models and radial anisotropy, with one command per step. It works for areal arrays and lines, from dense local arrays to regional networks.
 
-## Imaging methods
+## What you get
 
-::::{grid} 2 2 3 3
+::::{grid} 2 2 4 4
 :gutter: 4
 :class-container: gallery
 
-:::{grid-item-card} Rayleigh waves: Vs
-:img-top: figures/gallery/quick.png
-:img-alt: Vs map
-:link: tutorial/rayleigh
-:link-type: doc
-
-3-D shear velocity from vertical records
-:::
-
-:::{grid-item-card} Love waves: Vsh
-:img-top: figures/gallery/love.png
-:img-alt: Vsh map
-:link: tutorial/love
-:link-type: doc
-
-3-D Vsh from two horizontal channels
-:::
-
-:::{grid-item-card} Joint inversion: Vsv and Vsh/Vsv
-:img-top: figures/gallery/joint.png
-:img-alt: Recovered Vsh/Vsv
-:link: tutorial/joint
-:link-type: doc
-
-Radial anisotropy from both waves
-:::
-
-:::{grid-item-card} Phase and group velocity maps
+:::{grid-item-card} Velocity maps
 :img-top: figures/gallery/maps.png
 :img-alt: Phase-velocity maps
 :link: tutorial/velocity_maps
 :link-type: doc
 
-One map for each period, without depth
+One map of phase or group velocity for each period, without depth
 :::
 
-:::{grid-item-card} Inversion of group velocities
-:img-top: figures/gallery/group_velocity.png
-:img-alt: Models from phase and group velocities
-:link: tutorial/group_velocity
+:::{grid-item-card} 3-D Vs
+:img-top: figures/gallery/quick.png
+:img-alt: Vs map
+:link: tutorial/rayleigh
 :link-type: doc
 
-Vs from group velocities, alone or with phase velocities
+From Rayleigh waves, vertical records
 :::
 
-:::{grid-item-card} Inversion with wave travel times
-:img-top: figures/gallery/waves.png
-:img-alt: Models with rays and with waves
-:link: tutorial/wave_travel_times
+:::{grid-item-card} 3-D Vsh
+:img-top: figures/gallery/love.png
+:img-alt: Vsh map
+:link: tutorial/love
 :link-type: doc
 
-For bodies about as small as the wavelength
+From Love waves, two horizontal channels
+:::
+
+:::{grid-item-card} Radial anisotropy
+:img-top: figures/gallery/joint.png
+:img-alt: Recovered Vsh/Vsv
+:link: tutorial/joint
+:link-type: doc
+
+Vsv and Vsh/Vsv from both waves together
 :::
 ::::
 
-Each method has a tutorial that can be followed on its own, with a comparison against the known answer. [Results compared](comparison.md) collects these comparisons and those with published models. Further pages cover [areal arrays, lines and regional networks](tutorial.md#data-and-arrays), and [corrections](tutorial.md#corrections-and-tests) such as those for noise from one side and for topography.
+Each result has a tutorial that can be followed on its own, with a comparison against the known answer; [Results compared](comparison.md) collects these comparisons and those with published models. Further pages cover [areal arrays, lines and regional networks](tutorial.md#kinds-of-array), [corrections](tutorial.md#corrections) such as those for noise from one side and for topography, [options of the inversion](tutorial.md#options-of-the-inversion) (group velocities, travel times of waves), and [tests of the model](tutorial.md#choose-and-test-the-model).
 
 ## From records to a model
 
@@ -104,9 +86,10 @@ Look in [Troubleshooting](troubleshooting.md) first. For questions and bug repor
 ```{toctree}
 :hidden:
 
-Install <installation>
+Get started <installation>
 Tutorials <tutorial>
 Gallery <gallery>
 Results compared <comparison>
 Methods and parameters <reference>
+Help <help>
 ```

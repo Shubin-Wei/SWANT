@@ -45,9 +45,4 @@ swant --version
 :hidden:
 
 quickstart.zh
-troubleshooting.zh
-changelog.zh
-citing.zh
-contributing.zh
-architecture.zh
 ```

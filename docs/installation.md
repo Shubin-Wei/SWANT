@@ -45,9 +45,4 @@ swant --version
 :hidden:
 
 quickstart
-troubleshooting
-changelog
-citing
-contributing
-architecture
 ```

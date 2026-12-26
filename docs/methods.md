@@ -24,9 +24,9 @@ The F-J spectrum, picking its fundamental mode, local references along a line, m
 
 Filters, group arrival, phase, cycle count, error, quality control, correction for uneven noise: [page 5](methods/5_dispersion.md). Love waves: [page 5b](methods/5b_love_waves.md).
 
-## 6. 3-D inversion (`swant inv`)
+## 6. Inversion (`swant inv`, `swant joint`, `swant maps`)
 
-Periods, depths, starting model, forward calculation, the inversion and its regularization: [page 6](methods/6_inversion.md). Rayleigh and Love waves together, radial anisotropy: [page 6b](methods/6b_joint_inversion.md). Phase and group velocity maps of single periods: [page 6c](methods/6c_period_maps.md).
+3-D Vs or Vsh from one wave: periods, depths, starting model, forward calculation, the inversion and its regularization: [page 6](methods/6_inversion.md). Rayleigh and Love waves together, radial anisotropy: [page 6b](methods/6b_joint_inversion.md). Phase and group velocity maps of single periods: [page 6c](methods/6c_period_maps.md).
 
 ## 7. Resolution (`swant checker`, `swant resolution`)
 

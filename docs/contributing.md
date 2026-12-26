@@ -32,8 +32,8 @@ Every page exists twice, `page.md` in English and `page.zh.md` in Chinese, with 
 | Folder | Holds |
 |---|---|
 | `docs/basics` | concepts, for readers new to ambient noise |
-| `docs/tutorial` | one complete tutorial for each imaging method, the steps they share, and one page for each kind of array or data |
-| `docs/howto` | corrections and tests: in which step they belong, when to use them, how to read the result |
+| `docs/tutorial` | one complete tutorial for each result; one page for each common step, kind of array, source of data and option of the inversion |
+| `docs/howto` | checks of the data, corrections, and tests of the model: in which step they belong, when to use them, how to read the result |
 | `docs/comparison` | results against the truth and against published ones, with the version of the program |
 | `docs/methods` | principles, formulas and sources |
 | `examples` | the code of the examples; the page of the method explains it |

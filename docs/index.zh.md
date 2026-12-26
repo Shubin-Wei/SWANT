@@ -4,68 +4,50 @@
 
 **SWANT**（*Surface-Wave Ambient Noise Tomography*，面波背景噪声成像）用背景噪声里的面波给地下成像。输入是连续记录或现成的互相关，经过互相关和频散测量，得到各周期的速度分布图、三维横波速度模型和径向各向异性，每一步一条命令。面状台阵和测线都能用，从局部密集台阵到区域台网都适用。
 
-## 成像方法
+## 得到什么结果
 
-::::{grid} 2 2 3 3
+::::{grid} 2 2 4 4
 :gutter: 4
 :class-container: gallery
 
-:::{grid-item-card} 瑞雷波：Vs
-:img-top: figures/gallery/quick.png
-:img-alt: Vs 平面图
-:link: tutorial/rayleigh.zh
-:link-type: doc
-
-用垂直分量记录求三维横波速度
-:::
-
-:::{grid-item-card} Love 波：Vsh
-:img-top: figures/gallery/love.png
-:img-alt: Vsh 平面图
-:link: tutorial/love.zh
-:link-type: doc
-
-用两个水平分量求三维 Vsh
-:::
-
-:::{grid-item-card} 联合反演：Vsv 和 Vsh/Vsv
-:img-top: figures/gallery/joint.png
-:img-alt: 恢复的 Vsh/Vsv
-:link: tutorial/joint.zh
-:link-type: doc
-
-两种波一起反演，求径向各向异性
-:::
-
-:::{grid-item-card} 相速度和群速度分布图
+:::{grid-item-card} 速度分布图
 :img-top: figures/gallery/maps.png
 :img-alt: 相速度分布图
 :link: tutorial/velocity_maps.zh
 :link-type: doc
 
-每个周期一张图，不涉及深度
+每个周期一张相速度或群速度图，不涉及深度
 :::
 
-:::{grid-item-card} 群速度反演
-:img-top: figures/gallery/group_velocity.png
-:img-alt: 相速度和群速度各自得到的模型
-:link: tutorial/group_velocity.zh
+:::{grid-item-card} 三维 Vs
+:img-top: figures/gallery/quick.png
+:img-alt: Vs 平面图
+:link: tutorial/rayleigh.zh
 :link-type: doc
 
-单用群速度，或与相速度一起求 Vs
+用瑞雷波，垂直分量记录
 :::
 
-:::{grid-item-card} 波动走时反演
-:img-top: figures/gallery/waves.png
-:img-alt: 按射线和按波动得到的模型
-:link: tutorial/wave_travel_times.zh
+:::{grid-item-card} 三维 Vsh
+:img-top: figures/gallery/love.png
+:img-alt: Vsh 平面图
+:link: tutorial/love.zh
 :link-type: doc
 
-用于大小与波长相近的异常体
+用 Love 波，两个水平分量
+:::
+
+:::{grid-item-card} 径向各向异性
+:img-top: figures/gallery/joint.png
+:img-alt: 恢复的 Vsh/Vsv
+:link: tutorial/joint.zh
+:link-type: doc
+
+两种波联合反演，求 Vsv 和 Vsh/Vsv
 :::
 ::::
 
-每种方法都有一篇可以单独跟着做完的教程，并与已知答案作对比。[结果对比](comparison.zh.md)汇总这些对比，以及与已发表模型的对比。另有[面状台阵、测线和区域台网](tutorial.zh.md#数据与台阵)的做法，以及噪声方向、地形等[改正](tutorial.zh.md#改正与检验)。
+每种结果都有一篇可以单独跟着做完的教程，并与已知答案作对比；[结果对比](comparison.zh.md)汇总这些对比，以及与已发表模型的对比。另有[面状台阵、测线和区域台网](tutorial.zh.md#台阵类型)的做法，噪声方向、地形等[改正](tutorial.zh.md#改正)，[反演的选项](tutorial.zh.md#反演的选项)（群速度、波动走时），以及[模型的检验](tutorial.zh.md#选择和检验模型)。
 
 ## 从记录到模型
 
@@ -104,9 +86,10 @@ swant check
 ```{toctree}
 :hidden:
 
-安装 <installation.zh>
+开始使用 <installation.zh>
 教程 <tutorial.zh>
 图库 <gallery.zh>
 结果对比 <comparison.zh>
 原理与参数 <reference.zh>
+帮助 <help.zh>
 ```
