@@ -1,4 +1,7 @@
-# SWANT
+<h1><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/_static/logo/logo-dark.svg">
+    <img src="docs/_static/logo/logo-light.svg" alt="SWANT" height="72">
+</picture></h1>
 
 **Surface-Wave Ambient Noise Tomography, from local dense arrays to regional networks: from continuous records to a 3-D shear-velocity model.**
 
