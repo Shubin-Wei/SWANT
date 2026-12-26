@@ -39,7 +39,7 @@ After the inversion the residuals should be centred at zero and spread less.
 
 *Vs at six depths. Red is slow, blue is fast. Each map has its own colour scale.*
 
-Neighbouring depths look alike, because each period senses a range of depths. Slow areas near the surface are usually sedimentary basins.
+Neighbouring depths look alike, because each period senses a range of depths. Slow areas near the surface are usually sedimentary basins, here those of Wyoming in the south-east. The slow area near 44.4° N, 110.5° W lies below the Yellowstone caldera; from 40 km down it extends south-west below the Snake River Plain. A published model shows the same ([comparison](../validation/published.md)).
 
 ## Sections
 

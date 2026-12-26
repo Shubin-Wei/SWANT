@@ -8,7 +8,7 @@
 swant cc -c yellowstone.yaml
 ```
 
-The 92 stations form 4186 pairs, which take about 2 minutes on 12 cores. The results are in `output/2_cc/`.
+The 92 stations form 4186 pairs, which take about 3 minutes on 12 cores. The results are in `output/2_cc/`.
 
 ![Correlations of all pairs against distance, drawn as waveforms](../figures/tutorial/ccf_waveforms.svg)
 
@@ -26,7 +26,7 @@ The surface waves form a V: the farther apart the stations, the later the waves 
 
 *Energy of the noise by direction and slowness (the reciprocal of velocity).*
 
-Surface waves form a ring, because they come from many directions at nearly the same velocity. The brighter a part of the ring, the more noise comes from there. A ring that is complete, though uneven, is what the measurement needs. If almost all energy comes from one side, use the [correction for uneven noise](../gallery/noise_direction.md).
+Surface waves form a ring, because they come from many directions at nearly the same velocity. The brighter a part of the ring, the more noise comes from there. A ring that is complete, though uneven, is what the measurement needs. At 2.5–5 s there is no ring: stations 60–70 km apart are too far from each other for surface waves this short. The measurement therefore starts at longer periods. If almost all energy comes from one side, use the [correction for uneven noise](../gallery/noise_direction.md).
 
 ## Stability in time
 
