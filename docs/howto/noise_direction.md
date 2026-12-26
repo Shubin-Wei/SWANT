@@ -43,7 +43,7 @@ swant inv  -c my.yaml
 - A frequency needs at least 90 accepted pairs.
 - Strong higher modes or strong lateral variation leave part of the bias.
 - Group velocities are not corrected.
-- It is not available for line arrays, for Love waves, or together with `disp.higher_mode_model`.
+- It is not available for line arrays, for Love waves, for correlations read from [one-sided files](../files.md#correlations-computed-elsewhere), or together with `disp.higher_mode_model`.
 
 ## See also
 

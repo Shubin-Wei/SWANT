@@ -43,7 +43,7 @@ swant inv  -c my.yaml
 - 一个频率至少要有 90 个被接受的台对。
 - 高阶模式较强或地下横向变化剧烈时，会留下一部分偏差。
 - 群速度不做改正。
-- 不能用于测线和 Love 波，也不能与 `disp.higher_mode_model` 同时使用。
+- 不能用于测线、Love 波和[单边互相关文件](../files.zh.md#现成的互相关)，也不能与 `disp.higher_mode_model` 同时使用。
 
 ## 相关页面
 

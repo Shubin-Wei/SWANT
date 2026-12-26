@@ -1,5 +1,7 @@
 """swant.noise_sources (swant sources) on correlations of known sources."""
 
+import csv
+
 import h5py
 import numpy as np
 import pytest
@@ -96,7 +98,9 @@ def test_the_wave_of_a_source_beside_the_path_comes_early():
     np.testing.assert_allclose([N.lead(p, np.array([2.0]), [0], [1])[0] for p in path], [2, 0, 1])
 
 
-def test_the_command_finds_the_source_and_refuses_love_waves(tmp_path, monkeypatch):
+@pytest.mark.parametrize("one_sided", (False, True))
+def test_the_command_finds_the_source_and_refuses_love_waves(tmp_path, monkeypatch, one_sided):
+    """One-sided correlations, the average of both sides, still show the place, but not where distant noise is from."""
     fs, half, c = 20.0, 400, 2.0
     lon, lat = 100 + XY[:, 0] / 85, 40 + XY[:, 1] / 111
     middle = 0.5 * (lon.min() + lon.max()), 0.5 * (lat.min() + lat.max())
@@ -112,7 +116,9 @@ def test_the_command_finds_the_source_and_refuses_love_waves(tmp_path, monkeypat
     with Step(cfg, "1_clean", ["data", "clean"]):
         pass
     with Step(cfg, "2_cc", ["data", "cc"]) as step, h5py.File(step.path("stack.h5"), "w") as h:
-        h["ccf"], h["count"] = np.c_[x[:, -half:], x[:, : half + 1]], np.ones(len(I))
+        ccf = np.c_[x[:, -half:], x[:, : half + 1]]
+        h["ccf"], h["count"] = 0.5 * (ccf + ccf[:, ::-1]) if one_sided else ccf, np.ones(len(I))
+        h.attrs["one_sided"] = one_sided
         for e, q in (("1", I), ("2", J)):
             h["sta" + e], h["lon" + e], h["lat" + e] = names[q], lon[q], lat[q]
         h.attrs["fs"] = fs
@@ -131,6 +137,9 @@ def test_the_command_finds_the_source_and_refuses_love_waves(tmp_path, monkeypat
         for name in ("sources.csv", "bands.csv", "affected_paths.csv")
     )
     assert bands["path_scatter"] == pytest.approx(0.01, rel=0.2) and bands["sources"].tolist() == [1]
+    with open(out / "data" / "bands.csv") as fh:
+        assert [row["plane_azimuth_deg"] == "" for row in csv.DictReader(fh)] == [one_sided]
+    assert ("(one-sided correlations)" in (out / "log.txt").read_text()) == one_sided
     assert sources["place"].tolist() == ["inside"] and sources["velocity_factor"][0] == pytest.approx(1, abs=0.02)
     off = (sources["lon"][0] - middle[0]) * km[0] - point[0], (sources["lat"][0] - middle[1]) * km[1] - point[1]
     assert np.hypot(*off) < 0.15 * bands["wavelength_km"][0]
