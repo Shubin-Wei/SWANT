@@ -64,7 +64,7 @@ def make(cfg, step):
     pdir = step.path(PROJECT)
     dpi = int(cfg["plots"]["dpi"])
     name = VS[cfg["data"]["wave"]]
-    with step.figure("start_model"):
+    with step.figure("vs_model_1d"):
         inv_curves.start_model(step, dpi, name)
     with step.figure("residuals"):
         inv_curves.residuals(pdir, step.fig("residuals"), dpi)
