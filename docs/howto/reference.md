@@ -4,11 +4,13 @@
 
 The reference curve tells `swant disp` where to look for the arrival of each pair and which cycle of the phase to take. By default it is picked on the F-J spectrum of your array. This page shows the other ways.
 
+**Where it belongs:** `swant disp`, when the black line in `fj_reference.png` does not follow the fundamental mode; both waves.
+
 ## When to use it
 
 | Situation | What to do |
 |---|---|
-| The curve is on the wrong ridge | give guide points ([tutorial, step 3](../tutorial/3_dispersion.md#check-the-reference-curve)) |
+| The curve is on the wrong ridge | give guide points ([Measure dispersion](../tutorial/3_dispersion.md#check-the-reference-curve)) |
 | The ridge is clear over part of the band only | use the model of a first inversion |
 | There is no usable ridge | use a trusted 1-D model, or a curve picked by hand |
 | The ground differs strongly within an areal array | take the reference in parts |
@@ -51,6 +53,28 @@ Where one part of the array stands on bedrock and another on sediments, one curv
 - `3_disp/figures/reference_check.png`: the reference stays within the grey limit around the curve from the group velocities.
 - `3_disp/log.txt`, the line `against the previous dispersion.csv`: the share of phase travel times that moved by more than half a period. A large share means that the cycle count depends on the reference.
 
+## Compared with the true velocities
+
+The example measures the data of the [quick start](../quickstart.md) three times: with the curve from the F-J spectrum, with a curve up to 20 % too fast around 1.2 Hz, as if a wrong ridge had been picked, and with the 1-D model of the first inversion (40 s on 8 cores):
+
+```bash
+bash examples/methods/reference/run.sh ../swant_quick ../swant_reference 8
+```
+
+![Three reference curves against the group velocities, and the errors measured with them](../../examples/methods/reference/figures/reference.png)
+
+*(a–c) The reference (red) and the phase velocities that follow from the measured group velocities (black), with the difference allowed (grey). (d–f) Error of every phase velocity measured with it.*
+
+| Reference | Phase velocities | Median error |
+|---|---|---|
+| from the F-J spectrum | 4275 | 0.59 % |
+| too fast around 1.2 Hz | 2683 | 0.71 % |
+| 1-D model of the first inversion | 4299 | 0.53 % |
+
+*SWANT 4.0.0.*
+
+The wrong curve leaves the grey band, and `swant disp` prints a warning. Its main effect is that values with a doubtful cycle count are rejected: when many pairs are rejected as `cycle_ambiguous`, check the reference first.
+
 ## Notes
 
 - Update the reference once. Taking it from the latest model again and again pulls the measurements towards that model.
@@ -60,6 +84,6 @@ Where one part of the array stands on bedrock and another on sediments, one curv
 
 ## See also
 
-- Example: [The reference curve](../examples/reference.md)
+- [Background: phase and group velocity](../basics/3_phase_and_group.md)
 - Method: [Methods 4](../methods/4_reference.md)
 - Settings: [Parameters](../parameters.md#disp-step-3)

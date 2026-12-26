@@ -4,6 +4,8 @@
 
 台阵里面或旁边有强源时（工厂、矿山、公路、瀑布等），互相关里会多出比直达波更早的到时。`swant sources` 在叠加互相关里搜索这样的源，给出位置，并列出受影响的路径。它是可选的一步，不改动其他结果。
 
+**用在哪一步：** `swant disp` 之后、反演之前；用于瑞雷波和面状台阵。
+
 ## 什么时候用
 
 - `ccf_sections.png` 中一部分台对在面波之前有到时。
@@ -33,6 +35,24 @@ swant sources -c my.yaml
 
 源只在部分时间活动时，把配置文件复制一份，换一个 `output_dir`，设好 `data.start_date` 和 `data.end_date`，从 `swant cc` 跑起，再比较有源和无源时段的速度。
 
+## 与已知的源对比
+
+示例在[快速开始](../quickstart.zh.md)的记录里加了一个位于台阵内部的源，它一直不停，占记录能量的 20 %（8 核 3 分钟）：
+
+```bash
+bash examples/methods/noise_sources/run.sh ../swant_quick ../swant_sources 8
+```
+
+![搜索噪声源的结果；没有和有噪声源时相速度的误差](../../examples/methods/noise_sources/figures/noise_sources.png)
+
+*(a) 假设噪声源在某一点时，能把互相关解释得多好；圆圈是真实位置，叉是找到的位置。(b) 所有台对相速度的误差，中位数和 5–95 %，没有这个源与有这个源。*
+
+- 找到的位置距真实的源 0.27 km，波长是 3.5 km。
+- 255 条路径中有 250 条被列为受影响。
+- 相速度误差的中位数由 0.59 % 升到 1.29 %，95 % 的界限由 2.2 % 升到 23 %。遇到这样的数据，应换用没有这个源的时段，或去掉受影响的路径。
+
+*SWANT 4.0.0。*
+
 ## 注意
 
 - 叉号可能是源，也可能是散射体，叠加后的互相关分不清。
@@ -43,6 +63,5 @@ swant sources -c my.yaml
 
 ## 相关页面
 
-- 示例：[台阵内有噪声源](../examples/noise_sources.zh.md)
 - 方法：[方法第 3b 节](../methods/3b_noise_sources.zh.md)
 - 噪声来自远处、但偏在一侧：[改正噪声来向不均匀](noise_direction.zh.md)

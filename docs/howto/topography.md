@@ -4,6 +4,8 @@
 
 On steep ground the path along the surface is longer than the distance on a map, and velocities computed from the map distance are too low. With a grid of elevations in `data.topography`, `swant disp`, `swant inv` and `swant maps` measure distances and trace rays along the ground.
 
+**Where it belongs:** set it before `swant disp`; the inversion and the maps follow it. Both waves.
+
 ## When to use it
 
 Where slopes exceed about 0.1 (6°) over a good part of the array. With a root-mean-square slope of 0.3 the velocities are about 2 % too low without it.

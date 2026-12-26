@@ -4,6 +4,8 @@
 
 A strong source inside the array or beside it, such as a plant, a mine, a road or a waterfall, adds arrivals that come before the direct wave. `swant sources` searches for such sources in the stacked correlations, gives their places and lists the paths they disturb. It is an optional step that changes no other result.
 
+**Where it belongs:** after `swant disp`, before the inversion; Rayleigh waves, areal arrays.
+
 ## When to use it
 
 - Some pairs show an arrival before the surface wave in `ccf_sections.png`.
@@ -33,6 +35,24 @@ In `5_sources/figures/sources.png` a cross marks a place that stands out above w
 
 When a source is active only part of the time, set `data.start_date` and `data.end_date` in a copy of the configuration with another `output_dir`, run from `swant cc`, and compare the velocities with and without the source.
 
+## Compared with a known source
+
+The example adds a source inside the array to the records of the [quick start](../quickstart.md). It never stops and gives 20 % of their energy (3 min on 8 cores):
+
+```bash
+bash examples/methods/noise_sources/run.sh ../swant_quick ../swant_sources 8
+```
+
+![Search for the source; errors of the phase velocities without and with it](../../examples/methods/noise_sources/figures/noise_sources.png)
+
+*(a) How well a source at each point explains the correlations; circle: the true source, cross: the one found. (b) Error of the phase velocities of all pairs, median and 5–95 %, without the source and with it.*
+
+- The source is found 0.27 km from its true place; the wavelength is 3.5 km.
+- 250 of 255 paths are listed as disturbed.
+- The median error of the phase velocities rises from 0.59 to 1.29 %, and the limit for 95 % of them from 2.2 to 23 %. For such data use a period without the source, or leave out the disturbed paths.
+
+*SWANT 4.0.0.*
+
 ## Notes
 
 - A cross can be a source or a scatterer; stacked correlations cannot tell which.
@@ -43,6 +63,5 @@ When a source is active only part of the time, set `data.start_date` and `data.e
 
 ## See also
 
-- Example: [A noise source inside the array](../examples/noise_sources.md)
 - Method: [Methods 3b](../methods/3b_noise_sources.md)
 - Distant noise from one side: [Correct for noise from one side](noise_direction.md)

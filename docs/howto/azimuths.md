@@ -4,9 +4,11 @@
 
 `swant orient` compares the horizontal records of neighbouring stations. It finds instruments whose azimuth disagrees with the others, whose channels are exchanged, or that have a dead channel. It reports them and changes nothing.
 
+**Where it belongs:** after `swant clean`, before `swant cc`; Love waves only.
+
 ## When to use it
 
-Before every run with [Love waves](love_waves.md), and so before a [joint inversion](joint_inversion.md).
+Before every run with [Love waves](../tutorial/love.md), and so before a [joint inversion](../tutorial/joint.md).
 
 ## Run it
 
@@ -31,6 +33,8 @@ swant orient -c my.yaml
 In panel (c) of the figure the products should follow J₀.
 
 Look at the field notes before you change an azimuth. Put the corrected ones into a [StationXML file](../files.md#azimuths-without-responses) and run `swant clean` again.
+
+In the [Love-wave tutorial](../tutorial/love.md), where all channels are placed correctly, the largest `turn_deg` of 36 stations is 2.6°, half of them are within 0.5°, and no station is marked.
 
 ## Notes
 

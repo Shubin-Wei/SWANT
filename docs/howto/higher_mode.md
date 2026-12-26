@@ -4,6 +4,8 @@
 
 Where the first higher mode of the Rayleigh waves arrives together with the fundamental mode, the measured phase is that of their sum. With `disp.higher_mode_model` SWANT computes this bias from the 3-D model of a first inversion and takes it off the phase velocities.
 
+**Where it belongs:** a second `swant disp`, after a first complete run; Rayleigh waves.
+
 ## When to use it
 
 - The F-J spectrum shows a second ridge close to the fundamental mode and about as strong, within the band you invert.

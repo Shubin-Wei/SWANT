@@ -4,9 +4,11 @@
 
 `swant orient` 比较相邻台站的水平分量记录，找出方位角与其他台不一致、两个通道接反或有死道的仪器。它只报告，不改动任何东西。
 
+**用在哪一步：** `swant clean` 之后、`swant cc` 之前，只用于 Love 波。
+
 ## 什么时候用
 
-每次做 [Love 波](love_waves.zh.md)之前，也就是[联合反演](joint_inversion.zh.md)之前。
+每次做 [Love 波](../tutorial/love.zh.md)之前，也就是[联合反演](../tutorial/joint.zh.md)之前。
 
 ## 怎么跑
 
@@ -31,6 +33,8 @@ swant orient -c my.yaml
 图 (c) 中的乘积应当与 J₀ 相符。
 
 修改方位角之前先查野外记录。改正后的值写入 [StationXML 文件](../files.zh.md#只有方位角没有响应)，再重新运行 `swant clean`。
+
+[Love 波教程](../tutorial/love.zh.md)的 36 个台方位都正确，`turn_deg` 最大 2.6°，半数在 0.5° 以内，没有台站被标出。
 
 ## 注意
 

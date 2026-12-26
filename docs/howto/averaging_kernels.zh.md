@@ -4,6 +4,8 @@
 
 成像得到的每个值，都是一定宽度和深度范围内的平均。`swant resolution` 对模型的节点算出这个范围，即平均核。加 `--errors` 还给出 Vs 的标准差。
 
+**用在哪一步：** 最终的 `swant inv` 之后；两种波都适用。
+
 ![三个深度的平均核及汇总](../figures/tutorial/resolution.png)
 
 ## 什么时候用
@@ -36,6 +38,28 @@ swant resolution -c my.yaml --errors      # 另外给出 Vs 的标准差
 
 先把测井在平均核的深度范围内取平均（中心和厚度见 `resolution.csv`），而且平均的是慢度 1/Vs，不是 Vs：长波把薄互层看成一个偏软的均匀介质（Backus 1962）。
 
+## 与真实模型对比
+
+用[快速开始](../quickstart.zh.md)的结果（8 核 20 秒）：
+
+```bash
+bash examples/methods/resolution/run.sh ../swant_quick 8
+```
+
+![平均核，以及用平均核平均后的真实模型](../../examples/methods/resolution/figures/resolution.png)
+
+*(a, b) 十字处 0.4 km 深节点的平均核：平面图（沿深度求和）和剖面。(d, e) 同一位置 1 km 深的节点。灰线是构造的轮廓。(c) 十字处的 Vs。(f) 平均核的厚度和宽度，取全部节点的中位数。*
+
+| 十字处的 Vs（km/s） | 真值 | 按平均核平均的真值 | SWANT |
+|---|---|---|---|
+| 0.4 km | 1.85 | 1.81 | 1.79 |
+| 1.0 km | 2.80 | 2.46 | 2.39 |
+| 2.0 km | 3.15 | 3.13 | 3.29 |
+
+*SWANT 4.0.0。*
+
+0.4 km 的值平均了约 0.5 km 厚的范围，1 km 的值平均了 2.2 km，所以从模型看不出 1 km 深处的构造从哪里开始、到哪里结束。0.4 km 和 1 km 处，模型与平均后的真值相差 3 % 以内；直接与真值比，会以为 1 km 处偏慢了 0.4 km/s。2 km 处接近模型底部，偏快 5 %。
+
 ## 注意
 
 - 平均核包含路径、数据权重、平滑和阻尼的作用，并假定测量是对的。
@@ -47,5 +71,5 @@ swant resolution -c my.yaml --errors      # 另外给出 Vs 的标准差
 ## 相关页面
 
 - 基础知识：[分辨率](../basics/6_resolution.zh.md)
-- 示例：[平均核](../examples/resolution.zh.md)
+- [棋盘检验](checkerboard.zh.md)
 - 方法：[方法第 7 节](../methods/7_resolution.zh.md#平均核swant-resolution)
