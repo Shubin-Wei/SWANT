@@ -1,0 +1,6 @@
+{# The link to the same page in the other language, beside "Edit on GitHub"; the address comes from conf.py. #}
+{%- extends "!breadcrumbs.html" %}
+{%- block breadcrumbs_aside %}
+{{ super() }}
+<li class="wy-breadcrumbs-aside other-language"><a href="{{ other_language }}" hreflang="{{ 'en' if page_suffix else 'zh-CN' }}">{{ 'English' if page_suffix else '中文' }}</a></li>
+{%- endblock %}

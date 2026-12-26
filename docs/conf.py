@@ -20,7 +20,6 @@ release = version = re.search(r'^version = "(.+)"', Path(__file__, "../../pyproj
     1
 ]
 language = "zh_CN" if zh else "en"
-locale_dirs = ["locale"]  # sphinx.po: words of the theme in Chinese
 
 extensions = ["myst_parser", "sphinx_copybutton", "sphinx_design", "sphinx.ext.autodoc", "sphinx.ext.napoleon"]
 root_doc = "index.zh" if zh else "index"
@@ -32,25 +31,26 @@ myst_fence_as_directive = ["math"]  # ```math, the block formulas of GitHub
 
 GITHUB = "https://github.com/Shubin-Wei/SWANT"
 
-html_theme = "pydata_sphinx_theme"
-html_title = "SWANT %s" % release
+html_theme = "sphinx_rtd_theme"
+html_title = "SWANT %s documentation" % release
+html_logo = "_static/logo/logo-dark.svg"
 html_favicon = "_static/logo/favicon.svg"
 html_theme_options = {
-    # the top bar is dark in both colour modes
-    "logo": {"image_light": "_static/logo/logo-dark.svg", "image_dark": "_static/logo/logo-dark.svg"},
-    "icon_links": [{"name": "GitHub", "url": GITHUB, "icon": "fa-brands fa-github"}],
-    "navbar_center": ["site-menu.html"],
-    "navbar_persistent": ["search-button-field.html", "language.html"],
-    "secondary_sidebar_items": {"**": ["page-toc"], root_doc: [], "gallery.zh" if zh else "gallery": []},
-    "primary_sidebar_end": [],
-    "footer_start": ["site-footer.html"],
-    "footer_end": [],
-    "search_bar_text": "搜索文档……" if zh else "Search the documentation",
-    "navigation_with_keys": False,
+    "logo_only": True,
+    "collapse_navigation": False,
+    "navigation_depth": 3,
+    "titles_only": True,
+    "style_nav_header_background": "#343131",  # that of the side bar
 }
-html_sidebars = {"**": ["site-tree.html"]}
+html_context = {  # the link "Edit on GitHub"
+    "display_github": True,
+    "github_user": "Shubin-Wei",
+    "github_repo": "SWANT",
+    "github_version": "main",
+    "conf_py_path": "/docs/",
+}
 html_show_copyright = False
-html_show_sourcelink = False
+html_show_sphinx = False
 templates_path = ["_templates"]
 html_static_path = ["_static"]
 html_css_files = ["site.css"]
@@ -65,7 +65,7 @@ def site_links(app, docname, source):
         path = posixpath.normpath(posixpath.join("docs", folder, m[2]))
         return m[0] if path.startswith("docs/") else "%s(%s%s)" % (m[1], GITHUB + "/blob/main/", path)
 
-    # the top bar has the link to the other language
+    # every page has this link at the top (breadcrumbs.html)
     text = re.sub(
         r"^(\[中文\]\([^)]+\) \| English|中文 \| \[English\]\([^)]+\))\n", "\n", source[0], count=1, flags=re.M
     )

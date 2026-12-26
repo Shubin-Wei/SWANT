@@ -1,7 +1,7 @@
 # The website, in both languages: see docs/conf.py
 sphinx>=9.2,<10
 myst-parser>=5.2,<6
-pydata-sphinx-theme==0.25.*  # docs/_templates use its functions
+sphinx-rtd-theme>=3.1,<4
 sphinx-copybutton>=0.5
 sphinx-design>=0.7
 numpy>=1.26  # to import swant.api, whose descriptions make the page on the Python functions
