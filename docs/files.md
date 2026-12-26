@@ -34,7 +34,7 @@ Only for [correlations read from files](howto/existing_correlations.md) (`correl
 
 - One file per pair and one component per folder. Copies of a pair count once; two different correlations of one pair stop the step.
 - `evla evlo stla stlo`: a station is recognised by its position in `data.station_file`, within a tenth of the distance to its nearest neighbour; names in the header are not used. Files of stations not in the table are left out and counted in the log.
-- `b`: the lag of the first sample (counted from `o` when that is set), with a sample at lag 0. `b` < 0: two-sided; `b` = 0: one-sided or folded, used for both branches; `stack.h5` then has the attribute `one_sided`, and `side_gap` in `measurements.h5`, the difference between the two lag sides, is NaN.
+- `b`: the lag of the first sample (counted from `o` when that is set), with a sample at lag 0. `b` < 0: two-sided; `b` = 0: one-sided or folded, used for both branches; `stack.h5` then has the attribute `one_sided`, and `side_gap` in `measurements.h5`, the difference between the two lag sides, is NaN. Such files do not tell a direction from the opposite one: `disp.direction_correction` refuses them, and `swant sources` finds places near the array but leaves `plane_azimuth_deg`, the direction of the distant noise, empty in `bands.csv`.
 - One sampling rate. The shortest file limits `cc.maxlag_s`.
 
 NoisePy and ANCC files have this header. MSNoise exports have neither positions nor names in the header: set the four positions and `b` first, e.g. with ObsPy's `SACTrace`.
@@ -45,7 +45,7 @@ NoisePy and ANCC files have this header. MSNoise exports have neither positions 
 - 3-D model: a copy of swant inv's `vs_model.csv`; each pair uses the inverse of the mean phase slowness along its straight path (Levshin & Ritzwoller 2001). Both model forward calculations use `inv.vp_vs_ratio` ([methods section 4](methods/4_reference.md)).
 - Curve (`disp.reference: file`): two whitespace-separated columns, frequency Hz and phase velocity km/s, at least two rows, distinct positive frequencies and positive velocities; use `#` for comments. Interpolation is linear in ln f and ln c between endpoints without extrapolation. Manual F-J picks can be saved in this format.
 
-With guides, `fj_reference.png` marks the inputs with red crosses, the snapped peaks with filled circles and their shift with a line. Each log line reports the snapped row, peak velocity, velocity shift and number of candidates. The last guide in a row takes precedence; the log marks overridden guides or those outside the pick band. For example, the original line guide at [0.45, 2.6] snaps to 2.88 km/s (+0.28 km/s) in the 0.46 Hz row, nearest of five peaks.
+With guides, `fj_reference.png` marks the inputs with red crosses, the snapped peaks with filled circles and their shift with a line. Each log line reports the snapped row, peak velocity, velocity shift and number of candidates. The last guide in a row takes precedence; the log marks overridden guides and those outside `disp.fj_band_hz`, which are not used. For example, the original line guide at [0.45, 2.6] snaps to 2.88 km/s (+0.28 km/s) in the 0.46 Hz row, nearest of five peaks.
 
 ## Output files
 
@@ -66,9 +66,11 @@ output/<step>/data/        results:
   5_sources           bands.csv, sources.csv, affected_paths.csv, maps.h5
   5_maps              maps.csv, fit.csv, stations.csv
   5_lcurve            lcurve.csv
+  5_starts            starts.csv, fits.csv
   5_resolution        resolution.csv, depth_kernels.csv, centre_kernels.h5
   5_checker_<size>km[_waves]  model.csv, recovery.csv
   5_joint             vs_model.csv, anisotropic_model.csv, fit.csv
+  5_checker_joint_<size>km  recovery.csv, model_<case>.csv
 ```
 
 With a model/file reference, `3_disp/data/reference_input_*` stores a copy of the input, and with `disp.higher_mode_model`, `3_disp/data/higher_mode_input_*` a copy of that model. `2_cc/data/phase_convention.csv` is written when the correlations are read from files. With `--flip-depth`, the checkerboard folder gains a `_flip<depth>km` suffix. Main arrays are HDF5 and tables are CSV; `swant export-sac` exports the stacked correlations. `4_inv/data/dsurftomo/` is a DSurfTomo-format project.
@@ -83,7 +85,7 @@ Grid dimensions in the log (latitude × longitude) include the fixed outer ring.
 
 ### `5_joint`
 
-Results in `5_joint/data`: `vs_model.csv` (one Vs), `anisotropic_model.csv` (Vsv, Vsh, Vsh/Vsv, the Voigt mean √((2 Vsv² + Vsh²)/3) and the anisotropy 2 (Vsh − Vsv)/(Vsh + Vsv) in percent), both with the DWS of each wave (`dws_*`, 0: the wave has no data at the node), the second also with the share of Vsh/Vsv that comes back and the depths it comes from (`ratio_*`, [methods section 6b](methods/6b_joint_inversion.md#how-deep-the-ratio-can-be-read)), and `fit.csv` (per wave and period: `rms_*` and `mean_*` of the relative travel-time residuals, predicted − observed, in percent, `ratio_*` their weighted mean square relative to the wave inverted alone).
+Results in `5_joint/data`: `vs_model.csv` (one Vs), `anisotropic_model.csv` (Vsv, Vsh, Vsh/Vsv, the Voigt mean √((2 Vsv² + Vsh²)/3) and the anisotropy in percent, 200 (Vsh − Vsv)/(Vsh + Vsv)), both with the DWS of each wave (`dws_*`, 0: the wave has no data at the node), the second also with the share of Vsh/Vsv that comes back and the depths it comes from (`ratio_*`, [methods section 6b](methods/6b_joint_inversion.md#how-deep-the-ratio-can-be-read)), and `fit.csv` (per wave and period: `rms_*` and `mean_*` of the relative travel-time residuals, predicted − observed, in percent, `ratio_*` their weighted mean square relative to the wave inverted alone).
 
 ### Why a value was rejected
 

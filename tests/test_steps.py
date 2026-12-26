@@ -1,6 +1,7 @@
 """The registry of the steps (swant.steps)."""
 
 import inspect
+import os
 import subprocess
 import sys
 from importlib.metadata import version
@@ -10,7 +11,7 @@ import pytest
 
 from swant import cli, config, redraw, steps
 from swant.plotting import clean_figures
-from swant.step import Step, _record, need
+from swant.step import FigureError, Step, _record, need
 
 DOCS = Path(__file__).parents[1] / "docs"
 
@@ -83,6 +84,45 @@ def test_figures_that_fail_leave_the_results_finished_and_are_drawn_later(cfg, m
     monkeypatch.setattr(clean_figures, "make", lambda cfg, step: Path(step.fig("stations.png")).touch())
     redraw.run(cfg, ["clean"])
     assert Path(cfg["output_dir"], "1_clean", "figures", "stations.png").exists()
+
+
+def test_a_figure_that_fails_leaves_the_others_and_is_reported_at_the_end(cfg, monkeypatch, capsys):
+    broken = ["map"]
+
+    def make(cfg, step):
+        for name in ("map", "curves"):
+            with step.figure(name):
+                if name in broken:
+                    raise ValueError("bad range")
+                Path(step.fig(name + ".png")).write_text(name)
+
+    monkeypatch.setattr(clean_figures, "make", make)
+    figures = Path(cfg["output_dir"], "1_clean", "figures")
+    with pytest.raises(FigureError, match=r"figures are not \(ValueError: bad range\)"):
+        with Step(cfg, "1_clean", ["data", "clean"]) as step:
+            step.draw()
+    assert "figures/map.png not drawn: ValueError: bad range" in capsys.readouterr().out
+    assert os.listdir(figures) == ["curves.png"] and _record(cfg, "1_clean")["status"] == "finished"
+    broken[:] = ["curves"]  # drawn again: the old figures stay when one of the new ones fails
+    for steps_given in (["clean"], None):
+        with pytest.raises(FigureError, match="left as they were"):
+            redraw.run(cfg, steps_given)
+        assert os.listdir(figures) == ["curves.png"]
+
+
+def test_maps_are_left_out_without_pygmt(cfg, monkeypatch, capsys):
+    def no_map(*args, **kwargs):
+        raise ModuleNotFoundError("No module named 'pygmt'")
+
+    monkeypatch.setattr("swant.plotting.maps.station_map", no_map)
+    monkeypatch.setattr("swant.stations.read_csv", lambda path: {})
+    monkeypatch.setattr("swant.stations.read_table", lambda path: {})
+    with pytest.raises(FigureError, match="No module named"), Step(cfg, "1_clean", ["data", "clean"]) as step:
+        step.draw()
+    monkeypatch.setattr("swant.plotting.gmt.available", lambda: None)
+    with Step(cfg, "1_clean", ["data", "clean"]) as step:
+        step.draw()
+    assert "figures/stations.png not drawn: PyGMT is not installed" in capsys.readouterr().out
 
 
 def test_a_step_that_fails_before_its_figures_is_not_finished(cfg):

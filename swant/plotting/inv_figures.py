@@ -1,4 +1,4 @@
-"""Figures of swant inv (4_inv/figures) and swant lcurve (5_lcurve/figures):
+"""Figures of swant inv (4_inv/figures), swant lcurve (5_lcurve/figures) and swant starts (5_starts/figures):
 
 start_model.png  what the 3-D inversion starts from: (a) the average measured curve and that of the 1-D starting model
                  (they should agree); (b) the starting model and the final 3-D model (median and 16-84 % of the nodes
@@ -15,6 +15,8 @@ section_A.png    Vs along the two principal directions of the station distributi
 section_B.png    each (a line array: section_A.png along the line), with contours, the relief along the line and the stations near it (GMT)
 (data.wave: love: the velocity is labelled Vsh)
 lcurve.png       the residual against the roughness of the final model for every weight of swant lcurve
+starts.png       swant starts: (a) the starting models, (b) the mean of the final model of each at every depth (as Xie et
+                 al. 2021, fig. 12), (c) the standard deviation among the four before and after the inversion
 """
 
 import glob
@@ -61,21 +63,20 @@ def make(cfg, step):
     style.apply()
     dpi = int(cfg["plots"]["dpi"])
     vs_name = VS[cfg["data"]["wave"]]
-    start_model(step, dpi, vs_name)
-    residuals(pdir, step.fig("residuals"), dpi)
+    with step.figure("start_model"):
+        start_model(step, dpi, vs_name)
+    with step.figure("residuals"):
+        residuals(pdir, step.fig("residuals"), dpi)
     a = np.loadtxt(step.path("vs_model.csv"), delimiter=",", skiprows=1)
     a = a[a[:, 2] < a[:, 2].max()]  # the fixed half-space (the last depth) is not drawn
     sta = surfdata_stations(pdir)
     lon, lat, dep, V = grid_model(a[:, :4])
     is_line = cfg["data"]["array"] == "line"
-    try:
+    with step.figure("paths", maps=not is_line):
         if is_line:
             line_paths(pdir, a, sta, step.fig("paths"), dpi)
         else:
             paths(cfg, pdir, sta, step.fig("paths"), step.say)
-    except Exception as exc:
-        kind = "line paths and DWS" if is_line else "ray paths"
-        step.say("  figures/paths.png (%s) not drawn: %s: %s" % (kind, type(exc).__name__, exc))
     draw_sections = is_line or cfg["plots"]["sections"]
     lines = (
         [maps.clip_section_line(ln, lon, lat) for ln in maps.section_lines(sta, line=is_line)]
@@ -87,10 +88,8 @@ def make(cfg, step):
     if is_line:
         step.say("  line array (data.array = line): the section along the line, no depth slices")
     else:
-        try:
+        with step.figure("slices", maps=True):
             slices(cfg, step, lon, lat, dep, V, inside[:, :, 0], sta, lines)
-        except Exception as exc:
-            step.say("  figures/slices.png not drawn: %s: %s" % (type(exc).__name__, exc))
     for old in glob.glob(step.fig("section*") + ".png"):  # lines of an earlier run
         os.remove(old)
     if not draw_sections:
@@ -98,22 +97,19 @@ def make(cfg, step):
         return
     ve = maps.exaggeration(max(maps.line_length(ln) for ln in lines), dep[-1])  # the same for every section
     for ln in lines:
-        out = step.fig("section_" + ln[0])
-        try:
+        with step.figure("section_" + ln[0], maps=True):
             maps.sections(
                 cfg,
                 (lon, lat, dep, V),
                 sta,
                 [ln],
                 vr,
-                out,
+                step.fig("section_" + ln[0]),
                 zmax=dep[-1],
                 label="%s (km/s)" % vs_name,
                 ve=ve,
                 log=step.say,
             )
-        except Exception as exc:
-            step.say("  figures/%s.png not drawn: %s: %s" % (os.path.basename(out), type(exc).__name__, exc))
 
 
 def _nice_range(lo, hi):
@@ -438,3 +434,35 @@ def paths(cfg, pdir, sta, out, log=print):
         cv.fig.plot(data=path, pen="%gp,black" % pen, transparency=tr, region=R, projection=J)
 
     maps.panels(cfg, [None] * len(pick), labels, sta, out, ncol=3, show_stations=True, overlay=overlay, log=log)
+
+
+def starts(cfg, step):
+    t = np.genfromtxt(step.path("starts.csv"), delimiter=",", names=True, ndmin=1)
+    change = 100 * (t["start_faster_kms"].sum() / t["start_own_kms"].sum() - 1)
+    vs = "%s (km/s)" % VS[cfg["data"]["wave"]]
+    style.apply()
+    fig, (ax, bx, cx) = plt.subplots(1, 3, figsize=(11, 5), sharey=True, layout="constrained")
+    for name, label, look in (
+        ("linear", "Linear", dict(color="0.5", ls="--")),
+        ("faster", "%.3g %% faster" % change, dict(color=style.BLUE)),
+        ("slower", "%.3g %% slower" % change, dict(color=style.RED)),
+        ("own", "Of swant inv", dict(color="k")),
+    ):
+        for a, when in ((ax, "start"), (bx, "final")):
+            a.plot(t["%s_%s_kms" % (when, name)], t["depth_km"], lw=1.8, label=label, **look)
+    v = np.array([t[n] for n in t.dtype.names if n.endswith("_kms")])
+    margin = 0.05 * np.ptp(v)
+    for a, title in ((ax, "(a) Starting models"), (bx, "(b) Final models, mean at each depth")):
+        a.set_xlim(v.min() - margin, v.max() + margin)  # the same for both: how far they come together
+        a.set_xlabel(vs)
+        a.set_title(title, loc="left", fontsize=13)
+    ax.legend(loc="lower left")
+    cx.plot(t["start_spread_percent"], t["depth_km"], "o--", color="0.5", ms=5, clip_on=False, label="Starting")
+    cx.plot(t["final_spread_percent"], t["depth_km"], "o-", color="k", ms=5, clip_on=False, label="Final")
+    cx.set_xlim(left=0)
+    cx.set_xlabel("Standard deviation of the four (%)")
+    cx.set_title("(c) Difference", loc="left", fontsize=13)
+    cx.legend()
+    ax.set_ylabel("Depth (km)")
+    ax.set_ylim(t["depth_km"].max(), 0)
+    style.save(fig, step.fig("starts"), int(cfg["plots"]["dpi"]))

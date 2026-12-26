@@ -31,7 +31,8 @@ Bands: wavelengths from twice the smallest station spacing (no spatial aliasing)
 Thomas 2002), in the direction where it is narrowest: a straight line cannot tell its two sides apart and has no band.
 
 Results in OUTPUT/5_sources/data (the figure in its figures/):
-  bands.csv           a row per band: the best points inside and beside the array, their ratios and limits, the plane waves
+  bands.csv           a row per band: the best points inside and beside the array, their ratios and limits, the plane
+                      waves (their azimuth is empty for one-sided correlations, which do not tell it from the opposite)
   sources.csv         a row per source; lon, lat and distance are empty when only the direction is known
   affected_paths.csv  the paths each source disturbs, and by how much its wave precedes the direct one
   maps.h5             B on the grid and against the azimuth for every band, the focal spots, the ratios of the trials
@@ -338,6 +339,7 @@ class Data(NamedTuple):
     lat: np.ndarray
     xy: np.ndarray
     middle: tuple
+    one_sided: bool = False  # both signs of lag hold the same samples
 
     @property
     def dist(self):
@@ -348,13 +350,14 @@ def read_stack(path):
     with h5py.File(path, "r") as h:
         use = h["count"][:] > 0
         ccf, fs = h["ccf"][use].astype(np.float64), float(h.attrs["fs"])
+        one_sided = bool(h.attrs.get("one_sided", False))
         names = np.r_[h["sta1"][use], h["sta2"][use]].astype(str)
         lon, lat = (np.r_[h[k + "1"][use], h[k + "2"][use]] for k in ("lon", "lat"))
     names, first, index = np.unique(names, return_index=True, return_inverse=True)
     lon, lat, half = lon[first], lat[first], ccf.shape[1] // 2
     middle = float(lon.min() + lon.max()) / 2, float(lat.min() + lat.max()) / 2
     xy = np.c_[geo.local_xy_km(lon, lat, middle[1], middle[0])]
-    return Data(np.arange(-half, half + 1) / fs, ccf, *index.reshape(2, -1), names, lon, lat, xy, middle)
+    return Data(np.arange(-half, half + 1) / fs, ccf, *index.reshape(2, -1), names, lon, lat, xy, middle, one_sided)
 
 
 def array_bands(data, freqs, c):
@@ -455,10 +458,13 @@ def one_band(step, h, data, band, late, scatter, n_cores):
     h["azimuth_deg"], h["b_plane"] = search.azimuth, p
     h["trial_ratios"], h["limits"] = ratios, limits
     far = float(search.azimuth[p.argmax()])
+    from_far = "%.0f degrees" % far
+    if data.one_sided:  # C(t) = C(-t): plane waves from opposite directions fit alike, points do not
+        from_far, far = "%.0f or %.0f degrees (one-sided correlations)" % (far % 180, far % 180 + 180), np.nan
     ends = tuple(float(f) for f in band.freqs[[0, -1]])
     step.say(
         "%.3g-%.3g Hz, wavelength %.3g km: best point inside the array / best rival %.2f (limit %.2f), beside it %.2f "
-        "(limit %.2f); plane waves strongest from %.0f degrees" % (*ends, band.wavelength, ratio[0], limits[0], ratio[1], limits[1], far)
+        "(limit %.2f); plane waves strongest from %s" % (*ends, band.wavelength, ratio[0], limits[0], ratio[1], limits[1], from_far)
     )  # fmt: skip
     row = (*ends, band.wavelength, scatter, float(noise / signal) if signal else np.inf)
     row += (*(float(v) for v in b), float(p.max()), far, ratio[0], limits[0], ratio[1], limits[1], len(found))

@@ -115,6 +115,26 @@ def test_group_velocity_of_exact_correlations():
     assert np.percentile(np.abs(err[ok]), 95) < 0.01
 
 
+def test_the_group_velocity_starts_at_its_own_shortest_path():
+    """With a longer shortest path for c than for U, U is measured between the two, and c stays exactly what it is
+    with one threshold for both."""
+    freqs = grid_freqs(1.0, 4.0)
+    dist = np.array([4.0, 5.0, 6.0])
+    ccf = j0_correlations(dist)
+    c_ref = C_TRUE(freqs)
+    p = settings(min_wavelengths=4.0, group_min_wavelengths=3.0, snr_min=0.0, min_points=3)
+    apart = measure(dist, ccf, freqs, c_ref, p)
+    together = measure(dist, ccf, freqs, c_ref, {**p, "group_min_wavelengths": 4.0})
+    for d, a, b in zip(dist, apart, together):
+        between = (d * freqs / c_ref >= 3) & (d * freqs / c_ref < 4)
+        ok = D.accepted(a["reason_u"], a["u"])
+        assert between.sum() > 1 and ok[between].sum() >= between.sum() - 1  # the lowest one may lie outside the run
+        assert np.max(np.abs(a["u"][ok] / reference.group_velocity(freqs, c_ref)[ok] - 1)) < 0.05
+        assert np.isfinite(a["snr"][ok]).all()
+        for key in ("c", "sigma", "reason"):
+            np.testing.assert_array_equal(a[key], b[key])
+
+
 def test_a_group_velocity_whose_own_arrival_failed_stays_rejected():
     """The instantaneous frequency of the arrival at 2.2 Hz is 2.45 Hz, beyond 2.4 Hz, whose own arrival had too low
     an SNR: U there stays rejected (and the run's group times stay within its own frequencies)."""
@@ -1006,6 +1026,26 @@ def test_guided_ridge_leaves_out_rows_that_do_not_resolve_it():
     assert np.isnan(picks[f < 1.0]).all()
     np.testing.assert_allclose(picks[clear], true[clear], atol=0.02)
     assert np.isfinite(fj.trace(img, c, f, [(7.0, 2.4 * 7.0**-0.4)], every_row=True)[0]).all()
+
+
+def test_guided_ridge_does_not_depend_on_the_spectrum_outside_the_band():
+    """Above the band only another, faster ridge is left; it drew the picks at the upper edge of the band off the one
+    through the guide.  A guide outside the band has no effect, and without one inside there are no picks."""
+    c, f = np.arange(0.4, 4.0, 0.01), np.geomspace(1.0, 8.0, 37)
+    slow, fast = 2.0 * f**-0.35, 2.6 * f**-0.35
+    inside = f <= 4.0
+    img = np.exp(-(((c - slow[:, None]) / 0.04) ** 2)) * np.where(inside, 0.6, 0.0)[:, None]
+    img += np.exp(-(((c - fast[:, None]) / 0.04) ** 2)) * np.where(f > 3.0, 1.0, 0.0)[:, None]
+    guide, band = (1.5, 2.0 * 1.5**-0.35), [1.0, 4.0]
+    alone = fj.trace(img[inside], c, f[inside], [guide])[0]
+    picks = fj.trace(img, c, f, [guide], band)[0]
+    np.testing.assert_array_equal(picks[inside], alone)
+    assert np.isnan(picks[~inside]).all()
+    beyond = (6.0, 2.6 * 6.0**-0.35)
+    picks, snapped = fj.trace(img, c, f, [guide, beyond], band)
+    np.testing.assert_array_equal(picks[inside], alone)
+    assert [g["in_band"] for g in snapped] == [True, False]
+    assert np.isnan(fj.trace(img, c, f, [beyond], band)[0]).all()
 
 
 def test_fj_ridge_restarts_after_gap_and_obeys_limits():

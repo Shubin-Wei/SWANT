@@ -186,6 +186,7 @@ def test_love_waves_and_the_stronger_branch_are_those_of_the_command(chain, tmp_
     user = yaml.safe_load(path.read_text())
     user["data"]["wave"], user["disp"]["branch"] = "love", "stronger"
     user["disp"]["reference_file"] = str(path.parent / "curve.txt")
+    user["data"]["station_file"] = str(path.parent / "stations.csv")
     love = tmp_path / "love.yaml"
     love.write_text(yaml.safe_dump(user))
     for folder, section in (("1_clean", "clean"), ("2_cc", "cc")):

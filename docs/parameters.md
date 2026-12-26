@@ -90,7 +90,7 @@ How the band, lag, segment and sub-stack length are suggested, with a worked exa
 | `fmin_hz`, `fmax_hz` | `null` | measurement band (Hz); by default the correlation band narrowed to keep the half-gain points of the edge filters inside it. See [methods, sections 5–6](methods/5_dispersion.md) for the 1-2-5 grid and inversion frequency selection |
 | `reference` | `fj` | `fj` (array F-J spectrum), `model` (1-D or 3-D Vs model), `file` (phase velocity curve); all modes plot F-J, see [methods, section 4](methods/4_reference.md) |
 | `reference_file` | `null` | input file for model/file, [formats](files.md#reference-files-for-swant-disp). Must be outside `output_dir`; rerun disp after changing it or the `inv.vp_vs_ratio` used by a model reference |
-| `fj_band_hz` | `null` | band of F-J picks (`null`: all measurement frequencies; with guides trace the full band before clipping). With an F-J reference this also limits measurable frequencies. Raising the lower edge affects cycle anchoring ([methods section 5](methods/5_dispersion.md)) |
+| `fj_band_hz` | `null` | band of F-J picks (`null`: all measurement frequencies; guide points outside it are not used). With an F-J reference this also limits measurable frequencies. Raising the lower edge affects cycle anchoring ([methods section 5](methods/5_dispersion.md)) |
 | `fj_max_distance_km` | `null` | distance cap (km) for the F-J spectrum (`null`: all pairs with data); at least two distinct distances are required. Two-station measurements still use all pairs with data. See [methods, section 4](methods/4_reference.md) for integration and aliasing |
 | `fj_points` | `null` | fundamental-ridge guide points `[[frequency_Hz, velocity_kms], ...]` (one point also uses a nested list). All constrain one ridge, one can suffice if continuous; see [snap diagnostics](files.md#reference-files-for-swant-disp) |
 | `fj_window_wavelengths` | 4 | line only: every pair gets its own reference from F-J spectra in windows this many wavelengths long, moved along the line; at least 1, or `null` for one curve. See [methods, section 4](methods/4_reference.md#local-reference-along-a-line) |
@@ -182,6 +182,7 @@ Figures drawn against frequency switch to period, in axes, titles and labels, wh
 | `swant maps` | velocity maps of single periods ([how](howto/velocity_maps.md)) | `5_maps` |
 | `swant inv` | invert the travel times for a 3-D Vs model ([step 4](tutorial/4_inversion.md)) | `4_inv` |
 | `swant lcurve` | compare smoothing weights ([how](howto/smoothing_weight.md)) | `5_lcurve` |
+| `swant starts` | invert from other starting models ([how](howto/starting_models.md)) | `5_starts` |
 | `swant checker` | checkerboard test ([how](howto/checkerboard.md)) | `5_checker_<size>km` |
 | `swant resolution` | averaging kernels ([how](howto/averaging_kernels.md)) | `5_resolution` |
 | `swant joint` | invert Rayleigh and Love waves together ([how](howto/joint_inversion.md)) | `5_joint` |
@@ -210,9 +211,13 @@ Gaps are kept, and so are stations less than 1 km apart, which ObsPy drops by de
 
 `swant lcurve` defaults to scanning seven weights: 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2. A custom `--weights` list must have at least three distinct positive weights. A sweep takes roughly the number of weights × an inversion and requires a completed inversion with matching settings. Compare `5_lcurve/figures/lcurve.png` and `5_lcurve/data/lcurve.csv`; revise the range if no corner is found. See [methods, section 6](methods/6_inversion.md).
 
+### `swant starts`
+
+`swant starts` repeats the inversion of `4_inv` from three other starting models: faster and slower by `--change` percent (default 10) and a straight line between the surface and the half-space. Everything else stays as in `4_inv`, so it takes about three inversions. No common value was found in the literature; 10 is a choice of SWANT. See [the guide](howto/starting_models.md).
+
 ### `swant resolution`
 
-`swant resolution` reads the finished `4_inv` and has one option, `--nodes` (default 500): the most nodes evaluated. Every depth is kept and the nodes under the array are thinned evenly in the horizontal; more nodes hardly change the medians per depth or the time. It needs `inv.damping` > 0 and holds a matrix of (number of travel times)² × 8 bytes, 3.8 GB for 21 800. The two examples took 40 s (11 000 travel times) and 7 min (21 800, 81 000 nodes) on 10 cores. See [methods, section 7](methods/7_resolution.md#averaging-kernels-swant-resolution).
+`swant resolution` reads the finished `4_inv`. Options: `--nodes N` (default 500: the most nodes evaluated) and `--errors` (also the standard deviation of Vs and its parts, [methods, section 7](methods/7_resolution.md#errors-of-vs-swant-resolution---errors)). Every depth is kept and the nodes under the array are thinned evenly in the horizontal; more nodes hardly change the medians per depth or the time. It needs `inv.damping` > 0 and holds a matrix of (number of travel times)² × 8 bytes, 3.8 GB for 21 800. The two examples took 40 s (11 000 travel times) and 7 min (21 800, 81 000 nodes) on 10 cores. See [methods, section 7](methods/7_resolution.md#averaging-kernels-swant-resolution).
 
 ### `swant checker`
 

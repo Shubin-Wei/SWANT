@@ -140,17 +140,31 @@ def measure_pair(sym, subsets, dist, fs, freqs, c_ref, u_ref, p, shares=None, ea
     if each:
         out["subset_c"] = np.full((len(subsets), len(freqs)), np.nan)
     sigs = np.vstack([sym[None, :], subsets]) if len(subsets) else sym[None, :]
-    alphas = alpha_for_freqs(dist, freqs, c_ref, p.get("alpha_mode", "wavelength"))
-    tg, f_inst = _stack_arrivals(out, pair, sym, alphas)
+    usable, tg, tgu, alphas, isolated = _arrivals(out, pair, sigs)
+    for k0, k1 in runs_of(usable):
+        _phase(out, pair, isolated.get((k0, k1), sigs), k0, k1, tg, tgu, alphas)
+    _phase_quality(out, pair)
+    if p["group_min_wavelengths"] < p["min_wavelengths"]:  # U down to its own shortest path; c does not depend on it
+        own = empty_result(len(freqs))
+        _arrivals(own, pair._replace(p={**p, "min_wavelengths": p["group_min_wavelengths"]}), sigs)
+        out.update({k: own[k] for k in ("u", "u_sigma", "reason_u")})
+        out["snr"] = np.where(np.isfinite(out["snr"]), out["snr"], own["snr"])
+    return out
+
+
+def _arrivals(out, pair, sigs):
+    """Steps 2 and 3, and U with its quality control, from the signals sigs (stack first) at the frequencies where the
+    path has min_wavelengths -> (usable frequencies, group times at the filter centres, those of step 3, filter widths,
+    {run: isolated signals})."""
+    p = pair.p
+    alphas = alpha_for_freqs(pair.dist, pair.freqs, pair.c_ref, p.get("alpha_mode", "wavelength"))
+    tg, f_inst = _stack_arrivals(out, pair, sigs[0], alphas)
     usable = out["reason"] == 0
     isolated = {}
     if p.get("phase_match_isolate", True):
         tg, f_inst, alphas, isolated = _isolate(pair, sigs, usable, tg, f_inst, alphas)
-    tgu = _group(out, pair, subsets, tg, f_inst, usable, alphas, isolated)
-    for k0, k1 in runs_of(usable):
-        _phase(out, pair, isolated.get((k0, k1), sigs), k0, k1, tg, tgu, alphas)
-    _phase_quality(out, pair)
-    return out
+    tgu = _group(out, pair, sigs[1:], tg, f_inst, usable, alphas, isolated)
+    return usable, tg, tgu, alphas, isolated
 
 
 def _stack_arrivals(out, pair, sym, alphas):

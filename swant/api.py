@@ -115,7 +115,8 @@ def run(step, config, **options):
 
     Parameters
     ----------
-    step : {"clean", "cc", "orient", "disp", "sources", "maps", "inv", "joint", "checker", "resolution", "lcurve"}
+    step : {"clean", "cc", "orient", "disp", "sources", "maps", "inv", "joint", "checker", "resolution", "lcurve",
+        "starts"}
         The step.
     config : str, path-like or dict
         Configuration file, or what `load_config` returned (``cfg["cores"] = 8`` in the place of ``--cores 8``).
@@ -127,6 +128,7 @@ def run(step, config, **options):
         - resolution: ``nodes`` (model nodes evaluated at most, default 500), ``errors`` (True: the standard deviation of
           Vs too)
         - lcurve: ``weights`` (at least three smoothing weights)
+        - starts: ``change`` (percent by which the starting models are faster and slower, default 10)
         - maps: ``weight`` (smoothing weight, default ``inv.weight``)
 
     Raises

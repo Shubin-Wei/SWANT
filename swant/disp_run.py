@@ -135,6 +135,14 @@ def run(cfg):
         day_files = [data_dir(cfg, "2_cc", "days", d) for d in h["days"][:].astype(str)]
         stated, shown = h.attrs.get("convention"), h.attrs.get("data_convention")
         parts = [k for k in ("ccf", "ccf_rr") if k in h]
+        one_sided = h.attrs.get("one_sided", False)
+    if one_sided and cfg["disp"]["direction_correction"]:
+        raise C.ConfigError(
+            "disp.direction_correction needs two-sided correlations. The files of correlations.folder are one-sided: "
+            "they hold the average of both sides or one side only, without the noise from the opposite direction, and do "
+            "not say which. Read two-sided files (b < 0) and run `swant cc` again, or set disp.direction_correction to "
+            "false"
+        )
     nsub = sum(_n_substacks(f) for f in day_files)
     # before the step: its last results stay (no day files: correlations read from files)
     if day_files and nsub < 3 and cfg["disp"]["max_jackknife_rel"] is not None:

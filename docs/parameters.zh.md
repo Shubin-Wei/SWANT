@@ -90,7 +90,7 @@
 | `fmin_hz`、`fmax_hz` | `null` | 测量频带（Hz）；默认由互相关频带向内收至滤波器半增益点在带内。按 1-2-5 网格测量；频率网格及反演抽频规则见[方法第 5–6 节](methods/5_dispersion.zh.md) |
 | `reference` | `fj` | `fj`（本台阵 F-J 谱）、`model`（一维或三维 Vs 模型）、`file`（相速度曲线）；所有模式均绘制 F-J 谱，见[方法第 4 节](methods/4_reference.zh.md) |
 | `reference_file` | `null` | model/file 的输入文件，格式见[参考文件](files.zh.md#swant-disp-的参考文件)。须在 `output_dir` 之外；修改文件或模型参考使用的 `inv.vp_vs_ratio` 后需重跑 disp |
-| `fj_band_hz` | `null` | F-J 拾取的频段（`null`：全部测量频率；有引导点时先在全频带追踪再截取）；用 F-J 作参考时也限制可测频率。收窄低频端会影响整周数锚定条件（[方法第 5 节](methods/5_dispersion.zh.md)） |
+| `fj_band_hz` | `null` | F-J 拾取的频段（`null`：全部测量频率；频段外的引导点不用）；用 F-J 作参考时也限制可测频率。收窄低频端会影响整周数锚定条件（[方法第 5 节](methods/5_dispersion.zh.md)） |
 | `fj_max_distance_km` | `null` | 用于 F-J 谱的台距上限（km，`null`：所有有数据的台对）；需至少两个不同台距。两台法仍对全部有数据的台对测量。积分和混叠见[方法第 4 节](methods/4_reference.zh.md) |
 | `fj_points` | `null` | 基阶脊引导点，格式为 `[[频率_Hz, 相速度_km/s], ...]`，单点也用双层列表。所有点共同约束一条脊，脊连续时可只用一点；吸附日志的说明见[参考文件](files.zh.md#swant-disp-的参考文件) |
 | `fj_window_wavelengths` | 4 | 仅测线：窗口长为这么多个波长、沿测线移动，由窗内 F-J 谱得到每个台对自己的参考；不小于 1，`null` 为全台阵一条曲线。见 [方法第 4 节](methods/4_reference.zh.md#测线的局部参考) |
@@ -182,6 +182,7 @@
 | `swant maps` | 单个周期的速度分布图（[做法](howto/velocity_maps.zh.md)） | `5_maps` |
 | `swant inv` | 由走时反演三维 Vs 模型（[第 4 步](tutorial/4_inversion.zh.md)） | `4_inv` |
 | `swant lcurve` | 比较不同的平滑权重（[做法](howto/smoothing_weight.zh.md)） | `5_lcurve` |
+| `swant starts` | 换起始模型再反演（[做法](howto/starting_models.zh.md)） | `5_starts` |
 | `swant checker` | 棋盘测试（[做法](howto/checkerboard.zh.md)） | `5_checker_<尺寸>km` |
 | `swant resolution` | 平均核（[做法](howto/averaging_kernels.zh.md)） | `5_resolution` |
 | `swant joint` | 瑞雷波和 Love 波联合反演（[做法](howto/joint_inversion.zh.md)） | `5_joint` |
@@ -210,9 +211,13 @@
 
 `swant lcurve` 默认扫描 0.02、0.05、0.1、0.2、0.5、1、2 七个平滑权重，自定义 `--weights` 须给出至少三个不同正值。总耗时约为权重数乘一次反演耗时；仅在有已完成且配置匹配的反演后运行。比较 `5_lcurve/figures/lcurve.png` 与 `5_lcurve/data/lcurve.csv`；无拐角时调整扫描范围。原理见[方法第 6 节](methods/6_inversion.zh.md)。
 
+### `swant starts`
+
+`swant starts` 换三个起始模型，重复 `4_inv` 的反演：整体快、整体慢 `--change`（%，默认 10），以及从地表到半空间的一条直线。其余与 `4_inv` 相同，用时约为三次反演。文献中没有找到统一的取值，10 是 SWANT 取的。见[做法](howto/starting_models.zh.md)。
+
 ### `swant resolution`
 
-`swant resolution` 读取已完成的 `4_inv`，只有一个选项 `--nodes`（默认 500），即最多计算的节点数：各深度都保留，台阵下方的节点在水平方向均匀抽稀；增加节点对各深度的中位数和耗时影响很小。要求 `inv.damping` > 0，内存中存放一个（走时个数）² × 8 字节的矩阵，21 800 个走时为 3.8 GB。两个示例用 10 核分别耗时 40 秒（11 000 个走时）和 7 分钟（21 800 个走时、81 000 个节点）。原理见[方法第 7 节](methods/7_resolution.zh.md#平均核swant-resolution)。
+`swant resolution` 读取已完成的 `4_inv`。选项：`--nodes N`（默认 500，最多计算的节点数）、`--errors`（另外给出 Vs 的标准差及其各部分，见[方法第 7 节](methods/7_resolution.zh.md#vs-的误差swant-resolution---errors)）。各深度都保留，台阵下方的节点在水平方向均匀抽稀；增加节点对各深度的中位数和耗时影响很小。要求 `inv.damping` > 0，内存中存放一个（走时个数）² × 8 字节的矩阵，21 800 个走时为 3.8 GB。两个示例用 10 核分别耗时 40 秒（11 000 个走时）和 7 分钟（21 800 个走时、81 000 个节点）。原理见[方法第 7 节](methods/7_resolution.zh.md#平均核swant-resolution)。
 
 ### `swant checker`
 

@@ -69,12 +69,22 @@ def test_the_starting_model_and_the_records_lose_the_attenuation():
     assert "0.2:" in summary_text({"mean Q seen at each period (s)": seen})  # the log takes it
 
 
+@pytest.mark.parametrize("group, f, q", [(False, 0.2, 1.2), (True, 0.4, 1.2)])
+def test_attenuation_that_leaves_no_elastic_velocity_is_refused(group, f, q):
+    """1 + e < 0 at 0.2 Hz; at 0.4 Hz it is positive, but smaller than de / d ln f: no positive group velocity."""
+    periods, loss = np.array([1 / f, 1.0]), np.array([[1 / q, 1 / q], [0.0, 0.0]])
+    with pytest.raises(config.ConfigError, match=r"at %g Hz \(Q 1.2\)" % f):
+        A.elastic(periods, np.ones(2), group, loss, 10.0)
+    A.elastic(periods, np.ones(2), group, loss / 20, 10.0)
+
+
 @pytest.mark.parametrize(
     "bad",
     [
         dict(qs=0.5),
         dict(qs=[20, 30]),
         dict(qs=[[1, 20], [0, 30]]),
+        dict(qs=[[-1, 50], [1, 100]]),
         dict(qs=[[0, np.inf]]),
         dict(qs=[[0, 20], [np.nan, 30]]),
         dict(qs=[[0, 20], [1, np.nan]]),

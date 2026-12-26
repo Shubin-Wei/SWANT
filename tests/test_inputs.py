@@ -512,6 +512,10 @@ def test_configuration_rules(tmp_path):
         ("fj_smoothness", -1.0, "disp.fj_smoothness"),
         ("fj_band_hz", [3.0, 2.0], "disp.fj_band_hz"),
         ("fj_band_hz", [[1.0], [2.0]], "disp.fj_band_hz"),
+        ("fmin_hz", -1.0, "disp.fmin_hz"),
+        ("fmax_hz", 0.0, "disp.fmin_hz"),
+        ("snr_min", -1.0, "disp.snr_min"),
+        ("slip_cycles", 0.0, "disp.slip_cycles"),
         ("alpha_mode", "invalid", "disp.alpha_mode"),
         ("phase_match_isolate", "yes", "disp.phase_match_isolate"),
         ("tomographic_qc", "yes", "disp.tomographic_qc"),
@@ -522,6 +526,11 @@ def test_configuration_rules(tmp_path):
         with pytest.raises(config.ConfigError, match=msg):
             config.check_disp(cfg)
         cfg["disp"][key] = prev
+    cfg["disp"].update(fmin_hz=2.0, fmax_hz=2.0)
+    with pytest.raises(config.ConfigError, match="below disp.fmax_hz"):
+        config.check_disp(cfg)
+    cfg["disp"].update(fmin_hz=None, fmax_hz=2.0, snr_min=0)
+    config.check_disp(cfg)
     cfg["disp"]["direction_correction"] = True
     config.check_disp(cfg)
     cfg["data"]["array"] = "line"
@@ -1570,6 +1579,7 @@ def test_whole_numbers_lists_and_dates_of_the_configuration(tmp_path):
         ("inv:\n  depths_km: 1.0\n", "inv.depths_km must be finite numbers"),
         ("data:\n  start_date: '2024-1-1'\n", "data.start_date must be a day"),  # swant cc compared it as text
         ("data:\n  start_date: 2024-01-05\n  end_date: 2024-01-01\n", "after"),
+        ("plots:\n  dpi: 0\n", "plots.dpi"),
         ("plots:\n  relief: false\n", "plots.relief"),  # was read as a file named False
     ):
         p.write_text("output_dir: out\n" + text)

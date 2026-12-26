@@ -46,13 +46,13 @@ api.run("disp", cfg)
 api.run("inv", cfg)
 ```
 
-The steps are `clean`, `cc`, `disp`, `inv`, `joint`, `checker`, `resolution` and `lcurve`. They write the same files, figures and log as the command, and replace the results of an earlier run; the steps after it must then be run again. The options of the commands are arguments:
+The steps are `clean`, `cc`, `disp`, `inv`, `joint`, `checker`, `resolution`, `lcurve` and `starts`. They write the same files, figures and log as the command, and replace the results of an earlier run; the steps after it must then be run again. The options of the commands are arguments:
 
 ```python
 api.run("checker", cfg, size=5)  # also flip_depth=..., joint=True
 ```
 
-`resolution` takes `nodes`, `lcurve` takes `weights`. Where the command prints a message and stops, `run` raises an error with this message (`swant.config.ConfigError`, `swant.step.StepError`, `RuntimeError`).
+`resolution` takes `nodes`, `lcurve` takes `weights`, `starts` takes `change`. Where the command prints a message and stops, `run` raises an error with this message (`swant.config.ConfigError`, `swant.step.StepError`, `RuntimeError`).
 
 ## Results
 

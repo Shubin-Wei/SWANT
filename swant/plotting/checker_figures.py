@@ -44,7 +44,7 @@ def make(cfg, step):
     if is_line:  # a line array: the input and the recovered checkerboard along the line
         models = [grid_model(np.c_[m[:, :3], m[:, column]]) for column in (true, found)]
         lines = [maps.clip_section_line(ln, *models[0][:2]) for ln in lines]
-        try:
+        with step.figure("checker", maps=True):
             maps.sections(
                 cfg,
                 models,
@@ -60,10 +60,8 @@ def make(cfg, step):
                 titles=["Input", "Recovered"],
                 log=step.say,
             )
-        except Exception as exc:
-            step.say("  figures/checker.png (line sections) not drawn: %s: %s" % (type(exc).__name__, exc))
         return
-    try:
+    with step.figure("checker", maps=True):
         maps.panels(
             cfg,
             layers,
@@ -79,5 +77,3 @@ def make(cfg, step):
             reverse=True,
             log=step.say,
         )
-    except Exception as exc:
-        step.say("  figures/checker.png (depth maps) not drawn: %s: %s" % (type(exc).__name__, exc))

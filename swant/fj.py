@@ -265,7 +265,8 @@ def _ridge_path(img, c, rows, candidates, weight, log_freqs=None, required=None)
 def trace(img, c, freqs, points, band=None, every_row=False):
     """Find one F-J ridge constrained by all guide points simultaneously.
 
-    Each guide fixes the nearest positive interior peak in the nearest row with peaks. The score rewards
+    Each guide fixes the nearest positive interior peak in the nearest row with peaks. Rows outside `band` take no
+    part, nor do guides on them: without a guide inside there is no ridge (no picks). The score rewards
     the square root of the relative peak height and penalizes the integrated squared slope
     in log frequency and log velocity. Rows without peaks supply no pick or amplitude score.
     Between the guides every row with peaks gets a pick.  Beyond them a row whose peaks all cost more than they add is
@@ -289,6 +290,8 @@ def trace(img, c, freqs, points, band=None, every_row=False):
         grid = np.arange(len(c))
         target_k = [int(np.argmin(np.abs(log_rows - np.log(f)))) for f, _ in points]
         last_for_k = {k: idx for idx, k in enumerate(target_k)}
+        lo, hi = band or (0, np.inf)
+        inside = range(*np.searchsorted(freqs[rows], [lo * (1 - 1e-9), hi * (1 + 1e-9)]))
         for idx, (f, v) in enumerate(points):
             f, v = float(f), float(v)
             k = target_k[idx]
@@ -297,7 +300,6 @@ def trace(img, c, freqs, points, band=None, every_row=False):
             peaks = candidates[k]
             j = int(peaks[np.argmin(np.abs(c[peaks] - v))])
             peak_c = float(np.interp(refine_peak(img[row_i], j), grid, c))
-            in_band = True if band is None else bool(band[0] * (1 - 1e-9) <= row_f <= band[1] * (1 + 1e-9))
             snapped.append(
                 dict(
                     guide_f=f,
@@ -305,19 +307,20 @@ def trace(img, c, freqs, points, band=None, every_row=False):
                     row_f=row_f,
                     peak_c=peak_c,
                     n_peaks=int(len(peaks)),
-                    in_band=in_band,
+                    in_band=k in inside,
                     overridden=(idx != last_for_k[k]),
                 )
             )
-        for k, idx in last_for_k.items():
-            v = points[idx][1]
+        guided = [k for k in last_for_k if k in inside]
+        for k in guided:
+            v = points[last_for_k[k]][1]
             peaks = candidates[k]
             candidates[k] = peaks[[np.argmin(np.abs(c[peaks] - v))]]
-        required = np.full(len(rows), every_row)
-        required[min(target_k) : max(target_k) + 1] = True
-        out[rows] = _ridge_path(img, c, rows, candidates, 10.0, log_rows, required)
-    if band is not None:
-        out[(freqs < band[0] * (1 - 1e-9)) | (freqs > band[1] * (1 + 1e-9))] = np.nan
+        if guided:
+            required = np.full(len(rows), every_row)
+            required[min(guided) : max(guided) + 1] = True
+            part = slice(inside.start, inside.stop)
+            out[rows[part]] = _ridge_path(img, c, rows[part], candidates[part], 10.0, log_rows[part], required[part])
     return out, snapped
 
 

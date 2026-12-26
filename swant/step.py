@@ -18,10 +18,12 @@ import os
 import sys
 import time
 import traceback
+from contextlib import contextmanager
 
 import yaml
 
 from . import __version__, input_lists, lock, steps
+from .plotting import gmt
 from .steps import CHAIN
 
 
@@ -225,6 +227,7 @@ class Step:
         self.derived = {}
         self.constants = {}
         self.numbers = {}
+        self.undrawn = []  # the errors of its figures
         self.status, self.started, self.finished = "running", _now(), None
         self.environment = _environment()
         after = steps.STEPS[steps.of(folder)].after
@@ -308,12 +311,32 @@ class Step:
         self.say("the results are complete; drawing the figures")
         name = steps.of(self.folder)
         try:
-            steps.function(steps.STEPS[name].figures)(self.cfg, self)
+            self.draw_all()
         except Exception as exc:
             raise FigureError(
                 "the results are complete, the figures are not (%s: %s): `swant figures --steps %s` draws them without"
                 " computing again" % (type(exc).__name__, exc, name)
             ) from exc
+
+    def draw_all(self):
+        """Every figure that can be drawn, then the error of the first that cannot."""
+        steps.function(steps.STEPS[steps.of(self.folder)].figures)(self.cfg, self)
+        if self.undrawn:
+            raise self.undrawn[0]
+
+    @contextmanager
+    def figure(self, name, maps=False):
+        """with step.figure(name): draws figures/name.png; when that fails the others are still drawn (draw_all).
+        maps: with GMT; it is left out where PyGMT is not installed."""
+        try:
+            yield
+        except Exception as exc:
+            why = "%s: %s" % (type(exc).__name__, exc)
+            if maps and not gmt.available():
+                why = "PyGMT is not installed (conda install -c conda-forge pygmt)"
+            else:
+                self.undrawn.append(exc)
+            self.say("  figures/%s.png not drawn: %s" % (name, why))
 
     def say(self, text):
         stamp = datetime.datetime.now().strftime("%H:%M:%S")

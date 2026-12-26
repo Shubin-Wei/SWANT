@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from swant import config
+from swant import config, step
 from swant.inversion import project as P
 from swant.plotting import inv_figures, maps, style
 
@@ -89,6 +89,8 @@ def test_inv_figures_make_logs_figure_name_and_exception_type(tmp_path, monkeypa
     said = []
 
     class Step:
+        undrawn, figure = [], step.Step.figure
+
         def say(self, msg):
             said.append(msg)
 
@@ -106,11 +108,13 @@ def test_inv_figures_make_logs_figure_name_and_exception_type(tmp_path, monkeypa
     monkeypatch.setattr(inv_figures, "start_model", lambda *args: None)
     monkeypatch.setattr(inv_figures, "residuals", lambda *args: None)
     monkeypatch.setattr(inv_figures, "surfdata_stations", lambda *args: sta)
-    monkeypatch.setattr(inv_figures.maps, "sections", lambda *args, **kwargs: None)
 
     def fail_paths(*args):
         raise ValueError("bad range")
 
     monkeypatch.setattr(inv_figures, "line_paths", fail_paths)
+    sections = []
+    monkeypatch.setattr(inv_figures.maps, "sections", lambda *args, **kwargs: sections.append(args))
     inv_figures.make(cfg, Step())
-    assert any("figures/paths.png (line paths and DWS) not drawn: ValueError: bad range" in m for m in said)
+    assert "  figures/paths.png not drawn: ValueError: bad range" in said
+    assert [str(exc) for exc in Step.undrawn] == ["bad range"] and len(sections) == 1  # the others are drawn

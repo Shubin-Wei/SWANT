@@ -121,7 +121,9 @@ def _corrected(tmp_path, monkeypatch, factor):
 
     monkeypatch.setattr(H, "model_velocities", model)
     coords = {k: np.zeros(n) for k in ("lon1", "lat1", "lon2", "lat2")}
+    m["sigma"] = 0.01 * before
     H.correct(m, tmp_path / "stack.h5", "model", coords, dist, FREQS, c0_of(FREQS), u, P, 1, log=said.append)
+    np.testing.assert_allclose(m["sigma"], 0.01 * m["c"] ** 2 / before)  # d(1 / c) stays: sigma goes with c^2
     return ok, before, m["c"], " ".join(said)
 
 

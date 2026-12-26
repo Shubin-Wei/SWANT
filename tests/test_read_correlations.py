@@ -11,7 +11,7 @@ import yaml
 from obspy.io.sac import SACTrace
 from scipy.special import j0, jvp
 
-from swant import cli, config, init, read_correlations
+from swant import cli, config, disp_run, init, read_correlations
 from swant.geo import geodesic_km
 from swant.records import DataError
 from swant.step import StepError, need, other_files
@@ -238,6 +238,16 @@ def test_love_waves_without_rr_need_a_reference_given(tmp_path, table):
     ok, true = m["reason"] == 0, np.interp(m["freqs"], FREQS[1:], 2 * np.pi * FREQS[1:] / K[1:])
     assert ok.sum() > 300
     assert np.median(np.abs((m["c"] / true)[ok] - 1)) < 0.005
+
+
+def test_one_sided_files_do_not_show_where_the_noise_comes_from(tmp_path, table, capsys):
+    path, out = settings(tmp_path, table, write(tmp_path / "one", table, side="one"), "one")
+    assert cli.main(["cc", "-c", path]) == 0
+    cfg = config.load(path)
+    cfg["disp"]["direction_correction"] = True
+    with pytest.raises(config.ConfigError, match="needs two-sided correlations"):
+        disp_run.run(cfg)
+    assert not (out / "3_disp").exists()
 
 
 def test_one_sided_files_say_nothing_of_the_difference_between_the_lag_sides(tmp_path, table, files):
