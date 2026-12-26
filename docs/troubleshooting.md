@@ -237,12 +237,12 @@ WARNING: the positive and the negative lags differ by a quarter of a cycle or mo
 ### Too few periods or pairs
 
 ```text
-only … periods have … pairs: too few for a 1-D model
+only … periods of the inversion grid have … pairs: too few for a 1-D model
 ```
 
-**Why.** After quality control too few velocities are left in `inv.band_hz`.
+**Why.** After quality control too few velocities are left in `inv.band_hz`. The inversion takes only about every fifth measured frequency (1, 1.5, 2, 3, 4, 5, 7.5 × 10^k Hz and the ends of the band), so a curve with many points can still give it one or two. The rest of the message lists the pairs at the frequencies considered.
 
-**What to do.** Look at `3_disp/figures/rejections.png` for the main reason of rejection ([what each one means](files.md#why-a-value-was-rejected)), and widen `inv.band_hz` if it cuts good values.
+**What to do.** Look at `3_disp/figures/rejections.png` for the main reason of rejection ([what each one means](files.md#why-a-value-was-rejected)), and widen `inv.band_hz` if it cuts good values. `inv.data: both` adds the other velocity.
 
 ### The inversion has not converged
 
