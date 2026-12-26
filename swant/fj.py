@@ -83,8 +83,16 @@ def _derivative(bessel0, bessel1):
     return lambda x: bessel0(x) - _over_x(bessel1)(x)
 
 
-# the functions of the first and of the second kind that multiply the spectra of TT and of RR
-LOVE = (_derivative(j0, j1), _derivative(y0, y1)), (_over_x(j1), _over_x(y1))
+def _held(neumann):
+    """The function of the second kind held at its value at kr = 1 below it."""
+    return lambda x: neumann(np.maximum(x, 1.0))
+
+
+# The functions of the first and of the second kind that multiply the spectra of TT and of RR.  Y1'(x) and Y1(x) / x go as
+# +-2 / (pi x^2) towards 0: with r dr the noise of two stations side by side is multiplied by 1 / (k^2 r), without bound
+# and growing with the velocity, while the waves on TT and RR, equal at r = 0, cancel.  Held below kr = 1, where the near
+# field ends and both are still below 1 like J1' and J1(x) / x, such a pair counts little, as with J0, Y0, J1' and J1(x) / x.
+LOVE = (_derivative(j0, j1), _held(_derivative(y0, y1))), (_over_x(j1), _held(_over_x(y1)))
 
 
 def components(X):
@@ -95,16 +103,19 @@ def components(X):
     return [(X[:, c], *LOVE[c]) for c in range(X.shape[1])]
 
 
+def apart(r):
+    """The pairs at a distance (km, to 1 mm) above 0: Y0(0) = -inf."""
+    return np.round(r, 6) > 0
+
+
 def mfj_integral(X_cos, X_sin, r, k, bessel=j0, neumann=y0):
     """Modified F-J integral (Xi et al. 2021): Re[integral conj(X_+(r, w)) H0^(1)(k r) r dr] =
-    integral (X_cos J0(k r) + X_sin Y0(k r)) r dr with trapezoidal weights after averaging equal distances.
-    Pairs with r <= 0 are excluded because Y0(0) = -inf."""
+    integral (X_cos J0(k r) + X_sin Y0(k r)) r dr with trapezoidal weights after averaging equal distances,
+    of the pairs that are apart."""
     r = np.asarray(r, np.float64)
     X_cos = np.asarray(X_cos, np.float64)
     X_sin = np.asarray(X_sin, np.float64)
-    # Distance rounding is part of the quadrature; exclude points rounded to
-    # zero before evaluating the singular Y0 kernel.
-    valid = np.round(r, 6) > 0
+    valid = apart(r)
     if not np.all(valid):
         r, X_cos, X_sin = r[valid], X_cos[valid], X_sin[valid]
     if len(r) < 2:

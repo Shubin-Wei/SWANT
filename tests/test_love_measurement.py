@@ -160,6 +160,20 @@ def test_a_line_takes_the_same_combination():
     np.testing.assert_allclose(img, whole / whole.max(axis=1, keepdims=True), atol=1e-6)
 
 
+@pytest.mark.parametrize("near", [0.0, 0.001])
+def test_two_stations_side_by_side_do_not_hide_the_love_waves(near):
+    """Y1'(kr) and Y1(kr) / (kr) go as 1 / (kr)^2: with some noise one pair 1 m apart drew the highest peak to the
+    fastest velocity, and one at the same place made the local spectrum of a line NaN."""
+    rng = np.random.default_rng(0)
+    X = np.r_[horizontal_spectra()[:1], horizontal_spectra()]
+    X = X + 0.5 * X.std() * (rng.standard_normal(X.shape) + 1j * rng.standard_normal(X.shape))
+    r = np.r_[near, R_KM]
+    whole = fj.image(X, r, F, C)
+    local = local_reference.node_spectra(X, r, np.zeros(r.size), r, [6.0], F, C_LOVE / F, C, 1e3)[0]
+    for img in (whole, local):
+        np.testing.assert_allclose(C[img.argmax(axis=1)], C_LOVE, atol=0.03)
+
+
 def test_finite_distance_phase_of_love_waves():
     kr = 2 * np.pi * np.array([2.0, 3.0, 6.0])
     f, dist, c = kr / (2 * np.pi), 1.0, 1.0

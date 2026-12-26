@@ -79,7 +79,8 @@ def measurement_band(cfg, step):
     return f
 
 
-FJ_FORMAT = 2  # fj.h5 holding max(I, 0); the files of SWANT <= 3.2 (no fj_format) hold |I| and are not reused
+# fj.h5 of other formats is not reused: none (SWANT <= 3.2), |I|; 2, Love waves with kernels unbounded at short distances
+FJ_FORMAT = 3
 
 
 def _reusable_fj(path, stack_path, freqs, c_scan, max_dist, fj_method="fj"):
