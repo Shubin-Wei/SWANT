@@ -89,18 +89,18 @@ def report_spectral_lines(step, lines, df, notches):
     if lines:
         if not notches:
             step.say(
-                "WARNING: %d narrowband spectral line(s) detected in the unnotched stack; inspect ccf_spectrum.png"
+                "WARNING: %d narrowband spectral line(s) detected in the unnotched stack; inspect data/spectral_lines.csv"
                 % len(lines)
             )
         elif uncovered == 0:
             step.say(
                 "%d narrowband spectral line(s) detected before notches (all covered by cc.notch_hz); "
-                "inspect ccf_spectrum.png" % len(lines)
+                "inspect data/spectral_lines.csv" % len(lines)
             )
         else:
             step.say(
                 "WARNING: %d narrowband spectral line(s) detected before notches "
-                "(%d not fully covered by cc.notch_hz); inspect ccf_spectrum.png" % (len(lines), uncovered)
+                "(%d not fully covered by cc.notch_hz); inspect data/spectral_lines.csv" % (len(lines), uncovered)
             )
     for (fc, hw, ratio), (covering, best, covered) in zip(lines, coverage):
         if notches and covered:
@@ -133,7 +133,9 @@ def report_spectral_lines(step, lines, df, notches):
     suggested = [_suggest_notch(fc, hw, dec) for fc, hw, _ in lines]
     step.say("cc.notch_hz: [%s]" % ", ".join("[%.*f, %.*f]" % (dec, fc_r, dec, hw_r) for fc_r, hw_r in suggested))
     if lines and (not notches or uncovered > 0):
-        step.say("Review the suggested bands in ccf_spectrum.png, edit cc.notch_hz if desired and run swant cc again.")
+        step.say(
+            "Review the suggested bands in data/spectral_lines.csv, edit cc.notch_hz if desired and run swant cc again."
+        )
 
 
 def apply_notches(ccf, fs, notches):

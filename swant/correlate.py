@@ -34,6 +34,9 @@ Results in OUTPUT/2_cc/data (the figures in OUTPUT/2_cc/figures):
                        pair indices rewritten for this stack.h5)
   stack.h5             ccf [pair, lag], count [pair], weights [sub-stack, pair] (robust stack), sta1, sta2,
                        lon1 lat1 lon2 lat2, dist_km (WGS84), az_deg
+  spectrum.csv         median amplitude spectrum of the correlations, its running background and, with cc.notch_hz, the
+                       spectrum after the notches
+  spectral_lines.csv   the narrow lines found in it: suggested half width of a notch, amplitude over the background
 With data.wave: love, ccf is TT and ccf_rr the same for RR, in both; attribute wave.
 """
 

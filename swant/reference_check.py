@@ -70,7 +70,7 @@ def report(table, reference_error, say):
         bands = ", ".join("%.4g" % f[a] if b - a == 1 else "%.4g-%.4g" % (f[a], f[b - 1]) for a, b in beyond)
         say(
             "WARNING: %s; more than allowed at %s Hz, where the reference may be on another mode or off the ridge: "
-            "see figures/reference_check.png and figures/fj_reference.png" % (text, bands)
+            "see data/reference_check.csv and figures/fj_reference.png" % (text, bands)
         )
     else:
         say(text)

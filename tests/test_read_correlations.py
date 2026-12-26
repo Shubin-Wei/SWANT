@@ -128,7 +128,7 @@ def test_a_wrong_statement_is_reported_by_cc_and_disp(tmp_path, table, files):
     path, out = settings(tmp_path, table, files, correlations=dict(convention="minus_C"))
     assert cli.main(["cc", "-c", path]) == 0
     assert "WARNING: correlations.convention is minus_C but the data look like C" in log(out)
-    assert (out / "2_cc/figures/phase_convention.png").exists()
+    assert len((out / "2_cc/data/phase_convention.csv").read_text().splitlines()) > 5
     assert cli.main(["disp", "-c", path]) == 0
     assert "WARNING: correlations.convention is minus_C but the data look like C" in log(out, "3_disp")
 

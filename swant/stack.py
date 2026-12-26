@@ -19,10 +19,15 @@ def pair_table(names, coords, iu, ju, dist, az):
     return out | {"dist_km": dist, "az_deg": az}
 
 
+def table(path, header, columns):
+    np.savetxt(path, np.c_[tuple(columns)], fmt="%.6g", delimiter=",", header=header, comments="")
+
+
 def write(cfg, step, ccf, rr, cnt, weights, pairs, days, attrs):
     """Report the spectral lines of the correlations ccf [pair, lag], apply cc.notch_hz to them and to rr (the
-    radial-radial ones of Love waves, or None) and write stack.h5.  cnt [pair]: segments (0: no data); weights: those
-    of the robust stack or None; pairs: pair_table; days: the file names of the sub-stacks; attrs: the settings."""
+    radial-radial ones of Love waves, or None) and write stack.h5, spectrum.csv (the median amplitude spectrum of the
+    pairs and its background) and spectral_lines.csv.  cnt [pair]: segments (0: no data); weights: those of the robust
+    stack or None; pairs: pair_table; days: the file names of the sub-stacks; attrs: the settings."""
     fs, valid = attrs["fs"], cnt > 0
     freqs, med, bg, lines = spectral_diagnostics(ccf[valid], fs, attrs["fmin"], attrs["fmax"])
     notches = [(float(fc), float(hw)) for fc, hw in (cfg["cc"]["notch_hz"] or [])]
@@ -35,6 +40,11 @@ def write(cfg, step, ccf, rr, cnt, weights, pairs, days, attrs):
             % (len(notches), ", ".join("%.3g+-%.2g Hz" % (fc, hw) for fc, hw in notches))
         )
         step.number("notches_hz", [[round(fc, 4), round(hw, 4)] for fc, hw in notches])
+    after = median_spectrum(ccf[valid]) if notches else np.full(freqs.size, np.nan)
+    table(step.path("spectrum.csv"), "frequency_hz,median,background,median_after_notches", (freqs, med, bg, after))
+    table(
+        step.path("spectral_lines.csv"), "frequency_hz,half_width_hz,ratio_to_background", np.reshape(lines, (-1, 3)).T
+    )
     with h5py.File(step.path("stack.h5.tmp"), "w") as h:
         spectrum = h.create_group("spectrum")
         spectrum["frequency_hz"] = freqs
@@ -42,7 +52,7 @@ def write(cfg, step, ccf, rr, cnt, weights, pairs, days, attrs):
         spectrum["background"] = bg
         spectrum["lines"] = np.asarray(lines).reshape(-1, 3)
         if notches:
-            spectrum["median_after"] = median_spectrum(ccf[valid])
+            spectrum["median_after"] = after
         h["ccf"] = ccf
         if rr is not None:
             h["ccf_rr"] = rr

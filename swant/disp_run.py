@@ -17,6 +17,9 @@ Results in OUTPUT/3_disp/data (the figures in OUTPUT/3_disp/figures):
                            velocities are those along the ground, and stretch_c, stretch_u the lengths there over
                            dist_km for the phase and the group (swant.topography)
   median_vs_reference.csv  per frequency: accepted pairs, their median c and U, and the reference
+  rejections.csv           per frequency, of the pairs with a correlation: the share (%) of the accepted phase and group
+                           velocities, and of the values rejected under the first of their reasons in the order of the
+                           checks (swant.dispersion.REASONS)
   reference_check.csv      the reference against the phase velocity integrated from the measured group velocities
                            (swant.reference_check); no rows when too few pairs have both velocities
 The log compares the accepted phase velocities with those of the dispersion.csv of the previous run (if any).
@@ -229,8 +232,8 @@ def run(cfg):
             )
         else:
             step.say(
-                "CHECK figures/fj_reference.png: the reference (%s) and the median of the accepted pairs should "
-                "follow the fundamental-mode ridge." % ref["source"]
+                "CHECK figures/fj_reference.png: the reference (%s) should follow the fundamental-mode ridge, and in "
+                "figures/dispersion.png the median of the accepted pairs should follow the reference." % ref["source"]
             )
         step.say("measuring %d pairs, %d with data (%d jackknife groups: the sub-stacks)" % (len(cnt), len(use), nsub))
         p = settings(cfg)
@@ -292,6 +295,7 @@ def run(cfg):
         change = against_previous(step.path("dispersion.csv"), ok, m["c"], freqs, sta1, sta2, dist_all)
         write_table(step.path("dispersion.csv"), ok, ok_u, m, freqs, sta1, sta2, coords, dist_all)
         med = write_medians(step.path("median_vs_reference.csv"), ok, ok_u, m, freqs, ref)
+        write_rejections(step.path("rejections.csv"), ok, ok_u, m, freqs)
         check = reference_check.compare(freqs, c_ref, u_ref, m["c"], ok, m["u"], ok_u)
         reference_check.write_csv(step.path("reference_check.csv"), check)
         reference_check.report(check, p["reference_error"], step.say)
@@ -399,7 +403,7 @@ def nothing_accepted(counts, pairs, freqs, n_group):
         "NO PHASE VELOCITY WAS ACCEPTED on any of the %d pairs (group velocities accepted: %d). Main reasons, of %d "
         "values (pairs x frequencies; a value can have several): %s. Look first at figures/fj_reference.png: if the "
         "reference is not on the fundamental-mode ridge, correct it (disp.fj_points, disp.fj_band_hz or "
-        "disp.reference). If it is, figures/rejections.png shows which reason rejects which frequencies: the setting "
+        "disp.reference). If it is, data/rejections.csv shows which reason rejects which frequencies: the setting "
         "is named with each above, and more days of data raise the SNR. Then run `swant disp` again."
         % (
             pairs,
@@ -451,6 +455,24 @@ def write_table(path, ok, ok_u, m, freqs, sta1, sta2, coords, dist):
                 )
             )
             fh.write(",%.6f,%.6f\n" % (m["stretch_c"][q, k], m["stretch_u"][q, k]) if "stretch_c" in m else "\n")
+
+
+def write_rejections(path, ok, ok_u, m, freqs):
+    """rejections.csv (see above): the shares of a velocity add up to 100 %."""
+    with_data = ~(m["reason"] == D.REASONS["no_data"]).all(axis=1)
+    names, shares = ["frequency_hz"], [freqs]
+    for kind, key, good in (("phase", "reason", ok), ("group", "reason_u", ok_u)):
+        reason, left = m[key][with_data], ~good[with_data]
+        names.append(kind + "_accepted")
+        shares.append(100 * good[with_data].mean(axis=0))
+        for name, bit in D.REASONS.items():
+            if name == "no_data":
+                continue
+            first = left & ((reason & bit) > 0)
+            left &= ~first
+            names.append("%s_%s" % (kind, name))
+            shares.append(100 * first.mean(axis=0))
+    np.savetxt(path, np.c_[tuple(shares)], fmt="%.4g", delimiter=",", header=",".join(names), comments="")
 
 
 def write_medians(path, ok, ok_u, m, freqs, ref):

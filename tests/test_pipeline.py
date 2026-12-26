@@ -85,7 +85,7 @@ def test_records_to_sac_with_responses_a_changed_setting_and_a_stopped_step(tmp_
     figures = sorted(os.listdir(tmp_path / "out" / "2_cc" / "figures"))
     with pytest.raises(config.ConfigError, match="fmax"):  # a mistake found before the step starts
         correlate.run(_config(tmp_path, data=data, clean=dict(fs_hz=5), cc=dict(cc, fmax_hz=2.5)))
-    assert sorted(os.listdir(tmp_path / "out" / "2_cc" / "figures")) == figures and "ccf_spectrum.png" in figures
+    assert sorted(os.listdir(tmp_path / "out" / "2_cc" / "figures")) == figures and "ccf_image.png" in figures
     with h5py.File(need(cfg, "2_cc", "stack.h5"), "r") as h:
         assert "median_after" not in h["spectrum"]
         np.testing.assert_allclose(h["spectrum/median_before"][:], spectral_lines.median_spectrum(h["ccf"][:]))
@@ -95,7 +95,7 @@ def test_records_to_sac_with_responses_a_changed_setting_and_a_stopped_step(tmp_
     )
     correlate.run(narrow)  # a station left out without cleaning again (tutorial)
     assert export.run(narrow, str(tmp_path / "sac_ab")) == 1
-    assert (tmp_path / "out" / "2_cc" / "figures" / "ccf_spectrum.png").is_file()
+    assert (tmp_path / "out" / "2_cc" / "figures" / "ccf_image.png").is_file()
     with h5py.File(need(narrow, "2_cc", "stack.h5"), "r") as h:
         np.testing.assert_allclose(h["spectrum/median_after"][:], spectral_lines.median_spectrum(h["ccf"][:]))
         before = h["spectrum/median_before"][:]
@@ -106,7 +106,7 @@ def test_records_to_sac_with_responses_a_changed_setting_and_a_stopped_step(tmp_
     (drawn / "notes.txt").touch()
     redraw.run(narrow, ["cc"])
     assert {p.name for p in drawn.iterdir()} == {*before, "notes.txt"}
-    assert (drawn / "ccf_spectrum.png").read_bytes() == before["ccf_spectrum.png"]
+    assert (drawn / "ccf_image.png").read_bytes() == before["ccf_image.png"]
     table = tmp_path / "stations.csv"
     text = table.read_text()
     table.write_text(text.replace("117.000000", "117.020000"))  # a coordinate corrected in place
@@ -178,6 +178,7 @@ def test_clean_stalled_progress_names_all_active_station_days(tmp_path, monkeypa
         return np.zeros(int(records.DAY), np.float32), np.ones(int(records.DAY), bool)
 
     monkeypatch.setattr(waveforms, "read_day", read_day)
+    monkeypatch.setattr(waveforms, "read_raw", lambda rows, t0: np.zeros(int(records.DAY), np.float32))
     wait = clean.wait
     first = True
 
@@ -654,7 +655,7 @@ def test_swant_disp_without_any_phase_velocity_ends_with_a_warning(correlations,
     end = capsys.readouterr().out.split("run time (s)")[-1]
     assert "WARNING: NO PHASE VELOCITY WAS ACCEPTED on any of the 36 pairs" in end
     assert re.search(r"of 396 values .*: snr \d+ \(disp.snr_min\)", end)
-    assert "figures/fj_reference.png" in end and "figures/rejections.png" in end
+    assert "figures/fj_reference.png" in end and "data/rejections.csv" in end
     data = tmp_path / "out" / "3_disp" / "data"
     assert (data / "measurements.h5").exists() and len((data / "dispersion.csv").read_text().splitlines()) == 1
 

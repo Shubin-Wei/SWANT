@@ -110,7 +110,7 @@ def too_few(problem, tab, avgs, need_pairs, inv):
     change = ["widen inv.band_hz (now %g-%g Hz)" % tuple(inv["band_hz"])] if inv["band_hz"] else []
     change += ["use both velocities (inv.data: both)"] if inv["data"] != "both" else []
     change.append(
-        "have more velocities accepted by swant disp (3_disp/figures/rejections.png shows what rejects them; its band: "
+        "have more velocities accepted by swant disp (3_disp/data/rejections.csv shows what rejects them; its band: "
         "disp.fmin_hz, disp.fmax_hz)"
     )
     return RuntimeError(". ".join(text) + ". To change this: " + "; or ".join(change))

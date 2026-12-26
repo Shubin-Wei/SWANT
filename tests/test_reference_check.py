@@ -1,12 +1,8 @@
 """The reference curve against the phase velocity integrated from the group velocities (swant.reference_check)."""
 
-import warnings
-from types import SimpleNamespace
-
 import numpy as np
 
 from swant import reference_check
-from swant.plotting import reference_check_figure
 from swant.reference import group_velocity
 
 F = np.array([0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.9, 1.0, 1.1, 1.2, 1.4, 1.6, 1.8, 2.0, 2.2, 2.4, 2.6, 2.8, 3.0])
@@ -88,20 +84,8 @@ def test_the_warning_needs_the_limit_and_the_reference_error():
     assert "not checked" in said[0]
 
 
-def test_the_figure_is_drawn_from_the_table(tmp_path):
+def test_the_table_holds_the_check(tmp_path):
     path = tmp_path / "reference_check.csv"
     reference_check.write_csv(path, check(curve(F)))
     a = np.genfromtxt(path, delimiter=",", names=True)
     assert a.dtype.names == reference_check.COLUMNS and np.allclose(a["frequency_hz"], F)
-    step = SimpleNamespace(path=lambda name: tmp_path / name, fig=lambda name: str(tmp_path / name))
-    reference_check_figure.make({"plots": {"dpi": 60}}, step)
-    assert (tmp_path / "reference_check.png").exists()
-
-
-def test_no_figure_and_no_warning_without_a_check(tmp_path):
-    reference_check.write_csv(tmp_path / "reference_check.csv", np.empty((0, len(reference_check.COLUMNS))))
-    step = SimpleNamespace(path=lambda name: tmp_path / name, fig=lambda name: str(tmp_path / name))
-    with warnings.catch_warnings():
-        warnings.simplefilter("error")
-        reference_check_figure.make({"plots": {"dpi": 60}}, step)
-    assert not (tmp_path / "reference_check.png").exists()

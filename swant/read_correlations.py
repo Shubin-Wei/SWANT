@@ -11,7 +11,7 @@ headers are not (NoisePy writes none).
 Everything is turned to the cross-correlation C, which swant disp measures: correlations.convention says what the
 files hold.  -C changes sign; a derivative is integrated over the lag, a division by i w of the spectrum (a one-sided
 one after its odd extension, as C is even and its derivative odd).  The phase of the result is then measured
-(swant.phase_convention): figures/phase_convention.png and the log, with a WARNING when it is not that of C.
+(swant.phase_convention): data/phase_convention.csv and the log, with a WARNING when it is not that of C.
 
 Results in OUTPUT/2_cc/data: stack.h5 as of swant.correlate, for the pairs that have a file (count 1; attributes
 convention and data_convention), stations_used.csv and input_files.csv (the files below the folders:
@@ -215,7 +215,7 @@ def check_convention(cfg, step, ccf, dist, attrs):
         )
     if not shown:
         step.say(
-            "WARNING: the data do not decide between the conventions (figures/phase_convention.png): the velocities rest on"
+            "WARNING: the data do not decide between the conventions (data/phase_convention.csv): the velocities rest on"
             " your statement alone. Correlations with little signal look like this, and files whose b is not the first lag"
         )
     elif shown != stated:
@@ -228,7 +228,7 @@ def check_convention(cfg, step, ccf, dist, attrs):
 
 def mismatch(stated, shown):
     return (
-        "WARNING: correlations.convention is %s but the data look like %s (2_cc/figures/phase_convention.png). If that is"
+        "WARNING: correlations.convention is %s but the data look like %s (2_cc/data/phase_convention.csv). If that is"
         " so every phase velocity is wrong: a quarter period is 12 %% at 2 wavelengths and 5 %% at 5, half a period twice"
         " that. Check how the files were made, correct correlations.convention and run `swant cc` again"
         % (stated, shown)
