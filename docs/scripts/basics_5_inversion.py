@@ -7,7 +7,7 @@ from concurrent.futures import ProcessPoolExecutor
 
 import matplotlib.pyplot as plt
 import numpy as np
-from basics_common import BLUE, DEPTH, GREY, ORANGE, VS, save, title
+from basics_common import BLUE, DEPTH, GREY, INK, ORANGE, VS, save, title
 from scipy.optimize import least_squares
 
 from swant import api
@@ -50,7 +50,7 @@ def many_models(tries=240):
         axs[0].plot(fine, api.phase_velocity(*m, 1 / fine), color=GREY, lw=0.7, alpha=0.6)
         axs[1].plot(np.r_[m[1], m[1][-1]], np.r_[m[0], 9], color=GREY, lw=0.9, alpha=0.7)
     axs[0].errorbar(FREQS, measured(), 2 * ERROR * measured(), fmt="o", color=BLUE, ms=5, zorder=4, label="measured")
-    axs[1].plot(VS, DEPTH, "k", lw=2.4, label="true ground")
+    axs[1].plot(VS, DEPTH, color=INK, lw=2.4, label="true ground")
     for ax in axs:
         ax.plot([], [], color=GREY, label="%d models" % len(models))
         ax.legend(loc="upper right")
@@ -80,7 +80,7 @@ def smooth_models():
         x = least_squares(residuals, start, diff_step=0.01, bounds=(np.log(0.1), np.log(6)), max_nfev=40).x
         rms = 100 * ERROR * np.sqrt(np.mean(residuals(x)[: FREQS.size] ** 2))
         print("%s: rms misfit %.2f %%" % (name, rms))
-        ax.plot(VS, DEPTH, "k", lw=2.4, label="true")
+        ax.plot(VS, DEPTH, color=INK, lw=2.4, label="true")
         ax.plot(np.exp(x), depth, color=ORANGE, lw=2, label="model")
         ax.set(xlim=(0, 4.5), ylim=(3, 0), xlabel="Vs (km/s)")
         title(ax, letter, "%s\nmisfit %.1f %%" % (name, rms))

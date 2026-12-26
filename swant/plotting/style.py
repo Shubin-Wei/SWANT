@@ -183,13 +183,14 @@ def _PlainLogLocator():
     return Locator(subs=(1.0, 2.0, 5.0))
 
 
-def sheet(rows, cols, ratio=1.0, bars=(), foot=False, notes=False, left=0.55, gap=0.14, bottom=0.46):
+def sheet(rows, cols, ratio=1.0, bars=(), foot=False, notes=False, left=0.55, gap=0.14, bottom=0.46, between=0.1):
     """A figure of WIDTH with rows x cols panels of the proportions ratio (height / width; one, or one per row) -> (fig,
     axes [rows, cols], axes of the colour bars).  The height follows from the panels, so that nothing is squeezed or left
     empty whatever the shape of the array.  bars: the columns with a colour bar on their right, as high as the panel ->
-    [rows, len(bars)]; foot: one bar below all -> that one; notes: room for a second line of the titles; bottom: inches below the panels."""
+    [rows, len(bars)]; foot: one bar below all -> that one; notes: room for a second line of the titles; bottom: inches below the panels;
+    between: inches between the rows, more where each has a label of its own."""
     ratio = np.broadcast_to(ratio, rows)
-    head, between, bar = 0.42 if notes else 0.27, 0.1, 0.68  # inches
+    head, bar = 0.42 if notes else 0.27, 0.68  # inches
     bottom = 1.0 if foot else bottom
     width = (WIDTH - left - 0.1 - gap * (cols - 1) - bar * len(bars)) / cols
     height = bottom + sum(width * ratio) + rows * (head + between)

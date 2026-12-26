@@ -15,10 +15,11 @@ FIGURES = Path(__file__).parents[1] / "basics" / "figures"
 DEPTH = np.array([0, 0.1, 0.2, 0.3, 0.5, 0.75, 1, 1.5, 2, 3, 4, 5])
 VS = np.array([0.6, 0.75, 0.9, 1.05, 1.3, 1.55, 1.8, 2.2, 2.5, 2.9, 3.1, 3.2])
 
-BLUE, ORANGE, GREEN, GREY = "#0072b2", "#d55e00", "#009e73", "0.6"  # told apart by colour-blind readers
+INK, ORANGE, BLUE, _ = style.SERIES
+GREY = "0.6"
 
-style.apply()
-plt.rcParams.update({"savefig.dpi": 200, "axes.titlesize": 14})
+style.apply(10.5)  # figures 8 inches wide
+plt.rcParams.update({"savefig.dpi": 200})
 
 
 def phase_velocity(freqs):
@@ -41,7 +42,7 @@ def uniform_noise(freqs, distance, c):
 
 
 def title(ax, letter, text):
-    ax.set_title(r"$\bf{(%s)}$ %s" % (letter, text), loc="left")
+    style.title(ax, letter, text[0].upper() + text[1:])
 
 
 def save(fig, name):

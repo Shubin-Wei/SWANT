@@ -37,11 +37,15 @@ Every step writes its figures to `../swant_quick/output/<step>/figures/`.
 
 ## Compare with the true model
 
-The last command of the script prints the correlation r of the recovered with the true Vs perturbation at each depth, and the slope, the share of the amplitude that comes back. Down to 1 km r is 0.71–0.83 and the slope 0.49–0.74; your numbers should agree to the second decimal. `quick.png` shows both models.
+The last command of the script prints the correlation r of the recovered with the true Vs perturbation at each depth, and the slope, the share of the amplitude that comes back. Down to 1 km r is 0.71–0.83 and the slope 0.49–0.74; your numbers should agree to the second decimal. `quick_maps.png` shows both models.
 
-![Quick example: correlations, phase velocities, true and recovered Vs](../examples/quick/figures/quick.png)
+![Quick example: correlations and phase velocities](../examples/quick/figures/quick.png)
 
-*(a) Correlations against distance. (b) Phase velocities of all pairs and the reference. (c–e) True Vs perturbation. (f–h) Recovered.*
+*(a) Correlations against distance. (b) Phase velocities of all pairs and the reference.*
+
+![True and recovered Vs at three depths](../examples/quick/figures/quick_maps.png)
+
+*(a–c) True Vs perturbation. (d–f) Recovered; dashed: the true outlines.*
 
 ## The true model
 

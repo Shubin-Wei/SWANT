@@ -48,7 +48,7 @@ bash examples/methods/resolution/run.sh ../swant_quick 8
 
 ![Averaging kernels and the averaged true model](../../examples/methods/resolution/figures/resolution.png)
 
-*(a, b) Averaging kernel of the node at the cross, 0.4 km deep, on a map (summed over depth) and in a section. (d, e) The same for the node at 1 km. Grey lines: outlines of the structures. (c) Vs at the cross. (f) Thickness and width of the kernels, medians of all nodes.*
+*(a, b) Averaging kernel of the node at the cross, 0.4 km deep, on a map (summed over depth) and in a section. (d, e) The same for the node at 1 km. Dashed: outlines of the structures. (c) Vs at the cross. (f) Thickness and width of the kernels, medians of all nodes.*
 
 | Vs (km/s) at the cross | Truth | Truth averaged with the kernel | SWANT |
 |---|---|---|---|

@@ -5,7 +5,9 @@ python docs/scripts/basics_1_noise.py
 
 import matplotlib.pyplot as plt
 import numpy as np
-from basics_common import BLUE, GREY, ORANGE, band, phase_velocity, save, title, uniform_noise
+from basics_common import BLUE, GREY, INK, ORANGE, band, phase_velocity, save, title, uniform_noise
+
+from swant.plotting.style import CHANGE
 
 DISTANCE = 6.0  # km between the two stations
 FS, WINDOW = 10.0, 60.0  # Hz, s
@@ -36,7 +38,7 @@ def from_noise():
     fig, axs = plt.subplots(4, 1, figsize=(8, 7.8), gridspec_kw=dict(hspace=0.66, height_ratios=[1.35, 1, 1, 1]))
     one = rng.integers(len(a))
     t = np.arange(lag.size) / FS
-    for x, offset, colour, name in ((a, 1.1, "k", "A"), (b, -1.1, BLUE, "B")):
+    for x, offset, colour, name in ((a, 1.1, INK, "A"), (b, -1.1, BLUE, "B")):
         trace = np.fft.irfft(x[one])
         axs[0].plot(t, trace / np.abs(trace).max() + offset, color=colour, lw=1)
         axs[0].text(-0.8, offset, name, ha="right", va="center", color=colour, fontsize=14)
@@ -46,7 +48,9 @@ def from_noise():
     expected = in_time(uniform_noise(FREQS, DISTANCE, C) * BAND)
     for ax, letter, n, name in zip(axs[1:], "bcd", (1, 60, 600), ("1 minute", "1 hour", "10 hours")):
         ax.plot(lag, expected, color=ORANGE, lw=3.5, alpha=0.55, label="expected for uniform noise")
-        ax.plot(lag, in_time((np.conj(a[:n]) * b[:n]).mean(axis=0)), "k", lw=1.1, label="correlation of the noise")
+        ax.plot(
+            lag, in_time((np.conj(a[:n]) * b[:n]).mean(axis=0)), color=INK, lw=1.1, label="correlation of the noise"
+        )
         ax.set(xlim=(-20, 20), ylim=(-1.15, 1.15), yticks=[])
         title(ax, letter, "correlation of %s" % name)
     axs[1].set_xticklabels([])
@@ -66,7 +70,7 @@ def by_direction():
     fig, (ax, low) = plt.subplots(
         2, 1, figsize=(8, 6), sharex=True, gridspec_kw=dict(height_ratios=[3, 1], hspace=0.28)
     )
-    ax.pcolormesh(lag, angle, traces / np.abs(traces).max(), cmap="RdBu_r", vmin=-0.7, vmax=0.7, shading="gouraud",
+    ax.pcolormesh(lag, angle, traces / np.abs(traces).max(), cmap=CHANGE, vmin=-0.7, vmax=0.7, shading="gouraud",
                   rasterized=True)  # fmt: skip
     ax.set(yticks=range(0, 181, 45), ylim=(180, 0))
     ax.set_ylabel("Angle of the source\nfrom the line (degrees)", linespacing=1.1)
@@ -74,7 +78,7 @@ def by_direction():
         ax.text(-14.6 if y < 90 else 14.6, y, text, ha="left" if y < 90 else "right", va="center", fontsize=13)
     title(ax, "a", "the correlation that each source direction gives alone")
     total = traces.mean(axis=0)
-    low.plot(lag, total / np.abs(total).max(), "k", lw=1.4)
+    low.plot(lag, total / np.abs(total).max(), color=INK, lw=1.4)
     low.axhline(0, color=GREY, lw=0.7, zorder=0)
     low.set(xlim=(-15, 15), yticks=[], xlabel="Time lag (s)")
     title(low, "b", "their sum")

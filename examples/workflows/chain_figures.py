@@ -36,7 +36,20 @@ import model3d as D  # noqa: E402
 import modes as M  # noqa: E402
 import panels  # noqa: E402
 import score as S  # noqa: E402
-from panels import log_ticks, title  # noqa: E402
+from panels import log_ticks  # noqa: E402
+
+from swant.plotting.style import (  # noqa: E402
+    BLUE,
+    CHANGE,
+    GREY,
+    INK,
+    RED,
+    colorbar,
+    image,
+    km_axes,
+    sheet,
+    title,
+)  # fmt: skip
 
 BANDS = ((0.4, 1.2), (1.5, 4.5))  # Hz: the correlation panels
 CHECKER_SIZE = 2.5  # km
@@ -58,25 +71,26 @@ def curves(d):
 
 def fig_setup(kind, out):
     xy, names = arrays.stations(kind)
-    fig, (a0, ax) = plt.subplots(1, 2, figsize=(7.4, 3.8), gridspec_kw=dict(wspace=0.32))
+    fig, axs, _ = sheet(1, 2, gap=0.72)
+    a0, ax = axs[0]
     src = np.vstack([W.sources(i, xy, W.SEED)[0] for i in range(int(3600 / W.CHUNK_S))])
     r3 = 3 * np.hypot(*xy.T).max()
-    a0.plot(*src.T, ".", ms=1.2, color="0.55", rasterized=True)
-    a0.add_patch(plt.Circle((0, 0), r3, fill=False, ls="--", lw=0.8, color="k"))
-    a0.plot(*xy.T, "^", ms=2.5, mfc="C3", mec="C3")
+    a0.plot(*src.T, ".", ms=1.2, color=GREY, rasterized=True)
+    a0.add_patch(plt.Circle((0, 0), r3, fill=False, ls="--", lw=0.8, color=INK))
+    a0.plot(*xy.T, "^", ms=2.5, color=RED)
     a0.set(xlim=(-1.08 * r3, 1.08 * r3), ylim=(-1.08 * r3, 1.08 * r3), aspect="equal", xlabel="East (km)",
            ylabel="North (km)")  # fmt: skip
-    title(a0, "a", "part 1: %d noise sources of the first hour" % len(src))
+    title(a0, "a", "Part 1: noise sources of one hour (%d)" % len(src))
     x = np.linspace(-10, 10, 401)
     X, Y = np.meshgrid(x, x)
-    ax.contourf(x, x, 100 * D.anomaly(X, Y, 0.30), levels=[-35, -24, -10], colors=["#c44e52", "#f0b8b8"], alpha=0.6)
-    ax.contour(x, x, 100 * D.anomaly(X, Y, 1.1), levels=[5], colors="#4c72b0", linewidths=1.0)
+    ax.contourf(x, x, 100 * D.anomaly(X, Y, 0.30), levels=[-35, -24, -10], colors=["#e58f80", "#f6d3cb"])
+    ax.contour(x, x, 100 * D.anomaly(X, Y, 1.1), levels=[5], colors=BLUE, linewidths=1.2)
     ax.plot(*xy.T, "^", ms=4.5 if kind == "areal" else 3, mfc="k", mec="w", mew=0.4)
-    labels = (("basin, 0–0.6 km\n(−30 %)", "k", (-6.5, -8.8), (-3.6, -4.1)),
-              ("fault zone, 0–1.8 km\n(−20 %)", "k", (4.6, -8.8), (-0.8, -6.6)),
-              ("buried pluton, 0.6–1.6 km\n(+15 %)", "#4c72b0", (1.8, 8.6), (-0.3, 4.4)))  # fmt: skip
+    labels = (("basin, 0–0.6 km\n(−30 %)", INK, (-6.5, -8.8), (-3.6, -4.1)),
+              ("fault zone, 0–1.8 km\n(−20 %)", INK, (4.6, -8.8), (-0.8, -6.6)),
+              ("buried pluton, 0.6–1.6 km\n(+15 %)", BLUE, (1.8, 8.6), (-0.3, 4.4)))  # fmt: skip
     for text, color, at, point in labels:  # in the margin, off the stations
-        ax.annotate(text, point, at, ha="center", va="center", fontsize=7.5, color=color,
+        ax.annotate(text, point, at, ha="center", va="center", fontsize=8, color=color,
                     arrowprops=dict(arrowstyle="-", color=color, lw=0.6, shrinkA=1, shrinkB=0))  # fmt: skip
     ax.set(
         xlim=(-10, 10),
@@ -87,7 +101,7 @@ def fig_setup(kind, out):
         xticks=range(-10, 11, 5),
         yticks=range(-10, 11, 5),
     )
-    title(ax, "b", "part 2: %d stations on the structures" % len(names))
+    title(ax, "b", "Part 2: %d stations, structures" % len(names))
     fig.savefig(os.path.join(out, "1_setup.png"), bbox_inches="tight")
     plt.close(fig)
 
@@ -101,32 +115,32 @@ def fig_raw(kind, cfg, out):
         pick = np.linspace(0, len(names) - 1, 8).astype(int)
     st = {n: obspy.read(os.path.join(cfg["data"]["raw_dir"], "%s.mseed" % n))[0] for n in np.array(names)[pick]
           if os.path.exists(os.path.join(cfg["data"]["raw_dir"], "%s.mseed" % n))}  # fmt: skip
-    fig = plt.figure(figsize=(7.2, 6.4))
+    fig = plt.figure(figsize=(6.6, 5.6))
     gs = fig.add_gridspec(2, 2, height_ratios=[0.55, 1], hspace=0.45, wspace=0.28)
     ax = fig.add_subplot(gs[0, :])
     tr = max(st.values(), key=lambda t: t.stats.npts)  # a station with the whole record
     hours = tr.stats.npts / tr.stats.sampling_rate / 3600
     t = np.arange(tr.stats.npts) / tr.stats.sampling_rate / 3600
-    ax.plot(t[::5], tr.data[::5], "k", lw=0.2)
+    ax.plot(t[::5], tr.data[::5], color=INK, lw=0.2)
     ax.set(xlim=(0, hours), xlabel="Hour (UTC)", ylabel="Counts")
-    title(ax, "a", "%s: %g h of the raw vertical record" % (tr.id, round(hours)))
+    title(ax, "a", "%s, %g h of the raw vertical record" % (tr.id, round(hours)))
     ax = fig.add_subplot(gs[1, 0])
     t0 = 3600.0
     for k, (n, tr) in enumerate(st.items()):
         fs = tr.stats.sampling_rate
         seg = tr.data[int(t0 * fs) : int((t0 + 30) * fs)].astype(float)
-        ax.plot(np.arange(seg.size) / fs, k + 0.45 * seg / np.abs(seg).max(), "k", lw=0.4)
+        ax.plot(np.arange(seg.size) / fs, k + 0.45 * seg / np.abs(seg).max(), color=INK, lw=0.4)
     ax.set_yticks(range(len(st)), list(st))
     ax.set(xlim=(0, 30), xlabel="Time after 01:00 (s)")
-    title(ax, "b", "30 s of %d stations, %s" % (len(st), "west to east" if kind == "areal" else "south to north"))
+    title(ax, "b", "30 s, %d stations %s" % (len(st), "west to east" if kind == "areal" else "south to north"))
     ax = fig.add_subplot(gs[1, 1])
     for n, tr in st.items():
         f, p = welch(tr.data[: int(3600 * tr.stats.sampling_rate)].astype(float), tr.stats.sampling_rate,
                      nperseg=2048)  # fmt: skip
-        ax.loglog(f[1:], np.sqrt(p[1:]), lw=0.6, color="0.35")
+        ax.loglog(f[1:], np.sqrt(p[1:]), lw=0.6, color=GREY)
     ax.axvspan(cfg["cc"]["fmin_hz"], cfg["cc"]["fmax_hz"], color="0.9", zorder=0)
     ax.set(xlim=(0.05, 10), xlabel="Frequency (Hz)", ylabel=r"Amplitude (counts/$\sqrt{\rm Hz}$)")
-    title(ax, "c", "spectra; grey: correlation band")
+    title(ax, "c", "Spectra; grey: band correlated")
     fig.savefig(os.path.join(out, "2_raw_records.png"), bbox_inches="tight")
     plt.close(fig)
 
@@ -134,7 +148,8 @@ def fig_raw(kind, cfg, out):
 def fig_ccf(out_1, out_2, out, kind):
     f0, c0, u0, _ = M.read_table(os.path.join(M.HERE, "modes_layered.csv"))[0]
     width = 0.15 if kind == "areal" else 0.2
-    fig, axs = plt.subplots(2, 2, figsize=(7.6, 6.8), gridspec_kw=dict(hspace=0.38, wspace=0.22))
+    fig = plt.figure(figsize=(6.6, 6.4))
+    axs = fig.subplots(2, 2, gridspec_kw=dict(hspace=0.4, wspace=0.22))
     im = None
     for i, band in enumerate(BANDS):
         ax = axs[0, i]
@@ -147,7 +162,7 @@ def fig_ccf(out_1, out_2, out, kind):
             img,
             extent=[lags[0], lags[-1], r[-1] + half, r[0] - half],
             aspect="auto",
-            cmap="bwr",
+            cmap=CHANGE,
             vmin=-1,
             vmax=1,
             interpolation="bilinear",
@@ -156,14 +171,14 @@ def fig_ccf(out_1, out_2, out, kind):
         for fq, ls in ((band[0], "--"), (band[1], ":")):
             u = np.interp(fq, f0, u0)
             rr = np.array([0, maxdist])
-            ax.plot(rr / u, rr, "k", ls=ls, lw=0.9, label="arrival at %g Hz" % fq)
-            ax.plot(-rr / u, rr, "k", ls=ls, lw=0.9)
+            ax.plot(rr / u, rr, color=INK, ls=ls, lw=0.9, label="arrival at %g Hz" % fq)
+            ax.plot(-rr / u, rr, color=INK, ls=ls, lw=0.9)
         ax.set(xlim=(-tmax, tmax), ylim=(0, maxdist), xlabel="Lag (s)")
         ax.xaxis.set_major_locator(plt.MaxNLocator(5, symmetric=True))
         if i == 0:
             ax.set_ylabel("Distance (km)")
-        ax.legend(fontsize=7, loc="lower right", framealpha=0.85)
-        title(ax, "ab"[i], "swant cc, %g–%g Hz" % band)
+        ax.legend(fontsize=8, loc="lower right", frameon=True, framealpha=0.85, edgecolor="none")
+        title(ax, "ab"[i], "Correlations, %g–%g Hz" % band)
     cb = fig.colorbar(im, ax=axs[0, :], fraction=0.022, pad=0.02, ticks=[-1, 0, 1])
     cb.set_label("Normalised amplitude")
 
@@ -179,16 +194,16 @@ def fig_ccf(out_1, out_2, out, kind):
         yticks, ylabs = [], []
         for k, rt in enumerate(tlist):
             idx = int(np.argmin(np.abs(r - rt)))
-            ax.plot(lags[win], k + 0.42 * emp[idx, win], "k", lw=0.85, label="swant cc" if k == 0 else None)
-            ax.plot(lags[win], k + 0.42 * th[idx, win], "C3--", lw=0.85, label="theory" if k == 0 else None)
+            ax.plot(lags[win], k + 0.42 * emp[idx, win], color=INK, lw=0.85, label="swant cc" if k == 0 else None)
+            ax.plot(lags[win], k + 0.42 * th[idx, win], "--", color=RED, lw=0.85, label="theory" if k == 0 else None)
             ax.text(
                 tmax * 0.97,
                 k + 0.24,
                 "r %.2f" % corr[idx],
                 ha="right",
                 va="bottom",
-                fontsize=7,
-                color="0.25",
+                fontsize=8,
+                color=INK,
                 bbox=dict(boxstyle="round,pad=0.08", fc="w", ec="none", alpha=0.8),
             )
             yticks.append(k)
@@ -197,9 +212,9 @@ def fig_ccf(out_1, out_2, out, kind):
         ax.set_yticks(yticks, ylabs)
         if i == 0:
             ax.set_ylabel("Distance (km)")
-            ax.legend(fontsize=7, loc="upper left", frameon=False, ncol=2)
+            ax.legend(fontsize=8, loc="upper left", ncol=2)
         note = "to %g km, " % r_lim if r_lim is not None else ""
-        title(ax, "cd"[i], "%g–%g Hz (%smedian r %.2f)" % (*band, note, float(np.median(corr))))
+        title(ax, "cd"[i], "%g–%g Hz, %smedian r %.2f" % (*band, note, float(np.median(corr))))
     fig.savefig(os.path.join(out, "3_correlations.png"), bbox_inches="tight", dpi=200)
     plt.close(fig)
 
@@ -208,7 +223,7 @@ def fig_dispersion(d1, d2, cfg_2, out):
     """Measured against true: part 1 the curves of every pair over the true fundamental mode, part 2 every value
     against its true value (the accuracy numbers: score.py, methods section 9)."""
     f0, c0, u0, _ = M.read_table(os.path.join(M.HERE, "modes_layered.csv"))[0]
-    fig, axs = plt.subplots(2, 2, figsize=(7.4, 7.0), gridspec_kw=dict(hspace=0.38, wspace=0.3))
+    fig, axs, _ = sheet(2, 2, 0.85, gap=0.72, between=0.55)
     cv = curves(d1)
     for k, (col, name, true) in enumerate((("c_kms", "c", c0), ("u_kms", "U", u0))):
         ax = axs[0, k]
@@ -217,15 +232,15 @@ def fig_dispersion(d1, d2, cfg_2, out):
             ok = np.isfinite(rows[col])
             if ok.any():
                 n += 1
-                ax.plot(rows["frequency_hz"][ok], rows[col][ok], color="0.45", lw=0.3, alpha=0.14)
-        ax.plot(f0, true, "C3", lw=1.4, label="true (fundamental mode)")
-        ax.plot([], [], color="0.45", lw=0.8, label="measured, each pair")
+                ax.plot(rows["frequency_hz"][ok], rows[col][ok], color=GREY, lw=0.3, alpha=0.2)
+        ax.plot(f0, true, color=RED, lw=1.4, label="true")
+        ax.plot([], [], color=GREY, lw=0.8, label="each pair")
         f = d1["frequency_hz"]
         log_ticks(ax, f.min(), f.max())
         ax.set(xlim=(f.min() / 1.1, f.max() * 1.1), ylim=(0.6, 3.2), xlabel="Frequency (Hz)",
                ylabel="%s (km/s)" % name)  # fmt: skip
-        ax.legend(fontsize=7, frameon=False, loc="upper right")
-        title(ax, "ab"[k], "part 1, %s: %d pairs" % (name, n))
+        ax.legend(loc="upper right")
+        title(ax, "ab"[k], "Part 1, %s: %d pairs" % (name, n))
     tr = truth_3d(cfg_2)
     c_t, u_t = np.full(len(d2), np.nan), np.full(len(d2), np.nan)
     key = np.char.add(np.char.add(d2["sta1"].astype(str), "|"), d2["sta2"].astype(str))
@@ -238,9 +253,9 @@ def fig_dispersion(d1, d2, cfg_2, out):
         ax = axs[1, k]
         ok = np.isfinite(d2[col]) & np.isfinite(true)
         ax.hist2d(true[ok], d2[col][ok], bins=120, range=((0.6, 3.4), (0.6, 3.4)), cmap="Greys", cmin=1, norm="log")
-        ax.plot([0.6, 3.4], [0.6, 3.4], "C3", lw=0.8)
-        ax.set(aspect="equal", xlabel="True %s (km/s)" % name, ylabel="Measured %s (km/s)" % name)
-        title(ax, "cd"[k], "part 2, %s: every pair and frequency" % name)
+        ax.plot([0.6, 3.4], [0.6, 3.4], color=RED, lw=0.8)
+        ax.set(xlabel="True %s (km/s)" % name, ylabel="Measured %s (km/s)" % name)
+        title(ax, "cd"[k], "Part 2, %s: all values" % name)
     fig.savefig(os.path.join(out, "4_dispersion.png"), bbox_inches="tight")
     plt.close(fig)
 
@@ -277,37 +292,31 @@ def fig_inversion(kind, out_2, out):
 
 
 def slices(x, y, dep, V, dep_c, put, got, numbers, numbers_c):
-    fig = plt.figure(figsize=(7.5, 6.5))
-    gs = fig.add_gridspec(3, 6, width_ratios=[1, 1, 0.05, 0.3, 1, 0.05], wspace=0.12, hspace=0.3,
-                          left=0.075, right=0.93, top=0.965, bottom=0.065)  # fmt: skip
+    fig, axs, bars = sheet(3, 3, bars=(1, 2), notes=True)
     stations = arrays.stations("areal")[0]
-    fine = np.linspace(-8, 8, 321)
+    fine = np.linspace(-8.5, 8.5, 341)
     for r, (z, lim) in enumerate(((0.3, 30), (1.0, 20), (1.5, 20))):
         k, kc = (int(np.argmin(np.abs(d - z))) for d in (dep, dep_c))
         true = 100 * D.anomaly(*np.meshgrid(fine, fine, indexing="ij"), dep[k])
-        drawn = ((0, fine, fine, true, lim, "true, %g km" % z, None),
-                   (1, x, y, V[:, :, k], lim, "SWANT", numbers[round(dep[k], 4)]),
-                   (4, x, y, got[:, :, kc], 10, "checkerboard", numbers_c[round(dep_c[kc], 4)]))  # fmt: skip
-        for n, (c, p, q, v, vl, name, rs) in enumerate(drawn):
-            ax = fig.add_subplot(gs[r, c])
+        drawn = ((fine, fine, true, lim, "True, %g km" % z, None),
+                 (x, y, V[:, :, k], lim, "SWANT", numbers[round(dep[k], 4)]),
+                 (x, y, got[:, :, kc], 10, "Checkerboard", numbers_c[round(dep_c[kc], 4)]))  # fmt: skip
+        for c, (p, q, v, vl, name, rs) in enumerate(drawn):
+            ax = axs[r, c]
             im = panels.slice_map(ax, p, q, v, vl, stations)
-            title(ax, "abcdefghi"[3 * r + n], name + (", r %.2f, slope %.2f" % tuple(rs) if rs else ""))
+            title(ax, "abcdefghi"[3 * r + c], name, "r %.2f, slope %.2f" % tuple(rs) if rs else "")
             if c == 1:
-                ax.contour(fine, fine, true.T, levels=[-5, 5], colors="0.25", linestyles="--", linewidths=0.7)
-            if c == 4:
-                ax.contour(x, y, put[:, :, kc].T, levels=[0], colors="0.35", linewidths=0.6)
-            ax.tick_params(labelbottom=r == 2, labelleft=c != 1)
-            ax.set(xlabel="East (km)" if r == 2 else "", ylabel="North (km)" if c == 0 else "")
+                ax.contour(fine, fine, true.T, levels=[-5, 5], colors=INK, linestyles="--", linewidths=0.7)
+            if c == 2:
+                ax.contour(x, y, put[:, :, kc].T, levels=[0], colors=INK, linewidths=0.5)
+            km_axes(ax, r == 2, c == 0)
             if c:
-                fig.colorbar(im, cax=fig.add_subplot(gs[r, c + 1]), extend="both").set_label("dVs (%)", labelpad=1)
+                colorbar(im, bars[r, c - 1], "Change of Vs (%)" if c == 2 else "")
     return fig
 
 
 def sections(x, y, dep, V, dep_c, put, got, numbers, numbers_c):
     """Along the line, linear between the nodes."""
-    fig = plt.figure(figsize=(7.5, 6.6))
-    gs = fig.add_gridspec(3, 2, width_ratios=[1, 0.018], wspace=0.05, hspace=0.36,
-                          left=0.08, right=0.91, top=0.955, bottom=0.08)  # fmt: skip
     zmax = float(dep_c[-1])
     sta = (arrays.stations("line")[0] - arrays.LINE_CENTRE) @ arrays.LINE_ALONG
     s, z = np.linspace(sta.min(), sta.max(), 641), np.linspace(0, zmax, 301)  # km along the line, depth
@@ -318,12 +327,14 @@ def sections(x, y, dep, V, dep_c, put, got, numbers, numbers_c):
         return RegularGridInterpolator((x, y, depths), values)(np.c_[at, zz]).reshape(s.size, z.size).T
 
     true = 100 * D.anomaly(*at.T, zz).reshape(s.size, z.size).T
-    rows = ((true, "true", 30, None), (along(V, dep), "SWANT", 30, numbers),
-            (along(got, dep_c), "checkerboard", 10, numbers_c))  # fmt: skip
+    rows = ((true, "True", 30, None), (along(V, dep), "SWANT", 30, numbers),
+            (along(got, dep_c), "Checkerboard", 10, numbers_c))  # fmt: skip
+    exaggeration = 2
+    fig, axs, bars = sheet(3, 1, exaggeration * zmax / np.ptp(s), bars=(0,))
     for r, (v, name, lim, rs) in enumerate(rows):
-        ax = fig.add_subplot(gs[r, 0])
-        im = ax.pcolormesh(s, z, v, cmap=panels.PERTURBATION, vmin=-lim, vmax=lim, shading="gouraud", rasterized=True)
-        ax.plot(sta, np.zeros(len(sta)), "^", ms=3, mfc="k", mec="w", mew=0.3, clip_on=False)
+        ax = axs[r, 0]
+        im = image(ax, s, z, v.T, CHANGE, (-lim, lim))
+        ax.plot(sta, np.zeros(len(sta)), "v", ms=3, mfc="w", mec=INK, mew=0.4, clip_on=False, zorder=5)
         ax.set(
             ylim=(zmax, 0),
             ylabel="Depth (km)",
@@ -332,17 +343,16 @@ def sections(x, y, dep, V, dep_c, put, got, numbers, numbers_c):
         ax.tick_params(labelbottom=r == 2)
         title(ax, "abc"[r], name)
         if r == 1:
-            ax.contour(s, z, true, levels=[-5, 5], colors="0.25", linestyles="--", linewidths=0.7)
+            ax.contour(s, z, true, levels=[-5, 5], colors=INK, linestyles="--", linewidths=0.7)
         if r == 2:
-            ax.contour(s, z, along(put, dep_c), levels=[0], colors="0.35", linewidths=0.6)
+            ax.contour(s, z, along(put, dep_c), levels=[0], colors=INK, linewidths=0.5)
         if rs:
             v = np.array([q for q in rs.values() if np.isfinite(q[0])])
             text = "r %.2f–%.2f, slope %.2f–%.2f" % (*np.sort(v[:, 0])[[0, -1]], *np.sort(v[:, 1])[[0, -1]])
-            ax.set_title(text, loc="right", fontsize=9)
+            ax.set_title(text, loc="right", fontsize=8.5)
         else:
-            exaggeration = ax.bbox.height / zmax / (ax.bbox.width / np.ptp(s))
-            ax.set_title("vertical exaggeration %.1f" % exaggeration, loc="right", fontsize=9)
-        fig.colorbar(im, cax=fig.add_subplot(gs[r, 1]), extend="both").set_label("dVs (%)")
+            ax.set_title("vertical exaggeration %g" % exaggeration, loc="right", fontsize=8.5)
+        colorbar(im, bars[r, 0], "Change of Vs (%)")
     return fig
 
 

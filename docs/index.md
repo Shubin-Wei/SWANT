@@ -12,7 +12,7 @@
 
 :::{grid-item-card} Rayleigh waves: Vs
 :img-top: figures/gallery/quick.png
-:img-alt: True and recovered Vs
+:img-alt: Vs map
 :link: tutorial/rayleigh
 :link-type: doc
 
@@ -21,7 +21,7 @@
 
 :::{grid-item-card} Love waves: Vsh
 :img-top: figures/gallery/love.png
-:img-alt: True and recovered Vsh
+:img-alt: Vsh map
 :link: tutorial/love
 :link-type: doc
 

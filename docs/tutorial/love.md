@@ -134,9 +134,13 @@ The [correction for noise from one side](../howto/noise_direction.md), the [sear
 python ../SWANT/examples/methods/love/plot.py my_love.yaml love.png
 ```
 
-![Love waves: measured against true velocities, recovery at each depth, true and recovered Vsh](../../examples/methods/love/figures/love.png)
+![Love waves: measured against true velocities, recovery at each depth](../../examples/methods/love/figures/love.png)
 
-*(a) Measured against true phase velocity, every pair and frequency. (b) Correlation and share of the amplitude recovered at each depth. (c–h) True and recovered Vsh perturbation.*
+*(a) Measured against true phase velocity, every pair and frequency. (b) Correlation and share of the amplitude recovered at each depth.*
+
+![True and recovered Vsh at three depths](../../examples/methods/love/figures/love_maps.png)
+
+*(a–c) True Vsh perturbation. (d–f) Recovered; dashed: the true outlines.*
 
 | Depth (km) | 0 | 0.2 | 0.4 | 0.6 | 0.8 | 1.0 | 1.5 |
 |---|---|---|---|---|---|---|---|

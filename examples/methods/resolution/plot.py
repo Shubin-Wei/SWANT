@@ -8,10 +8,10 @@ import os
 import sys
 
 import h5py
-import matplotlib.pyplot as plt
 import numpy as np
 
 from swant import api
+from swant.plotting.style import BLUE, CHANGE, GREY, INK, RED, colorbar, image, km_axes, sheet, title
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "scripts"))
 import arrays  # noqa: E402
@@ -40,49 +40,56 @@ averaged = vs0 * (1 + np.sum(kernels * (true / vs0[:, None, None] - 1), axis=(1,
 lon, lat, _, values = api.read_model(cfg)
 found = values["vs_kms"][np.argmin(np.abs(lon - node[0])), np.argmin(np.abs(lat - node[1])), :-1]
 
-fig = plt.figure(figsize=(7.5, 6.4))
-grid = fig.add_gridspec(2, 3, left=0.08, right=0.98, top=0.95, bottom=0.09, wspace=0.56, hspace=0.36,
-                        width_ratios=[1, 1, 1.15])  # fmt: skip
+fig, axs, bars = sheet(2, 3, 1.2, bars=(1,), gap=0.62, between=0.5)
 stations = arrays.stations("quick")[0]
 fine = np.linspace(-6, 6, 241)
 fine_at = np.meshgrid(fine, fine, indexing="ij")
 for row, zk in enumerate(DEPTHS):
     k = int(np.argmin(np.abs(depth - zk)))
     kernel = kernels[k] / np.abs(kernels[k]).max()
-    ax = fig.add_subplot(grid[row, 0])
+    ax = axs[row, 0]
     flat = kernel.sum(axis=0) / np.abs(kernel.sum(axis=0)).max()
-    panels.slice_map(ax, x, y, flat, 1, stations, cmap="PuOr_r")
-    ax.contour(fine, fine, model3d.anomaly(*fine_at, zk).T, levels=[-0.05, 0.05], colors="0.5", linewidths=0.8)
-    ax.plot(x0, y0, "k+", ms=9, mew=1.4)
-    ax.set(xlabel="East (km)", ylabel="North (km)")
-    panels.title(ax, "ad"[row], "kernel, node at %g km" % zk)
-    ax = fig.add_subplot(grid[row, 1])
-    im = ax.pcolormesh(x, depth, kernel[:, :, int(np.argmin(np.abs(y - y0)))], cmap="PuOr_r", vmin=-1, vmax=1,
-                       shading="gouraud", rasterized=True)  # fmt: skip
-    ax.plot(x0, zk, "k+", ms=9, mew=1.4)
+    panels.slice_map(ax, x, y[::-1], flat[:, ::-1], 1, stations)  # stored from north to south
+    ax.contour(
+        fine,
+        fine,
+        model3d.anomaly(*fine_at, zk).T,
+        levels=[-0.05, 0.05],
+        colors=INK,
+        linestyles="dashed",
+        linewidths=0.7,
+    )
+    ax.plot(x0, y0, "+", color=RED, ms=8, mew=1.4)
+    km_axes(ax)
+    title(ax, "ad"[row], "Kernel, node at %g km" % zk)
+    ax = axs[row, 1]
+    im = image(ax, x, depth, kernel[:, :, int(np.argmin(np.abs(y - y0)))].T, CHANGE, (-1, 1))
+    ax.plot(x0, zk, "+", color=RED, ms=8, mew=1.4)
     ax.set(xlim=(x0 - 3, x0 + 3), ylim=(depth[-1], 0), xlabel="East (km)", ylabel="Depth (km)")
-    fig.colorbar(im, cax=ax.inset_axes([1.03, 0, 0.05, 1]), ticks=[-1, 0, 1])  # 1: the largest weight
-    panels.title(ax, "be"[row], "west–east section")
+    colorbar(im, bars[row, 0], "", "neither", [-1, 0, 1])  # 1: the largest weight
+    title(ax, "be"[row], "West–east section")
 
-ax = fig.add_subplot(grid[0, 2])
-ax.step(model3d.vs(x0, y0, z), z, color="0.6", lw=1.2, label="true")
-ax.plot(averaged, depth, "C0s-", ms=4, lw=1, label="true, averaged\nwith the kernels")
-ax.plot(found, depth, "C3o--", ms=4, lw=1, label="SWANT")
-ax.set(ylim=(depth[-1] + 0.05, -0.05), xlabel="Vs (km/s)", ylabel="Depth (km)")
-ax.legend(frameon=False, loc="lower left")
-panels.title(ax, "c", "Vs at the cross")
+ax = axs[0, 2]
+ax.step(model3d.vs(x0, y0, z), z, color=GREY, lw=1.2, label="true")
+ax.plot(averaged, depth, "s-", color=BLUE, ms=4, lw=1, label="true, averaged")
+ax.plot(found, depth, "o--", color=RED, ms=4, lw=1, label="SWANT")
+ax.set(ylim=(depth[-1] + 0.95, -0.05), xlabel="Vs (km/s)", ylabel="Depth (km)")
+ax.legend(loc="lower left", bbox_to_anchor=(-0.02, -0.02), handlelength=1.2)
+title(ax, "c", "Vs at the cross")
 
 table = np.genfromtxt(os.path.join(folder, "resolution.csv"), delimiter=",", names=True)
-ax = fig.add_subplot(grid[1, 2])
-for column, style, text in (("depth_thickness_km", "ko-", "thickness"), ("horizontal_resolution_km", "C0s--", "width")):
+ax = axs[1, 2]
+for column, style, color, text in (
+    ("depth_thickness_km", "o-", INK, "thickness"),
+    ("horizontal_resolution_km", "s--", BLUE, "width"),
+):
     ax.plot([np.nanmedian(table[column][table["depth_km"] == d]) for d in np.unique(table["depth_km"])],
-            np.unique(table["depth_km"]), style, ms=4, label=text)  # fmt: skip
-ax.set(ylim=(depth[-1] + 0.05, -0.05), xlim=(0, None), xlabel="Averaged over (km)", ylabel="Depth of the node (km)")
-ax.legend(frameon=False, loc="upper right")
-panels.title(ax, "f", "all nodes, medians")
-fig.savefig(figure)
+            np.unique(table["depth_km"]), style, color=color, ms=4, label=text)  # fmt: skip
+ax.set(ylim=(depth[-1] + 0.05, -0.05), xlim=(0, 4.4), xlabel="Averaged over (km)", ylabel="Depth of the node (km)")
+ax.legend(loc="upper right")
+title(ax, "f", "All nodes, medians")
 
 print("Vs (km/s) at the node nearest the centre: depth_km, true, true averaged with the kernel, SWANT")
 for row in zip(depth, model3d.vs(x0, y0, depth), averaged, found):
     print("  %4.1f   %5.2f   %5.2f   %5.2f" % row)
-print("figure: %s" % figure)
+panels.save(fig, figure)

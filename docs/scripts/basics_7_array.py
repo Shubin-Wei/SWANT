@@ -5,7 +5,7 @@ python docs/scripts/basics_7_array.py
 
 import matplotlib.pyplot as plt
 import numpy as np
-from basics_common import BLUE, GREY, ORANGE, band, phase_velocity, save, title, uniform_noise
+from basics_common import BLUE, GREY, INK, ORANGE, band, phase_velocity, save, title, uniform_noise
 from basics_tomography import Tomography, checkerboard
 
 
@@ -21,7 +21,7 @@ def square(per_side, width, seed=4):
 def aperture_and_spacing():
     fig, axs = plt.subplots(1, 2, figsize=(8, 4.4), gridspec_kw=dict(wspace=0.3))
     wavelength = np.geomspace(0.1, 30, 300)
-    looks = ((ORANGE, "-"), (BLUE, "--"), ("k", "-."))
+    looks = ((ORANGE, "-"), (BLUE, "--"), (INK, "-."))
     for width, (colour, ls) in zip((3, 6, 12), looks):
         xy = square(7, width)
         i, j = np.triu_indices(len(xy), 1)

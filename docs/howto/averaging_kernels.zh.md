@@ -48,7 +48,7 @@ bash examples/methods/resolution/run.sh ../swant_quick 8
 
 ![平均核，以及用平均核平均后的真实模型](../../examples/methods/resolution/figures/resolution.png)
 
-*(a, b) 十字处 0.4 km 深节点的平均核：平面图（沿深度求和）和剖面。(d, e) 同一位置 1 km 深的节点。灰线是构造的轮廓。(c) 十字处的 Vs。(f) 平均核的厚度和宽度，取全部节点的中位数。*
+*(a, b) 十字处 0.4 km 深节点的平均核：平面图（沿深度求和）和剖面。(d, e) 同一位置 1 km 深的节点。虚线是构造的轮廓。(c) 十字处的 Vs。(f) 平均核的厚度和宽度，取全部节点的中位数。*
 
 | 十字处的 Vs（km/s） | 真值 | 按平均核平均的真值 | SWANT |
 |---|---|---|---|

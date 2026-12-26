@@ -1,28 +1,15 @@
-"""What the figures of the examples share: the style, slices of a model, and the numbers of a recovered model."""
+"""What the figures of the examples share: slices of a model beside the truth, and the numbers of a recovered model.
+The colours, the type and the sheets of panels are those of swant.plotting.style."""
 
 import arrays
-import matplotlib.pyplot as plt
 import model3d as D
 import numpy as np
 
 from swant import api
-from swant.plotting.style import PERTURBATION
+from swant.plotting import style
+from swant.plotting.style import CHANGE, INK
 
-plt.rcParams.update(
-    {
-        "font.family": "STIXGeneral",
-        "mathtext.fontset": "stix",
-        "font.size": 10,
-        "axes.titlesize": 10,
-        "legend.fontsize": 8.5,
-        "axes.linewidth": 0.8,
-        "savefig.dpi": 220,
-    }
-)
-
-
-def title(ax, letter, text):
-    ax.set_title(r"$\bf{(%s)}$ %s" % (letter, text), loc="left")
+style.apply(9)
 
 
 def log_ticks(ax, lo, hi):
@@ -57,33 +44,45 @@ def fit(true, found, use):
     return np.corrcoef(t, f)[0, 1], np.polyfit(t, f, 1)[0]
 
 
-def slice_map(ax, x, y, values, lim, stations, cmap=PERTURBATION):
-    """A map slice [x, y], drawn between the nodes by linear interpolation, over the area of the stations."""
-    im = ax.pcolormesh(x, y, values.T, cmap=cmap, vmin=-lim, vmax=lim, shading="gouraud", rasterized=True)
-    ax.plot(*stations.T, "^", ms=3, mfc="none", mec="k", mew=0.5)
+def slice_map(ax, x, y, values, lim, stations, cmap=CHANGE):
+    """A map slice [x, y] over the area of the stations."""
     r = np.abs(stations).max() + 0.3
-    ax.set(aspect="equal", xlim=(-r, r), ylim=(-r, r), xticks=(-4, 0, 4), yticks=(-4, 0, 4))
-    return im
+    return style.map_panel(ax, x, y, values, cmap, (-lim, lim), stations, (-r, r, -r, r))
 
 
-def true_and_found(fig, spec, letters, axes, true, found, depths, lim, stations, label="dVs (%)"):
-    """Two rows of map slices at the nodes nearest depths: true(x, y, z) and the values found [x, y, depth] at the
-    nodes axes = (x, y, depth), on one colour scale in the last column of the grid spec [2, len(depths) + 1]."""
+def outline(ax, field, levels=(-5, 5)):
+    """The edges of the true structures: field(x, y) at the levels (%), dashed."""
+    fine = np.linspace(-8.5, 8.5, 341)
+    ax.contour(fine, fine, field(*np.meshgrid(fine, fine, indexing="ij")).T, levels=levels, colors=INK,
+               linestyles="dashed", linewidths=0.7)  # fmt: skip
+
+
+def true_and_found(axes, true, found, depths, lim, stations, label="Change of Vs (%)"):
+    """A figure of two rows of map slices at the nodes nearest depths: true(x, y, z) and the values found [x, y, depth]
+    at the nodes axes = (x, y, depth), on one colour scale."""
     x, y, z = axes
-    fine = np.linspace(-6, 6, 241)
+    fine = np.linspace(-8.5, 8.5, 341)
+    fig, axs, cax = style.sheet(2, len(depths), foot=True)
     for column, depth in enumerate(depths):
         k = int(np.argmin(np.abs(z[:-1] - depth)))
         rows = (
-            ("true", fine, fine, true(*np.meshgrid(fine, fine, indexing="ij"), z[k])),
+            ("True", fine, fine, true(*np.meshgrid(fine, fine, indexing="ij"), z[k])),
             ("SWANT", x, y, found[:, :, k]),
         )
         for row, (name, p, q, v) in enumerate(rows):
-            ax = fig.add_subplot(spec[row, column])
+            ax = axs[row, column]
             im = slice_map(ax, p, q, v, lim, stations)
-            title(ax, letters[len(depths) * row + column], "%s, %g km" % (name, z[k]))
-            ax.tick_params(labelbottom=row == 1, labelleft=column == 0)
-            ax.set(xlabel="East (km)" if row else "", ylabel="" if column else "North (km)")
-    fig.colorbar(im, cax=fig.add_subplot(spec[:, -1]), extend="both").set_label(label)
+            if row:
+                outline(ax, lambda x, y, z=z[k]: true(x, y, z))
+            style.title(ax, "abcdefgh"[len(depths) * row + column], "%s, %g km" % (name, z[k]))
+            style.km_axes(ax, row == 1, column == 0)
+    style.colorbar(im, cax, label)
+    return fig
+
+
+def save(fig, figure, part=""):
+    """figure.png, or figure_part.png."""
+    print("figure: %s" % style.save(fig, figure.removesuffix(".png") + ("_" + part if part else "")))
 
 
 def recovery(cfg):

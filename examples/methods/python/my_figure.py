@@ -45,7 +45,7 @@ km = 111.19 * np.array([np.cos(np.radians(centre[1])), 1])
 stations = (stations - centre) * km
 x, y = (lon - centre[0]) * km[0], (lat - centre[1]) * km[1]
 
-fig, axs = plt.subplots(2, 2, figsize=(9, 7.6), layout="constrained")
+fig, axs = plt.subplots(2, 2, figsize=(7.6, 6.6), layout="constrained")
 
 # 3. (a) The correlations, filtered, the mean of the two sides, averaged in bins of distance.
 ax = axs[0, 0]
@@ -62,10 +62,10 @@ for d in np.arange(step / 2, top, step):
         trace = np.mean(wave[use] / np.abs(wave[use]).max(axis=1, keepdims=True), axis=0)
         ax.plot(lag[half:], d + step * trace, "k", lw=0.7)
 for v in SPEEDS:
-    ax.plot([0, top / v], [0, top], "--", color="C3", lw=1)
-    ax.text(top / v, 1.01 * top, "%g km/s" % v, color="C3", ha="center")
+    ax.plot([0, top / v], [0, top], "--", color="tab:red", lw=1)
+    ax.text(top / v, 1.01 * top, "%g km/s" % v, color="tab:red", ha="center")
 ax.set(xlim=(0, 1.3 * top / min(SPEEDS)), ylim=(0, 1.08 * top), xlabel="Lag (s)", ylabel="Distance (km)")
-ax.set_title("(a) correlations, %g–%g Hz" % BAND, loc="left")
+ax.set_title("(a) Correlations, %g–%g Hz" % BAND, loc="left")
 
 # 4. (b) The dispersion curves.
 ax = axs[0, 1]
@@ -73,20 +73,20 @@ table = table[np.isfinite(table["c_kms"])]
 ax.plot(table["frequency_hz"], table["c_kms"], ".", color="0.75", ms=2, rasterized=True, label="pairs")
 at = np.unique(table["frequency_hz"])
 ax.plot(at, [np.median(table["c_kms"][table["frequency_hz"] == v]) for v in at], "ko-", ms=3, label="median")
-ax.plot(reference["frequency_hz"], reference["c_ref_kms"], "C0", lw=1, label="reference")
+ax.plot(reference["frequency_hz"], reference["c_ref_kms"], color="tab:red", lw=1.5, label="reference")
 ax.set(xscale="log", xlabel="Frequency (Hz)", ylabel="Phase velocity (km/s)")
 ax.set_xticks([0.5, 1, 2], ["0.5", "1", "2"])
 ax.set_xticks([], minor=True)
 ax.set_xlim(at[0] / 1.05, at[-1] * 1.05)
 ax.legend(frameon=False)
-ax.set_title("(b) phase velocities", loc="left")
+ax.set_title("(b) Phase velocities", loc="left")
 
 # 5. (c) A map slice, drawn between the nodes by linear interpolation.
 ax = axs[1, 0]
 k = int(np.argmin(np.abs(depth - a.depth)))
 low, high = np.nanpercentile(vs[:, :, k], (2, 98))
-im = ax.pcolormesh(x, y, values["vs_kms"][:, :, k].T, cmap="viridis_r", vmin=low, vmax=high, shading="gouraud")
-ax.plot(*stations.T, "^", mfc="none", mec="k", ms=4)
+im = ax.pcolormesh(x, y, values["vs_kms"][:, :, k].T, cmap="RdYlBu", vmin=low, vmax=high, shading="gouraud")
+ax.plot(*stations.T, "^", mfc="w", mec="k", ms=4)
 ax.plot(*np.transpose([a.start, a.end]), "k-", lw=1.5)
 r = np.abs(stations).max() + 0.3
 ax.set(aspect="equal", xlim=(-r, r), ylim=(-r, r), xlabel="East (km)", ylabel="North (km)")
@@ -99,7 +99,7 @@ length = np.hypot(*np.subtract(a.end, a.start))
 along, z = np.meshgrid(np.linspace(0, length, 201), np.linspace(0, depth[-2], 101), indexing="ij")
 east, north = (a.start[n] + along / length * (a.end[n] - a.start[n]) for n in (0, 1))
 section = RegularGridInterpolator((x, y, depth), values["vs_kms"])((east, north, z))
-im = ax.pcolormesh(along, z, section, cmap="viridis_r", shading="gouraud", rasterized=True)
+im = ax.pcolormesh(along, z, section, cmap="RdYlBu", shading="gouraud", rasterized=True)
 ax.set(xlabel="Distance along the line (km)", ylabel="Depth (km)", ylim=(depth[-2], 0))
 ax.set_title("(d) Vs along the black line", loc="left")
 fig.colorbar(im, ax=ax, label="Vs (km/s)")

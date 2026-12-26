@@ -136,9 +136,13 @@ swant checker -c rayleigh.yaml --size 2 --joint
 python ../SWANT/examples/methods/joint/plot.py rayleigh.yaml joint.png
 ```
 
-![联合反演：拟合、随深度的 Vsh/Vsv、真实与恢复的 Vsh/Vsv](../../examples/methods/joint/figures/joint.png)
+![联合反演：拟合、随深度的 Vsh/Vsv](../../examples/methods/joint/figures/joint.png)
 
-*(a) 走时的拟合残差：每种波单独反演、共用一个 Vs、Vsv 加 Vsh/Vsv。(b) Vsh/Vsv 随深度的变化，两个区域和其余部分的中位数。(c–h) 真实与恢复的 Vsh/Vsv。*
+*(a) 走时的拟合残差：每种波单独反演、共用一个 Vs、Vsv 加 Vsh/Vsv。(b) Vsh/Vsv 随深度的变化，两个区域和其余部分的中位数。*
+
+![三个深度上真实与恢复的 Vsh/Vsv](../../examples/methods/joint/figures/joint_maps.png)
+
+*(a–c) 真实的 Vsh/Vsv。(d–f) 恢复的 Vsh/Vsv，虚线是真实的轮廓。*
 
 | 相对残差（%） | 各自反演 | 一个 Vs | Vsv 和 Vsh/Vsv |
 |---|---|---|---|

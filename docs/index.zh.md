@@ -12,7 +12,7 @@
 
 :::{grid-item-card} 瑞雷波：Vs
 :img-top: figures/gallery/quick.png
-:img-alt: 真实与恢复的 Vs
+:img-alt: Vs 平面图
 :link: tutorial/rayleigh.zh
 :link-type: doc
 
@@ -21,7 +21,7 @@
 
 :::{grid-item-card} Love 波：Vsh
 :img-top: figures/gallery/love.png
-:img-alt: 真实与恢复的 Vsh
+:img-alt: Vsh 平面图
 :link: tutorial/love.zh
 :link-type: doc
 

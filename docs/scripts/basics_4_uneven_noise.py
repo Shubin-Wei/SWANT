@@ -5,7 +5,7 @@ python docs/scripts/basics_4_uneven_noise.py
 
 import matplotlib.pyplot as plt
 import numpy as np
-from basics_common import BLUE, DEPTH, GREY, ORANGE, VS, band, phase_velocity, save, title, uniform_noise
+from basics_common import BLUE, DEPTH, GREY, INK, ORANGE, VS, band, phase_velocity, save, title, uniform_noise
 
 from swant import api
 
@@ -49,7 +49,7 @@ def one_side(wavelengths=4):
         ax.plot(ANGLES, noise, color=colour, lw=2)
         ax.set_yticks([])
         ax.set_xticks(np.radians([0, 90, 180, 270]), ["N", "E", "S", "W"])
-        ax.set_title(r"$\bf{(%s)}$ %s" % (letter, name))
+        ax.set_title("(%s)  %s" % (letter, name[0].upper() + name[1:]))
         error = np.array([100 * (measured_velocity(noise, a, wavelengths) / even - 1) for a in azimuths])
         print("%s: %.2f to %.2f %%, not measured on %d of %d" % (name, np.nanmin(error), np.nanmax(error),
               np.isnan(error).sum(), error.size))  # fmt: skip
@@ -87,7 +87,7 @@ def inside():
         x = np.fft.fftshift(np.fft.irfft(spectrum * window, n), axes=1)
         x = (x + x[:, ::-1]) / 2
         for d, trace in zip(r, x / np.abs(x).max(axis=1, keepdims=True)):
-            ax.plot(lag, d - 0.3 * trace, "k", lw=0.8)
+            ax.plot(lag, d - 0.3 * trace, color=INK, lw=0.8)
         ax.plot([0, 9 / speed], [0, 9], color=ORANGE, lw=2.6, ls="--", label="wave between the stations")
         ax.set(xlim=(0, 14), ylim=(9.2, 0), xlabel="Time lag (s)")
         title(ax, letter, name)

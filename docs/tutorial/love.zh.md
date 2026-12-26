@@ -134,9 +134,13 @@ Vsh 与 Vsv 不相等的地方，单用 Love 波得到的是两者的混合，�
 python ../SWANT/examples/methods/love/plot.py my_love.yaml love.png
 ```
 
-![Love 波：测量与真实速度、各深度的恢复、真实与恢复的 Vsh](../../examples/methods/love/figures/love.png)
+![Love 波：测量与真实速度、各深度的恢复](../../examples/methods/love/figures/love.png)
 
-*(a) 测得的与真实的相速度，每个台对、每个频率一个点。(b) 各深度的相关系数和振幅恢复的比例。(c–h) 真实与恢复的 Vsh 扰动。*
+*(a) 测得的与真实的相速度，每个台对、每个频率一个点。(b) 各深度的相关系数和振幅恢复的比例。*
+
+![三个深度上真实与恢复的 Vsh](../../examples/methods/love/figures/love_maps.png)
+
+*(a–c) 真实的 Vsh 扰动。(d–f) 恢复的 Vsh 扰动，虚线是真实的轮廓。*
 
 | 深度（km） | 0 | 0.2 | 0.4 | 0.6 | 0.8 | 1.0 | 1.5 |
 |---|---|---|---|---|---|---|---|

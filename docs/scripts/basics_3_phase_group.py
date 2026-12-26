@@ -5,7 +5,7 @@ python docs/scripts/basics_3_phase_group.py
 
 import matplotlib.pyplot as plt
 import numpy as np
-from basics_common import BLUE, DEPTH, GREY, ORANGE, VS, phase_velocity, save, uniform_noise
+from basics_common import BLUE, DEPTH, GREY, INK, ORANGE, VS, phase_velocity, save, uniform_noise
 from scipy.signal import hilbert
 
 from swant import api
@@ -26,7 +26,7 @@ def packet():
         x = np.fft.irfft(np.exp(-60 * (f - f0) ** 2 - 2j * np.pi * f * r / c))
         envelope = np.abs(hilbert(x))
         scale = 0.62 / envelope.max()
-        ax.plot(t, r - x * scale, "k", lw=1)
+        ax.plot(t, r - x * scale, color=INK, lw=1)
         ax.plot(t, r - envelope * scale, color=GREY, lw=1.2)
         ax.plot(tm, r - np.interp(tm, t, envelope) * scale, "o", color=BLUE, ms=9, zorder=4)
         ax.plot(tc, r - np.interp(tc, t, x) * scale, "D", color=ORANGE, ms=8, zorder=4)
@@ -50,7 +50,7 @@ def candidates():
     print("accepted %d of %d, largest error %.2f %%" % (ok.sum(), ok.size,
           100 * np.abs(m.c[ok] / phase_velocity(freqs[ok]) - 1).max()))  # fmt: skip
     fig, ax = plt.subplots(figsize=(8, 5))
-    ax.plot(freqs, reference, "k--", lw=2, label="reference, known roughly")
+    ax.plot(freqs, reference, "--", color=INK, lw=2, label="reference, known roughly")
     for n in (-3, -2, -1, 1, 2, 3):
         time = r / m.c[ok] + n / freqs[ok]
         good = time > 0

@@ -114,9 +114,13 @@ An array of 100 stations with 22 000 travel times on 81 × 81 nodes took about t
 python ../SWANT/examples/methods/waves/plot.py rays.yaml waves.yaml times.csv waves.png
 ```
 
-![True model, models with rays and with waves, delays, and the velocity change in the bodies](../../examples/methods/waves/figures/waves.png)
+![True model, models with rays and with waves](../../examples/methods/waves/figures/waves_maps.png)
 
-*(a–c) True Vs perturbation at 0.4 km, and the models with rays and with waves; circles: the true bodies. (d) Delay of the wave behind a body as a share of the delay along the ray. (e, f) Mean velocity change in each body against depth.*
+*True Vs perturbation at 0.4 km (a), and the models with rays (b) and with waves (c); circles: the true bodies.*
+
+![Delays, and the velocity change in the bodies](../../examples/methods/waves/figures/waves.png)
+
+*(a) Delay of the wave behind a body as a share of the delay along the ray. (b, c) Mean velocity change in each body against depth.*
 
 | Mean change of Vs (%) at depth (km) | 0.2 | 0.4 | 0.6 | 0.8 | 1.0 |
 |---|---|---|---|---|---|

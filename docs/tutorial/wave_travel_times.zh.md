@@ -114,9 +114,13 @@ swant checker -c waves.yaml --size 2 --waves
 python ../SWANT/examples/methods/waves/plot.py rays.yaml waves.yaml times.csv waves.png
 ```
 
-![真实模型、射线与波动走时的模型、延迟，以及异常体内的速度变化](../../examples/methods/waves/figures/waves.png)
+![真实模型、射线与波动走时的模型](../../examples/methods/waves/figures/waves_maps.png)
 
-*(a–c) 0.4 km 深真实的 Vs 扰动，射线和波动走时的模型；圆圈是真实的异常体。(d) 异常体后面波的延迟与射线延迟之比。(e, f) 两个异常体内平均速度变化随深度的分布。*
+*0.4 km 深真实的 Vs 扰动 (a)，射线 (b) 和波动 (c) 走时的模型；圆圈是真实的异常体。*
+
+![延迟，以及异常体内的速度变化](../../examples/methods/waves/figures/waves.png)
+
+*(a) 异常体后面波的延迟与射线延迟之比。(b, c) 两个异常体内平均速度变化随深度的分布。*
 
 | Vs 的平均变化（%），深度（km） | 0.2 | 0.4 | 0.6 | 0.8 | 1.0 |
 |---|---|---|---|---|---|

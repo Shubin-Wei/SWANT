@@ -6,12 +6,11 @@ python plot.py CONFIG OUT.png
 import os
 import sys
 
-import matplotlib.pyplot as plt
 import numpy as np
 from scipy.interpolate import RegularGridInterpolator
 
 from swant import api
-from swant.plotting.style import PERTURBATION
+from swant.plotting.style import AMOUNT, CHANGE, colorbar, image, km_axes, map_panel, sheet, station_marks, title
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "scripts"))
 import arrays  # noqa: E402
@@ -27,9 +26,9 @@ maps = np.load(os.path.join(modes.HERE, "maps_3d.npz"))
 shown = [int(np.argmin(np.abs(period - p))) for p in (0.67, 1.0, 2.0)]
 inside = np.max(np.abs(np.meshgrid(x, y, indexing="ij")), axis=0) <= np.abs(stations).max()
 
-fig, axs = plt.subplots(3, 4, figsize=(8.2, 7.0), width_ratios=[1, 1, 1, 0.05], gridspec_kw=dict(
-    left=0.08, right=0.91, top=0.96, bottom=0.07, hspace=0.18, wspace=0.12))  # fmt: skip
-wide = []
+fig, axs, bars = sheet(3, 3, bars=(2,))
+images = []
+r = np.abs(stations).max() + 0.3
 print("period_s, correlation and slope of the recovered on the true dc")
 for k, p in enumerate(period):
     # the true map at this period, on the nodes of ours
@@ -45,23 +44,20 @@ for k, p in enumerate(period):
         continue
     column = shown.index(k)
     fields = ((maps["x"], maps["x"], c), (x, y, v), (x, y, values["resolution_km"][:, :, k]))
-    for r, (a, b, field) in enumerate(fields):
-        ax = axs[r, column]
+    for row, (a, b, field) in enumerate(fields):
+        ax = axs[row, column]
         # velocities in percent of the true median, so that the three periods share one scale
-        field, lim, cmap = (
-            (field, (0.5, 3), "viridis_r") if r == 2 else (100 * (field / one - 1), (-20, 20), PERTURBATION)
-        )
-        im = ax.pcolormesh(a, b, field.T, cmap=cmap, vmin=lim[0], vmax=lim[1], shading="gouraud", rasterized=True)
-        ax.plot(*stations.T, "^", ms=3, mfc="none", mec="k", mew=0.6)
-        ax.set(aspect="equal", xlim=(-6, 6), ylim=(-6, 6), xticks=(-4, 0, 4), yticks=(-4, 0, 4))
-        ax.tick_params(labelbottom=r == 2, labelleft=column == 0)
-        panels.title(ax, "abcdefghi"[3 * r + column], "%s, %.2g s" % (("true", "swant maps", "resolution")[r], p))
-        wide.append(im)
-for ax in axs[:, 0]:
-    ax.set_ylabel("North (km)")
-for ax in axs[2, :3]:
-    ax.set_xlabel("East (km)")
-for r, label in enumerate(("dc (%)", "dc (%)", "Width (km)")):
-    fig.colorbar(wide[r], cax=axs[r, 3], extend="both").set_label(label)
-fig.savefig(figure)
-print("figure: %s" % figure)
+        if row < 2:
+            field = 100 * (field / one - 1)
+        cmap, lim = (AMOUNT, (0.5, 3)) if row == 2 else (CHANGE, (-25, 25))
+        if row < 2:
+            images.append(map_panel(ax, a, b, field, cmap, lim, stations, (-r, r, -r, r)))
+        else:  # white where the data resolve nothing, which splines cannot cross
+            images.append(image(ax, a, b, field, cmap, lim))
+            station_marks(ax, stations)
+            ax.set(aspect="equal", xlim=(-r, r), ylim=(-r, r))
+        km_axes(ax, row == 2, column == 0)
+        title(ax, "abcdefghi"[3 * row + column], "%s, %.2g s" % (("True", "SWANT", "Resolution")[row], p))
+for row, label in enumerate(("Change of c (%)", "Change of c (%)", "Width (km)")):
+    colorbar(images[row], bars[row, 0], label)
+panels.save(fig, figure)

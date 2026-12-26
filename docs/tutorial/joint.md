@@ -136,9 +136,13 @@ A stack of thin layers of different velocity also gives Vsh > Vsv, so γ alone d
 python ../SWANT/examples/methods/joint/plot.py rayleigh.yaml joint.png
 ```
 
-![Joint inversion: fit, Vsh/Vsv at depth, true and recovered Vsh/Vsv](../../examples/methods/joint/figures/joint.png)
+![Joint inversion: fit, and Vsh/Vsv at depth](../../examples/methods/joint/figures/joint.png)
 
-*(a) Misfit of the travel times: each wave alone, one Vs for both, Vsv with Vsh/Vsv. (b) Vsh/Vsv against depth, medians of the two areas and of the rest. (c–h) True and recovered Vsh/Vsv.*
+*(a) Misfit of the travel times: each wave alone, one Vs for both, Vsv with Vsh/Vsv. (b) Vsh/Vsv against depth, medians of the two areas and of the rest.*
+
+![True and recovered Vsh/Vsv at three depths](../../examples/methods/joint/figures/joint_maps.png)
+
+*(a–c) True Vsh/Vsv. (d–f) Recovered; dashed: the true outlines.*
 
 | Relative misfit (%) | Each wave alone | One Vs | Vsv and Vsh/Vsv |
 |---|---|---|---|

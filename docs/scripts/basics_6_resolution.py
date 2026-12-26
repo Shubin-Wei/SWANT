@@ -5,9 +5,11 @@ python docs/scripts/basics_6_resolution.py
 
 import matplotlib.pyplot as plt
 import numpy as np
-from basics_common import save, title
+from basics_common import INK, save, title
 from basics_tomography import Tomography, checkerboard
 from scipy.special import hankel1
+
+from swant.plotting.style import CHANGE
 
 HALF = 8.0  # km, the array covers -HALF to HALF
 VELOCITY, FREQUENCY = 2.0, 1.0  # km/s, Hz: a wavelength of 2 km
@@ -26,9 +28,9 @@ def array(per_side=8, seed=4):
 def draw(ax, t, slowness, limit, letter, name):
     """The velocity change (%), where paths cross."""
     percent = np.where(t.seen, 100 * (1 / (1 + slowness) - 1), np.nan)
-    im = ax.pcolormesh(t.axis, t.axis, percent, cmap="RdBu", vmin=-limit, vmax=limit, shading="gouraud",
+    im = ax.pcolormesh(t.axis, t.axis, percent, cmap=CHANGE, vmin=-limit, vmax=limit, shading="gouraud",
                        rasterized=True)  # fmt: skip
-    ax.plot(*t.stations.T, "k^", ms=3.5)
+    ax.plot(*t.stations.T, "^", ms=3.5, mfc="w", mec=INK, mew=0.5)
     ax.set(aspect="equal", xlim=(-HALF, HALF), ylim=(-HALF, HALF), xticks=[-5, 0, 5], yticks=[-5, 0, 5])
     title(ax, letter, name)
     return im

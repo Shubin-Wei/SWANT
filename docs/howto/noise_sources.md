@@ -28,7 +28,7 @@ In `5_sources/figures/sources.png` a cross marks a place that stands out above w
 
 ![Local sources in synthetic correlations](../figures/noise_sources.png)
 
-*Synthetic correlations of 60 stations with a source inside the array. Top: how well a source at every point fits; bottom: how well plane waves fit, by azimuth.*
+*Synthetic correlations of 36 stations with a source inside the array, the example below. Top: how well a source at every point fits; bottom: how well plane waves fit, by azimuth.*
 
 - `affected_paths.csv` lists the pairs on which the wave of the source comes before the direct one. Compare them with the map of residuals.
 - `sources.csv` gives a `velocity_factor` for each source. If it is far from 1, the place or the velocity is doubtful.

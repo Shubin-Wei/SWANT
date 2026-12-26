@@ -54,7 +54,11 @@ Ekström（2017，[doi:10.1016/j.pepi.2017.07.010](https://doi.org/10.1016/j.pep
 
 ![相速度与已发表分布图的比较](../../examples/workflows/regional/figures/comparison.png)
 
-*(a) 所有台对的相速度、中位数，以及 USANT15 在这一区域的中位数。(b) SWANT 减 USANT15 的差，中位数和离散程度，分为逐台对和逐像元两种比较。(c–f) 10 s 和 20 s 的分布图。*
+*(a) 所有台对的相速度、中位数，以及 USANT15 在这一区域的中位数。(b) SWANT 减 USANT15 的差，中位数和离散程度，分为逐台对和逐像元两种比较。*
+
+![USANT15 与 SWANT 的分布图和两者之差](../../examples/workflows/regional/figures/comparison_maps.png)
+
+*USANT15、SWANT 和两者之差：10 s (a–c)，20 s (d–f)。*
 
 逐台对比较，10–25 s 的相速度比已发表结果低 0.3 到 0.4 %（中位数），8 s 低 1.0 %。8–15 s 两套分布图显示的构造相同（相关系数 0.79–0.91）。完整的表见[结果对比](../comparison/published.zh.md#美国西部相速度)。
 

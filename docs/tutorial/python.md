@@ -28,7 +28,7 @@ from swant import api
 cfg = api.load_config("../swant_quick/config.yaml")
 lon, lat, depth, model = api.read_model(cfg)       # model["vs_kms"][longitude, latitude, depth]
 k = np.argmin(abs(depth - 1.0))
-plt.pcolormesh(lon, lat, model["vs_kms"][:, :, k].T, cmap="viridis_r", shading="gouraud")
+plt.pcolormesh(lon, lat, model["vs_kms"][:, :, k].T, cmap="RdYlBu", shading="gouraud")
 plt.colorbar(label="Vs (km/s) at %g km" % depth[k])
 plt.savefig("vs_1km.png")
 

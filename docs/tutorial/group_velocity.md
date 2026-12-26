@@ -97,9 +97,13 @@ done
 python ../SWANT/examples/methods/group_velocity/plot.py my.yaml group.yaml both.yaml group_velocity.png
 ```
 
-![Models from phase velocities, group velocities and both against the truth](../../examples/methods/group_velocity/figures/group_velocity.png)
+![Recovery with phase velocities, group velocities and both](../../examples/methods/group_velocity/figures/group_velocity.png)
 
-*(a, b) Correlation with the true Vs perturbation, and share of its amplitude, at each depth. (c–j) The true perturbation and the three models at two depths.*
+*Correlation with the true Vs perturbation (a), and share of its amplitude (b), at each depth.*
+
+![The true model and the three recovered ones at two depths](../../examples/methods/group_velocity/figures/group_velocity_maps.png)
+
+*The true Vs perturbation and the three models at the surface (a–d) and at 0.4 km (e–h); dashed: the true outlines.*
 
 | Depth (km) | 0 | 0.2 | 0.4 | 0.6 | 0.8 | 1.0 | 1.5 |
 |---|---|---|---|---|---|---|---|

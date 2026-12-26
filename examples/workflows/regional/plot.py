@@ -3,7 +3,7 @@ Vs model with its checkerboard.
 
     python plot.py CONFIG USANT15 OUT       USANT15: the folder the published maps are kept in; what is missing is
                                             downloaded from the page of their author (0.1 MB per period)
-Writes OUT/comparison.png and OUT/model.png.
+Writes OUT/comparison.png, OUT/comparison_maps.png and OUT/model.png.
 """
 
 import gzip
@@ -13,14 +13,27 @@ import time
 import urllib.error
 import urllib.request
 
-import matplotlib.pyplot as plt
 import numpy as np
 from scipy.interpolate import RegularGridInterpolator
 from scipy.spatial import Delaunay
 
 from swant import api
 from swant.geo import km_per_degree
-from swant.plotting.style import PERTURBATION, SEIS
+from swant.plotting.style import (
+    BLUE,
+    CHANGE,
+    GREY,
+    INK,
+    RED,
+    VELOCITY,
+    change_range,
+    colorbar,
+    degree_axes,
+    map_panel,
+    sheet,
+    title,
+    velocity_range,
+)  # fmt: skip
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "scripts"))
 import panels  # noqa: E402
@@ -111,61 +124,61 @@ print("spread of the velocities over the pixels (%), SWANT and USANT15:",
       ", ".join("%d s %.1f %.1f" % (p, *v[2:]) for p, v in compared.items()))  # fmt: skip
 
 km = km_per_degree(stations[:, 1].mean())
-shape = dict(aspect=km[1] / km[0], xlim=(-112, -107.8), ylim=(39.3, 41.65), xticks=(-112, -110, -108), yticks=(40, 41))
+area = -112, -107.8, 39.3, 41.65
+shape = (area[3] - area[2]) * km[1] / ((area[1] - area[0]) * km[0])
 
 
-def outline(field, lon, lat):
-    """The field [lon, lat] outside the hull of the stations left out of the colours' range only: it is drawn whole."""
+def inside_hull(field, lon, lat):
+    """The values of the field [lon, lat] between the stations, for the range of the colours: it is drawn whole."""
     x, y = np.meshgrid(lon, lat, indexing="ij")
     return field[hull.find_simplex(np.c_[x.ravel(), y.ravel()]).reshape(x.shape) >= 0]
 
 
-fig = plt.figure(figsize=(8.2, 8.8))
-top = fig.add_gridspec(1, 2, left=0.08, right=0.98, top=0.965, bottom=0.67, wspace=0.26)
-low = fig.add_gridspec(
-    2, 3, left=0.08, right=0.91, top=0.585, bottom=0.06, width_ratios=[1, 1, 0.04], hspace=0.16, wspace=0.08
-)
-ax = fig.add_subplot(top[0])
+fig, axs, _ = sheet(1, 2, 0.85, gap=0.72)
+ax = axs[0, 0]
 for i in np.unique(np.char.add(table["sta1"], table["sta2"]), return_inverse=True)[1:]:
     order = np.argsort(i, kind="stable")
     for curve in np.split(table[order], np.flatnonzero(np.diff(i[order])) + 1):
-        ax.plot(1 / curve["frequency_hz"], curve["c_kms"], color="0.6", lw=0.4, alpha=0.5)
+        ax.plot(1 / curve["frequency_hz"], curve["c_kms"], color=GREY, lw=0.4, alpha=0.5)
 f = np.unique(table["frequency_hz"])
 f = f[[np.sum(table["frequency_hz"] == v) >= 10 for v in f]]
 ax.plot(
     1 / f,
     [np.median(table["c_kms"][table["frequency_hz"] == v]) for v in f],
-    "k",
+    color=INK,
     lw=1.8,
-    label="SWANT, median of the pairs",
+    label="SWANT, median",
 )
-ax.plot([], [], color="0.6", lw=0.8, label="SWANT, each pair")
+ax.plot([], [], color=GREY, lw=0.8, label="SWANT, each pair")
 ax.plot(
     PERIODS,
     [compared[p][1] for p in PERIODS],
     "o",
-    color="C3",
+    color=RED,
     ms=6,
     mec="w",
     zorder=5,
-    label="USANT15, median of the area",
+    label="USANT15, median",
 )
 panels.log_ticks(ax, 6, 42)
 ax.set_xticks([7, 10, 15, 20, 30, 40], ["7", "10", "15", "20", "30", "40"])
 ax.set(xlabel="Period (s)", ylabel="Phase velocity (km/s)", ylim=(2.5, 4))
-ax.legend(frameon=False, loc="upper left")
-panels.title(ax, "a", "phase velocities")
-ax = fig.add_subplot(top[1])
+ax.legend(loc="upper left")
+title(ax, "a", "Phase velocities")
+ax = axs[0, 1]
 rows = np.array(rows)
-for column, color, marker, name in ((2, "k", "o", "pairs"), (6, "C0", "s", "maps, pixel by pixel")):
+for column, color, marker, name in ((2, INK, "o", "pairs"), (6, BLUE, "s", "maps, pixel by pixel")):
     x = rows[:, 0] * (0.985 if column == 2 else 1.015)
     ax.errorbar(x, rows[:, column], rows[:, column + 1], color=color, fmt=marker, ms=5, lw=1.2, capsize=2, label=name)
-ax.axhline(0, color="k", lw=0.7)
+ax.axhline(0, color=INK, lw=0.7)
 panels.log_ticks(ax, 7, 28)
 ax.set_xticks(PERIODS, ["%d" % p for p in PERIODS])
 ax.set(xlabel="Period (s)", ylabel="SWANT − USANT15 (%)", ylim=(-4, 4))
-ax.legend(frameon=False, loc="upper right", title="median and spread", title_fontsize=8.5)
-panels.title(ax, "b", "difference")
+ax.legend(loc="upper right", title="median and spread")
+title(ax, "b", "Difference")
+panels.save(fig, os.path.join(out, "comparison.png"))
+
+fig, axs, bars = sheet(2, 3, shape, bars=(1, 2), left=0.45, bottom=0.27)
 for r, p in enumerate(SHOWN):
     v = compared[p][0]
     lon, lat, c = maps[p]
@@ -173,50 +186,46 @@ for r, p in enumerate(SHOWN):
     x, y = np.unique(lon[near]), np.unique(lat[near])
     theirs = np.full((x.size, y.size), np.nan)
     theirs[np.searchsorted(x, lon[near]), np.searchsorted(y, lat[near])] = c[near]
-    lim = np.percentile(np.r_[outline(v, ours.lon, ours.lat), outline(theirs, x, y)], (2, 98))
-    for column, (name, a, b, field) in enumerate((("SWANT", ours.lon, ours.lat, v), ("USANT15", x, y, theirs))):
-        ax = fig.add_subplot(low[r, column])
-        im = ax.pcolormesh(a, b, field.T, cmap=SEIS, vmin=lim[0], vmax=lim[1], shading="gouraud", rasterized=True)
-        ax.plot(*stations.T, "^", ms=4, mfc="w", mec="k", mew=0.7)
-        ax.set(**shape, xlabel="Longitude (°)" if r else "", ylabel="" if column else "Latitude (°)")
-        ax.tick_params(labelleft=column == 0, labelbottom=r == 1)
-        panels.title(ax, "cdef"[2 * r + column], "%s, %d s" % (name, p))
-    ticks = plt.MultipleLocator((0.1, 0.05)[r])
-    fig.colorbar(im, cax=fig.add_subplot(low[r, 2]), extend="both", ticks=ticks, format="%.2f").set_label("c (km/s)")
-fig.savefig(os.path.join(out, "comparison.png"))
+    fine = np.meshgrid(ours.lon, ours.lat, indexing="ij")
+    apart = 100 * (v / RegularGridInterpolator((x, y), theirs, bounds_error=False, fill_value=None)(tuple(fine)) - 1)
+    lim = velocity_range(inside_hull(v, ours.lon, ours.lat), inside_hull(theirs, x, y))
+    fields = (("USANT15", x, y, theirs), ("SWANT", ours.lon, ours.lat, v), ("Difference", ours.lon, ours.lat, apart))
+    for column, (name, a, b, field) in enumerate(fields):
+        ax = axs[r, column]
+        if column == 2:
+            lim = change_range(inside_hull(apart, ours.lon, ours.lat))
+        im = map_panel(ax, a, b, field, CHANGE if column == 2 else VELOCITY, lim, stations, area)
+        degree_axes(ax, r == 1, column == 0)
+        title(ax, "abcdef"[3 * r + column], "%s, %d s" % (name, p))
+        if column:
+            colorbar(im, bars[r, column - 1], "Difference (%)" if column == 2 else "c (km/s)")
+panels.save(fig, os.path.join(out, "comparison_maps.png"))
 
 lon, lat, depth, values = api.read_model(cfg)
 board = np.genfromtxt(
     os.path.join(cfg["output_dir"], "5_checker_100km", "data", "model.csv"), delimiter=",", names=True
 )
-fig = plt.figure(figsize=(8.2, 4.5))
-grid = fig.add_gridspec(
-    2, 4, left=0.08, right=0.92, top=0.94, bottom=0.1, width_ratios=[1, 1, 1, 0.05], hspace=0.16, wspace=0.1
-)
+fig, axs, bar = sheet(2, 3, shape, foot=True, left=0.45)
 print(
     "Vs in the area of the stations, 2-98 %: "
     + ", ".join(
-        "%g km %.2f-%.2f" % (z, *np.percentile(outline(values["vs_kms"][:, :, k], lon, lat), (2, 98)))
+        "%g km %.2f-%.2f" % (z, *np.percentile(inside_hull(values["vs_kms"][:, :, k], lon, lat), (2, 98)))
         for k, z in enumerate(depth[:-1])
     )
 )
 for column, z in enumerate(DEPTHS):
     k = int(np.argmin(np.abs(depth - z)))
     v = values["vs_kms"][:, :, k]
-    v = 100 * (v / np.median(outline(v, lon, lat)) - 1)
+    v = 100 * (v / np.median(inside_hull(v, lon, lat)) - 1)
     cells = board[np.isclose(board["depth_km"], depth[k])]
     order = np.lexsort((cells["lat"], cells["lon"]))
     true, found = (cells[name][order].reshape(lon.size, lat.size) for name in ("true_dvs_percent", "dvs_percent"))
     for r, field in enumerate((v, found)):
-        ax = fig.add_subplot(grid[r, column])
-        im = ax.pcolormesh(lon, lat, field.T, cmap=PERTURBATION, vmin=-10, vmax=10, shading="gouraud", rasterized=True)
+        ax = axs[r, column]
+        im = map_panel(ax, lon, lat, field, CHANGE, (-10, 10), stations, area)
         if r:
-            ax.contour(lon, lat, true.T, levels=[0], colors="0.3", linewidths=0.7)
-        ax.plot(*stations.T, "^", ms=3.5, mfc="none", mec="k", mew=0.6)
-        ax.set(**shape, xlabel="Longitude (°)" if r else "", ylabel="" if column else "Latitude (°)")
-        ax.set_xticks([-111, -109])
-        ax.tick_params(labelleft=column == 0, labelbottom=r == 1)
-        panels.title(ax, "abcdef"[3 * r + column], "%s, %g km" % (("Vs", "100 km checkerboard")[r], depth[k]))
-fig.colorbar(im, cax=fig.add_subplot(grid[:, 3]), extend="both").set_label("dVs (%)")
-fig.savefig(os.path.join(out, "model.png"))
-print("figures: %s, %s" % tuple(os.path.join(out, n) for n in ("comparison.png", "model.png")))
+            ax.contour(lon, lat, true.T, levels=[0], colors=INK, linewidths=0.6)
+        degree_axes(ax, r == 1, column == 0)
+        title(ax, "abcdef"[3 * r + column], "%s, %g km" % (("Vs", "Checkerboard")[r], depth[k]))
+colorbar(im, bar, "Change of Vs (%)")
+panels.save(fig, os.path.join(out, "model.png"))

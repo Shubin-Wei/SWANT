@@ -54,7 +54,11 @@ The maps [USANT15](https://www.ldeo.columbia.edu/~ekstrom/Projects/ANT/USANT15/)
 
 ![Phase velocities against the published maps](../../examples/workflows/regional/figures/comparison.png)
 
-*(a) Phase velocities of all pairs, their median, and the median of USANT15 over the area. (b) SWANT minus USANT15, median and spread, pair by pair and pixel by pixel. (c–f) The maps at 10 and 20 s.*
+*(a) Phase velocities of all pairs, their median, and the median of USANT15 over the area. (b) SWANT minus USANT15, median and spread, pair by pair and pixel by pixel.*
+
+![Maps of USANT15 and SWANT and their difference](../../examples/workflows/regional/figures/comparison_maps.png)
+
+*USANT15, SWANT and their difference at 10 s (a–c) and 20 s (d–f).*
 
 Pair by pair the phase velocities are lower than the published ones by 0.3 to 0.4 % in the median from 10 to 25 s, and by 1.0 % at 8 s. Both sets of maps show the same structures at 8–15 s (correlation 0.79–0.91). The full table is in [Results compared](../comparison/published.md#western-united-states-phase-velocities).
 

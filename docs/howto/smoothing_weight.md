@@ -39,9 +39,13 @@ bash examples/methods/smoothing/run.sh ../swant_quick ../swant_smoothing 8
 
 ![L-curve, models with three weights against the truth, checkerboard with rays and waves](../../examples/methods/smoothing/figures/smoothing.png)
 
-*(a) Residual against roughness for six weights. (b) Correlation of the models of three weights with the truth. (c) Share of a 3 km checkerboard recovered at each depth, with rays and with waves. (d–g) True Vs perturbation at 0.4 km, and the models of the three weights.*
+*(a) Residual against roughness for six weights. (b) Correlation of the models of three weights with the truth. (c) Share of a 3 km checkerboard recovered at each depth, with rays and with waves.*
 
-The L-curve has no sharp bend, so SWANT marks no weight. A weight of 0.02 leaves speckles (e); 1 takes away most of the amplitude (g), down to 0.2–0.4 of the true one. The default 0.15 is nearest to the truth here. The best weight for other data depends on their errors and on the ground.
+![The true model and those of three weights](../../examples/methods/smoothing/figures/smoothing_maps.png)
+
+*True Vs perturbation at 0.4 km, and the models of three weights; dashed: the true outlines.*
+
+The L-curve has no sharp bend, so SWANT marks no weight. A weight of 0.02 leaves speckles; 1 takes away most of the amplitude, down to 0.2–0.4 of the true one. The default 0.15 is nearest to the truth here. The best weight for other data depends on their errors and on the ground.
 
 ## Notes
 

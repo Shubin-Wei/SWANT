@@ -97,9 +97,13 @@ done
 python ../SWANT/examples/methods/group_velocity/plot.py my.yaml group.yaml both.yaml group_velocity.png
 ```
 
-![相速度、群速度、两者一起得到的模型与真值](../../examples/methods/group_velocity/figures/group_velocity.png)
+![用相速度、群速度、两者一起时各深度的恢复](../../examples/methods/group_velocity/figures/group_velocity.png)
 
-*(a, b) 各深度上与真实 Vs 扰动的相关系数，以及振幅恢复的比例。(c–j) 两个深度上的真实扰动和三个模型。*
+*各深度上与真实 Vs 扰动的相关系数 (a)，以及振幅恢复的比例 (b)。*
+
+![两个深度上的真实模型和三个恢复的模型](../../examples/methods/group_velocity/figures/group_velocity_maps.png)
+
+*地表 (a–d) 和 0.4 km 深 (e–h) 的真实 Vs 扰动和三个模型，虚线是真实的轮廓。*
 
 | 深度（km） | 0 | 0.2 | 0.4 | 0.6 | 0.8 | 1.0 | 1.5 |
 |---|---|---|---|---|---|---|---|

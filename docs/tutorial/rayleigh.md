@@ -143,9 +143,9 @@ Smoothing spreads anomalies, so they usually come out weaker than they are. Inte
 python ../SWANT/examples/quick/plot.py my.yaml rayleigh.png
 ```
 
-![Rayleigh-wave example: correlations, phase velocities, true and recovered Vs](../../examples/quick/figures/quick.png)
+![Rayleigh-wave example: true and recovered Vs](../../examples/quick/figures/quick_maps.png)
 
-*(c–e) True Vs perturbation. (f–h) Recovered.*
+*(a–c) True Vs perturbation. (d–f) Recovered; dashed: the true outlines.*
 
 | Depth (km) | 0 | 0.2 | 0.4 | 0.6 | 0.8 | 1.0 | 1.5 |
 |---|---|---|---|---|---|---|---|

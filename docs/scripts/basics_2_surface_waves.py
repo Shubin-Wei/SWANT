@@ -5,11 +5,11 @@ python docs/scripts/basics_2_surface_waves.py
 
 import matplotlib.pyplot as plt
 import numpy as np
-from basics_common import BLUE, DEPTH, GREY, ORANGE, VS, save, title
+from basics_common import BLUE, DEPTH, GREY, INK, ORANGE, VS, save, title
 
 from swant import api
 
-COLOURS = {3.0: "k", 1.0: BLUE, 0.5: ORANGE}  # Hz
+COLOURS = {3.0: INK, 1.0: BLUE, 0.5: ORANGE}  # Hz
 
 
 def sensitivity(freqs, depth, wave="rayleigh", step=0.01):
@@ -28,7 +28,7 @@ def sensitivity(freqs, depth, wave="rayleigh", step=0.01):
 def depths():
     depth = np.r_[np.arange(0, 0.5, 0.04), np.geomspace(0.5, 9, 34)]
     fig, axs = plt.subplots(1, 2, figsize=(8, 4.8), sharey=True, gridspec_kw=dict(width_ratios=[1, 1.9], wspace=0.08))
-    axs[0].plot(np.interp(depth, DEPTH, VS), depth, "k", lw=2)
+    axs[0].plot(np.interp(depth, DEPTH, VS), depth, color=INK, lw=2)
     axs[0].set(xlabel="Vs (km/s)", ylabel="Depth (km)", ylim=(4, 0), xlim=(0, 3.6))
     title(axs[0], "a", "the ground")
     freqs = np.array(sorted(COLOURS))

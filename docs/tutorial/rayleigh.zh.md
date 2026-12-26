@@ -143,9 +143,9 @@ swant resolution -c my.yaml
 python ../SWANT/examples/quick/plot.py my.yaml rayleigh.png
 ```
 
-![瑞雷波示例：互相关、相速度、真实与恢复的 Vs](../../examples/quick/figures/quick.png)
+![瑞雷波示例：真实与恢复的 Vs](../../examples/quick/figures/quick_maps.png)
 
-*(c–e) 真实的 Vs 扰动。(f–h) 恢复的 Vs 扰动。*
+*(a–c) 真实的 Vs 扰动。(d–f) 恢复的 Vs 扰动，虚线是真实的轮廓。*
 
 | 深度（km） | 0 | 0.2 | 0.4 | 0.6 | 0.8 | 1.0 | 1.5 |
 |---|---|---|---|---|---|---|---|
