@@ -2,7 +2,7 @@
 
 中文 | [English](installation.md)
 
-SWANT 在 Linux 上运行，需要 Python 3.11 至 3.13。conda 会装好全部依赖，包括画图用的 GMT 和 PyGMT。
+SWANT 在 Linux 上运行，需要 Python 3.12 或 3.13。conda 会装好全部依赖，包括画图用的 GMT 和 PyGMT。
 
 ```bash
 git clone https://github.com/Shubin-Wei/SWANT.git
