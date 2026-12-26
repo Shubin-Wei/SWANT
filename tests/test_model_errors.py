@@ -61,6 +61,26 @@ def test_the_changes_of_velocity_are_those_of_changed_models():
     assert (out["vp"] > 0).all()
 
 
+def vp_change(depths, vs, t, vp_vs, faster, slower):
+    """Half the difference of the velocities with these two Vp, by the root search with the smaller step."""
+    v, both = vs.astype(np.float32), []
+    for p in (faster, slower):
+        n, *layers = D.refine(np.float32(3), depths.astype(np.float32), p, v, D.materials(v, vp_vs)[1])
+        both.append(np.zeros(len(t)))
+        D.surfdisp96(*layers, n, t, both[-1], 0, D._DC_FINER)
+    assert (np.array(both) > 0).all()
+    return (both[0] - both[1]) / 2
+
+
+def test_a_root_missed_with_a_changed_vp_is_searched_again():
+    depths, vs = np.array([0, 0.34, 0.48, 0.59, 0.74, 0.96]), np.array([1.0, 0.9, 1.1, 2.3, 2.7, 3.3])
+    t = np.round(np.geomspace(0.05, 1.5, 12), 2)
+    v = vs.astype(np.float32)
+    vp, factor = D.brocher(v)[0], (1.25 - 0.0663 * v).astype(np.float32)
+    found = E._vp_change(depths.astype(np.float32), v[:, None], np.float32(3), t, 0, 0.0)[:, 0]
+    np.testing.assert_allclose(found, vp_change(depths, vs, t, 0.0, vp * factor, vp / factor), atol=1e-4)
+
+
 def test_the_derivatives_by_velocity_are_those_of_the_rays(tmp_path):
     folder = write_group_project(tmp_path / "project")
     dsurf_main.run(folder, "DSurfTomo.in", screen=io.StringIO())

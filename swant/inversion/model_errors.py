@@ -51,6 +51,8 @@ def _vp_change(depths, vs, minthk, t, igr, vp_vs):
             n, h, a, b, r = D.refine(minthk, depths, p, v, rho)
             velocity = np.zeros(t.size)
             D.surfdisp96(h, a, b, r, n, t, velocity, igr, D._DC_FINE)
+            if not np.all(velocity > 0):  # a root stepped over (dsurf_disp96)
+                D.surfdisp96(h, a, b, r, n, t, velocity, igr, D._DC_FINER)
             out[:, i] += sign * velocity
     return out
 
