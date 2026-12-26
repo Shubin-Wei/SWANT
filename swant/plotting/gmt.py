@@ -101,7 +101,7 @@ class Canvas:
             self.fig.colorbar(**kw, **extra)
 
 
-RELIEF_SAMPLES = 1000  # nodes across the relief of a map, at least (resampled for display)
+RELIEF_SAMPLES = 1000  # nodes across the relief of a map: at least these, less than twice as many (resampled)
 
 
 # spacing (degrees) of GMT's remote relief grids, finest first; a regional map at 3 arc seconds is gigabytes of tiles
@@ -121,9 +121,10 @@ def relief_source(setting, region):
 
 
 def relief(canvas, src, region):
-    """dict(topo, shade, grey) of the relief cut to region (a little wider): the grid (when it has fewer than
-    RELIEF_SAMPLES nodes across, smoothed (Gaussian, 5 nodes wide) and resampled (bicubic) to that, so that it shows no
-    blocks), its hill shading, and the colour table that draws the shading alone in light grey."""
+    """dict(topo, shade, grey) of the relief cut to region (a little wider): the grid, its hill shading, and the colour
+    table that draws the shading alone in light grey.  A grid with fewer than RELIEF_SAMPLES nodes across is smoothed
+    (Gaussian, 5 nodes wide) and resampled (bicubic) to that, so that it shows no blocks; one with twice as many or
+    more is thinned (Gaussian, 2 new nodes wide): a map cannot show them, and they make large files."""
     import pygmt
 
     W, E, S, N = region
@@ -132,11 +133,15 @@ def relief(canvas, src, region):
     x = topo[topo.dims[-1]].values
     step = abs(float(x[1] - x[0]))
     if x.size < RELIEF_SAMPLES:  # zoomed in: the 1-arc-second steps and stripes of the DEM would show in the shading
+        width, spacing = 5 * step, step / math.ceil(RELIEF_SAMPLES / x.size)
+    else:
+        spacing = step * (x.size // RELIEF_SAMPLES)
+        width = 2 * spacing
+    if spacing != step:
         # through a file: of a grid in memory grdsample (GMT 6.6) fills the corners with whatever the memory held
         smooth = os.path.join(canvas.tmp, "relief.nc")
-        km = 5 * step * 111.195
-        pygmt.grdfilter(grid=topo, filter="g%.10g" % km, distance="geo_flatearth1", outgrid=smooth)
-        topo = pygmt.grdsample(grid=smooth, spacing=step / math.ceil(RELIEF_SAMPLES / x.size))
+        pygmt.grdfilter(grid=topo, filter="g%.10g" % (width * 111.195), distance="geo_flatearth1", outgrid=smooth)
+        topo = pygmt.grdsample(grid=smooth, spacing=spacing)
     shade = pygmt.grdgradient(grid=topo, azimuth=315, normalize="e0.4")
     return dict(topo=topo, shade=shade, grey=canvas.cpt("shade", colours.SHADE, -1, 1))
 

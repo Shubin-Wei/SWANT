@@ -6,9 +6,10 @@ RUNS holds the runs by the names in FIGURES: tutorial (the run of the tutorial) 
 A figure that is neither there nor in docs/figures gets a grey sheet with its name.
 """
 
-import subprocess
 import sys
 from pathlib import Path
+
+from web import svg
 
 FIGURES = {  # file in docs/figures: run, step folder, figure of SWANT (the first that fits)
     "tutorial/stations": ("tutorial/output", "1_clean", "stations"),
@@ -17,7 +18,7 @@ FIGURES = {  # file in docs/figures: run, step folder, figure of SWANT (the firs
     "tutorial/ccf_waveforms": ("tutorial/output", "2_cc", "ccf_waveforms"),
     "tutorial/ccf_image": ("tutorial/output", "2_cc", "ccf_image"),
     "tutorial/noise_direction": ("tutorial/output", "2_cc", "noise_direction"),
-    "tutorial/ccf_time": ("tutorial/output", "2_cc", "ccf_time_*"),
+    "tutorial/ccf_time": ("tutorial/output", "2_cc", "ccf_time_*G12A*K15A*"),
     "tutorial/fj_reference": ("tutorial/output", "3_disp", "fj_reference"),
     "tutorial/pair": ("tutorial/output", "3_disp", "pair_*"),
     "tutorial/dispersion": ("tutorial/output", "3_disp", "dispersion"),
@@ -61,7 +62,7 @@ for name in sys.argv[2:] or FIGURES:
     to.parent.mkdir(parents=True, exist_ok=True)
     found = sorted(runs.glob("%s/%s/figures/%s.pdf" % (run, step, figure)))
     if found:
-        subprocess.run(["pdftocairo", "-svg", found[0], to], check=True)
+        svg(found[0], to)
         print("%s  from %s" % (name, found[0].relative_to(runs)))
     elif not to.exists():
         to.write_text(SHEET % name.split("/")[1])
