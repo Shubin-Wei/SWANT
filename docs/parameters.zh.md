@@ -90,7 +90,7 @@
 | `fmin_hz`、`fmax_hz` | `null` | 测量频带（Hz）；默认由互相关频带向内收至滤波器半增益点在带内。按 1-2-5 网格测量；频率网格及反演抽频规则见[方法第 5–6 节](methods/5_dispersion.zh.md) |
 | `reference` | `fj` | `fj`（本台阵 F-J 谱）、`model`（一维或三维 Vs 模型）、`file`（相速度曲线）；所有模式均绘制 F-J 谱，见[方法第 4 节](methods/4_reference.zh.md) |
 | `reference_file` | `null` | model/file 的输入文件，格式见[参考文件](files.zh.md#swant-disp-的参考文件)。须在 `output_dir` 之外；修改文件或模型参考使用的 `inv.vp_vs_ratio` 后需重跑 disp |
-| `fj_band_hz` | `null` | F-J 拾取的频段（`null`：全部测量频率；有引导点时先在全频带追踪再截取）；用 F-J 作参考时也限制可测频率。收窄低频端会影响整周数锚定条件（[方法第 5 节](methods/5_dispersion.zh.md)） |
+| `fj_band_hz` | `null` | F-J 拾取的频段（`null`：全部测量频率；频段外的引导点不用）；用 F-J 作参考时也限制可测频率。收窄低频端会影响整周数锚定条件（[方法第 5 节](methods/5_dispersion.zh.md)） |
 | `fj_max_distance_km` | `null` | 用于 F-J 谱的台距上限（km，`null`：所有有数据的台对）；需至少两个不同台距。两台法仍对全部有数据的台对测量。积分和混叠见[方法第 4 节](methods/4_reference.zh.md) |
 | `fj_points` | `null` | 基阶脊引导点，格式为 `[[频率_Hz, 相速度_km/s], ...]`，单点也用双层列表。所有点共同约束一条脊，脊连续时可只用一点；吸附日志的说明见[参考文件](files.zh.md#swant-disp-的参考文件) |
 | `fj_window_wavelengths` | 4 | 仅测线：窗口长为这么多个波长、沿测线移动，由窗内 F-J 谱得到每个台对自己的参考；不小于 1，`null` 为全台阵一条曲线。见 [方法第 4 节](methods/4_reference.zh.md#测线的局部参考) |

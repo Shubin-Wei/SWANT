@@ -47,7 +47,7 @@ A frequency whose candidates would all cost more than they add is left without a
 
 ## Guide points and reference smoothing
 
-When supplied, `disp.fj_points` take precedence. Each point fixes the nearest positive interior peak in the closest log-frequency row with peaks. Dynamic programming uses guides simultaneously (if two map to the same row the last takes precedence) and chooses the path through the peaks that maximizes the sum of square roots of normalized peak heights minus 10 times the integrated squared slope in log frequency and log velocity. This lets the path follow a weaker ridge between guides. Blank frequency rows contribute no picks. The guided path is found over all measurement frequencies and then clipped to `disp.fj_band_hz`.
+When supplied, `disp.fj_points` take precedence. Each point fixes the nearest positive interior peak in the closest log-frequency row with peaks. Dynamic programming uses guides simultaneously (if two map to the same row the last takes precedence) and chooses the path through the peaks that maximizes the sum of square roots of normalized peak heights minus 10 times the integrated squared slope in log frequency and log velocity. This lets the path follow a weaker ridge between guides. Blank frequency rows contribute no picks. The guided path, too, is found inside `disp.fj_band_hz` only; a guide outside it has no effect, and the log says so.
 
 All picks receive parabolic sub-grid refinement and robust local linear smoothing against period (rlowess, span 0.3, at least 7 neighbours when available, Cleveland 1979; as its reference implementation, the lowess of R, a pick whose neighbours all lose their weight in the robust refits keeps its own value, and the refits stop when the residuals are at rounding level).
 

@@ -201,7 +201,7 @@ def _log_guides(guides, c_step, log):
         if g["overridden"]:
             notes.append("overridden by a later guide in this row")
         if not g["in_band"]:
-            notes.append("outside disp.fj_band_hz")
+            notes.append("outside disp.fj_band_hz: not used")
         extra = "; " + "; ".join(notes) if notes else ""
         log(
             "  guide %.4g Hz %.*f km/s -> peak %.*f km/s (%+.*f km/s) in the %.4g Hz row (%s)%s"
