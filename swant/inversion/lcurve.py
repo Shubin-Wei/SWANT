@@ -153,6 +153,4 @@ def run(cfg, weights=None):
                 " recommend a weight" % LARGEST_ANGLE
             )
             step.number("weight at the corner", "none")
-        from ..plotting import inv_figures
-
-        inv_figures.lcurve(cfg, step)
+        step.draw()

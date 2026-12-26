@@ -41,7 +41,7 @@ def folder(size, flip):
 
 def run(cfg, size, flip=None):
     from .. import config as C
-    from ..plotting import inv_figures, joint_figures
+    from ..plotting import inv_figures
     from ..plotting.maps import section_lines
 
     love = C.check_joint(cfg)
@@ -91,11 +91,11 @@ def run(cfg, size, flip=None):
             results[case] = np.array(runs)  # [phase, parameter, depth, column]
             report(step, case, results[case])
         write_recovery(step, results)
-        joint_figures.checker(cfg, step)
         step.say(
             "NOTE: the test uses the inversion's own forward calculation and takes the ground to be as the theory of"
             " swant joint assumes; wrong azimuths, higher modes and directional noise do not show in it (docs/howto/checkerboard.md)"
         )
+        step.draw()
 
 
 def _title(case):

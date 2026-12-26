@@ -179,7 +179,6 @@ def weighted_rms(times, observed, weights):
 
 def run(cfg):
     from .. import config as C
-    from ..plotting import joint_figures
 
     love = C.check_joint(cfg)
     data, projects, lowest, separate, sigma = open_runs(cfg, love)
@@ -250,7 +249,7 @@ def run(cfg):
                     " clipped there (inv.vs_min_kms, inv.vs_max_kms)"
                     % (at[0], m[INNER].size, name, c.minvel, at[1], c.maxvel)
                 )
-        joint_figures.make(cfg, step)
+        step.draw()
 
 
 def gamma_terms(cfg):

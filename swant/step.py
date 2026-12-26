@@ -3,9 +3,10 @@
 figures/      its figures
 params.yaml   the settings it used (the sections of the configuration), the values it derived, each with the
               rule that gave it, the fixed constants of its methods with their basis, and its status (running,
-              finished or stopped) with the times it started and finished, when each earlier step finished (the
-              results it used) and the versions of Python and the packages; a later step uses its results only when
-              it finished, after the steps before it, with the settings of the present configuration
+              finished or stopped) with the times it started and finished (its results; the figures are drawn from
+              them after that), when each earlier step finished (the results it used) and the versions of Python and
+              the packages; a later step uses its results only when it finished, after the steps before it, with the
+              settings of the present configuration
 log.txt       everything it printed (standard output and errors), with the time, and its key numbers at the end;
               when it stops on an error, the full traceback
 data/         its results, the input of the next steps (listed in each step's module)
@@ -76,6 +77,12 @@ def step_inputs(cfg, folder):
 
 class StepError(RuntimeError):
     pass
+
+
+class FigureError(StepError):
+    """The figures of a step could not be drawn; its results are complete."""
+
+    exit_status = 3  # of the command line: 1 is a step without results
 
 
 def files_sha1(files):
@@ -206,6 +213,7 @@ class Step:
 
     with Step(cfg, "1_clean", ["data", "clean"]) as s:
         s.dir, s.fig(name), s.derive(key, value, rule), s.constant(key, value, basis), s.say(text), s.number(key, value)
+        s.draw()  # last
 
     love: the configuration of the Love waves, whose results a joint step uses too.
     """
@@ -276,11 +284,12 @@ class Step:
 
     def __exit__(self, kind, value, tb):
         dt = time.time() - self.t0
-        self.status, self.finished = ("finished" if kind is None else "stopped"), _now()
-        self._write_params()
-        if kind is None:
+        if self.status == "running":
+            self._end("finished" if kind is None else "stopped")
+        if self.status == "finished":
             self.numbers["run time (s)"] = round(dt, 1)
             print("summary\n" + summary_text(self.numbers), end="", flush=True)
+        if kind is None:
             self.say("done in %.0f s; figures in %s" % (dt, self.figures))
         else:
             self.say("STOPPED after %.0f s: %s" % (dt, value or "interrupted"))
@@ -289,6 +298,24 @@ class Step:
         sys.stdout, sys.stderr = self._out, self._err
         self._release()
         return False
+
+    def _end(self, status):
+        self.status, self.finished = status, _now()
+        self._write_params()
+
+    def draw(self):
+        """The figures, from the results in data/, which are complete now: the step is finished whether or not they can
+        be drawn."""
+        self._end("finished")
+        self.say("the results are complete; drawing the figures")
+        name = steps.of(self.folder)
+        try:
+            steps.function(steps.STEPS[name].figures)(self.cfg, self)
+        except Exception as exc:
+            raise FigureError(
+                "the results are complete, the figures are not (%s: %s): `swant figures --steps %s` draws them without"
+                " computing again" % (type(exc).__name__, exc, name)
+            ) from exc
 
     def say(self, text):
         stamp = datetime.datetime.now().strftime("%H:%M:%S")

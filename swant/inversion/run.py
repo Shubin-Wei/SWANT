@@ -252,13 +252,11 @@ def run(cfg):
             note_faster_than_half_space(step, np.array(c), float(vs[-1]))
         solve(pdir, n_cores, step, P.vp_vs(cfg))
         results(pdir, step.data, z, vs, step)
-        from ..plotting import inv_figures
-
-        inv_figures.make(cfg, step)
         from . import joint_run
 
         for note in joint_run.notes_after(cfg):
             step.say(note)
+        step.draw()
 
 
 def small_bodies(travel_times, wavelength):

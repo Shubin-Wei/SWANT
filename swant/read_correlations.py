@@ -288,6 +288,4 @@ def run(cfg):
         step.number("stations", len(used))
         step.number("pairs", len(pairs))
         step.number("pairs with data", int(count.sum()))
-        from .plotting import cc_figures
-
-        cc_figures.make(cfg, step)
+        step.draw()

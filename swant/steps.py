@@ -2,7 +2,8 @@
 to date (swant.step) and `swant figures` read them here.
 
 A step is added by one entry: its function run(cfg, **options) writes into the folder, inside `with Step(cfg, folder,
-sections)`, and make(cfg, step) of its figure module draws from the files there and nothing else.
+sections) as step`, and ends with step.draw(), which calls make(cfg, step) of its figure module: that draws from the
+files there and nothing else.
 """
 
 from importlib import import_module

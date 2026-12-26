@@ -25,7 +25,7 @@ A step refuses results that no longer belong to their inputs. For the station ta
 
 ## When a step stops
 
-Clean and CC reuse eligible completed days. Reruns replace step figures and results, append to the log and update `params.yaml`. Save earlier results before comparing settings. Success is marked by `status: finished` and `done in ...`. If a step stops, inspect its log and rerun. Worker exits report a signal or exit code and, during cleaning, the affected station-days. If `dmesg` confirms an out-of-memory kill, reduce `cores` before retrying.
+Clean and CC reuse eligible completed days. Reruns replace step figures and results, append to the log and update `params.yaml`. Save earlier results before comparing settings. Success is marked by `status: finished` and `done in ...`. If a step stops, inspect its log and rerun. The results are complete before the figures are drawn: when only the figures fail, the command says so and ends with exit status 3 (1 for any other error), later steps use the results, and `swant figures` draws the figures once the cause is removed. Worker exits report a signal or exit code and, during cleaning, the affected station-days. If `dmesg` confirms an out-of-memory kill, reduce `cores` before retrying.
 
 ## After an update of SWANT
 

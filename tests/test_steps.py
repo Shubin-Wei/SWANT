@@ -5,8 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from swant import config, steps
-from swant.step import Step, _record
+from swant import cli, config, redraw, steps
+from swant.plotting import clean_figures
+from swant.step import Step, _record, need
 
 DOCS = Path(__file__).parents[1] / "docs"
 
@@ -55,3 +56,33 @@ def test_a_step_that_dies_while_it_writes_its_settings_leaves_the_earlier_ones(c
     with pytest.raises(MemoryError):
         Step(cfg, "1_clean", ["data", "clean"])._write_params()
     assert _record(cfg, "1_clean") == before
+
+
+def test_figures_that_fail_leave_the_results_finished_and_are_drawn_later(cfg, monkeypatch, capsys):
+    def clean(cfg):
+        with Step(cfg, "1_clean", ["data", "clean"]) as step:
+            step.number("days", 3)
+            step.draw()
+
+    def broken(cfg, step):
+        assert _record(cfg, "1_clean")["status"] == "finished"  # also when the program is killed from here on
+        raise KeyError("no such font")
+
+    monkeypatch.setattr("swant.clean.run", clean)
+    monkeypatch.setattr(clean_figures, "make", broken)
+    assert cli.main(["clean", "-c", cfg["_file"]]) == 3
+    said = capsys.readouterr().err
+    assert "swant clean: the results are complete, the figures are not (KeyError: 'no such font')" in said
+    assert "`swant figures --steps clean`" in said and "log.txt" in said
+    need(cfg, "1_clean")
+    log = Path(cfg["output_dir"], "1_clean", "log.txt").read_text()
+    assert "days:" in log and "STOPPED" in log and "in broken" in log
+    monkeypatch.setattr(clean_figures, "make", lambda cfg, step: Path(step.fig("stations.png")).touch())
+    redraw.run(cfg, ["clean"])
+    assert Path(cfg["output_dir"], "1_clean", "figures", "stations.png").exists()
+
+
+def test_a_step_that_fails_before_its_figures_is_not_finished(cfg):
+    with pytest.raises(OSError, match="disk full"), Step(cfg, "1_clean", ["data", "clean"]):
+        raise OSError("disk full")
+    assert _record(cfg, "1_clean")["status"] == "stopped"

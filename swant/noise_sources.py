@@ -432,9 +432,7 @@ def run(cfg):
                 "disp.direction_correction takes all sources for distant and does not correct this; nothing is corrected "
                 "here.  See docs/howto/noise_sources.md"
             )
-        from .plotting import source_figures
-
-        source_figures.make(cfg, step)
+        step.draw()
 
 
 def one_band(step, h, data, band, late, scatter, n_cores):

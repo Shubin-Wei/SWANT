@@ -132,7 +132,8 @@ def run(step, config, **options):
     Raises
     ------
     swant.config.ConfigError, swant.step.StepError, RuntimeError, ...
-        Where the command would print a message and stop.
+        Where the command would print a message and stop.  A `swant.step.FigureError` leaves complete results: only
+        the figures could not be drawn (`redraw` draws them).
 
     Notes
     -----

@@ -231,7 +231,7 @@ def summarize(kernel, node, shape, xy, cells, depths, spacing):
 
 def run(cfg, nodes=NODES, errors=False):
     from .. import config as C
-    from ..plotting import inv_figures, resolution_figure
+    from ..plotting import inv_figures
 
     C.check_inv(cfg)
     if float(cfg["inv"]["damping"]) == 0:
@@ -305,7 +305,7 @@ def run(cfg, nodes=NODES, errors=False):
                 "  depth %.3g km: horizontal resolution %.3g km, kernel %.3g km beside the node, "
                 "centred at %.3g km depth, %.3g km thick, sum %.2f (medians)" % tuple(row)
             )
-        resolution_figure.make(cfg, step)
+        step.draw()
 
 
 def by_depth(table):

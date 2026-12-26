@@ -97,7 +97,6 @@ def run(cfg, size, flip_depth=None, joint=False, waves=False):
         z = np.asarray(pr.depths, float)
         vs1d = np.asarray(pr.vs[:, 0, 0], float)
         amp = float(cfg["checker"]["amplitude"])
-        from ..plotting import checker_figures
         from ..plotting.inv_figures import surfdata_stations
         from ..plotting.maps import section_lines
 
@@ -200,7 +199,7 @@ def run(cfg, size, flip_depth=None, joint=False, waves=False):
             % ("" if own else ", nor that cells about a wavelength wide are weaker for waves than for rays: --waves")
         )
         shutil.rmtree(pdir)
-        checker_figures.make(cfg, step)
+        step.draw()
 
 
 def check_size(size, dvxd):

@@ -26,6 +26,16 @@ unknown key '…'
 
 **怎么办。** 重跑提示里写的那一步，再依次重跑后面各步。哪项设置属于哪一步，见[从哪一步重跑](tutorial/6_reruns.zh.md#从哪一步重跑)。
 
+### 图没有画成
+
+```text
+the results are complete, the figures are not (…): `swant figures --steps …` draws them without computing again
+```
+
+**为什么。** 这一步的结果已全部写完，之后画图时出错，例如内存或磁盘空间不足。命令以退出码 3 结束。
+
+**怎么办。** 不用重新计算，后面的步骤可以照常运行。`log.txt` 末尾有完整的报错；解决原因后运行 `swant figures -c my.yaml --steps`，后面写上这一步的名字。
+
 ### 前一步没有跑完
 
 ```text

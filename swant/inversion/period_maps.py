@@ -135,7 +135,7 @@ def under_array(lon, lat, stations, line, spacing):
 def run(cfg, weight=None):
     """weight: the smoothing weight in the place of inv.weight."""
     from .. import config as C
-    from ..plotting import maps, maps_figures
+    from ..plotting import maps
 
     if weight is not None:
         cfg = {**cfg, "inv": {**cfg["inv"], "weight": weight}}
@@ -166,7 +166,7 @@ def run(cfg, weight=None):
                 tables.append(table)
                 fits.append(fit)
         write(step, tables, fits, stations)
-        maps_figures.make(cfg, step)
+        step.draw()
 
 
 def one_map(step, records, kind, period, v0, grid, stations, line, workers):

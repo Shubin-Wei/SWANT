@@ -155,7 +155,7 @@ def main(argv=None):
     except (ValueError, OSError, RuntimeError, MemoryError) as exc:  # a message for the user (OSError: files, disk)
         where = getattr(exc, "swant_log", None)
         print("swant %s: %s%s" % (a.cmd, exc, "\n  (full traceback in %s)" % where if where else ""), file=sys.stderr)
-        return 1
+        return getattr(exc, "exit_status", 1)
 
 
 def main_lant():

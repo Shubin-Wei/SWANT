@@ -251,6 +251,4 @@ def run(cfg):
             )))  # fmt: skip
         step.number("stations", len(names))
         step.number("stations that need a look", int((check != "").sum()))
-        from .plotting import orientation_figure
-
-        orientation_figure.make(cfg, step)
+        step.draw()

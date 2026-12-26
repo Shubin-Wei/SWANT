@@ -319,9 +319,7 @@ def run(cfg):
                 " a cycle; %d new, %d no longer accepted" % (both, moved, 100 * moved / max(1, both), new, gone)
             )
             step.number("phase velocities moved by more than half a cycle since the previous run", moved)
-        from .plotting import disp_figures
-
-        disp_figures.make(cfg, step)
+        step.draw()
 
 
 def station_spacing(coords):

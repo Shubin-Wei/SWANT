@@ -546,6 +546,4 @@ def run(cfg):
         step.number("pairs with data", with_data)
         step.number("days", len(files))
         step.number("median segments per pair", int(np.median(cnt[cnt > 0])) if with_data else 0)
-        from .plotting import cc_figures
-
-        cc_figures.make(cfg, step)
+        step.draw()
