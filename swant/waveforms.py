@@ -8,6 +8,7 @@ SeisMIC do: to ground velocity, ObsPy's remove_response, pre-filter flat in the 
 sect. 2.1).
 """
 
+import copy
 import os
 
 import numpy as np
@@ -119,6 +120,30 @@ def response_epochs(tr, inv):
     return out
 
 
+def _invertible(response, pre_filt, channel):
+    """The response with 1 at the frequencies where it is exactly 0 and the pre-filter is 0 too: ObsPy takes the inverse
+    of the response before it multiplies by the pre-filter, and inf x 0 makes every sample of the piece NaN.  A zero
+    where the pre-filter passes the record has no inverse."""
+    from obspy.signal.invsim import cosine_sac_taper
+
+    out = copy.copy(response)
+
+    def evaluate(*args, **kwargs):
+        spectrum, freqs = response.get_evalresp_response(*args, **kwargs)
+        zero = np.flatnonzero(spectrum == 0)
+        inside = zero[cosine_sac_taper(freqs[zero], pre_filt) > 0]
+        if inside.size:
+            raise DataError(
+                "the response of %s in data.response is zero at %.6g Hz: it cannot be removed between %.4g and %.4g Hz"
+                % (channel, freqs[inside[0]], pre_filt[0], pre_filt[3])
+            )
+        spectrum[zero] = 1
+        return spectrum, freqs
+
+    out.get_evalresp_response = evaluate
+    return out
+
+
 def remove_response(tr, inv, band):
     """Response of the trace's NET.STA.LOC.CHA removed from a gap-free piece within one epoch (response_epochs), to
     ground velocity, in place (asked at the piece's time, not the day's: a station's epoch begins when it was
@@ -129,9 +154,10 @@ def remove_response(tr, inv, band):
     nyq = 0.5 * tr.stats.sampling_rate
     pf = [0.5 * f2, f2, min(f3, 0.8 * nyq), min(1.25 * f3, nyq)]
     try:
-        tr.stats.response = inv.get_response(tr.id, middle(tr))
+        response = inv.get_response(tr.id, middle(tr))
     except Exception as exc:
         raise DataError("data.response has no response for %s at %s" % (tr.id, middle(tr))) from exc
+    tr.stats.response = _invertible(response, pf, tr.id)
     frac = min(0.05, response_taper_s(band) / (tr.stats.npts * tr.stats.delta))
     tr.data = tr.data.astype(np.float64)
     tr.remove_response(output="VEL", pre_filt=pf, water_level=None, zero_mean=True, taper=True, taper_fraction=frac)

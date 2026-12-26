@@ -304,6 +304,26 @@ def test_response_found_on_a_day_the_station_was_installed():
         waveforms.remove_response(tr, inv, (1.0, 10.0))
 
 
+def test_a_zero_of_the_response_outside_the_band_leaves_the_record_finite():
+    """1/0 of the response times 0 of the pre-filter made every sample NaN: a response with a notch at one frequency of
+    the transform, 25 Hz, above and inside the band."""
+    import obspy
+    from obspy.core.inventory import Channel, Inventory, Network, Response, Station
+
+    def removed(zeros, band):
+        resp = Response.from_paz(zeros, [-4.44 + 4.44j, -4.44 - 4.44j], 1e3, input_units="M/S", output_units="COUNTS")
+        cha = Channel("DPZ", "", 30.0, 100.0, 0.0, 0.0, sample_rate=100.0, response=resp)
+        inv = Inventory([Network("XX", [Station("A1", 30.0, 100.0, 0.0, channels=[cha])])])
+        tr = obspy.Trace(np.random.default_rng(0).normal(size=60000), dict(network="XX", station="A1", channel="DPZ"))
+        tr.stats.sampling_rate = 100.0
+        return waveforms.remove_response(tr, inv, band).data
+
+    w = 2 * np.pi * 25.0
+    assert np.isfinite(removed([0j, 0j, 1j * w, -1j * w], (1.0, 10.0))).all()
+    with pytest.raises(records.DataError, match="zero at 25 Hz"):
+        removed([0j, 0j, 1j * w, -1j * w], (1.0, 30.0))
+
+
 def test_the_memory_estimate_counts_the_response_removal():
     """swant clean counted only the copies of the record: 1.8 GB for a day that took 9."""
     import tracemalloc
