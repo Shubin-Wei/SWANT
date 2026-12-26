@@ -219,17 +219,8 @@ def run(cfg):
                     "follow an alias: limit disp.fj_band_hz below it, or give a reference (disp.reference)"
                     % (spacing, f_alias)
                 )
-        rises = reference.rising(ref["freqs"], ref["c"], ref["u"], float(np.diff(ref["fj_c"][:2])[0]))
-        for band in rises if cfg["disp"]["reference"] == "fj" else []:
-            step.say(
-                "WARNING: the reference phase velocity rises with frequency at %.4g-%.4g Hz (its group velocity is "
-                "above the phase velocity there, and the group arrival is searched around it). Real curves rarely "
-                "do; where the F-J ridge is not clear it is the smoothing following scattered picks: limit "
-                "disp.fj_band_hz to the clear ridge, or run swant inv on that band and give a copy of its 1-D "
-                "4_inv/data/start_model.csv as the reference (disp.reference: model; use 3-D vs_model.csv at most "
-                "once if strong lateral variations make the 1-D reference miss some pairs)." % band
-            )
         if cfg["disp"]["reference"] == "fj":
+            note_rises(ref, step.say)
             step.say(
                 "CHECK figures/fj_reference.png: the reference must follow the fundamental-mode ridge (the slowest "
                 "ridge at each frequency). If it does not, give one or a few points on that ridge (disp.fj_points), "
@@ -329,6 +320,20 @@ def run(cfg):
             )
             step.number("phase velocities moved by more than half a cycle since the previous run", moved)
         step.draw()
+
+
+def note_rises(ref, say):
+    """A warning per band where the F-J reference rises with frequency by more than the velocity step of the image."""
+    for band in reference.rising(ref["freqs"], ref["c"], ref["u"], float(np.diff(ref["fj_c"][:2])[0])):
+        say(
+            "WARNING: the reference phase velocity rises with frequency at %.4g-%.4g Hz (its group velocity, around "
+            "which the group arrival is searched, is above the phase velocity there, or negative where the rise is "
+            "steep, and then no arrival is searched for). Real curves rarely do; where the F-J ridge is not clear it "
+            "is the smoothing following scattered picks: limit disp.fj_band_hz to the clear ridge, or run swant inv on "
+            "that band and give a copy of its 1-D 4_inv/data/start_model.csv as the reference (disp.reference: model; "
+            "use 3-D vs_model.csv at most once if strong lateral variations make the 1-D reference miss some pairs)."
+            % band
+        )
 
 
 def station_spacing(coords):

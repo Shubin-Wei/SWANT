@@ -477,6 +477,17 @@ def test_rising_reference_is_reported():
     assert (reference.group_velocity(f, c) < 0).all() and reference.rising(f, c, reference.group_velocity(f, c))
 
 
+def test_the_warning_of_a_steep_rise_does_not_call_a_negative_group_velocity_high():
+    from swant import disp_run, reference
+
+    f = np.geomspace(1, 8, 13)
+    c = 1.0 * f**1.5
+    said = []
+    disp_run.note_rises(dict(freqs=f, c=c, u=reference.group_velocity(f, c), fj_c=np.array([1.0, 1.01])), said.append)
+    assert len(said) == 1 and "rises with frequency at 1-8 Hz" in said[0]
+    assert "or negative where the rise is steep" in said[0]
+
+
 def test_rise_below_the_resolution_is_not_reported():
     from swant import reference
 
