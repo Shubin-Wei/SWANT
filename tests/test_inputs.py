@@ -50,6 +50,15 @@ def _row(net, sta, cha="DPZ", fs=100.0, start=0.0, end=3600.0, loc=""):
     )
 
 
+def test_longitudes_run_on_across_the_date_line(tmp_path):
+    (tmp_path / "sta.csv").write_text("station,longitude,latitude\nA,179.9,-17\nB,-179.9,-17\nC,-179.7,-17\n")
+    assert [round(s["lon"], 6) for s in stations.read_table(str(tmp_path / "sta.csv")).values()] == [
+        179.9,
+        180.1,
+        180.3,
+    ]
+
+
 def test_matching_is_exact_and_reports_what_does_not_match():
     rows = [_row("XX", "A"), _row("XX", "B"), _row("YY", "B"), _row("XX", "C", cha="DPE"), _row("XX", "D")]
     rows += [_row("XX", "A", cha="DPZ", fs=500.0, end=600.0)]

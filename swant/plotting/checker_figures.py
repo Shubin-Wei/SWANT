@@ -6,7 +6,7 @@ import numpy as np
 
 from ..inversion.project import VS, grid_model
 from . import colours, joint_figures, maps
-from .inv_figures import SLICES, inversion_stations, slice_depths, spread, tracks
+from .inv_figures import SLICES, inversion_stations, sheets, slice_depths, spread, tracks
 from .sections import Section, sections
 
 
@@ -22,7 +22,8 @@ def make(cfg, step):
 
 def draw(cfg, step, name, m, quantities, label, most=SLICES):
     """The input and the recovered pattern of each of the quantities (its name, the columns of both in m); areal arrays:
-    a row of at most so many maps for each when there are several, else six."""
+    a row of at most so many maps for each when there are several, else six; more depths (plots.slice_depths_km) in
+    further figures."""
     sta = inversion_stations(cfg)
     pairs = [(text, *(grid_model(np.c_[m[:, :3], m[:, k]]) for k in columns)) for text, *columns in quantities]
     top = 5 * float(np.ceil(np.abs(m[:, [columns[0] for _, *columns in quantities]]).max() / 5 - 0.01))
@@ -37,18 +38,22 @@ def draw(cfg, step, name, m, quantities, label, most=SLICES):
         ]
         sections(cfg, rows, sta, step.fig(name), where=False, contours=False, log=step.say)
         return
-    layers, names = [], []
-    for text, true, found in pairs:
-        dep = true[2]
-        inputs = signs(true)
-        depths = spread(slice_depths(cfg, dep), most - len(inputs))
-        for model, some, what in ((true, inputs, "input"), (found, depths, "")):
-            for z in some:
-                layers.append((*model[:2], model[3][:, :, int(np.argmin(np.abs(dep - z)))]))
-                depth = "" if what and len(inputs) == 1 else "%g km" % z
-                names.append(title(text, ", ".join(filter(None, (what, depth)))) if what or text else depth)
-    ncol = len(layers) // len(pairs) if len(pairs) > 1 else 3
-    maps.panels(cfg, layers, names, sta, step.fig(name), *look, ncol=ncol, one_bar=True, log=step.say)
+    dep = pairs[0][1][2]
+    room = most - max(len(signs(true)) for _, true, _ in pairs)
+    depths = slice_depths(cfg, dep)
+    if not cfg["plots"]["slice_depths_km"]:
+        depths = spread(depths, room)
+    for file, some in sheets(name, depths, room):
+        layers, names = [], []
+        for text, true, found in pairs:
+            inputs = signs(true)
+            for model, at, what in ((true, inputs, "input"), (found, some, "")):
+                for z in at:
+                    layers.append((*model[:2], model[3][:, :, int(np.argmin(np.abs(dep - z)))]))
+                    depth = "" if what and len(inputs) == 1 else "%g km" % z
+                    names.append(title(text, ", ".join(filter(None, (what, depth)))) if what or text else depth)
+        ncol = len(layers) // len(pairs) if len(pairs) > 1 else 3
+        maps.panels(cfg, layers, names, sta, step.fig(file), *look, ncol=ncol, one_bar=True, log=step.say)
 
 
 def signs(model):
