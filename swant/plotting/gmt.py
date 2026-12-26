@@ -130,18 +130,21 @@ def relief(canvas, src, region):
     W, E, S, N = region
     pad = 0.01
     topo = pygmt.grdcut(grid=src, region=[W - pad, E + pad, S - pad, N + pad])
-    x = topo[topo.dims[-1]].values
+    y, x = (topo[d].values for d in topo.dims)
     step = abs(float(x[1] - x[0]))
-    if x.size < RELIEF_SAMPLES:  # zoomed in: the 1-arc-second steps and stripes of the DEM would show in the shading
-        width, spacing = 5 * step, step / math.ceil(RELIEF_SAMPLES / x.size)
-    else:
-        spacing = step * (x.size // RELIEF_SAMPLES)
-        width = 2 * spacing
-    if spacing != step:
+    if x[0] > W + step or x[-1] < E - step or min(y) > S + step or max(y) < N - step or np.isnan(topo.values).all():
+        raise ValueError("it does not cover the map, %.4g to %.4g and %.4g to %.4g degrees" % (W, E, S, N))
+    thin = x.size // RELIEF_SAMPLES
+    gaussian = lambda width, **out: pygmt.grdfilter(
+        grid=topo, filter="g%.10g" % (width * 111.195), distance="geo_flatearth1", **out
+    )
+    if not thin:  # zoomed in: the 1-arc-second steps and stripes of the DEM would show in the shading
         # through a file: of a grid in memory grdsample (GMT 6.6) fills the corners with whatever the memory held
         smooth = os.path.join(canvas.tmp, "relief.nc")
-        pygmt.grdfilter(grid=topo, filter="g%.10g" % (width * 111.195), distance="geo_flatearth1", outgrid=smooth)
-        topo = pygmt.grdsample(grid=smooth, spacing=spacing)
+        gaussian(5 * step, outgrid=smooth)
+        topo = pygmt.grdsample(grid=smooth, spacing=step / math.ceil(RELIEF_SAMPLES / x.size))
+    elif thin > 1:
+        topo = gaussian(2 * thin * step)[::thin, ::thin]
     shade = pygmt.grdgradient(grid=topo, azimuth=315, normalize="e0.4")
     return dict(topo=topo, shade=shade, grey=canvas.cpt("shade", colours.SHADE, -1, 1))
 

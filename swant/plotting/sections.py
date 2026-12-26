@@ -75,8 +75,8 @@ def height(length, zmax, width):
 
 def sections(cfg, rows, stations, out, zmax=None, *, where=True, contours=None, axis=None, log=print):
     """The Sections rows from top to bottom, below a map of their lines (where); those of one line, one after the other,
-    share the ground above.  One colour bar below when all have the same colours, else one beside each.  contours: the
-    interval of labelled lines of equal value; None: plots.contours.  axis: the title of the vertical axis and the numbers
+    share the ground above.  One colour bar below when all have the same colours, else one beside each.  contours: whether
+    lines of equal value are drawn; None: plots.contours.  axis: the title of the vertical axis and the numbers
     on it {position: text}; None: the depth."""
     contours = cfg["plots"]["contours"] if contours is None else contours
     zmax = float(max(r.model[-2][-1] for r in rows)) if zmax is None else float(zmax)
@@ -110,7 +110,8 @@ def sections(cfg, rows, stations, out, zmax=None, *, where=True, contours=None, 
                 y -= 0.7 + (GROUND if relief else 0.15)
                 cv.at(x0, y)
                 ground(cv, relief, L, w, a, b, near(stations, a, b, is_line))
-                ends(cv.fig, w, *(directions(a, b) if is_line else (name, name + "'")))
+                named = directions(a, b) if is_line else (name, name + "'")
+                ends(cv.fig, w, *named, above=(GROUND if relief else 0.3) + 0.12)
             y -= tall + (0 if first[i] else 0.25)
             cv.at(x0, y)
             cpt = cv.cpt("section%d" % i, r.table, *r.limits)
@@ -185,7 +186,7 @@ def picture(cv, r, cpt, L, w, tall, zmax, contours, bottom, axis=None):
     here = dict(region=[0, L, 0, zmax], projection="X%.3fc/-%.3fc" % (w, tall))
     fig.grdimage(grid, cmap=cpt, **here)
     if contours:
-        step = contours if contours is not True else geo.nice_number((r.limits[1] - r.limits[0]) / 8, "nearest")
+        step = geo.nice_number((r.limits[1] - r.limits[0]) / 8, "nearest")
         fig.grdcontour(grid, levels=step, annotation="%g+f7p,%s" % (2 * step, G.FONT), pen="0.35p,gray20",
                        label_placement="d4c", **here)  # fmt: skip
     x = "xa%gf%g" % ((G.nice_step(L, 6),) * 2)

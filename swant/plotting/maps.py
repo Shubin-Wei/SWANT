@@ -187,6 +187,8 @@ def velocity_range(*fields):
 
 def rounded_range(lo, hi):
     """lo and hi rounded outwards to a tenth of their difference (1, 2, 5 x 10^k)."""
+    if hi <= lo:  # one value everywhere
+        lo, hi = 0.99 * lo, 1.01 * lo if lo else 1.0
     step = geo.nice_number((hi - lo) / 10, "nearest", (1.0, 2.0, 5.0))
     return float("%.6g" % (step * np.floor(lo / step + 1e-9))), float("%.6g" % (step * np.ceil(hi / step - 1e-9)))
 

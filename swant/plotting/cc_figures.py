@@ -36,9 +36,10 @@ import os
 
 import h5py
 import numpy as np
+from scipy.fft import set_workers
 from scipy.signal import butter, resample, sosfiltfilt
 
-from .. import beam
+from .. import beam, resources
 from ..disp_pairs import branch_snr
 from ..geo import ROUND, nice_number
 from ..signal import branches
@@ -115,8 +116,9 @@ def make(cfg, step):
         band = bs[len(bs) // 2]
         lags = window(band, float(dist[idx].max()), vel, maxlag)
         love = cfg["data"]["wave"] == "love"
+        threads, _ = resources.cores(cfg["cores"])
         parts = {"ZZ": "ccf"} if not love else {"RR": "ccf_rr", "TT": "ccf"} if "ccf_rr" in h else {"TT": "ccf"}
-        parts = {name: section(h[key], order, dist, long, fs, band, lags) for name, key in parts.items()}
+        parts = {name: section(h[key], order, dist, long, fs, band, lags, threads) for name, key in parts.items()}
         branch_log(step, *branch_snrs(cfg, h, order, dist, bs, vel, fs, maxlag))
     step.say(
         "  correlations against distance to %.3g km: %g-%g Hz (%s-%s s), lags to %g s"
@@ -138,7 +140,7 @@ def make(cfg, step):
             through_time(cfg, step, p, names[p], float(dist[p]), fs, maxlag, band, vel, period)
 
 
-def section(ccf, order, dist, long, fs, band, lags):
+def section(ccf, order, dist, long, fs, band, lags, threads=1):
     """The correlations ccf [pair, lag] of the pairs order (by distance) in a band, to the lag lags
     -> dict(t: lags; image [bin, lag], width: the average in distance bins and their width; at, traces [bin, lag]: one
     pair of each of the wider bins of the wave forms)."""
@@ -159,13 +161,14 @@ def section(ccf, order, dist, long, fs, band, lags):
         k = c0 + np.argsort(order[c0 : c0 + CHUNK])  # h5py reads in increasing order
         x = ccf[order[k]].astype(np.float64)
         y = sosfiltfilt(_sos(fs, band), x - x.mean(axis=1, keepdims=True), axis=1)
-        y = (resample(y, up * n, axis=1) if up > 1 else y)[:, keep]
+        with set_workers(threads):
+            y = (resample(y, up * n, axis=1) if up > 1 else y)[:, keep]
         y /= np.abs(y).max(axis=1, keepdims=True) + 1e-30
         np.add.at(image, row[k], y)
         for i, trace in zip(k, y):
             if i in shown:
                 at.append(d[i])
-                traces.append(trace)
+                traces.append(trace.copy())  # a view would keep all of the chunk
     image /= np.abs(image).max(axis=1, keepdims=True) + 1e-30
     image = np.clip(image / np.percentile(np.abs(image[image.any(axis=1)]), 98), -1, 1)
     return dict(t=t[keep], image=image, width=width, at=np.array(at), traces=np.array(traces), wide=wide)

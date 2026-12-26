@@ -17,10 +17,15 @@ NAMED = 30
 
 def apart(turns):
     """The turns (degrees) moved as little as possible until they are APART from each other, for the names."""
+    if not len(turns):
+        return turns
     order = np.argsort(turns)
+    gap = np.diff(turns[order], append=turns[order[0]] + 360)
+    order = np.roll(order, -1 - int(np.argmax(gap)))  # the circle is opened at its widest gap
+    start = turns[order[0]]
     shift = APART * np.arange(len(turns))
     out = np.empty(len(turns))
-    out[order] = isotonic_regression(turns[order] - shift).x + shift if len(turns) else []
+    out[order] = isotonic_regression((turns[order] - start) % 360 - shift).x + shift + start
     return out
 
 
