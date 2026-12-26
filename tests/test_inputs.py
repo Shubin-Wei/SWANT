@@ -278,7 +278,8 @@ def test_a_sensor_pointing_down_is_flipped_file_by_file_and_by_the_stationxml_di
     assert r[0] > 0.999 and r[1] < -0.999
 
     tr = obspy.Trace(np.zeros(10), dict(network="XX", station="A", channel="DPZ", starttime=obspy.UTCDateTime(t0)))
-    for dip, down in ((90.0, True), (-90.0, False), (None, False)):
+    # a vertical channel is not always at 90 exactly, and a horizontal one that dips slightly is not turned over
+    for dip, down in ((90.0, True), (86.0, True), (0.1, False), (5.0, False), (-90.0, False), (None, False)):
         cha = Channel("DPZ", "", 0, 0, 0, 0, dip=dip, start_date=obspy.UTCDateTime(t0 - 1))
         inv = Inventory(networks=[Network("XX", stations=[Station("A", 0, 0, 0, channels=[cha])])], source="t")
         assert waveforms.points_down(tr, 0.0, inv) == down  # the response file's dip, when it gives one

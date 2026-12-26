@@ -188,15 +188,18 @@ def _first_decimation(tr, k0, q, sos, pad, t0):
 
 
 def points_down(tr, cmpinc, inv):
-    """A vertical sensor pointing down: dip +90 in the response file (data.response; StationXML dip is degrees down
-    from the horizontal) when it gives one for the trace, otherwise SAC cmpinc 180 of the trace's file."""
+    """A vertical sensor pointing down: a dip beyond +45, nearer to straight down than to horizontal, in the response
+    file (data.response; StationXML dip is degrees down from the horizontal) when it gives one for the trace, otherwise
+    SAC cmpinc 180 of the trace's file.  Reversed polarity is a vertical channel of dip +90 instead of -90, and a
+    horizontal one with its azimuth turned by 180 (SEED manual, appendix A): a small dip of a horizontal channel, whose
+    azimuth is used as given, reverses nothing."""
     if inv is not None:
         try:
             dip = inv.get_orientation(tr.id, middle(tr)).get("dip")
         except Exception as exc:
             raise DataError("data.response has no channel %s at %s" % (tr.id, middle(tr))) from exc
         if dip is not None:
-            return dip > 0
+            return dip > 45
     return cmpinc not in ("", None) and abs(abs(float(cmpinc)) - 180) < 1
 
 
