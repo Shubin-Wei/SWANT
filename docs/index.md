@@ -4,12 +4,31 @@
 
 SWANT (*Surface-Wave Ambient Noise Tomography*) turns the continuous records of a seismic array into a 3-D model of shear-wave velocity (Vs), with one command per step.
 
+::::{div} home-buttons
+:::{button-ref} quickstart
+:ref-type: doc
+:color: primary
+
+Quick start
+:::
+:::{button-ref} gallery
+:ref-type: doc
+:color: primary
+:outline:
+
+Example gallery
+:::
+::::
+
+:::{div} home-figure
 ![True and recovered Vs of a synthetic array, at 0.3 km depth and in a section](figures/home.png)
 
 *A test with a known answer: 100 stations over about 14 × 14 km. Red is slower and blue is faster than the surroundings. The basin, the fault zone and the deep fast body come back at their places, blurred and weaker than they are ([the example](examples/areal.md), [accuracy](accuracy.md)).*
+:::
 
-::::{grid} 1 2 2 2
+::::{grid} 1 2 4 4
 :gutter: 3
+:class-container: home-entries
 
 :::{grid-item-card} First time here
 :link: quickstart
@@ -42,6 +61,7 @@ Every setting with its default and the reason for it.
 
 ## From records to a model
 
+:::{div} home-steps
 | Step | Command | What you get |
 |---|---|---|
 | [Prepare](tutorial/0_prepare.md) | `swant init` | a configuration file with suggested settings |
@@ -50,8 +70,45 @@ Every setting with its default and the reason for it.
 | [Measure](tutorial/3_dispersion.md) | `swant disp` | phase and group velocities of every pair |
 | [Invert](tutorial/4_inversion.md) | `swant inv` | the 3-D Vs model, as maps, sections and a table |
 | [Test](tutorial/5_resolution.md) | `swant checker`, `swant resolution` | which structures can be trusted, at which depths |
+:::
 
 Every step writes its settings, log, results and figures, to be looked at before the next one. It works for areal arrays and lines, from local dense (nodal) arrays to regional networks. Love waves, radial anisotropy, velocity maps, noise sources and more: [How to use each method](howto.md); all commands: [Parameters](parameters.md#options-on-the-command-line).
+
+## Examples
+
+::::{grid} 1 2 3 3
+:gutter: 3
+:class-container: gallery
+
+:::{grid-item-card} From records to a 3-D model
+:img-top: ../examples/quick/figures/quick.png
+:img-alt: From records to a 3-D model
+:link: examples/quick
+:link-type: doc
+
+One day of records of 36 stations, the four main steps.
+:::
+
+:::{grid-item-card} A noise source inside the array
+:img-top: ../examples/methods/noise_sources/figures/noise_sources.png
+:img-alt: A noise source inside the array
+:link: examples/noise_sources
+:link-type: doc
+
+Finding it, and what it does to the velocities.
+:::
+
+:::{grid-item-card} A full line
+:img-top: ../examples/workflows/line/figures/5_inversion.png
+:img-alt: A full line
+:link: examples/line
+:link-type: doc
+
+81 stations over 16 km.
+:::
+::::
+
+All examples are in the [gallery](gallery.md).
 
 ```{toctree}
 :hidden:

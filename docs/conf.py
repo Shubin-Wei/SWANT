@@ -30,8 +30,25 @@ myst_enable_extensions = ["colon_fence"]  # ::: blocks: the cards of the home pa
 myst_heading_anchors = 4  # links to headings as on GitHub
 myst_fence_as_directive = ["math"]  # ```math, the block formulas of GitHub
 
-html_theme = "furo"
+GITHUB = "https://github.com/Shubin-Wei/SWANT"
+
+html_theme = "pydata_sphinx_theme"
 html_title = "SWANT %s" % release
+html_favicon = "_static/logo/favicon.svg"
+html_theme_options = {
+    # the top bar is dark in both colour modes
+    "logo": {"image_light": "_static/logo/logo-dark.svg", "image_dark": "_static/logo/logo-dark.svg"},
+    "icon_links": [{"name": "GitHub", "url": GITHUB, "icon": "fa-brands fa-github"}],
+    "navbar_center": ["site-menu.html"],
+    "navbar_persistent": ["search-button-field.html", "language.html"],
+    "secondary_sidebar_items": {"**": ["page-toc"], root_doc: [], "gallery.zh" if zh else "gallery": []},
+    "primary_sidebar_end": [],
+    "footer_start": ["site-footer.html"],
+    "footer_end": [],
+    "search_bar_text": "搜索文档……" if zh else "Search the documentation",
+    "navigation_with_keys": False,
+}
+html_sidebars = {"**": ["site-tree.html"]}
 html_show_copyright = False
 html_show_sourcelink = False
 templates_path = ["_templates"]
@@ -39,25 +56,31 @@ html_static_path = ["_static"]
 html_css_files = ["site.css"]
 html_additional_pages = {"index": "to_home.html"} if zh else {}  # zh/index.html -> zh/index.zh.html
 
-GITHUB = "https://github.com/Shubin-Wei/SWANT/blob/main/"
-
 
 def site_links(app, docname, source):
-    """Links that are right on GitHub but not on the site: to the other language, and to files outside docs/."""
+    """What is right on GitHub but not on the site: the line with the other language, links to files outside docs/."""
     folder = posixpath.dirname(docname)
-    up = "../" * (docname.count("/") + 1)
-
-    def language_link(m):
-        page = posixpath.join(folder, m[2])[: -len(".md")]
-        return '<a href="%s%s/%s.html">%s</a>' % (up, "en" if zh else "zh", page, m[1])
 
     def outside(m):
         path = posixpath.normpath(posixpath.join("docs", folder, m[2]))
-        return m[0] if path.startswith("docs/") else "%s(%s%s)" % (m[1], GITHUB, path)
+        return m[0] if path.startswith("docs/") else "%s(%s%s)" % (m[1], GITHUB + "/blob/main/", path)
 
-    text = re.sub(r"\[(中文|English)\]\(([^)]+\.md)\)", language_link, source[0], count=1)
+    # the top bar has the link to the other language
+    text = re.sub(
+        r"^(\[中文\]\([^)]+\) \| English|中文 \| \[English\]\([^)]+\))\n", "\n", source[0], count=1, flags=re.M
+    )
     source[0] = re.sub(r"(?<!!)(\[[^\]]*\])\((\.\./[^)]+)\)", outside, text)
+
+
+def other_language(app, pagename, templatename, context, doctree):
+    """For the templates: the address of this page in the other language, and what page names end with in this one."""
+    page = pagename
+    if pagename in app.env.found_docs:  # not the search page, which has one name
+        page = pagename.removesuffix(".zh") if zh else pagename + ".zh"
+    context["other_language"] = "%s%s/%s.html" % ("../" * (pagename.count("/") + 1), "en" if zh else "zh", page)
+    context["page_suffix"] = ".zh" if zh else ""
 
 
 def setup(app):
     app.connect("source-read", site_links)
+    app.connect("html-page-context", other_language)

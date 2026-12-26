@@ -8,6 +8,7 @@
 
 ::::{grid} 1 2 3 3
 :gutter: 3
+:class-container: gallery
 
 :::{grid-item-card} 从原始记录到三维模型
 :img-top: ../examples/quick/figures/quick.png
@@ -41,6 +42,7 @@ L 曲线，三个权重与真值，射线与波动走时。
 
 ::::{grid} 1 2 3 3
 :gutter: 3
+:class-container: gallery
 
 :::{grid-item-card} 噪声主要来自一侧
 :img-top: ../examples/methods/noise_direction/figures/noise_direction.png
@@ -83,6 +85,7 @@ SAC 文件，符号对和错的结果。
 
 ::::{grid} 1 2 3 3
 :gutter: 3
+:class-container: gallery
 
 :::{grid-item-card} 相速度分布图
 :img-top: ../examples/methods/maps/figures/maps.png
@@ -143,6 +146,7 @@ SAC 文件，符号对和错的结果。
 
 ::::{grid} 1 2 3 3
 :gutter: 3
+:class-container: gallery
 
 :::{grid-item-card} 区域台网的公开记录
 :img-top: ../examples/workflows/regional/figures/comparison.png

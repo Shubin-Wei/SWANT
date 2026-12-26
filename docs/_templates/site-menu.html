@@ -1,0 +1,16 @@
+{# Top bar: one menu for each group of pages of the home page. #}
+<nav aria-label="{{ _('Site navigation') }}">
+  <ul class="bd-navbar-elements navbar-nav">
+    {%- for caption in generate_toctree_html("raw", startdepth=0, maxdepth=1, collapse=False, includehidden=True, titles_only=True).select("p.caption") %}
+    {%- set pages = caption.find_next_sibling("ul") %}
+    <li class="nav-item dropdown{% if pages.select('li.current') %} current active{% endif %}">
+      <button type="button" class="btn nav-link dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">{{ caption.get_text() }}</button>
+      <ul class="dropdown-menu">
+        {%- for link in pages.select("a") %}
+        <li><a class="dropdown-item" href="{{ link['href'] }}">{{ link.get_text() }}</a></li>
+        {%- endfor %}
+      </ul>
+    </li>
+    {%- endfor %}
+  </ul>
+</nav>
