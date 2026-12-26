@@ -139,7 +139,7 @@ def fig_raw(kind, cfg, out):
                      nperseg=2048)  # fmt: skip
         ax.loglog(f[1:], np.sqrt(p[1:]), lw=0.6, color=GREY)
     ax.axvspan(cfg["cc"]["fmin_hz"], cfg["cc"]["fmax_hz"], color="0.9", zorder=0)
-    ax.set(xlim=(0.05, 10), xlabel="Frequency (Hz)", ylabel=r"Amplitude (counts/$\sqrt{\rm Hz}$)")
+    ax.set(xlim=(0.05, 10), xlabel="Frequency (Hz)", ylabel="Amplitude (counts/√Hz)")
     title(ax, "c", "Spectra; grey: band correlated")
     fig.savefig(os.path.join(out, "2_raw_records.png"), bbox_inches="tight")
     plt.close(fig)
