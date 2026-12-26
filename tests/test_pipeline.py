@@ -501,7 +501,7 @@ def test_correlations_to_a_model_and_a_checkerboard(correlations):
     data = tmp / "out" / "4_inv" / "data"
     a = np.loadtxt(data / "vs_model.csv", delimiter=",", skiprows=1)
     assert np.unique(a[:, 2]).tolist() == [0.0, 0.5, 1.0, 2.0] and (a[:, 5] > 0).any()
-    from swant.inversion import lcurve, resolution
+    from swant.inversion import lcurve, resolution, start_test
 
     resolution.run(cfg, 40)
     res = np.genfromtxt(tmp / "out" / "5_resolution" / "data" / "resolution.csv", delimiter=",", names=True)
@@ -517,6 +517,15 @@ def test_correlations_to_a_model_and_a_checkerboard(correlations):
     assert "travel times kept by every weight" in (tmp / "out" / "5_lcurve" / "log.txt").read_text()
     with pytest.raises(config.ConfigError, match="three different positive weights"):  # the corner divided by zero
         lcurve.run(cfg, [0.1, 0.5, 0.5])
+    start_test.run(cfg, 5.0)
+    table = np.genfromtxt(tmp / "out" / "5_starts" / "data" / "starts.csv", delimiter=",", names=True)
+    assert table["depth_km"].tolist() == [0.0, 0.5, 1.0] and (table["nodes"] > 0).all()  # without the half-space
+    assert np.allclose(table["start_faster_kms"] / table["start_own_kms"], 1.05, atol=1e-3)
+    k = (a[:, 2] == 0.5) & (a[:, 5] > 0)  # the first model is that of swant inv
+    assert abs(table["final_own_kms"][1] - a[k, 3].mean()) < 1e-3
+    assert (tmp / "out" / "5_starts" / "figures" / "starts.png").exists()
+    with pytest.raises(config.ConfigError, match="above 0 and below 100"):
+        start_test.run(cfg, 0.0)
     with pytest.raises(config.ConfigError, match="twice the grid spacing"):  # before the step: no folder made
         checker.run(cfg, 2.0)
     assert not (tmp / "out" / "5_checker_2km").exists()
@@ -528,7 +537,7 @@ def test_correlations_to_a_model_and_a_checkerboard(correlations):
     redraw.run(cfg)  # from the files alone: the same figures, all of them new
     again = {p: p.stat().st_mtime_ns for p in (tmp / "out").glob("*/figures/*.png")}
     folders = {p.parts[-3] for p in again}
-    assert {"3_disp", "4_inv", "5_resolution", "5_lcurve"} <= folders
+    assert {"3_disp", "4_inv", "5_resolution", "5_lcurve", "5_starts"} <= folders
     made = ("1_clean", "2_cc")  # without their steps: no figures before
     assert {p for p in again if p.parts[-3] not in made} == drawn.keys()
     assert all(again[p] > drawn[p] for p in drawn)
@@ -564,9 +573,23 @@ def test_correlations_to_a_model_and_a_checkerboard(correlations):
             pass
     inv.run(cfg)
     assert " 1 0\n" in (data / "dsurftomo" / "surfdata.dat").read_text()
-    note = "5_joint, 5_lcurve, 5_resolution are of an earlier inversion"
+    note = "5_joint, 5_lcurve, 5_resolution, 5_starts are of an earlier inversion"
     assert note in (tmp / "out" / "4_inv" / "log.txt").read_text()
     assert "Vsh range of the model" in (tmp / "out" / "4_inv" / "log.txt").read_text()
+
+
+def test_starting_models_and_how_far_the_final_ones_are_apart():
+    from swant.inversion.start_test import by_depth, starting_models
+
+    z, vs = np.array([0.0, 1.0, 3.0]), np.array([1.0, 2.0, 4.0])
+    for wave, half_space in (("rayleigh", 3.6), ("love", 4.0)):  # Love waves need the faster half-space
+        starts = starting_models(z, vs, 10, wave)
+        assert np.allclose(starts, [vs, 1.1 * vs, [0.9, 1.8, half_space], [1, 2, 4]])
+    final = np.array([[1.0, 2.0, 2.2], [1.0, 2.2, 2.4], [1.0, 1.8, 2.0], [1.0, 2.0, 2.2]])
+    table = by_depth(np.array([0.0, 1.0, 1.0]), final, z, starts)
+    assert table[:, :2].tolist() == [[0, 1], [1, 2]]
+    assert np.allclose(table[1, 2:10], [2, 2.2, 1.8, 2, 2.1, 2.3, 1.9, 2.1])
+    assert table[0, 11] == 0 and np.isclose(table[1, 11], 100 * np.sqrt(0.02) * (1 / 2.0 + 1 / 2.2) / 2)
 
 
 @pytest.mark.parametrize("array", ["areal", "line"])

@@ -66,6 +66,7 @@ output/<step>/data/        results:
   5_sources           bands.csv, sources.csv, affected_paths.csv, maps.h5
   5_maps              maps.csv, fit.csv, stations.csv
   5_lcurve            lcurve.csv
+  5_starts            starts.csv, fits.csv
   5_resolution        resolution.csv, depth_kernels.csv, centre_kernels.h5
   5_checker_<size>km[_waves]  model.csv, recovery.csv
   5_joint             vs_model.csv, anisotropic_model.csv, fit.csv

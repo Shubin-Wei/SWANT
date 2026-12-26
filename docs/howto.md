@@ -39,6 +39,7 @@ One page per task beyond the main steps of the [tutorial](tutorial.md): when to 
 |---|---|
 | [Test the resolution with a checkerboard](howto/checkerboard.md) | To see which sizes of structure come back, at which depths |
 | [See what each model value averages](howto/averaging_kernels.md) | Before you give a width, a depth or an error of a structure |
+| [Test how much the starting model matters](howto/starting_models.md) | Before you interpret the velocities themselves, above all near the bottom of the model |
 
 ```{toctree}
 :hidden:
@@ -59,4 +60,5 @@ howto/wave_travel_times
 howto/attenuation
 howto/checkerboard
 howto/averaging_kernels
+howto/starting_models
 ```

@@ -182,6 +182,7 @@
 | `swant maps` | 单个周期的速度分布图（[做法](howto/velocity_maps.zh.md)） | `5_maps` |
 | `swant inv` | 由走时反演三维 Vs 模型（[第 4 步](tutorial/4_inversion.zh.md)） | `4_inv` |
 | `swant lcurve` | 比较不同的平滑权重（[做法](howto/smoothing_weight.zh.md)） | `5_lcurve` |
+| `swant starts` | 换起始模型再反演（[做法](howto/starting_models.zh.md)） | `5_starts` |
 | `swant checker` | 棋盘测试（[做法](howto/checkerboard.zh.md)） | `5_checker_<尺寸>km` |
 | `swant resolution` | 平均核（[做法](howto/averaging_kernels.zh.md)） | `5_resolution` |
 | `swant joint` | 瑞雷波和 Love 波联合反演（[做法](howto/joint_inversion.zh.md)） | `5_joint` |
@@ -209,6 +210,10 @@
 ### `swant lcurve`
 
 `swant lcurve` 默认扫描 0.02、0.05、0.1、0.2、0.5、1、2 七个平滑权重，自定义 `--weights` 须给出至少三个不同正值。总耗时约为权重数乘一次反演耗时；仅在有已完成且配置匹配的反演后运行。比较 `5_lcurve/figures/lcurve.png` 与 `5_lcurve/data/lcurve.csv`；无拐角时调整扫描范围。原理见[方法第 6 节](methods/6_inversion.zh.md)。
+
+### `swant starts`
+
+`swant starts` 换三个起始模型，重复 `4_inv` 的反演：整体快、整体慢 `--change`（%，默认 10），以及从地表到半空间的一条直线。其余与 `4_inv` 相同，用时约为三次反演。文献中没有找到统一的取值，10 是 SWANT 取的。见[做法](howto/starting_models.zh.md)。
 
 ### `swant resolution`
 

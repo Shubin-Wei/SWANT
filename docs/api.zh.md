@@ -46,13 +46,13 @@ api.run("disp", cfg)
 api.run("inv", cfg)
 ```
 
-步骤有 `clean`、`cc`、`disp`、`inv`、`joint`、`checker`、`resolution` 和 `lcurve`。写出的文件、图和日志与命令相同，并覆盖上一次运行的结果；它后面的步骤随后也要重跑。命令的选项写成参数：
+步骤有 `clean`、`cc`、`disp`、`inv`、`joint`、`checker`、`resolution`、`lcurve` 和 `starts`。写出的文件、图和日志与命令相同，并覆盖上一次运行的结果；它后面的步骤随后也要重跑。命令的选项写成参数：
 
 ```python
 api.run("checker", cfg, size=5)  # also flip_depth=..., joint=True
 ```
 
-`resolution` 可给 `nodes`，`lcurve` 可给 `weights`。命令打印提示并停止的地方，`run` 抛出带同样提示的错误（`swant.config.ConfigError`、`swant.step.StepError`、`RuntimeError`）。
+`resolution` 可给 `nodes`，`lcurve` 可给 `weights`，`starts` 可给 `change`。命令打印提示并停止的地方，`run` 抛出带同样提示的错误（`swant.config.ConfigError`、`swant.step.StepError`、`RuntimeError`）。
 
 ## 读取结果
 

@@ -102,6 +102,24 @@ STEPS = {
             ),
         ),
     ),
+    "starts": Info(
+        "5_starts",
+        "inv",
+        "inversion.start_test:run",
+        "plotting.inv_figures:starts",
+        "(optional) other starting models",
+        (
+            (
+                "--change",
+                dict(
+                    type=float,
+                    default=10.0,
+                    metavar="PERCENT",
+                    help="how much faster and slower the starting models are (default 10)",
+                ),
+            ),
+        ),
+    ),
     "resolution": Info(
         "5_resolution",
         "inv",

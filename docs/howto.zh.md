@@ -39,6 +39,7 @@
 |---|---|
 | [用棋盘检验分辨率](howto/checkerboard.zh.md) | 想知道多大的构造、在多深处能恢复 |
 | [看模型的每个值平均了哪个范围](howto/averaging_kernels.zh.md) | 说明构造的宽度、深度或误差之前 |
+| [检验起始模型的影响](howto/starting_models.zh.md) | 解释速度本身的大小之前，尤其是模型底部 |
 
 ```{toctree}
 :hidden:
@@ -59,4 +60,5 @@ howto/wave_travel_times.zh
 howto/attenuation.zh
 howto/checkerboard.zh
 howto/averaging_kernels.zh
+howto/starting_models.zh
 ```
