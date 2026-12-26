@@ -40,7 +40,3 @@ git pull
 conda env update -f environment.yml
 swant --version
 ```
-
-## The documentation on your computer
-
-The pages can be read as they are on GitHub. How to build this website locally is in [Contributing](contributing.md#change-the-documents).

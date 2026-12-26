@@ -40,7 +40,3 @@ git pull
 conda env update -f environment.yml
 swant --version
 ```
-
-## 在自己的电脑上生成文档网站
-
-各页在 GitHub 上可以直接阅读。怎样在本地生成这个网站，见[参与](contributing.zh.md#修改文档)。
