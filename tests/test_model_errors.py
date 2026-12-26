@@ -81,6 +81,15 @@ def test_a_root_missed_with_a_changed_vp_is_searched_again():
     np.testing.assert_allclose(found, vp_change(depths, vs, t, 0.0, vp * factor, vp / factor), atol=1e-4)
 
 
+def test_the_lower_vp_keeps_a_poisson_ratio_of_zero_or_more():
+    v, t = VS.astype(np.float32), Control.periods_all
+    factor = (1.25 - 0.0663 * v).astype(np.float32)
+    lower = np.maximum(1.5 / factor, np.sqrt(2)).astype(np.float32) * v
+    assert (lower / v > 1.5 / factor).any()
+    found = E._vp_change(DEPTHS.astype(np.float32), v[:, None], np.float32(3), t, 0, 1.5)[:, 0]
+    np.testing.assert_allclose(found, vp_change(DEPTHS, VS, t, 1.5, np.float32(1.5) * v * factor, lower), atol=1e-4)
+
+
 def test_the_derivatives_by_velocity_are_those_of_the_rays(tmp_path):
     folder = write_group_project(tmp_path / "project")
     dsurf_main.run(folder, "DSurfTomo.in", screen=io.StringIO())

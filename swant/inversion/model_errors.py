@@ -11,7 +11,9 @@ random      The residuals after the inversion, grouped by station (the variance 
             gain r of its data)^2 less the sum over pairs of the same; at least the latter.
 Vp          Vp follows Vs with a scatter; in logs of 1673 boreholes its geometrical standard deviation is
             1.25 - 0.0663 Vs, to be used up to 3.5 km/s (Nagashima & Kawase 2021, eq. 5).  One such factor, the same at
-            all depths and places, is applied to Vp.
+            all depths and places, is applied to Vp.  The lower Vp is at least sqrt(2) Vs, a Poisson ratio of 0
+            (as config.check_vp_vs): below it the scatter ends.  Of a normal distribution cut there, with Vp / Vs 1.5
+            and a factor of 1.25, 0.65 of the standard deviation is left; half the difference of the two Vp is 0.63.
 steps       Between two depth nodes Vs is taken as a straight line; it may be one step at an unknown depth between them.
             With that depth uniformly distributed the mean of the steps is the line itself, and each possible depth
             leaves a profile (step less line, less its projection onto the nodes) whose effect on the velocities is
@@ -41,13 +43,14 @@ PARTS = ("random", "vp", "steps", "half_space", "linear")
 @njit(cache=True, parallel=True)
 def _vp_change(depths, vs, minthk, t, igr, vp_vs):
     """Half the difference of the velocities [periods, columns] of Rayleigh waves for Vp one standard deviation above and
-    below."""
+    below (module text)."""
     out = np.zeros((t.size, vs.shape[1]))
     for i in prange(vs.shape[1]):
         v = vs[:, i].copy()
         vp, rho = D.materials(v, vp_vs)
         factor = (1.25 - 0.0663 * np.minimum(v, 3.5)).astype(F4)
-        for sign, p in ((0.5, vp * factor), (-0.5, vp / factor)):
+        lower = np.maximum(vp / factor, F4(np.sqrt(2.0)) * v)  # module text
+        for sign, p in ((0.5, vp * factor), (-0.5, lower)):
             n, h, a, b, r = D.refine(minthk, depths, p, v, rho)
             velocity = np.zeros(t.size)
             D.surfdisp96(h, a, b, r, n, t, velocity, igr, D._DC_FINE)

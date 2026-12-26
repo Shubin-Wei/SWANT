@@ -67,7 +67,7 @@ adds to `resolution.csv` the standard deviation of Vs (`sd_percent`) and its fiv
 | Part | What it is |
 |---|---|
 | `random` | the residuals after the inversion, grouped by station, so that the values of one pair and of one station may be correlated in any way (the variance for data in pairs of Aronow, Samii & Assenova 2015) |
-| `vp` | Vp differs from the relation used by its scatter in borehole logs, a factor of 1.25 − 0.0663 Vs (Vs in km/s; Nagashima & Kawase 2021), the same at all depths; Rayleigh waves only |
+| `vp` | Vp differs from the relation used by its scatter in borehole logs, a factor of 1.25 − 0.0663 Vs (Vs in km/s; Nagashima & Kawase 2021), the same at all depths; the lower Vp is at least √2 Vs (a Poisson ratio of 0), which matters with a small constant `inv.vp_vs_ratio`; Rayleigh waves only |
 | `steps` | between two depth nodes Vs may be a step at an unknown depth instead of a straight line |
 | `half_space` | the fixed half-space is off by the change of Vs over the last interval |
 | `linear` | what the linear averaging leaves out between the starting and the final model |
