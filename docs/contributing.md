@@ -8,6 +8,8 @@ Open an [issue](https://github.com/Shubin-Wei/SWANT/issues). For a problem use t
 
 ## Change the code
 
+[How the program is organised](architecture.md) shows which module does what and how a step runs.
+
 - One purpose per commit; formatting in its own commit.
 - One responsibility per module; about 500 lines is the point to check whether a module holds several.
 - Every method or default needs a source (literature or theory), or is labelled "convention" in [Parameters](parameters.md). Nothing for one particular data set.

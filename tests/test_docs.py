@@ -2,6 +2,7 @@
 
 import ast
 import re
+import runpy
 from pathlib import Path
 
 import pytest
@@ -58,6 +59,15 @@ def test_the_old_addresses_lead_to_pages():
     for old, new in moved.items():
         for end in (".md", ".zh.md"):
             assert (DOCS / (new + end)).exists() and not (DOCS / (old + end)).exists(), (old, new)
+
+
+def test_the_flow_chart_is_that_of_its_script_and_links_to_pages():  # Sphinx does not check links in HTML
+    chart = runpy.run_path(str(DOCS / "scripts" / "flowchart.py"))["chart"]
+    for zh, name in enumerate(("flowchart.html", "flowchart.zh.html")):
+        text = (DOCS / "figures" / name).read_text()
+        assert text == chart(zh), "run docs/scripts/flowchart.py"
+        links = re.findall(r'href="(.+?)\.html"', text)
+        assert links and [link for link in links if not (DOCS / (link + ".md")).exists()] == []
 
 
 def test_the_pages_named_by_the_program_exist():

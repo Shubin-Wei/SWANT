@@ -49,4 +49,5 @@ troubleshooting
 changelog
 citing
 contributing
+architecture
 ```

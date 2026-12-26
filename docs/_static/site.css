@@ -87,3 +87,22 @@ body:not(:has(.bd-sidebar-primary .bd-docs-nav)) .bd-article-container { max-wid
 .gallery .sd-card-title { font-size: 1rem; font-weight: 600; margin: 0 0 0.15rem; color: #1f5f99; }
 .gallery .sd-card-title p { margin: 0; }
 .gallery .sd-card-text { font-size: 0.9rem; color: #444; margin: 0; }
+
+/* Flow chart of the home page (docs/scripts/flowchart.py): in a row, or from top to bottom in a narrow window */
+.flowchart { display: block; width: 100%; margin: 1rem 0; }
+.flowchart.wide { max-width: 76rem; }
+.flowchart.narrow { max-width: 27rem; }
+@media (min-width: 1000px) { .flowchart.narrow { display: none; } }
+@media (max-width: 999px) { .flowchart.wide { display: none; } }
+.flowchart-arrows { position: absolute; }
+.flowchart a { text-decoration: none; }
+.flowchart rect { fill: #fff; stroke: #8b949e; stroke-dasharray: 4 3; }
+.flowchart .main rect { fill: #eef3f8; stroke: #1f5f99; stroke-dasharray: none; }
+.flowchart a:is(:hover, :focus) rect { stroke: #17476f; stroke-width: 2; }
+.flowchart path { fill: none; stroke: #8b949e; stroke-dasharray: 4 3; }
+.flowchart path.main { stroke: #1f5f99; stroke-width: 1.6; stroke-dasharray: none; }
+#flow-main path { fill: #1f5f99; }
+#flow-optional path { fill: #8b949e; }
+.flowchart text { font-size: 11px; fill: #57606a; }
+.flowchart .title { font-size: 13.5px; font-weight: 600; fill: #222; }
+.flowchart .command { font-family: var(--pst-font-family-monospace); fill: #1f5f99; }

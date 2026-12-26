@@ -65,7 +65,15 @@ For bodies about as small as the wavelength
 :::
 ::::
 
-Each method has a tutorial that can be followed on its own, with a comparison against the known answer. [Results compared](comparison.md) collects these comparisons and those with published models. Further pages cover [areal arrays, lines, regional networks and existing correlations](tutorial.md#data-and-arrays), and [corrections and tests](tutorial.md#corrections-and-tests) such as noise from one side, topography, checkerboards and averaging kernels.
+Each method has a tutorial that can be followed on its own, with a comparison against the known answer. [Results compared](comparison.md) collects these comparisons and those with published models. Further pages cover [areal arrays, lines and regional networks](tutorial.md#data-and-arrays), and [corrections](tutorial.md#corrections-and-tests) such as those for noise from one side and for topography.
+
+## From records to a model
+
+Each box is one command, with the files it writes; click it for its page. The solid line is the way from records to a model, dashed steps are optional. Results are in `output/<step>/data`.
+
+```{raw} html
+:file: figures/flowchart.html
+```
 
 ## Where to start
 
