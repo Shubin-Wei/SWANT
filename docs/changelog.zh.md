@@ -6,6 +6,30 @@
 
 旧版本的结果仍可使用，读到时日志里会写明。写论文需要全部数值出自同一版本时，从 `swant clean` 重新开始。
 
+## 未发布
+
+**新增**
+
+- `swant starts`：换几个起始模型重新反演，看结果有多依赖起始模型（[起始模型](howto/starting_models.zh.md)）。
+- `swant resolution --errors` 会画出 `errors.png`：同一位置的 Vs 和它的误差（[Vs 的误差](howto/averaging_kernels.zh.md#vs-的误差)）。
+- 首页有各步骤的流程图；另有一页说明[程序怎么组织](architecture.zh.md)。
+
+**改动**
+
+- `ccf_sections.png` 各频带用同一距离范围。台对不超过 200 个时逐条画波形，更多时按很窄的距离分箱，台站稀疏时也能看出到时随距离的变化。
+- `resolution.png` 加了图例，各幅编号连续。
+- 一条相速度都没有测到时，`swant disp` 在结尾给出警告，写明主要原因和该看什么。
+- 周期太少、不能反演时，报错会列出可用的频率和各自的台对数。
+
+**改正**
+
+- 参考曲线随频率上升的警告，对陡升、群速度为负的情况也说得对了。
+- 给了引导点（`disp.fj_points`）时，F-J 脊只用 `disp.fj_band_hz` 以内的频率。**两项都设了时，结果可能会变。**
+- `disp.group_min_wavelengths` 小于 `disp.min_wavelengths` 时也起作用。**这样设置时，群速度会多一些**；用默认值时结果不变。
+- `dispersion.csv` 里的误差随 `disp.direction_correction` 和 `disp.higher_mode_model` 的改正一起变。
+- 互相关来自单侧文件时，`disp.direction_correction` 会停下并说明：这种文件看不出噪声来自哪一侧。
+- 没有意义的设置会报错，例如 `disp.fmin_hz` 大于 `disp.fmax_hz`。
+
 ## 4.1.0（2026-12-25）
 
 **新增**

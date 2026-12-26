@@ -6,6 +6,30 @@ What is new, what changes the numbers, and what to do when you update. `swant --
 
 Results of an earlier version can still be used; a step names them in its log. Start again from `swant clean` when all numbers of a paper should come from one version.
 
+## Unreleased
+
+**New**
+
+- `swant starts`: repeats the inversion from other starting models and shows how much the result depends on them ([starting models](howto/starting_models.md)).
+- `swant resolution --errors` draws `errors.png`: Vs and its error at the same places ([errors of Vs](howto/averaging_kernels.md#errors-of-vs)).
+- The home page has a flow chart of the steps, and a page explains [how the program is organised](architecture.md).
+
+**Changed**
+
+- `ccf_sections.png` shows every frequency band over the same distances. Up to 200 pairs are drawn as single traces, more in narrow distance bins, so that the arrivals can be followed on sparse arrays too.
+- `resolution.png` explains its marks, and its panels are lettered without gaps.
+- `swant disp` ends with a warning when no phase velocity was accepted, with the main reasons and what to look at.
+- When there are too few periods for an inversion, the error lists the frequencies it can take and their numbers of pairs.
+
+**Corrected**
+
+- The warning of a reference curve that rises with frequency also fits steep rises, where the group velocity is negative.
+- With guide points (`disp.fj_points`), the F-J ridge uses only the frequencies in `disp.fj_band_hz`. **Results with both settings can change.**
+- `disp.group_min_wavelengths` also works below `disp.min_wavelengths`. **Settings of this kind give more group velocities**; the default ones give the same.
+- The errors in `dispersion.csv` follow the corrections `disp.direction_correction` and `disp.higher_mode_model`.
+- `disp.direction_correction` stops when the correlations come from one-sided files, which do not show from which side the noise comes.
+- Settings without a meaning, such as `disp.fmin_hz` above `disp.fmax_hz`, are refused.
+
 ## 4.1.0 (2026-12-25)
 
 **New**
