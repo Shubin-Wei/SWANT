@@ -24,12 +24,15 @@ def apart(turns):
     return out
 
 
+def read(path):
+    """The names, the turns (degrees) and whether they need a look, of the stations of orientation.csv with an answer."""
+    station, turn, check = np.loadtxt(path, delimiter=",", skiprows=1, usecols=(0, 3, 8), dtype=str, ndmin=2).T
+    known = np.isfinite(turn.astype(float))
+    return station[known], turn[known].astype(float), check[known] != ""
+
+
 def make(cfg, step):
-    table = np.genfromtxt(
-        step.path("orientation.csv"), delimiter=",", names=True, dtype=None, encoding=None, ndmin=1, usecols=range(9)
-    )
-    known = table[np.isfinite(table["turn_deg"])]
-    listed = known["check"] != ""
+    station, turn, listed = read(step.path("orientation.csv"))
     at = dict(region=[0, 360, 0, 1], projection="P%.2fc+a" % SIZE)
 
     def draw(cv, relief):
@@ -42,18 +45,15 @@ def make(cfg, step):
                      font="11p,%s" % G.BOLD if azimuth == 0 else "9p,%s" % G.FONT, **at)  # fmt: skip
         for x, y in (([0, 180], [RING, RING]), ([90, 270], [RING, RING])):
             fig.plot(x=x, y=y, pen="0.3p,gray75", straight_line=True, **at)
-        turned = known[listed][np.argsort(-np.abs(known["turn_deg"][listed]))]
-        named = turned[:NAMED]
-        for turn, x, name in zip(named["turn_deg"], apart(named["turn_deg"]), named["station"]):
-            fig.plot(x=[turn, x], y=[RING, RING + 0.09], pen="0.3p,%s" % colours.RED, straight_line=True, **at)
+        most = np.argsort(-np.abs(turn[listed]))[:NAMED]
+        for t, x, name in zip(turn[listed][most], apart(turn[listed][most]), station[listed][most]):
+            fig.plot(x=[t, x], y=[RING, RING + 0.09], pen="0.3p,%s" % colours.RED, straight_line=True, **at)
             right = np.sin(np.radians(x)) >= 0  # the names run outwards, from left to right
             fig.text(x=x, y=RING + 0.10, text=name, font="6p,%s,%s" % (G.FONT, colours.RED), no_clip=True,
                      angle=90 - x if right else 270 - x, justify="ML" if right else "MR", **at)  # fmt: skip
-        for some, fill in ((known[~listed], "black"), (turned, colours.RED)):
+        for some, fill in ((turn[~listed], "black"), (turn[listed], colours.RED)):
             if len(some):
-                fig.plot(
-                    x=some["turn_deg"], y=np.full(len(some), RING), style="c0.16c", fill=fill, pen="0.2p,white", **at
-                )
+                fig.plot(x=some, y=np.full(len(some), RING), style="c0.16c", fill=fill, pen="0.2p,white", **at)
 
     with step.figure("orientation"):
         G.draw(cfg, draw, step.fig("orientation"), step.say)

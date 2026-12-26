@@ -8,6 +8,7 @@ from swant import api, geo
 from swant import orientation as O
 from swant.clean import save_day
 from swant.config import ConfigError
+from swant.plotting import orientation_figure
 from swant.step import Step
 from tests import figure_made
 from tests.test_pipeline import _config
@@ -108,3 +109,15 @@ def test_the_command_finds_the_wrong_instruments(tmp_path, noise):
         assert np.median(h["product"][0][near]) > 0.5
     with pytest.raises(ConfigError, match="data.wave: love"):
         api.run("orient", {**cfg, "data": {**cfg["data"], "wave": "rayleigh"}})
+
+
+def test_the_figure_marks_only_the_stations_that_need_a_look(tmp_path):
+    """Without any the empty column was read as numbers, and all stations were marked."""
+    table = tmp_path / "orientation.csv"
+    head = "station,lon,lat,turn_deg,error_deg,neighbours_deg,coherence,uneven,check\n"
+    for check in ("", "turned"):
+        rows = "A,1,2,0.5,1,0,1,0,\nB,1,2,40,1,0,1,0,%s\nC,1,2,nan,nan,nan,nan,nan,too few stations near\n" % check
+        table.write_text(head + rows)
+        station, turn, listed = orientation_figure.read(table)
+        assert station.tolist() == ["A", "B"] and turn.tolist() == [0.5, 40]
+        assert listed.tolist() == [False, check != ""]
