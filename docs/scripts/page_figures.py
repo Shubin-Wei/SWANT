@@ -1,8 +1,8 @@
 """The figures of the tutorial and of the page on noise sources: SWANT's own figures of two examples.
 
 python docs/scripts/page_figures.py QUICK SOURCES      QUICK: the work folder of the quick example, after swant
-                                                       checker --size 3, resolution and starts; SOURCES: that of
-                                                       the noise_sources example
+                                                       checker --size 3, resolution --errors and starts;
+                                                       SOURCES: that of the noise_sources example
 """
 
 import sys
@@ -25,6 +25,7 @@ TUTORIAL = {
     "section": "4_inv/figures/section_A.png",
     "checker": "5_checker_3km/figures/checker.png",
     "resolution": "5_resolution/figures/resolution.png",
+    "errors": "5_resolution/figures/errors.png",
     "starts": "5_starts/figures/starts.png",
 }
 

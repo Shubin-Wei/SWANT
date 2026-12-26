@@ -530,6 +530,7 @@ def test_correlations_to_a_model_and_a_checkerboard(correlations):
     layers = np.loadtxt(tmp / "out" / "5_resolution" / "data" / "depth_kernels.csv", delimiter=",", skiprows=1)
     assert layers.shape == (3, 4)  # the depth and the share of each layer
     assert (tmp / "out" / "5_resolution" / "figures" / "resolution.png").exists()
+    assert not (tmp / "out" / "5_resolution" / "figures" / "errors.png").exists()  # only with --errors
 
     lcurve.run(cfg, [0.1, 0.5, 2.0])
     lc = np.loadtxt(tmp / "out" / "5_lcurve" / "data" / "lcurve.csv", delimiter=",", skiprows=1)

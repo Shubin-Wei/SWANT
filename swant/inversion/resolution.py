@@ -24,7 +24,7 @@ The errors of the data are not in these numbers.  A standard deviation from H^-1
 errors of the travel times for independent and unbiased, which those of the periods of one pair are not.  With --errors
 model_errors gives one that does not.
 
-Results in OUTPUT/5_resolution/data (the figure in its figures/):
+Results in OUTPUT/5_resolution/data (the figures, resolution.png and with --errors errors.png, in its figures/):
   resolution.csv   lon, lat, depth, Vs, horizontal resolution, centre offset, depth centre and thickness (km), sum of
                    the kernel (1: a uniform perturbation is recovered in full; 0: the starting model); with --errors
                    sd_percent, the standard deviation of Vs, and its parts (model_errors)

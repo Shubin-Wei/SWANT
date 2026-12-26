@@ -83,6 +83,10 @@ With a model/file reference, `3_disp/data/reference_input_*` stores a copy of th
 
 Grid dimensions in the log (latitude × longitude) include the fixed outer ring. `vs_model.csv` contains interior horizontal nodes at each depth (a logged 38 × 38 grid yields 36 × 36 rows per depth); the last depth is the fixed half-space.
 
+### `5_resolution`
+
+One row of `resolution.csv` is one node; with `--errors` it also has `sd_percent`, the standard deviation of Vs, and its parts. The figures are `resolution.png` and, with `--errors`, `errors.png` ([how to read them](howto/averaging_kernels.md#look-at-the-result)).
+
 ### `5_joint`
 
 Results in `5_joint/data`: `vs_model.csv` (one Vs), `anisotropic_model.csv` (Vsv, Vsh, Vsh/Vsv, the Voigt mean √((2 Vsv² + Vsh²)/3) and the anisotropy in percent, 200 (Vsh − Vsv)/(Vsh + Vsv)), both with the DWS of each wave (`dws_*`, 0: the wave has no data at the node), the second also with the share of Vsh/Vsv that comes back and the depths it comes from (`ratio_*`, [methods section 6b](methods/6b_joint_inversion.md#how-deep-the-ratio-can-be-read)), and `fit.csv` (per wave and period: `rms_*` and `mean_*` of the relative travel-time residuals, predicted − observed, in percent, `ratio_*` their weighted mean square relative to the wave inverted alone).

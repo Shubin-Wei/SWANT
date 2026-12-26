@@ -1,15 +1,18 @@
-"""Figure of swant resolution (5_resolution/figures/resolution.png), from the files in its data/:
+"""Figure of swant resolution (5_resolution/figures/resolution.png), from the files in its data/; with --errors
+errors_figure draws a second one.  The panels are lettered in this order; up to three depths, fewer where the model has few:
 
-(a-c) the averaging kernels of three depths at the node nearest the centre of the array (cross), summed over depth;
-      circle: its diameter is the horizontal resolution; dot: the centre of the kernel; triangles: stations; dashed: the section below
-(d-f) the same kernels in the vertical section along the array, what each depth layer contributes; a map and a section
-      of each kernel as in Zaroli (2019, Fig. 6), each relative to its maximum, with the contour of one half
-(g)   what each depth layer contributes to the model value at each depth, the node itself framed
-(h)   the horizontal resolution and the distance of the kernel's centre from the node, median and 16-84 % range of the
-      nodes under the array
+maps      the averaging kernels of these depths at the node nearest the centre of the array (cross), summed over depth;
+          circle: its diameter is the horizontal resolution; dot: the centre of the kernel; triangles: stations; dashed:
+          the section below
+sections  the same kernels in the vertical section along the array, what each depth layer contributes; a map and a section
+          of each kernel as in Zaroli (2019, Fig. 6), each relative to its maximum, with the contour of one half
+matrix    what each depth layer contributes to the model value at each depth, the node itself framed
+curves    the horizontal resolution and the distance of the kernel's centre from the node, median and 16-84 % range of
+          the nodes under the array
 """
 
 import os
+from string import ascii_lowercase
 
 import h5py
 import numpy as np
@@ -17,7 +20,7 @@ from scipy.ndimage import map_coordinates
 
 from .. import geo
 from ..inversion.resolution import horizontal_centre
-from . import style
+from . import errors_figure, style
 from .inv_figures import inversion_stations
 from .style import plt
 
@@ -25,7 +28,10 @@ MARK = style.RED  # the node
 
 
 def make(cfg, step):
-    draw(step.path(), inversion_stations(cfg), step.fig("resolution"), int(cfg["plots"]["dpi"]))
+    stations = inversion_stations(cfg)
+    with step.figure("resolution"):
+        draw(step.path(), stations, step.fig("resolution"), int(cfg["plots"]["dpi"]))
+    errors_figure.make(cfg, step, stations)
 
 
 def draw(data, stations, out, dpi):
@@ -37,13 +43,14 @@ def draw(data, stations, out, dpi):
     style.apply(12)
     fig = plt.figure(figsize=(10.8, 12.6), layout="constrained")
     top, bottom = fig.subfigures(2, 1, height_ratios=(1.15, 1), hspace=0.02)
-    _kernels(top, kernels, lon, lat, depths, node, stations, table)
-    _summary(bottom, table, layers, depths)
+    shown = _kernels(top, kernels, lon, lat, depths, node, stations, table)
+    _summary(bottom, table, layers, depths, ascii_lowercase[2 * shown :])
     style.save(fig, out, dpi)
 
 
 def _kernels(fig, kernels, lon, lat, depths, node, stations, table):
-    """kernels [node depth, depth, lon, lat]; the depth nodes are evenly spaced, as in _summary."""
+    """kernels [node depth, depth, lon, lat]; the depth nodes are evenly spaced, as in _summary.  -> the number
+    of depths drawn."""
     n = len(depths)
     targets = np.unique(np.round(np.array([0.17, 0.5, 0.83]) * (n - 1)).astype(int))
     kx, ky = geo.km_per_degree(float(node[1]))
@@ -59,7 +66,7 @@ def _kernels(fig, kernels, lon, lat, depths, node, stations, table):
     at = [np.argmin(np.abs(v - c)) for v, c in ((lon, node[0]), (lat, node[1]))]
     xy = np.c_[np.repeat((lon - node[0]) * kx, len(lat)), np.tile((lat - node[1]) * ky, len(lon))]
     axes = fig.subplots(2, len(targets), sharex=True, sharey="row", height_ratios=(1.25, 1))
-    for k, width, (ax, bx), a, b in zip(targets, widths, axes.T, "abc", "def"):
+    for k, width, (ax, bx), a, b in zip(targets, widths, axes.T, ascii_lowercase, ascii_lowercase[len(targets) :]):
         across = map_coordinates(
             kernels[k].sum(axis=0), np.broadcast_arrays(at[0] + fine / step[0], at[1] + fine[:, None] / step[1])
         )
@@ -92,9 +99,21 @@ def _kernels(fig, kernels, lon, lat, depths, node, stations, table):
     axes[1, 0].set_ylabel("Depth (km)")
     axes[1, 0].set_yticks(np.arange(n), ["%g" % z for z in depths], fontsize=9.5)
     fig.colorbar(image, ax=axes, shrink=0.55, aspect=28, pad=0.015, label="Averaging kernel relative to its maximum")
+    marks = (
+        ("Node", dict(marker="+", ls="", color=MARK, ms=9, mew=1.6)),
+        ("Centre of the kernel", dict(marker="o", ls="", color=MARK, ms=6, mec="w")),
+        ("Resolution (diameter)", dict(marker="o", ls="", mfc="none", mec=MARK, ms=11, mew=1.4)),
+        ("Half of the maximum", dict(color="0.2", lw=0.8)),
+        ("Section", dict(color="0.35", lw=0.8, ls="--")),
+        ("Station", dict(marker="^", ls="", color="0.35", ms=5, mec="none")),
+    )
+    fig.legend([plt.Line2D([], [], **look) for _, look in marks], [name for name, _ in marks],
+               loc="outside lower center", borderaxespad=0, borderpad=0.9, ncols=len(marks), fontsize=10.5,
+               columnspacing=1.3, handletextpad=0.4, handlelength=1.6)  # fmt: skip
+    return len(targets)
 
 
-def _summary(fig, table, layers, depths):
+def _summary(fig, table, layers, depths, letters):
     """The depth nodes are evenly spaced, so that the thin shallow layers can be read."""
     n = len(depths)
     rows, names = np.arange(n), ["%g" % z for z in depths]
@@ -114,8 +133,8 @@ def _summary(fig, table, layers, depths):
     ax.tick_params(length=0)
     ax.set_xlabel("True structure at depth (km)")
     ax.set_ylabel("Model value at depth (km)")
-    ax.set_title("(g) Contribution of each depth to the model value", loc="left", fontsize=13)
-    bar = fig.colorbar(image, ax=ax, pad=0.015, aspect=28, label="Contribution (%)")
+    ax.set_title("(%s) Contribution of each depth to the model value" % letters[0], loc="left", fontsize=13)
+    bar = fig.colorbar(image, ax=ax, pad=0.015, aspect=28, label="Contribution (%; within ±5 % not numbered)")
     bar.ax.set_ylim(min(0, 10 * np.floor(percent.min() / 10)), top)
 
     at = [np.isclose(table[:, 2], z, atol=1e-4) for z in depths]
@@ -130,4 +149,4 @@ def _summary(fig, table, layers, depths):
     bx.tick_params(axis="y", length=0)
     bx.set_xlabel("Horizontal distance (km)")
     bx.set_ylabel("Depth (km)")
-    bx.set_title("(h)", loc="left", fontsize=13, pad=20)  # above the legend
+    bx.set_title("(%s)" % letters[1], loc="left", fontsize=13, pad=26)  # above the legend
