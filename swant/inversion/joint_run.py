@@ -113,7 +113,7 @@ def outdated_note(cfg, love):
 
 
 def other_start(cfg, love):
-    """A warning when the Love waves were given depth nodes or a starting model (docs/methods/6_inversion.md) and these
+    """A warning when the Love waves were given depth nodes or a starting model (docs/manual/6_inversion.md) and these
     are not those of the present inversion of the Rayleigh waves; "" otherwise."""
     given = [k for k in ("depths_km", "start_model_file") if love["inv"][k]]
     if not given:

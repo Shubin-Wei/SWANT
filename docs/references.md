@@ -2,6 +2,7 @@
 
 [中文](references.zh.md) | English
 
+- Acevedo, J., Fernández-Viejo, G., Llana-Fúnez, S., López-Fernández, C., Olona, J., & Pérez-Millán, D. (2022). Radial anisotropy and S-wave velocity depict the internal to external zone transition within the Variscan orogen (NW Iberia). *Solid Earth*, 13, 659–679. [doi:10.5194/se-13-659-2022](https://doi.org/10.5194/se-13-659-2022)
 - Aki, K. (1957). Space and time spectra of stationary stochastic waves, with special reference to microtremors. *Bull. Earthq. Res. Inst.*, 35, 415–456.
 - Aki, K., & Richards, P. G. (2002). *Quantitative Seismology* (2nd ed.). University Science Books.
 - Ardhuin, F., Stutzmann, E., Schimmel, M., & Mangeney, A. (2011). Ocean wave sources of seismic noise. *JGR: Oceans*, 116, C09004. [doi:10.1029/2011JC006952](https://doi.org/10.1029/2011JC006952)
@@ -28,12 +29,14 @@
 - Constable, S. C., Parker, R. L., & Constable, C. G. (1987). Occam's inversion. *Geophysics*, 52, 289–300. [doi:10.1190/1.1442303](https://doi.org/10.1190/1.1442303)
 - Corciulo, M., Roux, P., Campillo, M., Dubucq, D., & Kuperman, W. A. (2012). Multiscale matched-field processing for noise-source localization in exploration geophysics. *Geophysics*, 77(5), KS33–KS41. [doi:10.1190/geo2011-0438.1](https://doi.org/10.1190/geo2011-0438.1)
 - Cox, B. R., & Teague, D. P. (2016). Layering ratios: a systematic approach to the inversion of surface wave data in the absence of a priori information. *GJI*, 207, 422–438. [doi:10.1093/gji/ggw282](https://doi.org/10.1093/gji/ggw282)
+- Díaz, J., Ruiz, M., Sánchez-Pastor, P. S., & Romero, P. (2017). Urban seismology: on the origin of earth vibrations within a city. *Scientific Reports*, 7, 15296. [doi:10.1038/s41598-017-15499-y](https://doi.org/10.1038/s41598-017-15499-y)
 - Efron, B., & Stein, C. (1981). The jackknife estimate of variance. *Ann. Stat.*, 9, 586–596. [doi:10.1214/aos/1176345462](https://doi.org/10.1214/aos/1176345462)
 - Ekström, G. (2017). Short-period surface-wave phase velocities across the conterminous United States. *Phys. Earth Planet. Inter.*, 270, 168–175. [doi:10.1016/j.pepi.2017.07.010](https://doi.org/10.1016/j.pepi.2017.07.010)
 - Fang, H., Yao, H., Zhang, H., Huang, Y.-C., & van der Hilst, R. D. (2015). Direct inversion of surface wave dispersion for three-dimensional shallow crustal structure based on ray tracing. *GJI*, 201, 1251–1263. [doi:10.1093/gji/ggv080](https://doi.org/10.1093/gji/ggv080)
 - Fichtner, A., & Trampert, J. (2011). Resolution analysis in full waveform inversion. *Geophysical Journal International*, 187, 1604–1624. [doi:10.1111/j.1365-246X.2011.05218.x](https://doi.org/10.1111/j.1365-246X.2011.05218.x)
 - Fong, D. C.-L., & Saunders, M. (2011). LSMR: an iterative algorithm for sparse least-squares problems. *SIAM J. Sci. Comput.*, 33, 2950–2971. [doi:10.1137/10079687X](https://doi.org/10.1137/10079687X)
 - Foti, S., et al. (2018). Guidelines for the good practice of surface wave analysis. *Bull. Earthq. Eng.*, 16, 2367–2420. [doi:10.1007/s10518-017-0206-7](https://doi.org/10.1007/s10518-017-0206-7)
+- Freissler, R., Schuberth, B. S. A., & Zaroli, C. (2024). A concept for the global assessment of tomographic resolution and uncertainty. *GJI*, 238, 992–1012. [doi:10.1093/gji/ggae178](https://doi.org/10.1093/gji/ggae178)
 - Froment, B., Campillo, M., Roux, P., Gouédard, P., Verdel, A., & Weaver, R. L. (2010). Estimation of the effect of nonisotropically distributed energy on the apparent arrival time in correlations. *Geophysics*, 75, SA85–SA93. [doi:10.1190/1.3483102](https://doi.org/10.1190/1.3483102)
 - Gaherty, J. B. (2004). A surface wave analysis of seismic anisotropy beneath eastern North America. *Geophysical Journal International*, 158, 1053–1066. [doi:10.1111/j.1365-246X.2004.02371.x](https://doi.org/10.1111/j.1365-246X.2004.02371.x)
 - Gal, M., Reading, A. M., Rawlinson, N., & Schulte-Pelkum, V. (2018). Matched field processing of three-component seismic array data applied to Rayleigh and Love microseisms. *JGR: Solid Earth*, 123, 6871–6889. [doi:10.1029/2018JB015526](https://doi.org/10.1029/2018JB015526)
@@ -58,6 +61,7 @@
 - Jackson, D. D. (1972). Interpretation of inaccurate, insufficient and inconsistent data. *Geophys. J. R. Astron. Soc.*, 28, 97–109. [doi:10.1111/j.1365-246X.1972.tb06115.x](https://doi.org/10.1111/j.1365-246X.1972.tb06115.x)
 - Jiang, C., & Denolle, M. A. (2020). NoisePy: a new high-performance Python tool for ambient-noise seismology. *SRL*, 91, 1853–1866. [doi:10.1785/0220190364](https://doi.org/10.1785/0220190364)
 - Julià, J., Ammon, C. J., Herrmann, R. B., & Correig, A. M. (2000). Joint inversion of receiver function and surface wave dispersion observations. *GJI*, 143, 99–112. [doi:10.1046/j.1365-246x.2000.00217.x](https://doi.org/10.1046/j.1365-246x.2000.00217.x)
+- Kennedy, H., Löer, K., & Gilligan, A. (2022). Constraints on fracture distribution in the Los Humeros geothermal field from beamforming of ambient seismic noise. *Solid Earth*, 13, 1843–1858. [doi:10.5194/se-13-1843-2022](https://doi.org/10.5194/se-13-1843-2022)
 - Köhler, A., Weidle, C., & Maupin, V. (2012). On the effect of topography on surface wave propagation in the ambient noise frequency range. *Journal of Seismology*, 16, 221–231. [doi:10.1007/s10950-011-9264-5](https://doi.org/10.1007/s10950-011-9264-5)
 - Lévêque, J.-J., Rivera, L., & Wittlinger, G. (1993). On the use of the checker-board test to assess the resolution of tomographic inversions. *GJI*, 115, 313–318.
 - Levshin, A. L., & Ritzwoller, M. H. (2001). Automated detection, extraction, and measurement of regional surface waves. *PAGEOPH*, 158, 1531–1545.
@@ -95,6 +99,7 @@
 - Sabra, K. G., Roux, P., & Kuperman, W. A. (2005). Emergence rate of the time-domain Green's function from the ambient noise cross-correlation function. *JASA*, 118, 3524–3531. [doi:10.1121/1.2109059](https://doi.org/10.1121/1.2109059)
 - Sadeghisorkhani, H., Gudmundsson, Ó., & Tryggvason, A. (2018). GSpecDisp: a Matlab GUI package for phase-velocity dispersion measurements from ambient-noise correlations. *Computers & Geosciences*, 110, 41–53. [doi:10.1016/j.cageo.2017.09.006](https://doi.org/10.1016/j.cageo.2017.09.006)
 - Schimmel, M., Stutzmann, E., & Gallart, J. (2011). Using instantaneous phase coherence for signal extraction from ambient noise data at a local to a global scale. *GJI*, 184, 494–506. [doi:10.1111/j.1365-246X.2010.04861.x](https://doi.org/10.1111/j.1365-246X.2010.04861.x)
+- Schippkus, S., Snieder, R., & Hadziioannou, C. (2022). Seismic interferometry in the presence of an isolated noise source. *Seismica*, 1(1). [doi:10.26443/seismica.v1i1.195](https://doi.org/10.26443/seismica.v1i1.195)
 - Schwarz, G. (1978). Estimating the dimension of a model. *The Annals of Statistics*, 6, 461–464. [doi:10.1214/aos/1176344136](https://doi.org/10.1214/aos/1176344136)
 - Seats, K. J., Lawrence, J. F., & Prieto, G. A. (2012). Improved ambient noise correlation functions using Welch's method. *GJI*, 188, 513–523. [doi:10.1111/j.1365-246X.2011.05263.x](https://doi.org/10.1111/j.1365-246X.2011.05263.x)
 - Sergeant, A., Chmiel, M., Lindner, F., Walter, F., Roux, P., Chaput, J., Gimbert, F., & Mordret, A. (2020). On the Green's function emergence from interferometry of seismic wave fields generated in high-melt glaciers: implications for passive imaging and monitoring. *The Cryosphere*, 14, 1139–1171. [doi:10.5194/tc-14-1139-2020](https://doi.org/10.5194/tc-14-1139-2020)
@@ -136,5 +141,6 @@
 - Zaroli, C. (2019). Seismic tomography using parameter-free Backus–Gilbert inversion. *Geophysical Journal International*, 218, 619–630. [doi:10.1093/gji/ggz175](https://doi.org/10.1093/gji/ggz175)
 - Zelt, C. A. (1998). Lateral velocity resolution from three-dimensional seismic refraction data. *GJI*, 135, 1101–1112. [doi:10.1046/j.1365-246X.1998.00695.x](https://doi.org/10.1046/j.1365-246X.1998.00695.x)
 - Zhang, H., Mi, B., Xi, C., Liu, Y., Guan, B., & Ning, L. (2022). Extraction of surface-wave phase velocities from ambient noise in the presence of local noise sources based on matched-field processing. *J. Appl. Geophys.*, 204, 104755. [doi:10.1016/j.jappgeo.2022.104755](https://doi.org/10.1016/j.jappgeo.2022.104755)
+- Zhang, S., Zhang, G., Feng, X., Li, Z., Pan, L., Wang, J., & Chen, X. (2022). A crustal LVZ in Iceland revealed by ambient noise multimodal surface wave tomography. *Frontiers in Earth Science*, 10, 1008354. [doi:10.3389/feart.2022.1008354](https://doi.org/10.3389/feart.2022.1008354)
 - Zhou, Y., Dahlen, F. A., & Nolet, G. (2004). Three-dimensional sensitivity kernels for surface wave observables. *GJI*, 158, 142–168. [doi:10.1111/j.1365-246X.2004.02324.x](https://doi.org/10.1111/j.1365-246X.2004.02324.x)
 - Zigone, D., Ben-Zion, Y., Lehujeur, M., Campillo, M., Hillers, G., & Vernon, F. L. (2019). Imaging subsurface structures in the San Jacinto fault zone with high-frequency noise recorded by dense linear arrays. *GJI*, 217, 879–893. [doi:10.1093/gji/ggz069](https://doi.org/10.1093/gji/ggz069)

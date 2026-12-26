@@ -6,7 +6,7 @@ The model is that of the quick example.  Distant sources whose energy depends on
 
     E = FLOOR + exp(-(theta - LOUDEST)^2 / (2 SECTOR^2)),
 
-give two stations, the second at azimuth phi from the first, the correlation spectrum (docs/methods/5_dispersion.md)
+give two stations, the second at azimuth phi from the first, the correlation spectrum (docs/manual/5_dispersion.md)
 
     C(f) = mean over theta of E(theta) exp(i 2 pi f T cos(theta - phi)) ,
 

@@ -1,0 +1,100 @@
+# 4. Array spectrum and reference curve
+
+[中文](4_array_spectrum.zh.md) | English
+
+The phase of a wave repeats after every cycle. A clock with only a second hand has the same problem: it shows the second, but not the minute. To measure the phase velocity of one pair, its rough value has to be known first. The array gives this value. All pairs together form a spectrum that shows the average dispersion curve, and this curve is the *reference* for the measurement of the single pairs.
+
+## The F-J spectrum
+
+[Page 3](3_correlation.md#from-noise-to-a-wave-between-two-stations) gave the correlation at the distance r as J₀(ωr/c). Bessel functions of different c are orthogonal: their product, weighted by r and integrated over distance, vanishes. So the correlations are multiplied by J₀ for a trial velocity c and summed over all distances. The sum is large only where c is the velocity of a wave in the data. This is the *frequency–Bessel transform* ([Wang et al. 2019](https://doi.org/10.1029/2018JB016595)):
+
+```math
+I(\omega,c) = \int C(r,\omega)\,J_0\!\left(\frac{\omega r}{c}\right) r\,\mathrm{d}r
+```
+
+J₀ contains waves travelling both away from the station and towards it. The second kind draws false ridges across the spectrum. The default of SWANT (`disp.fj_method: mfj`) keeps the outgoing wave only, with the Hankel function H₀⁽¹⁾ = J₀ + iY₀ ([Xi et al. 2021](https://doi.org/10.1093/gji/ggab008)):
+
+```math
+I(\omega,c) = \mathrm{Re}\int \overline{C_+(r,\omega)}\;H_0^{(1)}\!\left(\frac{\omega r}{c}\right) r\,\mathrm{d}r
+```
+
+C₊ is the spectrum of the positive lags of the symmetric correlation. The integral is a sum over the sorted distances of all pairs (trapezoidal rule). Negative values are side lobes of the Bessel function and are set to zero.
+
+![F-J spectrum with fundamental and first higher mode](../figures/manual/zhang2022_fig7a.png)
+
+*F-J spectrum of an array in a volcanic region. Dots: dispersion curves of a model fitted to the fundamental mode only (blue) and to the first two modes (cyan). Figure 7A (cropped) of [Zhang et al. (2022)](https://doi.org/10.3389/feart.2022.1008354), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).*
+
+How to read it: at each frequency, a dark red patch marks a velocity at which waves cross the array. The long ridge from upper left to lower right is the fundamental mode. The ridge above it, starting near 0.33 Hz, is the first higher mode. The scattered patches at the upper right are noise.
+
+## What limits the spectrum
+
+- **At low frequency: the size of the array.** The ridge gets wider when the wavelength approaches the longest distance.
+- **At high frequency: the spacing.** Distances sampled at steps of Δx represent only waves longer than 2Δx. Beyond that limit false ridges appear (*spatial aliasing*):
+
+```math
+f > \frac{c}{2\,\Delta x}
+```
+
+![Spatial aliasing for three spacings](../figures/manual/foti2018_fig7.png)
+
+*Spectrum of the same waves recorded with a spacing of (a) 1 m, (b) 10 m and (c) 20 m. Black curves: the limit c = 2Δx f. Everything to the right of them is aliased. Figure 7 of [Foti et al. (2018)](https://doi.org/10.1007/s10518-017-0206-7), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).*
+
+An irregular areal array has many different distances and is hardly affected. A line with equal spacing is, and the log gives the frequency at which aliasing starts.
+
+Distant pairs count most in the integral because of the factor r. If the correlations show no waves beyond some distance, `disp.fj_max_distance_km` leaves those pairs out.
+
+## Picking the curve
+
+At each frequency the spectrum has several peaks. The peak on the fundamental mode is not always the highest. SWANT chooses one peak per frequency so that the peaks are high and the curve is smooth. With A the height of a peak relative to the highest one at its frequency and Δc the step in velocity to the next frequency (km/s), it maximizes
+
+```math
+\sum A \;-\; w\sum (\Delta c)^2, \qquad w = 10
+```
+
+over all possible paths (dynamic programming; `disp.fj_smoothness`, convention). The curve is then smoothed over period by a robust local fit.
+
+When the curve follows the wrong ridge, give one or more points on the right one in `disp.fj_points`. The path is then led through them: [Set the reference curve](../howto/reference.md).
+
+The slope of the finished curve gives the reference group velocity, by the formula of [page 1](1_noise_and_surface_waves.md#two-speeds-phase-and-group).
+
+## Local reference along a line
+
+Along a line that crosses from a basin into hard rock, one curve does not fit both ends. For a line, SWANT therefore computes the spectrum in windows that move along it. Each window is four wavelengths long (`disp.fj_window_wavelengths`), so it narrows as the frequency rises, and holds at least 30 pairs. The reference of a pair is the average along its path,
+
+```math
+\frac{1}{c_{\mathrm{ref}}(f)} = \frac{1}{r}\int_A^B \frac{\mathrm{d}x}{c(x,f)}
+```
+
+Moving windows are usual in surface-wave work along lines ([Pasquet & Bodet 2017](https://doi.org/10.1190/geo2016-0625.1); [Vignoli et al. 2016](https://doi.org/10.1111/1365-2478.12256)).
+
+## A reference from elsewhere
+
+The reference can also come from outside the data (`disp.reference`):
+
+- `model`: the phase velocities of a Vs model, either 1-D or the 3-D result of a first inversion. Regional studies commonly start from a published model ([Bensen et al. 2007](https://doi.org/10.1111/j.1365-246X.2007.03374.x); [Lin et al. 2008](https://doi.org/10.1111/j.1365-246X.2008.03720.x)).
+- `file`: a curve picked by hand or taken from another study.
+
+A 3-D model from the first inversion is meant for one new measurement. Repeating this again and again would pull the data towards the model.
+
+## A check with the group velocity
+
+The group velocity does not suffer from the unknown cycle, because a packet can be followed by its arrival time. Integrated over frequency, it gives the shape of the phase curve. Only the starting value has to be known (Bensen et al. 2007, their equation 8). With the slownesses s<sub>c</sub> = 1/c and s<sub>u</sub> = 1/U,
+
+```math
+f\,s_c(f) = f_a\,s_c(f_a) + \int_{f_a}^{f} s_u(f')\,\mathrm{d}f'
+```
+
+The starting frequency f<sub>a</sub> is the lowest one measured. There the waves are longest, and a wrong cycle would change the velocity so much that it is easy to notice. `swant disp` compares this curve with the reference, writes both to `reference_check.csv`, and warns in the log when they differ by more than the errors allow.
+
+## In the figures of the program
+
+- **Array spectrum.** The curve runs along the crest of the lowest continuous ridge, without jumps. This is the most important check of the whole processing: a reference on another mode takes all later measurements with it.
+- **A curve that rises with frequency** usually changed to a higher mode or to an aliased ridge.
+- **At the lowest frequencies** the ridge bends upwards and widens because the array is too small for these waves. End the band (`disp.fj_band_hz`) before that.
+
+How to run the step: [tutorial, dispersion](../tutorial/dispersion.md).
+
+## Literature
+
+- The F-J method: [Wang et al. (2019)](https://doi.org/10.1029/2018JB016595); the outgoing-wave form: [Xi et al. (2021)](https://doi.org/10.1093/gji/ggab008); program CC-FJpy: [Li et al. (2021)](https://doi.org/10.1785/0220210042)
+- Why the group velocity cannot give the level of the phase velocity: [Boschi et al. (2013)](https://doi.org/10.1093/gji/ggs023)

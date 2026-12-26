@@ -4,7 +4,7 @@
 
 The ground is the layered model of scripts/models.txt with two round bodies, Vs lower by SLOWER down to BOTTOM (BODIES).
 At every frequency the phase velocities of the columns inside and outside the bodies make a map; the wave equation on
-that map (swant/inversion/waves.py, docs/methods/6_inversion.md) gives the time T of the wave between two stations, which
+that map (swant/inversion/waves.py, docs/manual/6_inversion.md) gives the time T of the wave between two stations, which
 bends and heals behind the bodies.  The correlation is that of a diffuse field, J0(2 pi f T) (Aki 1957), plus noise.
 Writes OUT/ZZ, OUT/stations.txt (scripts/sac_correlations.py) and OUT/times.csv: the median ratio of the delay of the
 wave to that of the ray for the paths through the middle of each body.
