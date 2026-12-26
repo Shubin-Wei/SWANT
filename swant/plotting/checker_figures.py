@@ -1,11 +1,13 @@
-"""Figure of swant checker (5_checker_*/figures/checker.png), from data/model.csv: the input checkerboard and the recovered
-one at the slice depths; a line array: along the line (GMT).  The figures of swant checker --joint: joint_figures."""
+"""Figure of swant checker (5_checker_*/figures/checker), from data/model.csv.  An areal array: the input checkerboard (one
+map for either sign when it changes with depth) and what came back of it at the slice depths; a line array: both as
+sections along the line.  The figures of swant checker --joint: joint_figures."""
 
 import numpy as np
 
 from ..inversion.project import VS, grid_model
-from . import joint_figures, maps, style
-from .inv_figures import MAX_SLICES, inversion_stations, slice_depths
+from . import colours, joint_figures, maps
+from .inv_figures import SLICES, inversion_stations, slice_depths, spread, tracks
+from .sections import Section, sections
 
 
 def make(cfg, step):
@@ -13,65 +15,44 @@ def make(cfg, step):
         joint_figures.checker(cfg, step)
         return
     m = np.loadtxt(step.path("model.csv"), delimiter=",", skiprows=1, ndmin=2)
-    true, found = 3, 4  # columns: perturbations in % of the starting model
-    dep = np.unique(m[:, 2])
-    zs = slice_depths(cfg, dep)[: MAX_SLICES - 1]
-    layers, labels = [], []
-
-    def lay(column, zk):
-        at = np.abs(m[:, 2] - zk) < 1e-4
-        return m[at, 0], m[at, 1], m[at, column]
-
-    inputs, seen = [], []
-    for zk in zs:  # one input panel per distinct pattern (two when the sign is reversed below a depth)
-        v = lay(true, zk)[2]
-        if not any(np.corrcoef(v, s0)[0, 1] > 0.9 for s0 in seen):
-            seen.append(v)
-            inputs.append(zk)
-    zs = zs[: 4 * int(np.ceil((len(zs) + len(inputs)) / 4)) - len(inputs)] if len(zs) + len(inputs) > 4 else zs
-    for i, zk in enumerate(inputs):
-        layers.append(lay(true, zk))
-        labels.append("Input" if len(inputs) == 1 else "Input, %g km" % zk)
-    for zk in zs:
-        layers.append(lay(found, zk))
-        labels.append("%g km" % zk)
-    amp = 100 * float(cfg["checker"]["amplitude"])
-    r = 5 * np.ceil(amp / 5)
-    sta = inversion_stations(cfg)
-    is_line = cfg["data"]["array"] == "line"
     label = "@~D@~%s (%%)" % VS[cfg["data"]["wave"]]
-    lines = maps.section_lines(sta, line=is_line)
-    if is_line:  # a line array: the input and the recovered checkerboard along the line
-        models = [grid_model(np.c_[m[:, :3], m[:, column]]) for column in (true, found)]
-        lines = [maps.clip_section_line(ln, *models[0][:2]) for ln in lines]
-        with step.figure("checker", maps=True):
-            maps.sections(
-                cfg,
-                models,
-                sta,
-                lines * 2,
-                (-r, r),
-                step.fig("checker"),
-                zmax=dep[-1],
-                cpt=style.CHANGE,
-                label=label,
-                contours=False,
-                titles=["Input", "Recovered"],
-                log=step.say,
-            )
+    with step.figure("checker"):
+        draw(cfg, step, "checker", m, [("", 3, 4)], label)
+
+
+def draw(cfg, step, name, m, quantities, label, most=SLICES):
+    """The input and the recovered pattern of each of the quantities (its name, the columns of both in m); areal arrays:
+    a row of at most so many maps for each when there are several, else six."""
+    sta = inversion_stations(cfg)
+    pairs = [(text, *(grid_model(np.c_[m[:, :3], m[:, k]]) for k in columns)) for text, *columns in quantities]
+    top = 5 * float(np.ceil(np.abs(m[:, [columns[0] for _, *columns in quantities]]).max() / 5 - 0.01))
+    look = colours.CHANGE, (-top, top), label
+    title = lambda text, what: "%s, %s" % (text, what) if text else what[:1].upper() + what[1:]
+    if cfg["data"]["array"] == "line":
+        (line,) = tracks(cfg, sta, pairs[0][1])
+        rows = [
+            Section(line, model, *look, name=title(text, what))
+            for text, *models in pairs
+            for model, what in zip(models, ("input", "recovered"))
+        ]
+        sections(cfg, rows, sta, step.fig(name), where=False, contours=False, log=step.say)
         return
-    with step.figure("checker", maps=True):
-        maps.panels(
-            cfg,
-            layers,
-            labels,
-            sta,
-            step.fig("checker"),
-            style.CHANGE,
-            (-r, r),
-            "a%gf%g" % (r / 2, r / 10),
-            label,
-            ncol=4,
-            show_stations=True,
-            log=step.say,
-        )
+    layers, names = [], []
+    for text, true, found in pairs:
+        dep = true[2]
+        inputs = signs(true)
+        depths = spread(slice_depths(cfg, dep), most - len(inputs))
+        for model, some, what in ((true, inputs, "input"), (found, depths, "")):
+            for z in some:
+                layers.append((*model[:2], model[3][:, :, int(np.argmin(np.abs(dep - z)))]))
+                depth = "" if what and len(inputs) == 1 else "%g km" % z
+                names.append(title(text, ", ".join(filter(None, (what, depth)))) if what or text else depth)
+    ncol = len(layers) // len(pairs) if len(pairs) > 1 else 3
+    maps.panels(cfg, layers, names, sta, step.fig(name), *look, ncol=ncol, one_bar=True, log=step.say)
+
+
+def signs(model):
+    """The first depth of either sign of the pattern in the model (lon, lat, depth, v)."""
+    _, _, dep, v = model
+    other = [z for k, z in enumerate(dep) if np.sum(v[:, :, k] * v[:, :, 0]) < 0]
+    return [dep[0], *other[:1]]
