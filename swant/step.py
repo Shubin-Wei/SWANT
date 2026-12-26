@@ -227,6 +227,7 @@ class Step:
         self.derived = {}
         self.constants = {}
         self.numbers = {}
+        self.warning = ""  # of the whole result: printed at the end, below the summary
         self.undrawn = []  # the errors of its figures
         self.status, self.started, self.finished = "running", _now(), None
         self.environment = _environment()
@@ -290,6 +291,8 @@ class Step:
         if self.status == "finished":
             self.numbers["run time (s)"] = round(dt, 1)
             print("summary\n" + summary_text(self.numbers), end="", flush=True)
+            if self.warning:
+                self.say("WARNING: " + self.warning)
         if kind is None:
             self.say("done in %.0f s; figures in %s" % (dt, self.figures))
         else:

@@ -4,6 +4,7 @@ model) -> checker with --flip-depth.  They check the orchestration (files, cache
 the accuracy (test_measurement and the benchmark do)."""
 
 import os
+import re
 import shutil
 
 import h5py
@@ -640,6 +641,21 @@ def test_correlations_to_velocity_maps(correlations, array):
         assert abs(np.median(v[:, :, k]) / C_TRUE(1 / period) - 1) < 0.02
     with pytest.raises(ValueError, match="no love velocity"):
         api.read_maps(str(out / "data" / "maps.csv"), "love")
+
+
+def test_swant_disp_without_any_phase_velocity_ends_with_a_warning(correlations, tmp_path, capsys):
+    shutil.copytree(correlations / "out" / "2_cc", tmp_path / "out" / "2_cc")
+    shutil.copy(correlations / "curve.txt", tmp_path)
+    disp = dict(fmin_hz=1.0, fmax_hz=2.0, reference="file", reference_file="curve.txt", snr_min=1e6)
+    cfg = _config(tmp_path, data=dict(velocity_range_kms=[1.5, 3.5]), disp=disp)
+    _finish(cfg, "1_clean", "2_cc")
+    disp_run.run(cfg)
+    end = capsys.readouterr().out.split("run time (s)")[-1]
+    assert "WARNING: NO PHASE VELOCITY WAS ACCEPTED on any of the 36 pairs" in end
+    assert re.search(r"of 396 values .*: snr \d+ \(disp.snr_min\)", end)
+    assert "figures/fj_reference.png" in end and "figures/rejections.png" in end
+    data = tmp_path / "out" / "3_disp" / "data"
+    assert (data / "measurements.h5").exists() and len((data / "dispersion.csv").read_text().splitlines()) == 1
 
 
 def test_distances_along_an_inclined_ground(correlations, tmp_path):
