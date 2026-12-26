@@ -165,13 +165,11 @@ def _now():
 
 def _environment():
     """Python, the packages the results depend on, and the machine."""
-    import importlib
     import platform
+    from importlib.metadata import version
 
     out = {"python": platform.python_version(), "platform": platform.platform()}
-    for name in ("numpy", "scipy", "numba", "h5py", "obspy"):
-        out[name] = importlib.import_module(name).__version__
-    return out
+    return out | {name: version(name) for name in ("numpy", "scipy", "numba", "h5py", "obspy")}
 
 
 def _record(cfg, folder):

@@ -1,6 +1,9 @@
 """The registry of the steps (swant.steps)."""
 
 import inspect
+import subprocess
+import sys
+from importlib.metadata import version
 from pathlib import Path
 
 import pytest
@@ -86,3 +89,9 @@ def test_a_step_that_fails_before_its_figures_is_not_finished(cfg):
     with pytest.raises(OSError, match="disk full"), Step(cfg, "1_clean", ["data", "clean"]):
         raise OSError("disk full")
     assert _record(cfg, "1_clean")["status"] == "stopped"
+
+
+def test_a_step_loads_no_package_for_its_version():
+    code = "import sys; from swant import step; print(step._environment()['obspy'], 'obspy' in sys.modules)"
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout.split()
+    assert out == [version("obspy"), "False"]
