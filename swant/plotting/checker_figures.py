@@ -4,7 +4,7 @@ one at the slice depths; a line array: along the line (GMT).  The figures of swa
 import numpy as np
 
 from ..inversion.project import VS, grid_model
-from . import joint_figures, maps
+from . import joint_figures, maps, style
 from .inv_figures import MAX_SLICES, inversion_stations, slice_depths
 
 
@@ -53,8 +53,7 @@ def make(cfg, step):
                 (-r, r),
                 step.fig("checker"),
                 zmax=dep[-1],
-                cpt=maps.G.CHECK_CPT,
-                reverse=True,
+                cpt=style.CHANGE,
                 label=label,
                 contours=False,
                 titles=["Input", "Recovered"],
@@ -68,12 +67,11 @@ def make(cfg, step):
             labels,
             sta,
             step.fig("checker"),
-            maps.G.CHECK_CPT,
+            style.CHANGE,
             (-r, r),
             "a%gf%g" % (r / 2, r / 10),
             label,
             ncol=4,
             show_stations=True,
-            reverse=True,
             log=step.say,
         )

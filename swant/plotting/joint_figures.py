@@ -30,7 +30,7 @@ from . import inv_figures as F
 from . import maps, style
 from .style import plt
 
-APPARENT = 0.03  # docs/howto/joint_inversion.md, what not to interpret
+APPARENT = 0.03  # docs/tutorial/joint.md, what not to interpret
 SERIES = (
     ("alone", "Each wave alone", "k", "s"),
     ("one_vs", "One Vs", style.GREY, "^"),
@@ -114,13 +114,12 @@ def areal(cfg, step, one, two, sta, dpi):
             ["%g km" % z for z in depths],
             sta,
             step.fig("anisotropy"),
-            maps.G.CHECK_CPT,
+            style.CHANGE,
             (1 - half, 1 + half),
             "a%gf%g" % (tick, tick / 5),
             "Vsh/Vsv",
             show_stations=True,
             overlay=overlay,
-            reverse=True,
             log=step.say,
         )
 
@@ -129,7 +128,7 @@ def line(cfg, step, one, two, sta, dpi):
     lon, lat, dep, vs = _grid(one, "vs_kms")
     track = maps.clip_section_line(maps.section_lines(sta, line=True)[0], lon, lat)
     inside = F._inside(sta, lon, lat, len(dep), True)
-    vr = cfg["plots"]["vs_range_kms"] or F._nice_range(*np.nanpercentile(vs[inside], (2, 98)))
+    vr = cfg["plots"]["vs_range_kms"] or style.velocity_range(vs[inside])
     with step.figure("vs_model", maps=True):
         maps.sections(cfg, (lon, lat, dep, vs), sta, [track], vr, step.fig("vs_model"), log=step.say)
     _, a, b = track
@@ -146,13 +145,13 @@ def line(cfg, step, one, two, sta, dpi):
     gamma = section("vsh_vsv")
     half = _limit(_grid(two, "vsh_vsv")[3][inside])
     draw = dict(shading="gouraud", rasterized=True)
-    image = axes[0].pcolormesh(s * length, z, gamma, cmap="RdBu", vmin=1 - half, vmax=1 + half, **draw)
+    image = axes[0].pcolormesh(s * length, z, gamma, cmap=style.CHANGE, vmin=1 - half, vmax=1 + half, **draw)
     axes[0].contour(s * length, z, gamma, levels=[1 - APPARENT, 1 + APPARENT], colors="0.35", linewidths=0.7)
     fig.colorbar(image, ax=axes[0], label="Vsh/Vsv", extend="both", pad=0.015, aspect=12)
     seen = [np.log10(np.maximum(section("dws_" + w), 1e-30)) for w in ("rayleigh", "love")]
     top = max(q.max() for q in seen)
     for ax, q in zip(axes[1:], seen):
-        image = ax.pcolormesh(s * length, z, q, cmap="viridis", vmin=top - 2, vmax=top, **draw)
+        image = ax.pcolormesh(s * length, z, q, cmap=style.AMOUNT, vmin=top - 2, vmax=top, **draw)
     fig.colorbar(image, ax=axes[1:], label="DWS (log$_{10}$)", extend="min", pad=0.015, aspect=24)
     titles = ("(a) Vsh/Vsv", "(b) DWS of the Rayleigh waves", "(c) DWS of the Love waves")
     for ax, title in zip(axes, titles):
@@ -230,13 +229,12 @@ def pattern_maps(cfg, step, name, m, sta, flip):
         labels,
         sta,
         step.fig(name),
-        maps.G.CHECK_CPT,
+        style.CHANGE,
         (-r, r),
         "a%gf%g" % (r / 2, r / 10),
         PERTURBATION,
         ncol=len(layers) // 2,
         show_stations=True,
-        reverse=True,
         log=step.say,
     )
 
@@ -252,8 +250,7 @@ def pattern_line(cfg, step, name, m, sta, flip):
         [track] * 4,
         (-r, r),
         step.fig(name),
-        cpt=maps.G.CHECK_CPT,
-        reverse=True,
+        cpt=style.CHANGE,
         label=PERTURBATION,
         contours=False,
         titles=["Vsv, input", "Vsv, recovered", "Vsh/Vsv, input", "Vsh/Vsv, recovered"],

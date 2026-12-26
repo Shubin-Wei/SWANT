@@ -311,7 +311,7 @@ def sections(panels, vel, period, out, dpi, note=""):
             np.clip(img, -1, 1),
             aspect="auto",
             origin="lower",
-            cmap=style.WAVES,
+            cmap=style.CHANGE,
             vmin=-1,
             vmax=1,
             extent=(t[0], t[-1], edges[0], edges[-1]),
@@ -500,7 +500,7 @@ def sub_stacks(step, p, name, d, xy, fs, maxlag, band, vel, period, dpi):
     ax1.imshow(
         img,
         aspect="auto",
-        cmap=style.WAVES,
+        cmap=style.CHANGE,
         vmin=-1,
         vmax=1,
         extent=(t[m][0], t[m][-1], y1, y0),

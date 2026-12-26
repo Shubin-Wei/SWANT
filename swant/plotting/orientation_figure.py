@@ -23,7 +23,7 @@ def make(cfg, step):
         step.path("orientation.csv"), delimiter=",", names=True, dtype=None, encoding=None, ndmin=1, usecols=range(9)
     )
     bands = np.genfromtxt(step.path("bands.csv"), delimiter=",", names=True, ndmin=1)
-    style.apply(0.95)
+    style.apply(12)
     fig = plt.figure(figsize=(12.5, 7.2), layout="constrained")
     grid = fig.add_gridspec(2, 2, width_ratios=(1.15, 1))
     listed = table["check"] != ""

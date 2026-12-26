@@ -11,9 +11,9 @@ import os
 import tempfile
 
 import numpy as np
+from matplotlib.colors import to_hex
 
-FONT = "Times-Roman"  # the serif type of the other figures (matplotlib STIX), as journals print figures
-BOLD = "Times-Bold"
+FONT, BOLD = "Helvetica", "Helvetica-Bold"  # as the other figures (style.FONTS)
 THEME = dict(
     FONT_ANNOT_PRIMARY="9p,%s" % FONT,
     FONT_LABEL="10p,%s" % FONT,
@@ -24,7 +24,6 @@ THEME = dict(
     MAP_ANNOT_OFFSET_PRIMARY="0.06c",
     PS_LINE_JOIN="round",
 )
-CHECK_CPT = "polar"  # blue - white - red; reversed (reverse=True) for perturbations: red slow, blue fast
 
 
 @functools.lru_cache(maxsize=None)
@@ -65,15 +64,22 @@ class Canvas:
         self.x = self.y = 0.0
         self.tmp = tmp
 
-    def cpt(self, name, cmap, lo, hi, reverse=False):
-        """A continuous colour table over [lo, hi] -> its file (in the figure's temporary folder)."""
+    def cpt(self, name, cmap, lo, hi):
+        """A continuous colour table over [lo, hi] from a colour map of style.py or a table of GMT -> its file (in the
+        figure's temporary folder)."""
         import pygmt
 
         path = os.path.join(self.tmp, name + ".cpt")
         if hi <= lo:  # one value everywhere (a uniform model): a range of 1 % around it
             w = 0.005 * max(abs(lo), 1e-6)
             lo, hi = lo - w, hi + w
-        pygmt.makecpt(cmap=cmap, series=[lo, hi], reverse=reverse, background=True, output=path)
+        if not isinstance(cmap, str):
+            at = np.linspace(0, 1, 33)
+            nodes = ["%.5f %s" % (t, to_hex(c)) for t, c in zip(at, cmap(at))]
+            cmap = os.path.join(self.tmp, name + "_colours.cpt")
+            with open(cmap, "w") as fh:
+                fh.writelines("%s %s\n" % pair for pair in zip(nodes[:-1], nodes[1:]))
+        pygmt.makecpt(cmap=cmap, series=[lo, hi], background=True, output=path)
         return path
 
     def at(self, x, y):

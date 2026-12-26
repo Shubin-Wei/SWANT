@@ -35,17 +35,17 @@ from .style import plt
 
 # colours of the rejection reasons, in the order of dispersion.REASONS without no_data
 REASON_COLOURS = (
-    "#257de0",
-    "#f47230",
-    "#00b894",
-    "#f2a600",
-    "#ee7fac",
-    "#008a17",
-    "#6a4ce2",
+    "#5b8fc4",
+    "#e39a5c",
+    "#7fb5a2",
+    "#e8c868",
+    "#cf9ab5",
+    "#4d8a5a",
+    "#8577b5",
     "0.62",
     "0.82",
-    "#ec4647",
-    "#8c5a2b",
+    "#c0504a",
+    "#8c6b4a",
 )
 REASON_NAMES = {"path_short": "Path too short", "snr": "Low SNR", "jackknife": "Jackknife scatter"}
 
@@ -296,7 +296,7 @@ def pair(cfg, step, q, name, dist, freqs, ref, m, ok, ok_u, vrange, dpi):
     ax = fig.add_subplot(gs[0, :])
     ax.plot(tt, w, color="0.55", lw=0.9)
     ax.plot(np.where(inw, tt, np.nan), np.where(inw, w, np.nan), color="k", lw=1.2)
-    for tv, vv, col in ((t1, vrange[1], style.FAST), (t2, vrange[0], style.SLOW)):
+    for tv, vv, col in ((t1, vrange[1], style.BLUE), (t2, vrange[0], style.RED)):
         ax.axvline(tv, color=col, ls="--", lw=1.4, label="%g km/s" % vv)
     ax.set_xlim(0, tt[-1])
     ax.set_ylim(-1.15, 1.15)
@@ -334,14 +334,15 @@ def pair(cfg, step, q, name, dist, freqs, ref, m, ok, ok_u, vrange, dpi):
             ref.get("pair_c", ref["c"][None])[q if "pair_c" in ref else 0],
             "Phase velocity (km/s)",
             (-1, 1),
-            style.ENERGY,
+            style.CHANGE,
         ),
     )
     x = style.abscissa(freqs)
     for k, (img, key, sigma, good, r, label, lim, cmap) in enumerate(panels):
         ax = fig.add_subplot(gs[1, k])
         pm = _image(ax, img.T if style.abscissa(fine)[0] < style.abscissa(fine)[-1] else img[::-1].T, lim, cmap)
-        ax.plot(x, r, "--", color="0.2", lw=1.2, label="Reference")
+        ax.plot(x, r, color="w", lw=2.8, alpha=0.8)
+        ax.plot(x, r, "--", color="0.1", lw=1.3, label="Reference")
         val = m[key][q]
         bad = ~good & np.isfinite(val)
         ax.plot(x[bad], val[bad], "x", color="0.4", ms=5, mew=1.0, label="Rejected")

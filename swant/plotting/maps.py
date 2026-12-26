@@ -2,8 +2,7 @@
 vertical sections of the model.
 
 Model values are resampled bilinearly for display (the node values are not changed) and blanked outside the convex
-hull of the stations, over a pale hill-shaded relief when one is available; GMT "seis" (red slow, blue fast) for Vs,
-red - white - blue for perturbations.
+hull of the stations, over a pale hill-shaded relief when one is available; the colours are those of style.py.
 """
 
 import numpy as np
@@ -11,6 +10,7 @@ from scipy.interpolate import RegularGridInterpolator
 
 from .. import geo
 from . import gmt as G
+from . import style
 
 SECTION_SAMPLES = (1000, 400)  # samples along and down a section for display: enough for any length (bilinear)
 TOPO_GAP = 0.4  # cm between a section and the relief above it: room for the station symbols
@@ -49,7 +49,7 @@ def station_map(cfg, stations, out, log=print, *, unused=None):
                 x=[s["lon"] for s in stations.values()],
                 y=[s["lat"] for s in stations.values()],
                 style="t%.2fc" % sym,
-                fill="#d62728",
+                fill=style.RED,
                 pen="0.5p,black",
                 region=R,
                 projection=J,
@@ -125,7 +125,6 @@ def panels(
     ncol=4,
     show_stations=False,
     overlay=None,
-    reverse=False,
     log=print,
 ):
     """Map panels with the label above each; layers [(lon, lat, value) on a regular grid, or None for no image],
@@ -143,17 +142,18 @@ def panels(
     ncol = min(ncol, n)
     nrow = (n + ncol - 1) // ncol
     own = isinstance(annot, (list, tuple))  # a colour bar under every panel
-    gx, gy, x0 = 0.45, 2.6 if own else 1.0, 1.8
+    gx = 1.0 if E - W > 3 else 0.45  # whole degrees fall on the corners, where the labels of two panels would meet
+    gy, x0 = 2.6 if own else 1.0, 1.8
     y0 = 2.6 if cpt else 1.2
     R, J = [W, E, S, N], "M%gc" % pw
-    dx, dy = G.nice_step(E - W, 5 if E - W > 3 else 3), G.nice_step(N - S, 4)
+    dx, dy = G.nice_step(E - W, 3), G.nice_step(N - S, 4)
     ring = hull_ring(slon, slat) if any(lay is not None for lay in layers) else None
 
     def make(cv, relief):
         fig = cv.fig
         if cpt:
-            cpts = [cv.cpt("v%d" % k, cpt, *r, reverse) for k, r in enumerate(rng)] if own else None
-            one = None if own else cv.cpt("v", cpt, *rng, reverse)
+            cpts = [cv.cpt("v%d" % k, cpt, *r) for k, r in enumerate(rng)] if own else None
+            one = None if own else cv.cpt("v", cpt, *rng)
         for k in range(n):
             col, row = k % ncol, k // ncol
             cv.at(x0 + col * (pw + gx), y0 + (nrow - 1 - row) * (PH + gy))
@@ -309,8 +309,7 @@ def sections(
     vr,
     out,
     zmax=None,
-    cpt="seis",
-    reverse=False,
+    cpt=style.VELOCITY,
     label="Vs (km/s)",
     contours=True,
     titles=None,
@@ -345,7 +344,7 @@ def sections(
 
     def make(cv, relief):
         fig = cv.fig
-        vs_cpt = cv.cpt("vs", cpt, vr[0], vr[1], reverse)
+        vs_cpt = cv.cpt("vs", cpt, vr[0], vr[1])
         y = 1.6
         boxes = []
         for i, ((nm, a, b), L, f, title) in enumerate(reversed(list(zip(lines, lens, fs, titles)))):

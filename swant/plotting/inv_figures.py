@@ -84,7 +84,7 @@ def make(cfg, step):
         else None
     )
     inside = _inside(sta, lon, lat, len(dep), is_line) & np.isfinite(V)
-    vr = cfg["plots"]["vs_range_kms"] or list(_nice_range(*(float(np.nanpercentile(V[inside], q)) for q in (2, 98))))
+    vr = cfg["plots"]["vs_range_kms"] or style.velocity_range(V[inside])
     if is_line:
         step.say("  line array (data.array = line): the section along the line, no depth slices")
     else:
@@ -120,14 +120,13 @@ def _nice_range(lo, hi):
 
 
 def slices(cfg, step, lon, lat, dep, V, inside, sta, lines, name="slices"):
-    """Vs at the slice depths, each with its own colour range (2-98 % of the nodes under the stations), as depth
+    """Vs at the slice depths, each with its own colour range (style.velocity_range of the nodes under the stations), as depth
     slices are usually drawn when Vs changes much more with depth than laterally (e.g. Fang et al. 2015)."""
     LO, LA = np.meshgrid(lon, lat, indexing="ij")
     layers, ranges, annots = [], [], []
     for z in slice_depths(cfg, dep):
         vz = V[:, :, int(np.argmin(np.abs(dep - z)))]
-        lo, hi = _nice_range(*(float(np.nanpercentile(vz[inside], q)) for q in (2, 98)))
-        hi = max(hi, lo * 1.001 + 1e-3)
+        lo, hi = style.velocity_range(vz[inside])
         layers.append((LO.ravel(), LA.ravel(), vz.ravel()))
         ranges.append((lo, hi))
         annots.append(maps.colorbar_ticks(lo, hi))
@@ -138,7 +137,7 @@ def slices(cfg, step, lon, lat, dep, V, inside, sta, lines, name="slices"):
         labels,
         sta,
         step.fig(name),
-        "seis",
+        style.VELOCITY,
         ranges,
         annots,
         "%s (km/s)" % VS[cfg["data"]["wave"]],
@@ -392,7 +391,7 @@ def line_paths(pdir, model, sta, out, dpi):
         z,
         d,
         shading="gouraud",
-        cmap="viridis",
+        cmap=style.AMOUNT,
         norm=LogNorm(lo if lo < hi else hi / 10, hi),  # one value everywhere: from a decade below it
         rasterized=True,
     )

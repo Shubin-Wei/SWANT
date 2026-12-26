@@ -14,7 +14,7 @@ import numpy as np
 from . import style
 from .style import plt
 
-INSIDE, BESIDE = "#d62728", "#7b3294"
+INSIDE, BESIDE = style.RED, "#7b3294"
 COLUMNS = 4  # of bands side by side
 
 
@@ -27,7 +27,7 @@ def draw(data, out, dpi):
         np.genfromtxt(os.path.join(data, name + ".csv"), delimiter=",", names=True, dtype=None, encoding=None, ndmin=1)
         for name in ("bands", "sources")
     )
-    style.apply(0.95)
+    style.apply(12)
     ncol = min(COLUMNS, len(bands))
     nrow = -(-len(bands) // ncol)
     fig = plt.figure(figsize=(4.3 * ncol + 0.4, 7.4 * nrow), layout="constrained")

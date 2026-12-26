@@ -18,7 +18,7 @@ from ..inversion.project import grid_model
 from ..inversion.run import read_table
 from . import maps, style
 from .inv_figures import _nice_range
-from .style import plt
+from .style import plt, velocity_range
 
 MAX_MAPS = 12  # three rows of four
 
@@ -52,13 +52,13 @@ def map_panels(cfg, step, table, fits, kind, stations):
         labels.append("%s, %d paths" % (value, paths))
         for name in layers:
             z = t[name] if name == "v_kms" else filled(t["lon"], t["lat"], t[name])
-            lo, hi = _nice_range(*np.percentile(z[nodes], (2, 98)))
+            lo, hi = velocity_range(z[nodes]) if name == "v_kms" else _nice_range(*np.percentile(z[nodes], (2, 98)))
             layers[name].append((t["lon"], t["lat"], z))
             ranges[name].append((lo, max(hi, 1.001 * lo)))
             annots[name].append(maps.colorbar_ticks(*ranges[name][-1]))
-    for name, figure, cpt, label, reverse in (
-        ("v_kms", "velocity", "seis", "%s velocity (km/s)" % kind.capitalize(), False),
-        ("resolution_km", "resolution", "viridis", "Resolution (km)", True),
+    for name, figure, cpt, label in (
+        ("v_kms", "velocity", style.VELOCITY, "%s velocity (km/s)" % kind.capitalize()),
+        ("resolution_km", "resolution", style.AMOUNT, "Resolution (km)"),
     ):
         with step.figure("%s_%s" % (kind, figure), maps=True):
             maps.panels(
@@ -72,7 +72,6 @@ def map_panels(cfg, step, table, fits, kind, stations):
                 annots[name],
                 label,
                 show_stations=True,
-                reverse=reverse,
                 log=step.say,
             )
 
@@ -95,8 +94,14 @@ def profile(table, fits, kind, stations, out, dpi):
     fig, axes = plt.subplots(2, 1, figsize=(9.5, 7.2), sharex=True, layout="constrained")
     along = ((stations[:, 0] - a[0]) * (b[0] - a[0]) * kx**2 + (stations[:, 1] - a[1]) * (b[1] - a[1]) * ky**2) / length
     for ax, name, cmap, label, title in (
-        (axes[0], "v_kms", style.SEIS, "%s velocity (km/s)" % kind.capitalize(), "(a) %s velocity" % kind.capitalize()),
-        (axes[1], "resolution_km", "viridis_r", "Resolution (km)", "(b) Horizontal resolution"),
+        (
+            axes[0],
+            "v_kms",
+            style.VELOCITY,
+            "%s velocity (km/s)" % kind.capitalize(),
+            "(a) %s velocity" % kind.capitalize(),
+        ),
+        (axes[1], "resolution_km", style.AMOUNT, "Resolution (km)", "(b) Horizontal resolution"),
     ):
         rows = []
         for period in fits["period_s"]:

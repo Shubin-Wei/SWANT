@@ -21,7 +21,7 @@ from . import style
 from .inv_figures import inversion_stations
 from .style import plt
 
-MARK = "#d62728"  # the node
+MARK = style.RED  # the node
 
 
 def make(cfg, step):
@@ -34,7 +34,7 @@ def draw(data, stations, out, dpi):
     with h5py.File(os.path.join(data, "centre_kernels.h5"), "r") as h:
         lon, lat, depths = (h[k][()] for k in ("lon", "lat", "depth_km"))
         kernels, node = h["kernels"][()], h["node_lon_lat"][()]
-    style.apply(0.92)
+    style.apply(12)
     fig = plt.figure(figsize=(10.8, 12.6), layout="constrained")
     top, bottom = fig.subfigures(2, 1, height_ratios=(1.15, 1), hspace=0.02)
     _kernels(top, kernels, lon, lat, depths, node, stations, table)
@@ -67,7 +67,7 @@ def _kernels(fig, kernels, lon, lat, depths, node, stations, table):
         section = map_coordinates(kernels[k], np.broadcast_arrays(deep[:, None], u, v), mode="nearest")
         for q, v, z in ((ax, across, fine), (bx, section, deep)):
             image = q.pcolormesh(
-                fine, z, v / v.max(), cmap=style.SHARE, vmin=-1, vmax=1, shading="gouraud", rasterized=True
+                fine, z, v / v.max(), cmap=style.CHANGE, vmin=-1, vmax=1, shading="gouraud", rasterized=True
             )
             q.contour(fine, z, v / v.max(), levels=[0.5], colors="0.2", linewidths=0.8)
         inside = (np.abs(sta) < half).all(axis=1)
@@ -101,7 +101,7 @@ def _summary(fig, table, layers, depths):
     ax, bx = fig.subplots(1, 2, width_ratios=(2.5, 1))
     percent = 100 * layers
     top = max(20, 10 * np.ceil(percent.max() / 10))
-    image = ax.imshow(percent, cmap=style.SHARE, vmin=-top, vmax=top, aspect="auto")
+    image = ax.imshow(percent, cmap=style.CHANGE, vmin=-top, vmax=top, aspect="auto")
     for i, j in np.argwhere(np.abs(percent) >= 5):
         text = ("%.0f" % percent[i, j]).replace("-", "\u2212")
         ax.text(
@@ -124,10 +124,10 @@ def _summary(fig, table, layers, depths):
         bx.fill_betweenx(rows, low, high, color=color, alpha=0.2, lw=0)
         bx.plot(mid, rows, "o-", color=color, ms=5.5, lw=1.4, mec="w", mew=0.7, label=label)
     bx.set_xlim(0, 1.08 * np.nanmax([np.nanpercentile(table[m, 4:6], 84, axis=0) for m in at]))
-    bx.legend(loc="upper right", fontsize=10)
+    bx.legend(loc="lower right", bbox_to_anchor=(1.02, 1), ncols=2, columnspacing=1, handlelength=1.5, fontsize=10)
     bx.set_ylim(n - 0.5, -0.5)
     bx.set_yticks(rows, names)
     bx.tick_params(axis="y", length=0)
     bx.set_xlabel("Horizontal distance (km)")
     bx.set_ylabel("Depth (km)")
-    bx.set_title("(h)", loc="left", fontsize=13)
+    bx.set_title("(h)", loc="left", fontsize=13, pad=20)  # above the legend
