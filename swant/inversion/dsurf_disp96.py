@@ -677,6 +677,7 @@ def column_roots(dep, vs, minthk, t, igr=0, vp_vs=0.0, love=False, gamma=None):
     rgamma = layer_gamma(minthk, dep, gamma)
     _surfdisp96_with_phase(rthk, rvp, rvs, rrho, rmax, t, cg, c, cb, igr, _DC_FINE, love, rgamma)
     if not np.all(cg > 0):  # a root stepped over: a smaller step (module text)
+        cg[:], c[:], cb[:] = 0.0, 0.0, 0.0  # cb is the lower limit of the search at the second period
         _surfdisp96_with_phase(rthk, rvp, rvs, rrho, rmax, t, cg, c, cb, igr, _DC_FINER, love, rgamma)
     return cg, c, cb
 
