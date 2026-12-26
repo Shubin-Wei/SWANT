@@ -74,7 +74,10 @@ def compare(cfg, rows, places, out, names=("True", "SWANT", "Difference")):
             )
             apart = 100 * (ours / theirs - 1) if row.relative else ours - theirs
             both = cv.cpt("both%d" % r, row.table, *row.limits)
-            change = cv.cpt("change%d" % r, colours.CHANGE, *row.difference)
+            own = (
+                colours.ANISOTROPY if row.table is colours.ANISOTROPY else colours.CHANGE
+            )  # the same sign, the same colour
+            change = cv.cpt("change%d" % r, own, *row.difference)
             for c, (grid, cpt) in enumerate(((theirs, both), (ours, both), (apart, change))):
                 fig = cv.at(left[c], y)
                 m.ground(fig, relief)
