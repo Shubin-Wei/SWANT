@@ -98,12 +98,12 @@ def _init(shared):
 def bias(dist, phi, side, c_ratio, c_ref, u_ref):
     """Relative change of the measured c by the energy G["E"] [frequency, azimuth] on one path, at the frequencies; NaN
     where the correlation of E or of even energy gives no value, or where their phases differ by a quarter of a cycle
-    or more: the direct wave then no longer leads the arrival.  The path has c_ratio x the reference velocity.  Both are
-    measured at one more frequency at each end and over a quarter octave more than the band of the correlations: the
+    or more: the direct wave then no longer leads the arrival.  The path has c_ratio x the reference velocities, the
+    phase and with it the group velocity: u = c / (1 - d ln c / d ln f).  Both correlations are measured at one more frequency at each end and over a quarter octave more than the band of the correlations: the
     last frequencies of a measurement need arrivals beyond them."""
     E, freqs, fs, nlag = G["E"], G["freqs"], G["fs"], G["nlag"]
     more = np.r_[freqs[0] ** 2 / freqs[1], freqs, freqs[-1] ** 2 / freqs[-2]]
-    c_more, u_more = c_ratio * np.pad(c_ref, 1, "edge"), np.pad(u_ref, 1, "edge")
+    c_more, u_more = (c_ratio * np.pad(v, 1, "edge") for v in (c_ref, u_ref))
     half = nlag // 2
     f = np.fft.rfftfreq(2 * half, 1 / fs)
     b0, b1 = np.searchsorted(f, [G["band"][0] / 2**0.25, G["band"][1] * 2**0.25])

@@ -60,9 +60,9 @@ def test_energy_is_recovered_from_the_spectra_of_the_pairs():
     np.testing.assert_allclose(N.energy(0.3 * C, kr, phi), true, atol=0.15)  # whatever the scale of C
 
 
-def _bias(E, dist, phi, side=0):
+def _bias(E, dist, phi, side=0, ratio=1.0):
     N._init(dict(E=np.tile(E, (len(FREQS), 1)), freqs=FREQS, fs=FS, nlag=NLAG, band=BAND, p=NOISE_FREE))
-    return N.bias(dist, phi, side, 1.0, c_of(FREQS), u_of(FREQS))
+    return N.bias(dist, phi, side, ratio, c_of(FREQS), u_of(FREQS))
 
 
 @pytest.mark.parametrize("phi", [15.0, 105.0])
@@ -74,6 +74,14 @@ def test_bias_of_slowly_varying_energy_is_that_of_the_stationary_phase(phi):
     expected = (second(phi) + second(phi + 180)) / (2 * (smooth(phi) + smooth(phi + 180)) * kr[far] ** 2)
     np.testing.assert_allclose(b, expected, atol=0.15 * np.abs(expected).max())
     assert np.abs(_bias(np.ones(len(N.AZIMUTHS)), dist, phi)[far]).max() < 1e-9
+
+
+@pytest.mark.parametrize("ratio", [0.65, 1.35])
+def test_a_path_much_slower_or_faster_than_the_reference_has_a_bias(ratio):
+    """Its group velocity was left at that of the reference: the arrival fell out of the window it is looked for in."""
+    b = _bias(smooth(N.AZIMUTHS), 3.0, 15.0, ratio=ratio)
+    expected = ratio**2 * _bias(smooth(N.AZIMUTHS), 3.0, 15.0)  # goes with 1 / (kr)^2
+    np.testing.assert_allclose(b, expected, atol=0.15 * np.abs(expected).max())
 
 
 def test_positive_lags_see_the_energy_from_behind_station_1():
