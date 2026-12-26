@@ -24,7 +24,7 @@ unknown key '…'
 
 **为什么。** 改过的设置或输入文件是前面某一步用过的，那一步的结果与现在的配置对不上了。
 
-**怎么办。** 重跑提示里写的那一步，再依次重跑后面各步。哪项设置属于哪一步，见[从哪一步重跑](tutorial/6_reruns.zh.md#从哪一步重跑)。
+**怎么办。** 重跑提示里写的那一步，再依次重跑后面各步。哪项设置属于哪一步，见[从哪一步重跑](tutorial/reruns.zh.md#从哪一步重跑)。
 
 ### 图没有画成
 
@@ -54,7 +54,7 @@ the last `swant …` did not finish (…): … again
 
 **为什么。** 另一个运行正在写这个目录，或者正在读这一步要替换的结果。
 
-**怎么办。** 等它结束。提示里有它的进程号（PID），用 `ps -p PID` 看是不是你自己的。详见[同时运行两次](tutorial/6_reruns.zh.md#同时运行两份)。
+**怎么办。** 等它结束。提示里有它的进程号（PID），用 `ps -p PID` 看是不是你自己的。详见[同时运行两次](tutorial/reruns.zh.md#同时运行两份)。
 
 ### 工作进程中途退出
 
@@ -168,7 +168,7 @@ WARNING: correlations.convention is … but the data look like …
 
 **为什么。** 只在读入别的程序算的互相关时出现：文件里存的似乎不是你写明的那一种。
 
-**怎么办。** 核对文件是怎样算出来的，改正 `correlations.convention`，重跑 `swant cc`（[详见](howto/existing_correlations.zh.md)）。
+**怎么办。** 核对文件是怎样算出来的，改正 `correlations.convention`，重跑 `swant cc`（[详见](tutorial/existing_correlations.zh.md)）。
 
 ## `swant disp`
 

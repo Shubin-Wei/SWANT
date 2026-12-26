@@ -13,9 +13,9 @@ SWANT 用背景噪声中面波的基阶模式成像。这一页列出结果依�
 | 基阶模式占主导 | F-J 谱上有第二条脊 | [见下文](#高阶模式) |
 | 地面平坦 | 速度偏低 | [地形](howto/topography.zh.md) |
 | 没有衰减 | 由高频得到的 Vs 偏高 | [衰减](howto/attenuation.zh.md) |
-| 构造比波长宽 | 小异常体偏弱 | [按波计算走时](howto/wave_travel_times.zh.md) |
+| 构造比波长宽 | 小异常体偏弱 | [按波计算走时](tutorial/wave_travel_times.zh.md) |
 | 一条参考曲线适合所有台对 | 被接受的台对很少 | [参考曲线](howto/reference.zh.md) |
-| Vsv 等于 Vsh | 一个 Vs 拟合不了两种波 | [联合反演](howto/joint_inversion.zh.md) |
+| Vsv 等于 Vsh | 一个 Vs 拟合不了两种波 | [联合反演](tutorial/joint.zh.md) |
 
 ## 高阶模式
 

@@ -48,7 +48,7 @@
 
 *图案边长等于波长（2 km），都沿射线反演。(a) 真实图案；(b) 走时也沿射线计算，与通常的棋盘检验相同；(c) 用波的走时，波还会感受到路径两旁的介质（二维一阶散射）。*
 
-通常的棋盘显示能恢复 65 % 的幅度，换成波的走时只剩 30 %。对于一个波长左右和更小的构造，用射线算的棋盘过于乐观；单条路径上差多少，见[局限](../howto/wave_travel_times.zh.md)中的数字。`swant checker --waves` 用波的走时来算棋盘（[教程第 5 步](../tutorial/5_resolution.zh.md)）。
+通常的棋盘显示能恢复 65 % 的幅度，换成波的走时只剩 30 %。对于一个波长左右和更小的构造，用射线算的棋盘过于乐观；单条路径上差多少，见[波动走时](../tutorial/wave_travel_times.zh.md)中的数字。`swant checker --waves` 用波的走时来算棋盘（[棋盘检验](../howto/checkerboard.zh.md)）。
 
 所以棋盘检验是必要的，但不充分。它恢复不出来的构造，不要解释；它恢复得出来的，还要数据本身没有错才行。
 
@@ -98,7 +98,7 @@ pattern of 0.5 km, smoothing 1.0:   3 % recovered
 ## 在 SWANT 里
 
 - `swant checker` 和 `swant resolution` 怎样计算：[方法第 7 节](../methods/7_resolution.zh.md)
-- 该试哪些尺寸，怎样解释：[教程第 5 步](../tutorial/5_resolution.zh.md)
+- 该试哪些尺寸，怎样解释：[棋盘检验](../howto/checkerboard.zh.md)
 - 下一页：[7. 台阵设计](7_array_design.zh.md)
 
 ## 文献

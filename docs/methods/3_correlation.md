@@ -100,4 +100,4 @@ has its largest modulus at the phase velocity, whatever phase the pairs share, a
 
 This is done for the average of the two lag branches, which `swant disp` measures, and, when that does not decide, for half their difference: C is even in the lag and its derivative odd, so a file read with the wrong parity shows there. The log and `2_cc/figures/phase_convention.png` give the phase. Another convention than the stated one gives a WARNING in `swant cc` and again in `swant disp`; the steps go on with the stated one. The check needs a clear fundamental mode: with weak signals, strong lateral variation or few pairs of 2–7 wavelengths it does not decide.
 
-What is left out when correlations are read from files, and how to run this: [Start from correlations computed elsewhere](../howto/existing_correlations.md).
+What is left out when correlations are read from files, and how to run this: [Start from correlations computed elsewhere](../tutorial/existing_correlations.md).

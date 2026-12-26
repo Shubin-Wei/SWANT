@@ -6,7 +6,7 @@
 
 **How to tell a good result.** The checks are those of Rayleigh waves, on the Love figures. Two things do not show in them: a wrong azimuth, and Rayleigh waves left in the transverse component on short paths. `swant orient` finds the stations whose azimuth disagrees with the others ([Check the azimuths of horizontal channels](../howto/azimuths.md)).
 
-How to run it, and what to watch for: [Measure Love waves](../howto/love_waves.md).
+How to run it, and what to watch for: [Measure Love waves](../tutorial/love.md).
 
 ## What differs from Rayleigh waves
 

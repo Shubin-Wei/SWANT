@@ -15,4 +15,4 @@
 | 三维反演 | Fang et al.（2015）；走时计算 Rawlinson & Sambridge（2005）；频散计算 Herrmann（2013） |
 | 由 Vs 求 Vp 和密度（没有设 `inv.vp_vs_ratio` 时） | Brocher（2005） |
 
-其他功能的文献，从[各方法的页面](howto.zh.md)进入对应的原理页查看。全部文献及其 DOI 见[参考文献](references.zh.md)。
+其他功能的文献，从[各方法的页面](tutorial.zh.md)进入对应的原理页查看。全部文献及其 DOI 见[参考文献](references.zh.md)。

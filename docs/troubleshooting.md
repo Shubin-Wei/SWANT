@@ -24,7 +24,7 @@ unknown key '…'
 
 **Why.** You changed a setting or an input file that an earlier step had used, so its results no longer belong to the configuration.
 
-**What to do.** Run the step that the message names, then the ones after it. Which setting belongs to which step: [reruns](tutorial/6_reruns.md#from-which-step-to-rerun).
+**What to do.** Run the step that the message names, then the ones after it. Which setting belongs to which step: [reruns](tutorial/reruns.md#from-which-step-to-rerun).
 
 ### The figures could not be drawn
 
@@ -54,7 +54,7 @@ the last `swant …` did not finish (…): … again
 
 **Why.** Another run writes this folder, or reads results that this step would replace.
 
-**What to do.** Wait for it. The message gives its process number (PID); `ps -p PID` shows whether it is yours. More: [two runs at the same time](tutorial/6_reruns.md#two-runs-at-the-same-time).
+**What to do.** Wait for it. The message gives its process number (PID); `ps -p PID` shows whether it is yours. More: [two runs at the same time](tutorial/reruns.md#two-runs-at-the-same-time).
 
 ### A worker process died
 
@@ -168,7 +168,7 @@ WARNING: correlations.convention is … but the data look like …
 
 **Why.** Only with correlations from other programs: the files seem to hold something else than you stated.
 
-**What to do.** Check how the files were made, correct `correlations.convention` and run `swant cc` again ([more](howto/existing_correlations.md)).
+**What to do.** Check how the files were made, correct `correlations.convention` and run `swant cc` again ([more](tutorial/existing_correlations.md)).
 
 ## `swant disp`
 

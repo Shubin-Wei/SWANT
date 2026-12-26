@@ -93,7 +93,7 @@ Vs in the layer differs by 30 %, the curves by less than 1 %. Measurements with 
 ## In SWANT
 
 - What is minimised, the starting model, the grid and the stopping rule: [Methods 6](../methods/6_inversion.md)
-- Running it and reading the residuals: [Tutorial 4](../tutorial/4_inversion.md)
+- Running it and reading the residuals: [Rayleigh waves: 3-D Vs](../tutorial/rayleigh.md)
 - Vp, density and other assumptions: [Limits](../limits.md#vpvs-and-density)
 - Next: [6. Resolution](6_resolution.md)
 

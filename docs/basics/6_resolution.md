@@ -48,7 +48,7 @@ The synthetic data are made with the assumptions of the inversion. Whatever is w
 
 *A pattern as large as the wavelength (2 km), inverted along rays. (b) Travel times computed along rays too, as in an ordinary checkerboard; (c) travel times of waves, which also feel the ground beside the path (first-order scattering in two dimensions).*
 
-The ordinary test promises 65 % of the amplitude, waves leave 30 %. For structures of about one wavelength and smaller, a checkerboard computed with rays is too optimistic; the figures of [Limits](../howto/wave_travel_times.md) say by how much on single paths. `swant checker --waves` computes the test with the travel times of waves ([tutorial, step 5](../tutorial/5_resolution.md)).
+The ordinary test promises 65 % of the amplitude, waves leave 30 %. For structures of about one wavelength and smaller, a checkerboard computed with rays is too optimistic; the figures of [Travel times of waves](../tutorial/wave_travel_times.md) say by how much on single paths. `swant checker --waves` computes the test with the travel times of waves ([Checkerboard](../howto/checkerboard.md)).
 
 A checkerboard is therefore a necessary test, not a sufficient one. A structure that the test does not return should not be interpreted. A structure that it returns still depends on correct data.
 
@@ -98,7 +98,7 @@ The mean station spacing is a little over 1 km. Patterns well above it return, s
 ## In SWANT
 
 - `swant checker` and `swant resolution`, how they are computed: [Methods 7](../methods/7_resolution.md)
-- Which sizes to test, and how to interpret: [Tutorial 5](../tutorial/5_resolution.md)
+- Which sizes to test, and how to interpret: [Checkerboard](../howto/checkerboard.md)
 - Next: [7. Designing an array](7_array_design.md)
 
 ## Literature

@@ -13,9 +13,9 @@ SWANT images the ground from the fundamental mode of surface waves in ambient no
 | The fundamental mode dominates | a second ridge on the F-J spectrum | [see below](#higher-modes) |
 | Level ground | velocities too low | [topography](howto/topography.md) |
 | No attenuation | Vs from high frequencies too high | [attenuation](howto/attenuation.md) |
-| Structures wider than the wavelength | small bodies too weak | [travel times of waves](howto/wave_travel_times.md) |
+| Structures wider than the wavelength | small bodies too weak | [travel times of waves](tutorial/wave_travel_times.md) |
 | One reference curve suits all pairs | few pairs accepted | [reference curve](howto/reference.md) |
-| Vsv equals Vsh | one Vs does not fit both waves | [joint inversion](howto/joint_inversion.md) |
+| Vsv equals Vsh | one Vs does not fit both waves | [joint inversion](tutorial/joint.md) |
 
 ## Higher modes
 

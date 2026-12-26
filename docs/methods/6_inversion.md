@@ -90,7 +90,7 @@ The first two differences define the units of `inv.weight` and `inv.damping` in 
 
 ## Travel times of waves (`inv.travel_times: waves`)
 
-By default the travel times and their derivatives are those of rays. A wave of wavelength λ sees a band around the ray, about √(λ × distance) wide, and passes a body smaller than λ with much less delay than the ray through it; along rays such a body comes out too weak ([Image bodies about as small as the wavelength](../howto/wave_travel_times.md#when-to-use-it)). With `waves` the phase travel times are computed from the wave itself (`swant/inversion/waves.py`). On the phase-velocity map c of a period a surface wave obeys, without conversion to other modes (Wielandt 1993; Tape et al. 2007; Peter et al. 2007),
+By default the travel times and their derivatives are those of rays. A wave of wavelength λ sees a band around the ray, about √(λ × distance) wide, and passes a body smaller than λ with much less delay than the ray through it; along rays such a body comes out too weak ([Image bodies about as small as the wavelength](../tutorial/wave_travel_times.md#when-to-use-it)). With `waves` the phase travel times are computed from the wave itself (`swant/inversion/waves.py`). On the phase-velocity map c of a period a surface wave obeys, without conversion to other modes (Wielandt 1993; Tape et al. 2007; Peter et al. 2007),
 
 ```math
 \nabla^2 G + \frac{\omega^2}{c^2}\,G = -\delta(\mathbf{x}-\mathbf{x}_A)
@@ -108,7 +108,7 @@ Both fields are those of the current map, so this is the exact derivative of the
 - The measurement filter passes a packet about a period long. What is scattered so far from the ray that it arrives after the packet does not change the measured phase; the derivatives carry the envelope of the filter at that delay (Zhou et al. 2004, section 3.3, do the same with their taper). This also keeps the matrix sparse.
 - The equation is solved on a square grid of 10 nodes per wavelength with a fourth-order 9-point scheme and absorbing layers (Chen et al. 2013; Berenger 1994). On a uniform map the times are within 0.0014 periods of the exact ones.
 - Group travel times stay those of rays.
-- It costs time and memory: see [Image bodies as small as the wavelength](../howto/wave_travel_times.md).
+- It costs time and memory: see [Image bodies as small as the wavelength](../tutorial/wave_travel_times.md).
 
 The same setting holds in `swant maps`, `swant lcurve`, `swant checker`, `swant resolution` and `swant joint`.
 

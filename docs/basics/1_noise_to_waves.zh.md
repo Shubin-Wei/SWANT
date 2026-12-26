@@ -94,7 +94,7 @@ for n in range(1, 601):
 `swant cc` 对台阵的全部台对逐日做这件事。相乘之前，先把每段记录各频率的强弱拉平（*白化*），免得某一个频率独大；受强干扰的时段会去掉。
 
 - 公式和成立的条件：[方法第 1 节](../methods/1_principle.zh.md)；分段、白化和叠加：[方法第 3 节](../methods/3_correlation.zh.md)
-- 怎样运行、怎样看结果：[教程第 2 步](../tutorial/2_correlate.zh.md)
+- 怎样运行、怎样看结果：[互相关与叠加](../tutorial/2_correlate.zh.md)
 - 下一页：[2. 面波](2_surface_waves.zh.md)
 
 ## 文献

@@ -48,7 +48,22 @@ def test_every_page_has_its_translation_with_the_same_headings():
                 assert "](%s)" % other.name in "".join(p.read_text().splitlines(True)[:4]), p  # to the other language
 
 
+def moved_pages():
+    lines = (DOCS / "moved.txt").read_text().splitlines()
+    return dict(line.split() for line in lines if not line.startswith("#"))
+
+
+def test_the_old_addresses_lead_to_pages():
+    moved = moved_pages()
+    for old, new in moved.items():
+        for end in (".md", ".zh.md"):
+            assert (DOCS / (new + end)).exists() and not (DOCS / (old + end)).exists(), (old, new)
+
+
 def test_the_pages_named_by_the_program_exist():
     template = (ROOT / "swant" / "config_template.yaml").read_text()
-    named = {m for source in [*SOURCES, template] for m in re.findall(r"docs/[\w/.]+?\.md", source)}
-    assert named and [name for name in sorted(named) if not (ROOT / name).exists()] == []
+    named = {m for source in [*SOURCES, template] for m in re.findall(r"docs/([\w/.]+?)\.md", source)}
+    assert (
+        named
+        and [name for name in sorted(named) if not (DOCS / (moved_pages().get(name, name) + ".md")).exists()] == []
+    )
