@@ -132,8 +132,11 @@ def relief(canvas, src, region):
     x = topo[topo.dims[-1]].values
     step = abs(float(x[1] - x[0]))
     if x.size < RELIEF_SAMPLES:  # zoomed in: the 1-arc-second steps and stripes of the DEM would show in the shading
-        topo = pygmt.grdfilter(grid=topo, filter="g%.10g" % (5 * step * 111.195), distance="geo_flatearth1")  # km
-        topo = pygmt.grdsample(grid=topo, spacing=step / math.ceil(RELIEF_SAMPLES / x.size))
+        # through a file: of a grid in memory grdsample (GMT 6.6) fills the corners with whatever the memory held
+        smooth = os.path.join(canvas.tmp, "relief.nc")
+        km = 5 * step * 111.195
+        pygmt.grdfilter(grid=topo, filter="g%.10g" % km, distance="geo_flatearth1", outgrid=smooth)
+        topo = pygmt.grdsample(grid=smooth, spacing=step / math.ceil(RELIEF_SAMPLES / x.size))
     shade = pygmt.grdgradient(grid=topo, azimuth=315, normalize="e0.4")
     return dict(topo=topo, shade=shade, grey=canvas.cpt("shade", colours.SHADE, -1, 1))
 
