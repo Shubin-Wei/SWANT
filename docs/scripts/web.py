@@ -26,7 +26,7 @@ def svg(pdf, to):
         image = Image.open(io.BytesIO(base64.b64decode(data)))
         # points per pixel, from the place where the image is used
         used = re.search(r'xlink:href="#%s" transform="matrix\(([^)]*)\)' % re.escape(name), text)
-        shown = abs(float(re.split("[ ,]+", used[1])[0])) if used else points / image.width
+        shown = np.hypot(*map(float, re.split("[ ,]+", used[1].strip())[:2])) if used else points / image.width
         width = min(image.width, int(np.ceil(2 * PAGE * shown * image.width / points)))
         if width < image.width:
             image = image.resize((width, max(1, round(image.height * width / image.width))), Image.LANCZOS)

@@ -4,7 +4,7 @@
 
 RUNS holds the folders the examples were run into: quick, love, joint, areal, line, regional (examples/*/run.sh), and
 tibet with the runs of southern Tibet in rayleigh and love and the published model in Model_Vs and Model_RA of
-doi:10.5281/zenodo.18767697, and yellowstone with the run of the tutorial in tutorial/rayleigh.yaml and the model US.2016
+doi:10.5281/zenodo.18767697, and yellowstone with the run of the tutorial in run/yellowstone.yaml and the model US.2016
 (doi:10.17611/DP/EMCUS2016) in published.  OUT keeps the figures as PDF and PNG; docs/figures/validation gets them as SVG.
 """
 
@@ -133,7 +133,7 @@ def usant15():
 
 
 def yellowstone():
-    cfg, places = C.run(RUNS / "yellowstone/tutorial/rayleigh.yaml")
+    cfg, places = C.run(RUNS / "yellowstone/run/yellowstone.yaml")
     lon, lat, depth, values = api.read_model(C.result(cfg, "4_inv", "vs_model.csv"))
     with h5py.File(RUNS / "yellowstone/published/US.2016.nc") as h:
         x, y, z = h["longitude"][:].astype(float) - 360, h["latitude"][:].astype(float), h["depth"][:]
