@@ -69,7 +69,21 @@ def test_the_starting_model_and_the_records_lose_the_attenuation():
     assert "0.2:" in summary_text({"mean Q seen at each period (s)": seen})  # the log takes it
 
 
-@pytest.mark.parametrize("bad", [dict(qs=0.5), dict(qs=[20, 30]), dict(qs=[[1, 20], [0, 30]]), dict(qs_reference_hz=0)])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        dict(qs=0.5),
+        dict(qs=[20, 30]),
+        dict(qs=[[1, 20], [0, 30]]),
+        dict(qs=[[0, np.inf]]),
+        dict(qs=[[0, 20], [np.nan, 30]]),
+        dict(qs=[[0, 20], [1, np.nan]]),
+        dict(qs=[[0, "20"]]),
+        dict(qs_reference_hz=0),
+        dict(qs_reference_hz=np.inf),
+        dict(qs_reference_hz="one"),
+    ],
+)
 def test_settings_without_meaning_are_refused(tmp_path, bad):
     path = tmp_path / "config.yaml"
     path.write_text("output_dir: out\n")

@@ -500,12 +500,17 @@ def check_inv(cfg):
     q = v["qs"]
     if q is not None and not _is_number(q):
         pairs = isinstance(q, (list, tuple)) and q and all(isinstance(p, (list, tuple)) and len(p) == 2 for p in q)
-        if not pairs or any(b[0] <= a[0] for a, b in zip(q[:-1], q[1:])):
+        if (
+            not pairs
+            or not all(_is_number(x) for p in q for x in p)
+            or any(b[0] <= a[0] for a, b in zip(q[:-1], q[1:]))
+        ):
             raise ConfigError("inv.qs must be a number or [[depth_km, Qs], ...] with increasing depths (or null)")
     if q is not None and not min([q] if _is_number(q) else [p[1] for p in q]) > 1:
         raise ConfigError("inv.qs: the quality factor must be above 1")
-    if v["qs_reference_hz"] is not None and not float(v["qs_reference_hz"]) > 0:
-        raise ConfigError("inv.qs_reference_hz must be positive")
+    f = v["qs_reference_hz"]
+    if f is not None and not (_is_number(f) and f > 0):
+        raise ConfigError("inv.qs_reference_hz must be a positive number (or null: 1 Hz)")
     if not isinstance(cfg["plots"]["sections"], bool):
         raise ConfigError("plots.sections must be true or false")
 
