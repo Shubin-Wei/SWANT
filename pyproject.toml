@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "swant"
-version = "4.0.0"
+version = "4.1.0"
 description = "Surface-Wave Ambient Noise Tomography, from local dense arrays to regional networks (continuous records to 3-D Vs)"
 readme = "README.md"
 license = {text = "MIT"}

@@ -6,7 +6,7 @@ What is new, what changes the numbers, and what to do when you update. `swant --
 
 Results of an earlier version can still be used; a step names them in its log. Start again from `swant clean` when all numbers of a paper should come from one version.
 
-## Not yet released
+## 4.1.0 (2026-12-25)
 
 **New**
 
