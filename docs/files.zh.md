@@ -83,6 +83,10 @@ output/<步骤>/data/        结果：
 
 日志中的纬度 × 经度节点数包括固定的外圈边界。每层 `vs_model.csv` 只输出内部水平节点（如 38 × 38 对应每层 36 × 36 行）；最后深度为固定半空间。
 
+### `5_resolution`
+
+`resolution.csv` 每行一个节点；加 `--errors` 时还有 Vs 的标准差 `sd_percent` 及其组成部分。图有 `resolution.png`，加 `--errors` 时另有 `errors.png`（[怎么看](howto/averaging_kernels.zh.md#看结果)）。
+
 ### `5_joint`
 
 结果在 `5_joint/data`：`vs_model.csv`（一个 Vs）；`anisotropic_model.csv`（Vsv、Vsh、Vsh/Vsv、Voigt 平均 √((2 Vsv² + Vsh²)/3)、各向异性 200 (Vsh − Vsv)/(Vsh + Vsv)，单位 %），两个文件都带每种波的 DWS（`dws_*`，0 表示该波在此节点没有数据），后者还给出 Vsh/Vsv 能收回的份额和所来自的深度（`ratio_*`，[方法第 6b 节](methods/6b_joint_inversion.zh.md#γ-能看到多深)）；`fit.csv`（按波、按周期：相对走时残差（预测 − 观测）的均方根 `rms_*` 和平均值 `mean_*`，单位 %；`ratio_*` 为加权均方与该波单独反演之比）。

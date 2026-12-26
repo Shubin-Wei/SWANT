@@ -1,5 +1,5 @@
-"""Figure of swant resolution (5_resolution/figures/resolution.png), from the files in its data/.
-The panels are lettered in this order; up to three depths, fewer where the model has few:
+"""Figure of swant resolution (5_resolution/figures/resolution.png), from the files in its data/; with --errors
+errors_figure draws a second one.  The panels are lettered in this order; up to three depths, fewer where the model has few:
 
 maps      the averaging kernels of these depths at the node nearest the centre of the array (cross), summed over depth;
           circle: its diameter is the horizontal resolution; dot: the centre of the kernel; triangles: stations; dashed:
@@ -20,7 +20,7 @@ from scipy.ndimage import map_coordinates
 
 from .. import geo
 from ..inversion.resolution import horizontal_centre
-from . import style
+from . import errors_figure, style
 from .inv_figures import inversion_stations
 from .style import plt
 
@@ -28,7 +28,10 @@ MARK = style.RED  # the node
 
 
 def make(cfg, step):
-    draw(step.path(), inversion_stations(cfg), step.fig("resolution"), int(cfg["plots"]["dpi"]))
+    stations = inversion_stations(cfg)
+    with step.figure("resolution"):
+        draw(step.path(), stations, step.fig("resolution"), int(cfg["plots"]["dpi"]))
+    errors_figure.make(cfg, step, stations)
 
 
 def draw(data, stations, out, dpi):

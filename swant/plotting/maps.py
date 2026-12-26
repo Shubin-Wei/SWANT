@@ -129,7 +129,7 @@ def panels(
 ):
     """Map panels with the label above each; layers [(lon, lat, value) on a regular grid, or None for no image],
     images blank outside the station hull, one colour bar; or, with rng and annot lists, one colour range [lo, hi]
-    and colour bar per panel.  overlay(k, canvas, R, J) draws on panel k."""
+    and colour bar per panel (cpt and label: one for all or a list).  overlay(k, canvas, R, J) draws on panel k."""
     import pygmt
     from pygmt.params import Position
 
@@ -142,6 +142,7 @@ def panels(
     ncol = min(ncol, n)
     nrow = (n + ncol - 1) // ncol
     own = isinstance(annot, (list, tuple))  # a colour bar under every panel
+    maps, names = (v if isinstance(v, (list, tuple)) else [v] * n for v in (cpt, label))
     gx = 1.0 if E - W > 3 else 0.45  # whole degrees fall on the corners, where the labels of two panels would meet
     gy, x0 = 2.6 if own else 1.0, 1.8
     y0 = 2.6 if cpt else 1.2
@@ -152,7 +153,7 @@ def panels(
     def make(cv, relief):
         fig = cv.fig
         if cpt:
-            cpts = [cv.cpt("v%d" % k, cpt, *r) for k, r in enumerate(rng)] if own else None
+            cpts = [cv.cpt("v%d" % k, c, *r) for k, (c, r) in enumerate(zip(maps, rng))] if own else None
             one = None if own else cv.cpt("v", cpt, *rng)
         for k in range(n):
             col, row = k % ncol, k // ncol
@@ -186,8 +187,9 @@ def panels(
                 cv.colorbar(
                     0.8 * pw,
                     cmap=cpts[k],
-                    position="x%.3fc/%.3fc+w%.2fc/0.25c+h+jTC+e" % (pw / 2, -0.75, 0.8 * pw),
-                    frame=["x%s+l%s" % (annot[k], label)],
+                    position="x%.3fc/%.3fc+w%.2fc/0.25c+h+jTC+e%s"
+                    % (pw / 2, -0.75, 0.8 * pw, "" if rng[k][0] else "f"),  # from 0 up: nothing below the bar
+                    frame=["x%s+l%s" % (annot[k], names[k])],
                 )
             fig.text(
                 position="TC",

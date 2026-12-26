@@ -34,6 +34,21 @@ swant resolution -c my.yaml --errors      # 另外给出 Vs 的标准差
 
 比水平分辨率窄、或比所平均的深度范围薄的构造会被抹开。各节点的数值在 `data/resolution.csv` 里。
 
+### Vs 的误差
+
+加 `--errors` 会多画一张图 `5_resolution/figures/errors.png`：上面是 Vs，下面是同一位置 Vs 的标准差（%）。面阵画至多四个深度的平面图，测线画沿线剖面。
+
+![四个深度的 Vs 及其误差](../figures/tutorial/errors.png)
+
+*快速示例。上：Vs。下：误差，各深度用同一色标。*
+
+- 异常明显大于所在位置的误差（例如两倍）时才显著。
+- 黑点是算了误差的节点，所有深度合计至多 `--nodes` 个（默认 500）。点之间是插值；点以外留白，表示那里的误差未知。增大 `--nodes`，图更细。
+- 误差是相对于“按平均核平均后的真实 Vs”而言的。误差小不表示小构造能分辨，要与 `resolution.png` 一起看。
+- 不包含各台对共有的误差：噪声偏于一侧、参考曲线取错、衰减。近地表速度突变处，误差可能估小。
+
+误差的各个组成部分也在 `resolution.csv` 里（[方法第 7 节](../methods/7_resolution.zh.md#vs-的误差swant-resolution---errors)）。
+
 ### 与钻孔比较
 
 先把测井在平均核的深度范围内取平均（中心和厚度见 `resolution.csv`），而且平均的是慢度 1/Vs，不是 Vs：长波把薄互层看成一个偏软的均匀介质（Backus 1962）。
@@ -64,7 +79,6 @@ bash examples/methods/resolution/run.sh ../swant_quick 8
 
 - 平均核包含路径、数据权重、平滑和阻尼的作用，并假定测量是对的。
 - 默认的 `inv.travel_times: rays` 下，它不包含波本身的宽度，小于半个波长的细节不要解释。
-- `--errors` 不包含各台对共有的误差，例如参考曲线取错。
 - 内存随走时个数的平方增加。
 - 不能用于 `swant joint`，也不能用于 `inv.damping: 0`。
 
