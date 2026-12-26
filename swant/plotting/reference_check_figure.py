@@ -9,9 +9,10 @@ from .style import plt
 
 
 def make(cfg, step):
-    table = np.genfromtxt(step.path("reference_check.csv"), delimiter=",", skip_header=1, ndmin=2)
-    if table.size:  # empty: too few group velocities for the check
-        draw(table, step.fig("reference_check"), int(cfg["plots"]["dpi"]))
+    with open(step.path("reference_check.csv")) as fh:
+        rows = fh.readlines()[1:]
+    if rows:  # none: too few group velocities for the check, as the log says (reference_check.report)
+        draw(np.loadtxt(rows, delimiter=",", ndmin=2), step.fig("reference_check"), int(cfg["plots"]["dpi"]))
 
 
 def draw(table, out, dpi):
