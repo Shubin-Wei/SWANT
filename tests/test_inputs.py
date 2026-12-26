@@ -1046,7 +1046,7 @@ def test_the_checkerboard_of_a_line_alternates_with_distance_and_depth():
     z = np.array([0, 0.05, 0.1, 0.15, 0.2, 0.3, 0.4, 0.6, 0.7, 1.4, 2.1, 2.8, 4.2], np.float32)
     flips = checker.alternating_depths(z)
     layers = np.searchsorted(flips, np.round(z[:-1].astype(float), 4), side="right")
-    assert flips == [0.1, 0.2, 0.4, 1.4] and np.bincount(layers).min() == 2
+    assert flips == [0.1, 0.3, 1.4] and np.bincount(layers).min() == 2
     assert np.all(np.diff([0.0, *flips], 2) >= -1e-9)  # no layer thinner than the one above it
     assert checker.alternating_depths([0, 1, 2]) == []  # two nodes above the half-space: one layer
 
@@ -1059,7 +1059,7 @@ def test_the_checkerboard_of_a_line_alternates_with_distance_and_depth():
     g = P.grid([(35.0, 105.0), (35.0, 105.04)], 0.25)
     line = ("A-A'", (105.0, 35.0), (105.04, 35.0))
     pattern, sign = checker.true_pattern(g, z, 1.0, 0.1, line=line, flips=flips, shift=0.5)
-    np.testing.assert_array_equal(sign, [1, 1, -1, -1, 1, 1, -1, -1, -1, 1, 1, 1, 0])
+    np.testing.assert_array_equal(sign, [1, 1, -1, -1, -1, 1, 1, 1, 1, -1, -1, -1, 0])
     x = (P.node_coords(g)[1] - 105.0) * P.KM_PER_DEG * np.cos(np.radians(35.0))
     along = pattern[:, pattern.shape[1] // 2]
     assert along[np.argmin(np.abs(x - 1))] * along[np.argmin(np.abs(x - 2))] < 0  # the middles of two cells

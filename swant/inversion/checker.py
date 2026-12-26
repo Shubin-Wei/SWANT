@@ -50,13 +50,14 @@ def folder(size, flip, name="5_checker", waves=False):
 
 def alternating_depths(z):
     """The depths at which the pattern along a line changes sign, from the depth nodes z (the last one, the half-space,
-    is fixed): layers of cells of two nodes at least, one would be mostly smoothing, and each from the second as thick
-    as all above it or thicker.  A surface wave senses the ground to a depth proportional to its wavelength, so the
-    thickness it can tell apart grows in proportion to the depth (e.g. Foti et al. 2018)."""
+    is fixed): layers of cells of two nodes at least, one would be mostly smoothing, and from the second on with a
+    bottom three times as deep as the top or more, which makes them as thick as the depth of their middle.  A surface
+    wave senses the ground to a depth proportional to its wavelength, so the thickness it can tell apart grows in
+    proportion to the depth (e.g. Foti et al. 2018)."""
     inverted = np.round(np.asarray(z, float), 4)[:-1]  # they are stored in single precision
     flips, first = [], 0  # first: the top node of the present layer
     while True:
-        deep = np.flatnonzero(inverted >= 2 * inverted[first])
+        deep = np.flatnonzero(inverted >= 3 * inverted[first] - 1e-6)
         after = max(first + 2, deep[0] if deep.size else len(inverted))
         if after > len(inverted) - 2:
             return flips
@@ -68,7 +69,7 @@ def flip_depths(step, z, flip):
     """The depths at which the sign changes: those given (flip: a number, several, or None), else for a line array
     alternating_depths of the nodes z."""
     if flip is None and step.cfg["data"]["array"] == "line":
-        rule = "layers of cells of two depth nodes or more, twice as deep each time; --flip-depth sets others"
+        rule = "layers of cells of two depth nodes or more, their bottom three times as deep as their top; --flip-depth sets others"
         return step.derive("flip_depths_km", alternating_depths(z), rule)
     return [] if flip is None else sorted(float(d) for d in np.atleast_1d(flip))
 
