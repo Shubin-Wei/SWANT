@@ -1,12 +1,11 @@
 """One look for every matplotlib figure: the colours of each quantity, their range, the type, and the pieces of maps
 and sections.  A draft next to style.py: nothing uses it yet.
 
-Colour maps, one per quantity: VELOCITY absolute velocities, red slow, blue fast ("roma"); CHANGE signed quantities
-around 0, red negative, blue positive ("vik", reversed): velocity perturbations and differences, correlations, radial
-anisotropy; ENERGY normalised spectra, white to dark ("lajolla", reversed, begun at white and ended before black);
-AMOUNT errors, resolution widths and other quantities from 0 up, light to dark in one hue ("acton").  They are the
-scientific colour maps of Crameri (2023, version 8.0.1, MIT license, https://doi.org/10.5281/zenodo.1243862), the ones
-GMT carries, at 33 points each, made to be read with colour vision deficiency too.
+Colour maps, one per quantity, after the figures of ambient noise tomography in GRL and JGR: VELOCITY absolute
+velocities, dark red, orange, yellow, pale, sky blue, dark blue from slow to fast; CHANGE signed quantities around 0, red
+negative, white, blue positive: velocity perturbations and differences, correlations, radial anisotropy; ENERGY
+normalised spectra, white, light blue, yellow, red; AMOUNT errors, resolution widths and other quantities from 0 up, pale
+yellow to dark red.  33 points each, interpolated in the OKLab colour space.
 """
 
 import matplotlib
@@ -27,27 +26,27 @@ def _colormap(name, table):
 
 VELOCITY = _colormap(
     "velocity",
-    "7e1700 862c06 8f3c0c 964b12 9d5818 a3651e a97223 b07f2a b68c32 bd9a3c c4a949 "
-    "cbb95c d0c971 d2d789 d1e2a0 cbe8b3 c1eac2 b2e9cd a1e5d4 8dddd7 78d2d7 63c5d5 "
-    "52b8d1 44aacc 399dc7 3190c1 2b84bc 2677b7 226ab1 1e5dab 194fa5 11409f 033198",
+    "8c0a14 a10215 b40516 c51319 d5231d e13623 e94a29 ee5f30 f37338 f8873f fa9e46 "
+    "fbb44e fdc758 ffd66c ffe58c fef2ac f6f8c4 e7f7d2 d2f1dc bbe8e2 a6dee7 91d4ea "
+    "7ac7ea 64bae8 4fabe5 3e9be1 3488dc 2e76d3 2966c5 2456b6 1f47a6 1a3896 152a86",
 )
 CHANGE = _colormap(
     "change",
-    "590008 670a07 741506 832106 942f06 a5400f b3531f bd6431 c37243 c97f55 cf8d67 "
-    "d69c7b dcab8f e3bba4 e9cbb9 eedacf ebe6e2 dde6e9 c5dbe6 acccdd 92bdd2 79adc7 "
-    "609dbc 478cb1 2f7da6 1b6d9c 0c5e92 055189 034481 023779 022b71 021f69 001261",
+    "7a0012 8c0014 9d0017 ad011b ba1520 c52525 cf332a d84030 e14d38 eb5d44 f27355 "
+    "f58c6a f7a582 fabc9b ffd7bf fff1e6 ffffff e9fbff cbecf9 aedbef 96cdeb 7ec0e7 "
+    "67b2e3 51a4de 3f96d8 3186d2 2876cb 2466c3 2057b7 1c4aa9 193e98 163386 142a72",
 )
 ENERGY = _colormap(
     "energy",
-    "ffffff fffef1 fefadb fdf2bd f9e698 f6d56c f3cb60 f1c159 efb856 edaf54 eba753 "
-    "ea9f53 e89752 e68f52 e58751 e37f50 e17650 df6d4f dc654e d75c4d cf544c c44e4a "
-    "b74a48 a94645 9b4341 8c403c 7f3c36 72382f 653329 5a2f22 4f2c1d 452918 3c2614",
+    "ffffff fefeff fbfdfe f6fbfe f1f9fd e8f4fc daeefa c9e6f7 b9e0f4 abdbf1 a2daef "
+    "99dae8 91dbde 8cdbd2 8ddcc5 98ddb6 b7e3a0 dae986 f3eb72 fce56b ffd860 ffc752 "
+    "fdb542 fda235 fe8a2f fb6e2d f4522c e63e2a d53025 c52121 b3131d a00918 8c0a14",
 )
 AMOUNT = _colormap(
     "amount",
-    "f0eafa eee3f4 ecdbee ead3e8 e8cae1 e5c0da e3b6d2 e0acca dda1c2 da97b9 d78db0 "
-    "d382a7 cf789e c86f97 be6a92 b36790 a76690 9c658f 92648f 87648e 7e638e 74628d "
-    "6a608b 615b87 595481 534c7a 4d4472 473c6a 413362 3b2a5a 342152 2d1749 260d40",
+    "fffdf0 fffce6 fffadc fff8d2 fff6c7 fff3bd feefb2 feeca7 fee79b fee18d ffdb7f "
+    "ffd472 fecd68 fdc761 fcbf5c fcb756 fcaf50 fca54a fc9b44 fb913d fa8637 f97932 "
+    "f76c2f f45d2c ef4f2a e84128 de3725 d32d22 c7231f ba1a1c ac1119 9c0b17 8c0a14",
 )
 
 INK, SOFT, FAULT = "#1a1a1a", "#6b6b6b", "#c00000"  # text and lines, secondary lines, faults (solid)
@@ -93,13 +92,14 @@ def apply():
     )
 
 
-def sheet(rows, cols, ratio=1.0, bars=(), foot=False, notes=False, left=0.55, gap=0.14):
+def sheet(rows, cols, ratio=1.0, bars=(), foot=False, notes=False, left=0.55, gap=0.14, bottom=0.46):
     """A figure of WIDTH with rows x cols panels of the proportions ratio (height / width; one, or one per row) -> (fig,
     axes [rows, cols], axes of the colour bars).  The height follows from the panels, so that nothing is squeezed or left
     empty whatever the shape of the array.  bars: the columns with a colour bar on their right, as high as the panel ->
-    [rows, len(bars)]; foot: one bar below all -> that one; notes: room for a second line of the titles."""
+    [rows, len(bars)]; foot: one bar below all -> that one; notes: room for a second line of the titles; bottom: inches below the panels."""
     ratio = np.broadcast_to(ratio, rows)
-    head, between, bottom, bar = 0.42 if notes else 0.27, 0.1, 1.0 if foot else 0.46, 0.68  # inches
+    head, between, bar = 0.42 if notes else 0.27, 0.1, 0.68  # inches
+    bottom = 1.0 if foot else bottom
     width = (WIDTH - left - 0.1 - gap * (cols - 1) - bar * len(bars)) / cols
     height = bottom + sum(width * ratio) + rows * (head + between)
     fig = plt.figure(figsize=(WIDTH, height))
@@ -137,15 +137,14 @@ HALVES = 1.0, 1.2, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 5.0, 6.0, 8.0  # x 10^n, the ha
 
 
 def velocity_range(*fields):
-    """Colour range of absolute velocities at one depth or period, for all the fields drawn with it (a true and a
-    recovered map, say): centred on their median, 10 % wider than 98 % of the values need, a round number each side.  The
-    ground most of the map consists of is then in the light middle of the colours, and what departs from it shows."""
+    """Colour range of absolute velocities, for all the fields drawn with it (a true and a recovered map, say): 98 % of
+    the values, ends rounded outwards.  The median, which is the ground most of a map consists of, stays in the middle
+    third of the colours, where they are light: the side of the few values is made half as wide as the other at least."""
     v = np.concatenate([np.ravel(f)[np.isfinite(np.ravel(f))] for f in fields])
-    middle = np.median(v)
-    half = nice_number(1.1 * np.percentile(np.abs(v - middle), 98), "up", HALVES)
-    step = nice_number(half / 5, "down", (1.0, 2.0, 5.0))
-    middle = step * np.round(middle / step)
-    return float("%.6g" % (middle - half)), float("%.6g" % (middle + half))
+    lo, middle, hi = np.percentile(v, (1, 50, 99))
+    lo, hi = min(lo, middle - (hi - middle) / 2), max(hi, middle + (middle - lo) / 2)
+    step = nice_number((hi - lo) / 10, "nearest", (1.0, 2.0, 5.0))
+    return float("%.6g" % (step * np.floor(lo / step))), float("%.6g" % (step * np.ceil(hi / step)))
 
 
 def change_range(*fields):
@@ -153,14 +152,6 @@ def change_range(*fields):
     v = np.concatenate([np.abs(np.ravel(f)[np.isfinite(np.ravel(f))]) for f in fields])
     half = nice_number(1.1 * np.percentile(v, 98), "up", HALVES)
     return -half, half
-
-
-def section_range(field):
-    """Colour range of absolute velocities in a section, where they grow with depth: 98 % of the values, ends rounded
-    outwards."""
-    lo, hi = np.percentile(field, (1, 99))
-    step = nice_number((hi - lo) / 5, "nearest", (1.0, 2.0, 5.0))
-    return float("%.6g" % (step * np.floor(lo / step))), float("%.6g" % (step * np.ceil(hi / step)))
 
 
 def smooth(x, y, v, n=400):
@@ -201,7 +192,7 @@ def map_panel(ax, x, y, v, cmap, lim, stations=None, reach=None):
 
 def station_marks(ax, stations):
     """Triangles, smaller when there are many."""
-    size = float(np.clip(24 / np.sqrt(len(stations)), 2.4, 4.6))
+    size = float(np.clip(20 / np.sqrt(len(stations)), 2.2, 3.8))
     ax.plot(*np.asarray(stations).T, "^", ms=size, mfc="w", mec=INK, mew=0.5, zorder=4)
 
 
@@ -263,7 +254,10 @@ def section_line(ax, start, end, name="A"):
     """The line of a section on a map, its ends A and A\u2032 inside the frame; name="": a thin line without them."""
     ax.plot(*np.transpose([start, end]), color="w", lw=2.8 if name else 1.8, zorder=5)
     ax.plot(*np.transpose([start, end]), color=INK, lw=1.3 if name else 0.8, zorder=6)
+    limits = np.sort([ax.get_xlim(), ax.get_ylim()], axis=1).T
+    inset = 0.055 * (limits[1] - limits[0])  # the letters stay inside the frame
     for p, text in ((start, name), (end, name + "\u2032")) if name else ():
+        p = np.clip(p, limits[0] + inset, limits[1] - inset)
         ax.text(*p, text, weight="bold", ha="center", va="center", zorder=7,
                 bbox=dict(boxstyle="round,pad=0.15", fc="w", ec="none", alpha=0.9))  # fmt: skip
 
