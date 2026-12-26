@@ -25,38 +25,23 @@ extensions = ["myst_parser", "sphinx_copybutton", "sphinx_design", "sphinx.ext.a
 root_doc = "index.zh" if zh else "index"
 include_patterns = ["**.zh.md"] if zh else ["**.md"]
 exclude_patterns = ["README.md"] if zh else ["README.md", "**.zh.md"]
-myst_enable_extensions = ["colon_fence"]  # ::: blocks: the cards of the home page
+myst_enable_extensions = ["colon_fence"]  # ::: blocks: the thumbnails of the gallery
 myst_heading_anchors = 4  # links to headings as on GitHub
 myst_fence_as_directive = ["math"]  # ```math, the block formulas of GitHub
 
 GITHUB = "https://github.com/Shubin-Wei/SWANT"
 
-html_theme = "pydata_sphinx_theme"
+html_theme = "sphinx_rtd_theme"
 html_title = "SWANT %s" % release
 html_favicon = "_static/logo/favicon.svg"
-html_theme_options = {
-    "logo": {"image_light": "_static/logo/logo-light.svg", "alt_text": "SWANT", "link": root_doc},
-    "navbar_align": "left",
-    "navbar_end": ["navbar-icon-links"],
-    "navbar_persistent": ["search-button-field", "other-language"],  # also on a phone
-    "icon_links": [{"name": "GitHub", "url": GITHUB, "icon": "fa-brands fa-github"}],
-    "show_nav_level": 2,
-    "show_toc_level": 2,
-    "use_edit_page_button": True,
-    "secondary_sidebar_items": ["page-toc", "edit-this-page"],
-    "footer_start": ["site-footer"],
-    "footer_end": [],
-    "pygments_light_style": "tango",
-}
-html_context = {
-    "default_mode": "light",  # one look only: the figures have a white ground
-    "github_user": "Shubin-Wei",  # the link "Edit on GitHub"
+html_theme_options = {"logo_only": True, "navigation_depth": 3, "style_nav_header_background": "#1b3a6b"}
+html_context = {  # the link "Edit on GitHub"
+    "display_github": True,
+    "github_user": "Shubin-Wei",
     "github_repo": "SWANT",
     "github_version": "main",
-    "doc_path": "docs",
+    "conf_py_path": "/docs/",
 }
-html_sidebars = {"**": ["sidebar-nav-bs"]}
-html_sidebars |= {page + (".zh" if zh else ""): [] for page in ("index", "gallery")}  # no side bar: room for figures
 html_show_copyright = False
 html_show_sphinx = False
 templates_path = ["_templates"]
@@ -73,7 +58,7 @@ def site_links(app, docname, source):
         path = posixpath.normpath(posixpath.join("docs", folder, m[2]))
         return m[0] if path.startswith("docs/") else "%s(%s%s)" % (m[1], GITHUB + "/blob/main/", path)
 
-    # every page has this link in the bar at the top (other-language.html)
+    # every page has this link at the top of the side bar (layout.html)
     text = re.sub(
         r"^(\[中文\]\([^)]+\) \| English|中文 \| \[English\]\([^)]+\))\n", "\n", source[0], count=1, flags=re.M
     )
