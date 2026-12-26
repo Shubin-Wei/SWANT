@@ -23,6 +23,10 @@ It takes about as long as three inversions. The starting models are that of `swa
 
 ## Look at the result
 
+![Starting models, final models and their spread](../figures/tutorial/starts.png)
+
+*The [quick example](../quickstart.md).*
+
 `5_starts/figures/starts.png` has three parts:
 
 - (a) the four starting models;

@@ -23,6 +23,10 @@ swant starts -c my.yaml --change 20      # 快、慢各 20 %，不用默认的 1
 
 ## 看结果
 
+![起始模型、最终模型和它们的离散](../figures/tutorial/starts.png)
+
+*[快速开始](../quickstart.zh.md)的例子。*
+
 `5_starts/figures/starts.png` 分三部分：
 
 - (a) 四个起始模型；
