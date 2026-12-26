@@ -56,3 +56,4 @@ body, h1, h2, .rst-content .toctree-wrapper > p.caption, h3, h4, h5, h6, legend 
 
 .site-footer { font-size: 0.85rem; color: #57606a; }
 .rst-content section > p > img[src*="workflow"] { width: 100%; }
+.rst-content dl.py dt, .rst-content dl.py dd { overflow-wrap: anywhere; }  /* long names on a phone */

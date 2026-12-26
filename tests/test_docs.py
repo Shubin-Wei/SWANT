@@ -63,10 +63,7 @@ def test_the_old_addresses_lead_to_pages():
 def test_the_pages_named_by_the_program_exist():
     template = (ROOT / "swant" / "config_template.yaml").read_text()
     named = {m for source in [*SOURCES, template] for m in re.findall(r"docs/([\w/.]+?)\.md", source)}
-    assert (
-        named
-        and [name for name in sorted(named) if not (DOCS / (moved_pages().get(name, name) + ".md")).exists()] == []
-    )
+    assert named and [name for name in sorted(named) if not (DOCS / (name + ".md")).exists()] == []
 
 
 def test_the_figures_of_the_site_are_those_of_its_pages():
