@@ -16,7 +16,9 @@ If you already have records, give their folder to `swant init --raw`.
 List the stations and the estimated size first. Nothing is downloaded with `--list`:
 
 ```bash
-swant download -o ci --start 2024-03-01 --end 2024-03-02 --network CI --station PASC,USC,DJJ,RIO,LGB,SRN --channel BHZ --provider EARTHSCOPE SCEDC --list
+swant download -o ci --start 2024-03-01 --end 2024-03-02 --network CI \
+    --station PASC,USC,DJJ,RIO,LGB,SRN --channel BHZ \
+    --provider EARTHSCOPE SCEDC --list
 ```
 
 Repeat the command without `--list` to download. The dates are UTC days, both included. Choose the stations with `--network`, `--station` (wildcards allowed) and `--region WEST EAST SOUTH NORTH` in degrees; a network or a region is required.
@@ -33,7 +35,8 @@ The folder `ci` then holds:
 Continue with a configuration for these files:
 
 ```bash
-swant init -o my.yaml --raw ci/waveforms --stations ci/stations.csv --response ci/responses --velocity 1 4 --out output
+swant init -o my.yaml --raw ci/waveforms --stations ci/stations.csv \
+    --response ci/responses --velocity 1 4 --out output
 ```
 
 ## Notes
@@ -46,5 +49,5 @@ swant init -o my.yaml --raw ci/waveforms --stations ci/stations.csv --response c
 
 ## See also
 
-- Example: [Open records of a regional network](../examples/regional.md)
+- Used in: [Regional networks](regional.md)
 - All options: [Parameters](../parameters.md#swant-download)

@@ -1,6 +1,6 @@
-# 6. Reruns and exports
+# Reruns and exports
 
-[中文](6_reruns.zh.md) | English
+[中文](reruns.zh.md) | English
 
 ## From which step to rerun
 

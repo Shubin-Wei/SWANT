@@ -1,6 +1,6 @@
-# 6. 重跑与导出
+# 重跑与导出
 
-中文 | [English](6_reruns.md)
+中文 | [English](reruns.md)
 
 ## 从哪一步重跑
 

@@ -1,4 +1,4 @@
-# 0. 准备输入
+# 准备输入
 
 中文 | [English](0_prepare.md)
 
@@ -6,7 +6,7 @@
 
 ## 记录和台站
 
-记录是垂直分量的连续记录（做 [Love 波](../howto/love_waves.zh.md)时用两个水平分量），ObsPy 能读的格式都行，目录结构不限。台站表要有表头，用逗号或空格分隔，也可以用 StationXML：
+记录是垂直分量的连续记录（做 [Love 波](love.zh.md)时用两个水平分量），ObsPy 能读的格式都行，目录结构不限。台站表要有表头，用逗号或空格分隔，也可以用 StationXML：
 
 ```text
 network station longitude latitude elevation
@@ -23,6 +23,7 @@ swant init -o my.yaml --raw raw --stations stations.txt --out output
 
 | 选项 | 什么时候用 |
 |---|---|
+| `--wave love` | 测 Love 波；不写时测瑞雷波 |
 | `--array line` | 台站排成一条线 |
 | `--velocity 慢 快` | 知道当地的相速度范围（km/s） |
 | `--channel "*Z"` | 记录里有多个通道 |
@@ -46,3 +47,5 @@ swant init -o my.yaml --raw raw --stations stations.txt --out output
 | `plots.relief` | 地图不要地形时设为 `null` |
 
 文件里的相对路径从配置文件所在的目录算起。[`example.yaml`](../../examples/example.yaml) 是一份完整的配置，每项设置见[参数](../parameters.zh.md)，建议值怎么来的见 [`swant init` 怎样给出建议](../init_rules.zh.md)。
+
+下一步：[清洗记录](1_clean.zh.md)。

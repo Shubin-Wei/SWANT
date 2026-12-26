@@ -1,4 +1,4 @@
-# 3. Measure dispersion
+# Measure dispersion
 
 [中文](3_dispersion.zh.md) | English
 
@@ -64,4 +64,4 @@ Good curves are smooth and lie in one bundle around the reference; the bundle is
 
 All reasons are listed in [Files](../files.md#why-a-value-was-rejected).
 
-The measurement is described in [Methods 4](../methods/4_reference.md) and [Methods 5](../methods/5_dispersion.md). To see the velocities on a map before you invert them, run [`swant maps`](../howto/velocity_maps.md). Next: [invert for Vs](4_inversion.md).
+The measurement is described in [Methods 4](../methods/4_reference.md) and [Methods 5](../methods/5_dispersion.md). Next: invert for Vs ([Rayleigh waves](rayleigh.md#5-invert-for-vs)) or Vsh ([Love waves](love.md#5-start-from-the-rayleigh-model)), or [map the velocities](velocity_maps.md#3-make-the-maps) without going to depth.

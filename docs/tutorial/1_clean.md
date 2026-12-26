@@ -1,4 +1,4 @@
-# 1. Clean the records
+# Clean the records
 
 [中文](1_clean.zh.md) | English
 
@@ -26,4 +26,4 @@ This step matches the records with the stations, puts them on one time grid for 
 
 Shorten the period with `data.start_date` and `data.end_date`, or leave out a faulty station with `data.exclude_stations`.
 
-How the records are processed is described in [Methods 2](../methods/2_cleaning.md). Next: [correlate and stack](2_correlate.md).
+How the records are processed is described in [Methods 2](../methods/2_cleaning.md). Next: [correlate and stack](2_correlate.md); for Love waves [check the azimuths](../howto/azimuths.md) first.

@@ -16,7 +16,9 @@
 先列出台站和估计的数据量，加 `--list` 时不下载：
 
 ```bash
-swant download -o ci --start 2024-03-01 --end 2024-03-02 --network CI --station PASC,USC,DJJ,RIO,LGB,SRN --channel BHZ --provider EARTHSCOPE SCEDC --list
+swant download -o ci --start 2024-03-01 --end 2024-03-02 --network CI \
+    --station PASC,USC,DJJ,RIO,LGB,SRN --channel BHZ \
+    --provider EARTHSCOPE SCEDC --list
 ```
 
 去掉 `--list` 再运行即开始下载。起止日为 UTC 日期，均包含在内。用 `--network`、`--station`（可用通配符）和 `--region 西 东 南 北`（度）选台，台网和区域至少给一个。
@@ -33,7 +35,8 @@ swant download -o ci --start 2024-03-01 --end 2024-03-02 --network CI --station 
 接着为这些文件生成配置：
 
 ```bash
-swant init -o my.yaml --raw ci/waveforms --stations ci/stations.csv --response ci/responses --velocity 1 4 --out output
+swant init -o my.yaml --raw ci/waveforms --stations ci/stations.csv \
+    --response ci/responses --velocity 1 4 --out output
 ```
 
 ## 注意
@@ -46,5 +49,5 @@ swant init -o my.yaml --raw ci/waveforms --stations ci/stations.csv --response c
 
 ## 相关页面
 
-- 示例：[区域台网的公开记录](../examples/regional.zh.md)
+- 用在：[区域台网](regional.zh.md)
 - 全部选项：[参数](../parameters.zh.md#swant-download)

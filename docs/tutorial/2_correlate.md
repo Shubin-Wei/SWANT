@@ -1,4 +1,4 @@
-# 2. Correlate and stack
+# Correlate and stack
 
 [中文](2_correlate.zh.md) | English
 
@@ -6,7 +6,7 @@
 swant cc -c my.yaml
 ```
 
-The records are cut into segments, whitened, correlated for every pair of stations and stacked. The stack brings out the surface waves that travel between the two stations.
+The records are cut into segments, whitened, correlated for every pair of stations and stacked. The stack brings out the surface waves that travel between the two stations. For Love waves the two horizontal channels are first turned across and along the path of each pair.
 
 ## Look for the surface waves
 
