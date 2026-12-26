@@ -569,7 +569,7 @@ def test_correlations_to_a_model_and_a_checkerboard(correlations):
     (tmp / "out" / "5_lcurve" / "data" / "lcurve.csv").unlink()  # as if made by a version without this file
     with pytest.raises(StepError, match="lcurve.csv not found .*may not have written it.*run `swant lcurve`"):
         redraw.run(cfg, ["lcurve"])
-    assert os.listdir(tmp / "out" / "5_lcurve" / "figures") == ["lcurve.png"]
+    assert set(os.listdir(tmp / "out" / "5_lcurve" / "figures")) == {"lcurve.png", "lcurve.pdf"}
     inv.run(cfg)
     with pytest.raises(StepError, match="`swant inv` ran after `swant lcurve`"):
         redraw.run(cfg, ["lcurve"])
