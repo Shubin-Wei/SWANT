@@ -96,6 +96,20 @@ def test_no_velocity_without_a_trapped_mode():
     assert np.abs(k.vs[:2, 0, 0, :-1]).max(axis=1).min() > 0.1 and not k.vs[2, 0, 0].any()
 
 
+def test_a_column_searched_again_starts_afresh():
+    """No mode at the last period: the column is searched again with the smaller step, for the same velocities as a
+    search with that step alone."""
+    z = np.array([0, 0.1, 0.2, 0.4, 0.6, 1.0], np.float32)
+    vs = np.array([1.1, 0.6, 1.8, 1.6, 1.6, 1.5], np.float32)
+    t = np.array([0.2, 0.4, 0.6, 0.8, 1.0, 1.5, 2.0])
+    vp, rho = D.materials(vs)
+    n, *layers = D.refine(np.float32(3), z, vp, vs, rho)
+    group = np.zeros(t.size)
+    D.surfdisp96(*layers, n, t, group, 1, D._DC_FINER, True)
+    assert group[-2] > 0 and group[-1] == 0
+    np.testing.assert_array_equal(D.column_roots(z, vs, np.float32(3), t, 1, 0.0, True)[0], group)
+
+
 def test_velocity_and_partials_are_continuous_at_the_cutoff():
     """Faster upper nodes: the velocity stops at the half-space, the partials fall to zero before it and equal the differences."""
     z = 5 * Z

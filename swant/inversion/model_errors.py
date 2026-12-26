@@ -2,8 +2,8 @@
 
 The last iteration is linear: relative errors r of the travel times (weighted as in dsurf_main) change the model by
 gain r, gain = H^-1 G' (resolution.solve).  An error of the calculation that is a change dv(x, T) of the velocity maps
-goes the same way, because the derivative of a travel time with respect to the velocity of a column is its row of G
-summed over the depth nodes, divided by the same sum of dv / dVs.  No inversion is repeated.  Five errors, taken as
+goes the same way, because the entries of G at the depth nodes of a column are the derivative of the travel time with
+respect to the velocity of the column times dv / dVs of the nodes (by_velocity).  No inversion is repeated.  Five errors, taken as
 independent of each other:
 
 random      The residuals after the inversion, grouped by station (the variance for data in pairs, robust to any
@@ -11,7 +11,9 @@ random      The residuals after the inversion, grouped by station (the variance 
             gain r of its data)^2 less the sum over pairs of the same; at least the latter.
 Vp          Vp follows Vs with a scatter; in logs of 1673 boreholes its geometrical standard deviation is
             1.25 - 0.0663 Vs, to be used up to 3.5 km/s (Nagashima & Kawase 2021, eq. 5).  One such factor, the same at
-            all depths and places, is applied to Vp.
+            all depths and places, is applied to Vp.  The lower Vp is at least sqrt(2) Vs, a Poisson ratio of 0
+            (as config.check_vp_vs): below it the scatter ends.  Of a normal distribution cut there, with Vp / Vs 1.5
+            and a factor of 1.25, 0.65 of the standard deviation is left; half the difference of the two Vp is 0.63.
 steps       Between two depth nodes Vs is taken as a straight line; it may be one step at an unknown depth between them.
             With that depth uniformly distributed the mean of the steps is the line itself, and each possible depth
             leaves a profile (step less line, less its projection onto the nodes) whose effect on the velocities is
@@ -41,16 +43,19 @@ PARTS = ("random", "vp", "steps", "half_space", "linear")
 @njit(cache=True, parallel=True)
 def _vp_change(depths, vs, minthk, t, igr, vp_vs):
     """Half the difference of the velocities [periods, columns] of Rayleigh waves for Vp one standard deviation above and
-    below."""
+    below (module text)."""
     out = np.zeros((t.size, vs.shape[1]))
     for i in prange(vs.shape[1]):
         v = vs[:, i].copy()
         vp, rho = D.materials(v, vp_vs)
         factor = (1.25 - 0.0663 * np.minimum(v, 3.5)).astype(F4)
-        for sign, p in ((0.5, vp * factor), (-0.5, vp / factor)):
+        lower = np.maximum(vp / factor, F4(np.sqrt(2.0)) * v)  # module text
+        for sign, p in ((0.5, vp * factor), (-0.5, lower)):
             n, h, a, b, r = D.refine(minthk, depths, p, v, rho)
             velocity = np.zeros(t.size)
             D.surfdisp96(h, a, b, r, n, t, velocity, igr, D._DC_FINE)
+            if not np.all(velocity > 0):  # a root stepped over (dsurf_disp96)
+                D.surfdisp96(h, a, b, r, n, t, velocity, igr, D._DC_FINER)
             out[:, i] += sign * velocity
     return out
 
@@ -124,19 +129,25 @@ def row_stations(measurements):
 
 def by_velocity(project, data, workers, vp_vs=0.0):
     """The rows of data, derivatives with respect to the inverted nodes, as derivatives with respect to the velocity maps
-    -> (matrix [m, periods x columns], the horizontal numbers of these columns: those with derivatives)."""
+    -> (matrix [m, periods x columns], the horizontal numbers of these columns: those with derivatives).  An entry is
+    this derivative times dv / dVs of its node: the least-squares fit over the entries of a column.  (Not the sum over the
+    nodes over that of dv / dVs: that of a group velocity can be near zero, and small entries are missing.)"""
     c = project.control
     period = project.measurements.row_periods() - 1
     vs = project.vs[:, 1:-1, 1:-1]
     rows = np.repeat(np.arange(data.shape[0]), np.diff(data.indptr))
-    columns, at = np.unique(data.indices % vs[0].size, return_inverse=True)
+    depth, node = np.divmod(data.indices, vs[0].size)
+    columns, at = np.unique(node, return_inverse=True)
     kernels = dsurf_kernels.depth_kernels(
         project.depths, vs.reshape(len(vs), -1)[:, None, columns], c.periods_all, c.minthk, workers, False,
         len(c.periods_rc), vp_vs, c.wave,
     ).vs[:, 0, :, :-1]  # fmt: skip
-    values = data.data / kernels.sum(axis=2)[period[rows], at]
+    kernel = kernels[period[rows], at, depth]
+    index = rows, period[rows] * len(columns) + at
     shape = data.shape[0], len(c.periods_all) * len(columns)
-    return csr_matrix((values, (rows, period[rows] * len(columns) + at)), shape), columns
+    maps, square = (csr_matrix((x * kernel, index), shape) for x in (data.data, kernel))
+    maps.data /= square.data
+    return maps, columns
 
 
 def deviations(system, gain, workers, vp_vs=0.0):

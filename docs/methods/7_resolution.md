@@ -50,7 +50,7 @@ For the relative perturbation δVs / Vs₀, `resolution.csv` gives of each kerne
 
 - the horizontal resolution: two standard deviations of the Gaussian that fits the kernel summed over depth (Levshin et al. 2005), at least the grid spacing. The Gaussian is centred at the node, so for a kernel displaced from its node this number is too small and has to be read with the next one;
 - the centre offset: the horizontal distance from the node to the centre of the same kernel, x_c = ∫x A² dS / ∫A² dS, about which the spread of Backus & Gilbert (1970) is smallest. Fichtner & Trampert (2011) call such a displacement distortion. Where it is not small against the horizontal resolution, the value belongs beside the node;
-- the centre and thickness of the depth range averaged: centre and spread of Backus & Gilbert (1970) of the kernel summed over each depth, 12 ∫(z − z_c)² A² dz / (∫A dz)², which is L for a boxcar of length L;
+- the centre and thickness of the depth range averaged: centre and spread of Backus & Gilbert (1970) of the kernel summed over each depth, 12 ∫(z − z_c)² A² dz / (∫A dz)², which is L for a boxcar of length L. The layer of a node reaches to the middles of the intervals above and below it, that of the first node from the surface;
 - its sum: 1 where a uniform perturbation is recovered in full, 0 where the starting model stays.
 
 The figure shows kernels of three depths as a map and a section each (as Zaroli 2019), and the contribution of every depth layer to every depth.
@@ -67,7 +67,7 @@ adds to `resolution.csv` the standard deviation of Vs (`sd_percent`) and its fiv
 | Part | What it is |
 |---|---|
 | `random` | the residuals after the inversion, grouped by station, so that the values of one pair and of one station may be correlated in any way (the variance for data in pairs of Aronow, Samii & Assenova 2015) |
-| `vp` | Vp differs from the relation used by its scatter in borehole logs, a factor of 1.25 − 0.0663 Vs (Vs in km/s; Nagashima & Kawase 2021), the same at all depths; Rayleigh waves only |
+| `vp` | Vp differs from the relation used by its scatter in borehole logs, a factor of 1.25 − 0.0663 Vs (Vs in km/s; Nagashima & Kawase 2021), the same at all depths; the lower Vp is at least √2 Vs (a Poisson ratio of 0), which matters with a small constant `inv.vp_vs_ratio`; Rayleigh waves only |
 | `steps` | between two depth nodes Vs may be a step at an unknown depth instead of a straight line |
 | `half_space` | the fixed half-space is off by the change of Vs over the last interval |
 | `linear` | what the linear averaging leaves out between the starting and the final model |

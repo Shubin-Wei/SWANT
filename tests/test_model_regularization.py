@@ -4,7 +4,9 @@ import numpy as np
 import pytest
 
 pytest.importorskip("numba")
-from swant.inversion import model_regularization  # noqa: E402
+from swant.inversion import dsurf_input, model_regularization  # noqa: E402
+from swant.inversion.project import KM_PER_DEG  # noqa: E402
+from tests.test_dsurf_forward import write_group_project  # noqa: E402
 
 
 def test_smoothing_without_depths_covers_adjacent_pairs():
@@ -90,3 +92,10 @@ def test_a_smooth_model_costs_the_same_horizontal_smoothing_on_any_grid():
         np.add.at(du, rows, vals * u[cols])
         cost.append(np.mean(du**2))
     assert np.isclose(cost[0], cost[1]) and np.isclose(cost[0], (0.1 * wavelength / 3) ** 2)
+
+
+def test_group_rows_enter_the_smoothing_scale_with_their_own_period(tmp_path):
+    project = dsurf_input.read_project(write_group_project(tmp_path / "p"))  # c 2.1 km/s at 0.3 s, U 2.2 km/s at 0.8 s
+    wavelength = (2.1 * 0.3 + 2.2 * 0.8) / 2  # the median of as many of one as of the other
+    expected = wavelength / 3 / (0.01 * KM_PER_DEG)
+    assert model_regularization.smoothing_scale(project) == pytest.approx(expected, rel=1e-5)

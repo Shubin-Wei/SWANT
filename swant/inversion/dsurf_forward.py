@@ -28,7 +28,7 @@ from .dsurf_bspline import gridder
 from .dsurf_input import PI32
 from .dsurf_kernels import Kernels  # noqa: F401  (re-exported for callers)
 from .dsurf_rays import rpaths
-from .dsurf_rows import FTOL, assemble
+from .dsurf_rows import assemble, cutoffs
 from .dsurf_source import source_fields, srtimes
 from .dsurf_terrain import slow_from_source, slow_from_times
 
@@ -332,7 +332,7 @@ def forward(project, real=np.float32, workers=1, kernels=None, derivatives=True,
                 raise ValueError("period block %d source %d: %s" % (k[i] + 1, s[i] + 1, why))
             if derivatives:
                 if hasattr(kernels, "ensure"):  # dsurf_kernels.LazyKernels: partials of the columns these rays touch
-                    kernels.ensure((np.abs(fdm) >= real(FTOL)).any(axis=0))
+                    kernels.ensure((np.abs(fdm) > cutoffs(fdm)[:, None, None]).any(axis=0))
                 start = time.perf_counter()
                 pieces.append(assemble(fdm, kk[r0:r1], kernels.vs, real))
                 if kernels.gamma is not None:
