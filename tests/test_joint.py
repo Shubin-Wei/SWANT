@@ -221,7 +221,9 @@ def test_the_command_writes_both_models_and_their_fit(tmp_path):
     assert fit.size == 2 * (1 + 4) and total["wave"].tolist() == ["rayleigh", "love"]
     np.testing.assert_allclose(total["ratio_alone"], 1, atol=1e-3)
     assert (total["ratio_anisotropic"] < total["ratio_one_vs"]).all()
-    assert (folder / "figures" / "fit.png").is_file()
+    assert {"vs_model.png", "anisotropy.png", "anisotropy_sections.pdf"} <= {
+        p.name for p in (folder / "figures").iterdir()
+    }
     params = yaml.safe_load((folder / "params.yaml").read_text())
     assert params["status"] == "finished" and params["joint"]["gamma_weight"] == 0.15
     assert "Vsh/Vsv comes from depths down to (km)" in (folder / "log.txt").read_text()
@@ -363,7 +365,7 @@ def test_the_checkerboard_of_the_joint_inversion(tmp_path, capsys):
         for parameter, own in zip(joint_checker.PARAMETERS, has):
             slope = table["slope"][(table["case"] == case) & (table["parameter"] == parameter)]
             assert (slope > 0.4).all() if own else (abs(slope) < 0.1).all()
-    assert (folder / "figures" / "recovery.png").is_file()
+    assert (folder / "figures" / "pattern_gamma.png").is_file()
     assert yaml.safe_load((folder / "params.yaml").read_text())["upstream"]["love"]["4_inv"]
 
 

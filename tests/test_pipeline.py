@@ -530,7 +530,7 @@ def test_correlations_to_a_model_and_a_checkerboard(correlations):
     assert set(res["depth_km"]) == {0.0, 0.5, 1.0} and 3 <= res.size <= 40  # every inverted depth
     layers = np.loadtxt(tmp / "out" / "5_resolution" / "data" / "depth_kernels.csv", delimiter=",", skiprows=1)
     assert layers.shape == (3, 4)  # the depth and the share of each layer
-    assert (tmp / "out" / "5_resolution" / "figures" / "resolution.png").exists()
+    assert (tmp / "out" / "5_resolution" / "figures" / "averaging_kernels.png").exists()
     assert not (tmp / "out" / "5_resolution" / "figures" / "errors.png").exists()  # only with --errors
 
     lcurve.run(cfg, [0.1, 0.5, 2.0])
@@ -633,9 +633,9 @@ def test_correlations_to_velocity_maps(correlations, array):
     assert "smoothing weight 0.4" in (out / "log.txt").read_text()
     fit = inv.read_table(str(out / "data" / "fit.csv"), ("velocity",))
     assert set(fit["velocity"]) == {"phase", "group"} and (fit["travel_times"] >= 9).all()
-    names = ["profile"] if array == "line" else ["velocity", "resolution"] if gmt.available() else []
-    figures = ["%s_%s.png" % (kind, name) for kind in ("phase", "group") for name in names]
-    assert {p.name for p in (out / "figures").iterdir()} == {"fit.png", *figures}
+    names = [["velocity"] if array == "line" else ["velocity", "resolution"], []][not gmt.available()]
+    figures = {"%s_%s.png" % (kind, name) for kind in ("phase", "group") for name in names}
+    assert {p.name for p in (out / "figures").glob("*.png")} == figures
     maps = api.read_maps(str(tmp / "maps.yaml"))
     v, across = maps.values["v_kms"], maps.values["resolution_km"]
     assert v.shape == (len(maps.lon), len(maps.lat), len(maps.period)) and np.isfinite(across).any(axis=(0, 1)).all()

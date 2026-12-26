@@ -20,8 +20,9 @@ GROUND = 0.95  # cm, height of the ground above a section
 
 @dataclass
 class Section:
-    """One picture along a line: the model (lon, lat, depth, v [lon, lat, depth]) in the colours table over limits, the
-    title of its colour bar, and its name, written inside the lower left corner."""
+    """One picture along a line: the model (lon, lat, depth, v [lon, lat, depth]), or (distance along the line (km), depth,
+    v [distance, depth]), in the colours table over limits, the title of its colour bar, and its name, written inside the
+    lower left corner."""
 
     line: tuple  # (name, (lon, lat) of the start, of the end), as maps.section_lines
     model: tuple
@@ -34,12 +35,16 @@ class Section:
 def along(model, a, b, zmax):
     """The model under the straight line a-b, a smooth surface through the nodes of each depth and monotone between the
     depths -> (distances (km), depths, v [depth, distance])."""
-    lon, lat, dep, v = model
+    dep, v = model[-2:]
     t = np.linspace(0, 1, SAMPLES[0])
-    x, y = a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])
-    layers = np.array([maps.spline(lon, lat, v[:, :, k])(x, y) for k in range(len(dep))])
+    s = t * maps.line_length(("", a, b))
+    if len(model) == 3:
+        layers = PchipInterpolator(model[0], v)(np.clip(s, model[0][0], model[0][-1])).T
+    else:
+        x, y = a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])
+        layers = np.array([maps.spline(*model[:2], v[:, :, k])(x, y) for k in range(len(dep))])
     z = np.linspace(dep[0], zmax, SAMPLES[1])
-    return t * maps.line_length(("", a, b)), z, PchipInterpolator(dep, layers)(z)
+    return s, z, PchipInterpolator(dep, layers)(z)
 
 
 def directions(a, b):
@@ -68,12 +73,13 @@ def height(length, zmax, width):
     return float(np.clip(zmax * width / length, 0.24 * width, 0.5 * width))
 
 
-def sections(cfg, rows, stations, out, zmax=None, *, where=True, contours=None, log=print):
+def sections(cfg, rows, stations, out, zmax=None, *, where=True, contours=None, axis=None, log=print):
     """The Sections rows from top to bottom, below a map of their lines (where); those of one line, one after the other,
     share the ground above.  One colour bar below when all have the same colours, else one beside each.  contours: the
-    interval of labelled lines of equal value; None: plots.contours."""
+    interval of labelled lines of equal value; None: plots.contours.  axis: the title of the vertical axis and the numbers
+    on it {position: text}; None: the depth."""
     contours = cfg["plots"]["contours"] if contours is None else contours
-    zmax = float(max(r.model[2][-1] for r in rows)) if zmax is None else float(zmax)
+    zmax = float(max(r.model[-2][-1] for r in rows)) if zmax is None else float(zmax)
     lines = list({r.line[0]: r.line for r in rows}.values())
     is_line = cfg["data"]["array"] == "line"
     lengths = {ln[0]: maps.line_length(ln) for ln in lines}
@@ -94,6 +100,8 @@ def sections(cfg, rows, stations, out, zmax=None, *, where=True, contours=None, 
             if not is_line:
                 maps.section_marks(cv.fig, m, lines)
             m.finish(cv.fig)
+            if not is_line:
+                maps.section_names(cv.fig, m, lines)
             y -= 1.5
         for i, r in enumerate(rows):
             name, a, b = r.line
@@ -101,12 +109,12 @@ def sections(cfg, rows, stations, out, zmax=None, *, where=True, contours=None, 
             if first[i]:
                 y -= 0.7 + (GROUND if relief else 0.15)
                 cv.at(x0, y)
-                _ground(cv, relief, L, w, a, b, near(stations, a, b, is_line))
-                _ends(cv.fig, w, *(directions(a, b) if is_line else (name, name + "'")))
+                ground(cv, relief, L, w, a, b, near(stations, a, b, is_line))
+                ends(cv.fig, w, *(directions(a, b) if is_line else (name, name + "'")))
             y -= tall + (0 if first[i] else 0.25)
             cv.at(x0, y)
             cpt = cv.cpt("section%d" % i, r.table, *r.limits)
-            _section(cv.fig, r, cpt, L, w, tall, zmax, contours, last[i])
+            picture(cv, r, cpt, L, w, tall, zmax, contours, last[i], axis)
             if not one_bar:
                 h = 0.9 * tall
                 place = "x%.3fc/%.3fc+w%.2fc/0.28c+jML%s" % (w + 0.35, tall / 2, h, _ends_of_bar(r.limits))
@@ -128,12 +136,13 @@ def _ends_of_bar(limits):
     return "+ef" if limits[0] == 0 else "+e"
 
 
-def _ground(cv, relief, L, w, a, b, at):
+def ground(cv, relief, L, w, a, b, at):
     """The elevation along the line with the stations at distances at on it; without relief the stations alone."""
     fig = cv.fig
     if not relief:
-        fig.plot(x=at, y=np.zeros(len(at)), style="i0.2c", fill="black", no_clip=True, offset="0c/0.1c",
-                 region=[0, L, 0, 1], projection="X%.3fc/0.15c" % w)  # fmt: skip
+        if len(at):  # GMT takes no empty table
+            fig.plot(x=at, y=np.zeros(len(at)), style="i0.2c", fill="black", no_clip=True, offset="0c/0.1c",
+                     region=[0, L, 0, 1], projection="X%.3fc/0.15c" % w)  # fmt: skip
         return
     topo = relief["topo"]
     s = np.linspace(0, L, SAMPLES[0])
@@ -154,19 +163,22 @@ def _ground(cv, relief, L, w, a, b, at):
     with open(marks, "w") as fh:
         fh.writelines("%g a\n" % v for v in np.arange(np.ceil(lo / step), hi / step + 0.4) * step)
     fig.basemap(frame=["Wsn", "yc%s+lElev. (%s)" % (marks, unit)], **here)
-    fig.plot(x=at, y=np.interp(at, s, el), style="i0.18c", fill="black", offset="0c/0.08c", no_clip=True, **here)
+    if len(at):
+        fig.plot(x=at, y=np.interp(at, s, el), style="i0.18c", fill="black", offset="0c/0.08c", no_clip=True, **here)
 
 
-def _ends(fig, w, start, end):
-    """The names of the ends above the present panel."""
+def ends(fig, w, start, end, above=GROUND + 0.12):
+    """The names of the ends so many cm above the origin of a panel w wide."""
     for x, text, side in ((0, start, "BL"), (1, end, "BR")):
         fig.text(x=x, y=0, text=text, font="11p,%s,%s" % (G.BOLD, colours.RED), justify=side, no_clip=True,
-                 offset="0c/%.2fc" % (GROUND + 0.12), region=[0, 1, 0, 1], projection="X%.3fc/1c" % w)  # fmt: skip
+                 offset="0c/%.2fc" % above, region=[0, 1, 0, 1], projection="X%.3fc/1c" % w)  # fmt: skip
 
 
-def _section(fig, r, cpt, L, w, tall, zmax, contours, bottom):
+def picture(cv, r, cpt, L, w, tall, zmax, contours, bottom, axis=None):
+    """The section r in a frame of w x tall cm; bottom: with the numbers of the distance."""
     import xarray as xr
 
+    fig = cv.fig
     s, z, v = along(r.model, r.line[1], r.line[2], zmax)
     s = np.linspace(0, L, len(s))
     grid = xr.DataArray(v, coords=dict(z=z, s=s), dims=("z", "s"))
@@ -178,6 +190,11 @@ def _section(fig, r, cpt, L, w, tall, zmax, contours, bottom):
                        label_placement="d4c", **here)  # fmt: skip
     x = "xa%gf%g" % ((G.nice_step(L, 6),) * 2)
     depth = "ya%gf%g+lDepth (km)" % ((G.nice_step(zmax, 4),) * 2)
+    if axis:
+        numbers = os.path.join(cv.tmp, "axis.txt")
+        with open(numbers, "w") as fh:
+            fh.writelines("%g a %s\n" % pair for pair in axis[1].items())
+        depth = "yc%s+l%s" % (numbers, axis[0])
     fig.basemap(frame=["WSen" if bottom else "Wsen", x + ("+lDistance (km)" if bottom else ""), depth], **here)
     if r.name:
         fig.text(position="BL", text=r.name, font="9p,%s" % G.BOLD, offset="0.15c/0.15c", fill="white@15",

@@ -132,8 +132,11 @@ def relief(canvas, src, region):
     x = topo[topo.dims[-1]].values
     step = abs(float(x[1] - x[0]))
     if x.size < RELIEF_SAMPLES:  # zoomed in: the 1-arc-second steps and stripes of the DEM would show in the shading
-        topo = pygmt.grdfilter(grid=topo, filter="g%.10g" % (5 * step * 111.195), distance="geo_flatearth1")  # km
-        topo = pygmt.grdsample(grid=topo, spacing=step / math.ceil(RELIEF_SAMPLES / x.size))
+        # through a file: of a grid in memory grdsample (GMT 6.6) fills the corners with whatever the memory held
+        smooth = os.path.join(canvas.tmp, "relief.nc")
+        km = 5 * step * 111.195
+        pygmt.grdfilter(grid=topo, filter="g%.10g" % km, distance="geo_flatearth1", outgrid=smooth)
+        topo = pygmt.grdsample(grid=smooth, spacing=step / math.ceil(RELIEF_SAMPLES / x.size))
     shade = pygmt.grdgradient(grid=topo, azimuth=315, normalize="e0.4")
     return dict(topo=topo, shade=shade, grey=canvas.cpt("shade", colours.SHADE, -1, 1))
 
@@ -160,6 +163,12 @@ def draw(cfg, make, out, log=print, region=None):
                 lines = [ln for ln in str(exc).splitlines() if ln.strip()] or ["?"]
                 why = next((ln for ln in lines if "ERROR" in ln), lines[-1]).strip()
                 log("  relief %s not available (%s): %s drawn without relief" % (attempt, why, os.path.basename(out)))
+
+
+def by_period(f):
+    """Whether values at the frequencies f (Hz; or the ends of a band) are given by their period: when the middle of the
+    band (on a logarithmic axis) is below 1 Hz."""
+    return bool(np.sqrt(np.min(f) * np.max(f)) < 1.0)
 
 
 def region(lon, lat, pad=0.1, min_pad=0.005, min_aspect=0.4):
@@ -192,12 +201,12 @@ def nice_step(span, n=4, steps=(1, 2, 2.5, 5, 10)):
     return 10 * p
 
 
-def scale_km(W, E, S, N):
-    """Length of the scale bar: about a fifth of the map width, on 1-2-5 x 10^k km (any size of array)."""
+def scale_km(W, E, S, N, part=1 / 3):
+    """Length of the scale bar: up to that part of the map width, on 1-2-5 x 10^k km (any size of array)."""
     from ..geo import nice_number
 
     width_km = (E - W) * 111.195 * np.cos(np.radians(0.5 * (S + N)))
-    return nice_number(width_km / 5, "down", (1.0, 2.0, 5.0))
+    return nice_number(width_km * part, "down", (1.0, 2.0, 5.0))
 
 
 def ticks(lo, hi, n=4):
