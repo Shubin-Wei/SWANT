@@ -96,16 +96,17 @@ def apply(size=13):
     )
 
 
-def by_period(f_max):
-    """Whether a figure up to f_max (Hz) is drawn against period: long-period (regional) surface waves are described
-    by their period, those of local arrays by their frequency."""
-    return f_max <= PERIOD_HZ
+def by_period(f):
+    """Whether values at the frequencies f (Hz; or the ends of a band) are drawn against period: when the middle of the band
+    (on a logarithmic axis) is below 1 Hz.  Long-period (regional) surface waves are described by their period, those of
+    local arrays by their frequency."""
+    return bool(np.sqrt(np.min(f) * np.max(f)) < PERIOD_HZ)
 
 
 def abscissa(f):
     """The frequencies f (Hz) as the x values of freq_axis: periods (s) when by_period."""
     f = np.asarray(f, float)
-    return 1 / f if by_period(f.max()) else f
+    return 1 / f if by_period(f) else f
 
 
 def band_text(lo, hi, period):
@@ -142,7 +143,7 @@ def nice_log_ticks(lo, hi):
 def freq_axis(ax, f, top=True):
     """Logarithmic axis over the frequencies f, of the values abscissa(f): frequency with the period on the top axis,
     or period (by_period) with the frequency on the top axis; labelled 0.5, 1, 2, 5 ..."""
-    names = ("Period (s)", "Frequency (Hz)") if by_period(np.max(f)) else ("Frequency (Hz)", "Period (s)")
+    names = ("Period (s)", "Frequency (Hz)") if by_period(f) else ("Frequency (Hz)", "Period (s)")
     x = abscissa(f)
     log_axis(ax.xaxis)
     ax.set_xlim(x.min() / 1.02, x.max() * 1.02)

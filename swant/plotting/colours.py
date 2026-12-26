@@ -34,6 +34,7 @@ VELOCITY = {
 CHANGE = _table("e6001a ff5a5a ffb4b4 ffffff b4c8ff 5a82ff 0032e6")  # signed: negative red, 0 white, positive blue
 CORRELATION = CHANGE[::-1]  # wave forms: positive red
 SPECTRUM = _table("ffffff cfe8f7 8ccdf5 d8ee50 ffee00 ff8c00 ee1100 7d0000")  # energies (Cheng et al. 2021)
+RECORDS = [*SPECTRUM, "#e4dcdc"]  # power of the records: the largest values greyish white
 RESOLUTION = _table("b40000 ff3200 ff7d00 ffe600 b4ff50 5affc8 1ee6ff 1e8cff 1e46ff 0a0ab4")  # short to long
 ERROR = _table("00008f 0030ff 00a4ff 30f0d0 a0ff60 ffe600 ff7000 e60000 8f0000")  # small to large
 COVERAGE = _table("ffffff e3eef9 c6dbef 9ecae1 6baed6 4292c6 2171b5 08519c 08306b")  # none to dense
