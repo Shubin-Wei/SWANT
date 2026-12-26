@@ -63,15 +63,9 @@ bash examples/methods/reference/run.sh ../swant_quick ../swant_reference 8
 
 ![Three reference curves against the group velocities, and the errors measured with them](../../examples/methods/reference/figures/reference.png)
 
-*(a–c) The reference (red) and the phase velocities that follow from the measured group velocities (black), with the difference allowed (grey). (d–f) Error of every phase velocity measured with it.*
+*(a–c) The reference (red) and the phase velocities that follow from the measured group velocities (black), with the difference allowed (grey). (d–f) Error of every phase velocity measured with it. SWANT 4.0.0.*
 
-| Reference | Phase velocities | Median error |
-|---|---|---|
-| from the F-J spectrum | 4275 | 0.59 % |
-| too fast around 1.2 Hz | 2683 | 0.71 % |
-| 1-D model of the first inversion | 4299 | 0.53 % |
-
-*SWANT 4.0.0.*
+The curve from the F-J spectrum gives 4275 phase velocities with a median error of 0.59 %, the 1-D model 4299 with 0.53 %, and the wrong curve only 2683 with 0.71 %.
 
 The wrong curve leaves the grey band, and `swant disp` prints a warning. Its main effect is that values with a doubtful cycle count are rejected: when many pairs are rejected as `cycle_ambiguous`, check the reference first.
 

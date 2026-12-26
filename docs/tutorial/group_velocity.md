@@ -99,22 +99,11 @@ python ../SWANT/examples/methods/group_velocity/plot.py my.yaml group.yaml both.
 
 ![Recovery with phase velocities, group velocities and both](../../examples/methods/group_velocity/figures/group_velocity.png)
 
-*Correlation with the true Vs perturbation (a), and share of its amplitude (b), at each depth.*
+*Correlation with the true Vs perturbation (a), and share of its amplitude (b), at each depth. SWANT 4.0.0.*
 
 ![The true model and the three recovered ones at two depths](../../examples/methods/group_velocity/figures/group_velocity_maps.png)
 
 *The true Vs perturbation and the three models at the surface (a–d) and at 0.4 km (e–h); dashed: the true outlines.*
-
-| Depth (km) | 0 | 0.2 | 0.4 | 0.6 | 0.8 | 1.0 | 1.5 |
-|---|---|---|---|---|---|---|---|
-| Correlation: phase | 0.80 | 0.83 | 0.79 | 0.71 | 0.81 | 0.80 | 0.65 |
-| Correlation: group | 0.48 | 0.66 | 0.70 | 0.57 | 0.58 | 0.48 | 0.18 |
-| Correlation: both | 0.74 | 0.84 | 0.81 | 0.72 | 0.78 | 0.77 | 0.63 |
-| Share of the amplitude: phase | 0.49 | 0.60 | 0.63 | 0.76 | 0.70 | 0.64 | 0.49 |
-| Share of the amplitude: group | 0.30 | 0.41 | 0.54 | 0.55 | 0.40 | 0.33 | 0.16 |
-| Share of the amplitude: both | 0.51 | 0.68 | 0.73 | 0.71 | 0.61 | 0.65 | 0.55 |
-
-*SWANT 4.0.0.*
 
 Phase velocities alone give a better model than group velocities alone at every depth. Adding group velocities recovers more of the amplitude at 0.2 to 0.4 km and changes the rest little.
 

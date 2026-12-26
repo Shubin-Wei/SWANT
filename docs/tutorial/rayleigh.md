@@ -147,14 +147,11 @@ python ../SWANT/examples/quick/plot.py my.yaml rayleigh.png
 
 *(a–c) True Vs perturbation. (d–f) Recovered; dashed: the true outlines.*
 
-| Depth (km) | 0 | 0.2 | 0.4 | 0.6 | 0.8 | 1.0 | 1.5 |
-|---|---|---|---|---|---|---|---|
-| Correlation with the truth | 0.80 | 0.83 | 0.79 | 0.71 | 0.81 | 0.80 | 0.65 |
-| Share of the amplitude (slope) | 0.49 | 0.60 | 0.63 | 0.74 | 0.70 | 0.64 | 0.49 |
+![Recovery against depth for four arrays and waves](../comparison/figures/recovery.png)
 
-*SWANT 4.1.0, nodes with data.*
+*Correlation with the true change (a) and share of its amplitude (b) against depth. Black: this example, SWANT 4.1.0, nodes with data; the others: Love waves and larger arrays.*
 
-The basin, the fault zone and the pluton are in their places. Between half and three quarters of their strength comes back, edges are blurred, and at 1.5 km the agreement is weaker. Larger arrays, lines and measured data: [Results compared](../comparison.md).
+The basin, the fault zone and the pluton are in their places. The correlation is 0.71–0.83 down to 1 km and 0.65 at 1.5 km. Between half and three quarters of the strength comes back, and edges are blurred. Larger arrays, lines and measured data: [Results compared](../comparison.md).
 
 ## With your own data
 

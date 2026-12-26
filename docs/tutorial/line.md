@@ -64,12 +64,9 @@ The median error of the phase velocities is 0.19 % from the records (part 1) and
 
 *Part 2: (a) true section, (b) recovered, (c) recovered checkerboard.*
 
-| Depth (km) | 0 | 0.2 | 0.3 | 0.4 | 0.5 | 0.75 | 1.0 | 1.5 |
-|---|---|---|---|---|---|---|---|---|
-| Correlation with the truth | 0.96 | 0.96 | 0.92 | 0.85 | 0.72 | 0.76 | 0.67 | 0.79 |
-| Share of the amplitude (slope) | 1.00 | 0.97 | 0.77 | 0.83 | 1.12 | 0.92 | 0.60 | 0.88 |
+![Recovery against depth for four arrays and waves](../comparison/figures/recovery.png)
 
-*SWANT 4.0.0.*
+*Correlation with the true change (a) and share of its amplitude (b) against depth. Purple: this example, SWANT 4.0.0.*
 
 The basin and the fault zone are recovered. The pluton at 0.6–1.6 km is not: a single line has too few long paths to fix the depth of a body there, and a fast patch appears below it. The checkerboard still looks good at this depth, because its cells do not change with depth. [`--flip-depth`](../howto/checkerboard.md) tests that.
 

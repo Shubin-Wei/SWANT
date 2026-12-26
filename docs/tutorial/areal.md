@@ -57,23 +57,15 @@ From 1.5 to 4.5 Hz the correlations agree with theory (r 0.995), from 0.4 to 1.2
 
 *(a, b) Part 1: velocities of every pair and the true fundamental mode. (c, d) Part 2: measured against true, every pair and frequency.*
 
-| Error of the accepted values | Phase velocity, median | 95 % within | Group velocity, median |
-|---|---|---|---|
-| Part 1, from records | 0.17 % | 1.7 % | 1.0 % |
-| Part 2, through the structures | 0.12 % | 2.4 % | 0.6 % |
-
-Many of the points off the line in part 2 are at frequencies where the first higher mode is as strong as the fundamental.
+The median error of the phase velocities is 0.17 % from the records (part 1) and 0.12 % through the structures (part 2), with 95 % of them within 1.7 % and 2.4 %; that of the group velocities is 1.0 % and 0.6 %. Many of the points off the line in part 2 are at frequencies where the first higher mode is as strong as the fundamental.
 
 ![True and recovered model, areal example](../../examples/workflows/areal/figures/5_inversion.png)
 
 *Part 2: true and recovered Vs perturbation, and the recovered 2.5 km checkerboard, at three depths. Dashed: outlines of the true structures.*
 
-| Depth (km) | 0 | 0.2 | 0.3 | 0.5 | 0.75 | 1.0 | 1.5 |
-|---|---|---|---|---|---|---|---|
-| Correlation with the truth | 0.91 | 0.87 | 0.81 | 0.65 | 0.71 | 0.74 | 0.63 |
-| Share of the amplitude (slope) | 0.84 | 0.70 | 0.55 | 0.42 | 0.45 | 0.40 | 0.31 |
+![Recovery against depth for four arrays and waves](../comparison/figures/recovery.png)
 
-*SWANT 4.0.0.*
+*Correlation with the true change (a) and share of its amplitude (b) against depth. Blue: this example, SWANT 4.0.0.*
 
 All structures are in place. Smoothing lowers their strength, to 0.8 of the true one at the surface and 0.3–0.4 at 0.5–1.5 km, and the checkerboard shows the same loss. With your own data, where the truth is unknown, the checkerboard tells you how much to expect.
 

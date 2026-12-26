@@ -111,14 +111,9 @@ python ../SWANT/examples/methods/maps/plot.py my.yaml maps.png
 
 *(a–c) True phase velocity, in percent of its median. (d–f) The maps of `swant maps`. (g–i) Their resolution.*
 
-| Period (s) | 0.5 | 0.67 | 1.0 | 1.33 | 2.0 |
-|---|---|---|---|---|---|
-| Phase velocity: correlation with the truth | 0.25 | 0.86 | 0.89 | 0.84 | 0.72 |
-| Phase velocity: share of the amplitude | 0.09 | 0.64 | 0.73 | 0.69 | 0.56 |
-| Group velocity: correlation with the truth | 0.19 | 0.54 | 0.75 | 0.73 | – |
-| Group velocity: share of the amplitude | 0.06 | 0.27 | 0.42 | 0.49 | – |
+![Recovery of the maps against period](../comparison/figures/period_maps.png)
 
-*SWANT 4.1.0. The shortest group period is 0.53 s; at 2 s no pair is long enough for a group velocity.*
+*Correlation with the true maps (a) and share of their amplitude (b). SWANT 4.1.0. The shortest group period is 0.53 s; at 2 s no pair is long enough for a group velocity.*
 
 From 0.67 to 2 s the phase-velocity maps show the basin, the fault zone and the pluton. The group-velocity maps are weaker, because a group arrival is known less exactly than a phase. At 0.5 s neither map can be used: most values were rejected and the first arrivals avoid the slow basin, which is the white area in (g). Maps of a regional network against published ones: [Results compared](../comparison/published.md).
 

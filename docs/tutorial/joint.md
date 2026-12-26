@@ -138,24 +138,11 @@ python ../SWANT/examples/methods/joint/plot.py rayleigh.yaml joint.png
 
 ![Joint inversion: fit, and Vsh/Vsv at depth](../../examples/methods/joint/figures/joint.png)
 
-*(a) Misfit of the travel times: each wave alone, one Vs for both, Vsv with Vsh/Vsv. (b) Vsh/Vsv against depth, medians of the two areas and of the rest.*
+*(a) Misfit of the travel times: each wave alone, one Vs for both, Vsv with Vsh/Vsv. (b) Vsh/Vsv against depth, medians of the two areas and of the rest. SWANT 4.0.0.*
 
 ![True and recovered Vsh/Vsv at three depths](../../examples/methods/joint/figures/joint_maps.png)
 
 *(a–c) True Vsh/Vsv. (d–f) Recovered; dashed: the true outlines.*
-
-| Relative misfit (%) | Each wave alone | One Vs | Vsv and Vsh/Vsv |
-|---|---|---|---|
-| Rayleigh waves | 1.34 | 1.51 | 1.36 |
-| Love waves | 2.00 | 2.91 | 2.20 |
-
-| Median Vsh/Vsv at depth (km) | 0 | 0.2 | 0.3 | 0.5 | 0.75 |
-|---|---|---|---|---|---|
-| Area with 1.10 | 1.113 | 1.113 | 1.085 | 1.030 | 0.999 |
-| Area with 0.90 | 0.877 | 0.917 | 0.915 | 0.904 | 0.908 |
-| Rest, with 1.00 | 0.969 | 1.021 | 1.022 | 1.007 | 0.991 |
-
-*SWANT 4.0.0.*
 
 One Vs cannot fit both waves; with γ free the misfit is close to that of each wave alone. Both areas are in the right place with nearly the right strength down to 0.3 km. Below, the +10 % fades and is gone at 0.75 km, while the −10 % reaches below its true base at 1 km. Outside the two areas the medians differ from 1 by up to 0.03.
 

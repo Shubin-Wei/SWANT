@@ -136,20 +136,13 @@ python ../SWANT/examples/methods/love/plot.py my_love.yaml love.png
 
 ![Love waves: measured against true velocities, recovery at each depth](../../examples/methods/love/figures/love.png)
 
-*(a) Measured against true phase velocity, every pair and frequency. (b) Correlation and share of the amplitude recovered at each depth.*
+*(a) Measured against true phase velocity, every pair and frequency. (b) Correlation and share of the amplitude recovered at each depth. SWANT 4.1.0, default settings of the example, nodes with data.*
 
 ![True and recovered Vsh at three depths](../../examples/methods/love/figures/love_maps.png)
 
 *(a–c) True Vsh perturbation. (d–f) Recovered; dashed: the true outlines.*
 
-| Depth (km) | 0 | 0.2 | 0.4 | 0.6 | 0.8 | 1.0 | 1.5 |
-|---|---|---|---|---|---|---|---|
-| Correlation with the truth | 0.83 | 0.82 | 0.63 | 0.53 | 0.62 | 0.55 | 0.50 |
-| Share of the amplitude (slope) | 0.82 | 0.84 | 0.68 | 0.54 | 0.39 | 0.33 | 0.35 |
-
-*SWANT 4.1.0, default settings of the example, nodes with data.*
-
-The 4267 phase velocities have a median error of 0.68 %, and 95 % of them are within 2.9 %. The model is good down to 0.2 km and weaker below. The Rayleigh waves of the same array still show the pluton at 1 km; the Love waves do not.
+The 4267 phase velocities have a median error of 0.68 %, and 95 % of them are within 2.9 %. The correlation of the model with the truth is 0.82–0.83 down to 0.2 km and 0.50–0.63 below. The Rayleigh waves of the same array still show the pluton at 1 km; the Love waves do not.
 
 ## With your own data
 

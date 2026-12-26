@@ -45,16 +45,9 @@ bash examples/methods/noise_direction/run.sh ../swant_direction 8
 
 ![Energy of the noise by azimuth; errors of the phase velocities by azimuth of the path, before and after the correction](../../examples/methods/noise_direction/figures/noise_direction.png)
 
-*(a) Energy by the azimuth it comes from, 1: the mean; blue: the estimate of `swant disp`. (b, c) Error of the phase velocities against the azimuth of the path, median and 16–84 %, for short and for long paths. Dotted line: the azimuth the noise comes from.*
+*(a) Energy by the azimuth it comes from, 1: the mean; blue: the estimate of `swant disp`. (b, c) Error of the phase velocities against the azimuth of the path, median and 16–84 %, for short and for long paths. Dotted line: the azimuth the noise comes from. SWANT 4.0.0.*
 
-| Paths | Median error by azimuth, before | After the correction |
-|---|---|---|
-| 2–3 wavelengths | −1.05 to +0.57 % | −0.67 to +0.16 % |
-| 4.5–7 wavelengths | about 0.2 % | about 0.2 % |
-
-*SWANT 4.0.0.*
-
-The sign of the error depends on the azimuth of the path, so on a map it would look like structure or anisotropy. The correction takes about half of it off the short paths; long paths hardly need it.
+The sign of the error depends on the azimuth of the path, so on a map it would look like structure or anisotropy. On paths of 2–3 wavelengths its medians run from −1.05 to +0.57 % before the correction and from −0.67 to +0.16 % after it. Paths of 4.5–7 wavelengths hardly need it: their error is about 0.2 % either way.
 
 ## Notes
 

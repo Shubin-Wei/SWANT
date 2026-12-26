@@ -60,7 +60,7 @@ The maps [USANT15](https://www.ldeo.columbia.edu/~ekstrom/Projects/ANT/USANT15/)
 
 *USANT15, SWANT and their difference at 10 s (a–c) and 20 s (d–f).*
 
-Pair by pair the phase velocities are lower than the published ones by 0.3 to 0.4 % in the median from 10 to 25 s, and by 1.0 % at 8 s. Both sets of maps show the same structures at 8–15 s (correlation 0.79–0.91). The full table is in [Results compared](../comparison/published.md#western-united-states-phase-velocities).
+Pair by pair the phase velocities are lower than the published ones by 0.3 to 0.4 % in the median from 10 to 25 s, and by 1.0 % at 8 s. Both sets of maps show the same structures at 8–15 s (correlation 0.79–0.91). The other periods are in [Results compared](../comparison/published.md#western-united-states-phase-velocities).
 
 ## See also
 

@@ -18,6 +18,7 @@ Results of an earlier version can still be used; a step names them in its log. S
 
 - `ccf_sections.png` shows every frequency band over the same distances. Up to 200 pairs are drawn as single traces, more in narrow distance bins, so that the arrivals can be followed on sparse arrays too.
 - `resolution.png` explains its marks, and its panels are lettered without gaps.
+- Website: results, options of the inversion, corrections and tests are now separate groups, and the [comparisons](comparison.md) are shown as figures.
 - `swant disp` ends with a warning when no phase velocity was accepted, with the main reasons and what to look at.
 - When there are too few periods for an inversion, the error lists the frequencies it can take and their numbers of pairs.
 

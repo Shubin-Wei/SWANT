@@ -2,23 +2,133 @@
 
 [中文](comparison.zh.md) | English
 
-These pages compare SWANT with known answers and with published results. For each comparison they give the data, what was done, the numbers and what follows from them, whether it speaks for the method or not.
+These pages compare SWANT with known answers and with published results. For each comparison they give the data, what was done, the figures and what follows from them, whether it speaks for the method or not. Click a picture for its comparison.
 
-- [Synthetic data against the truth](comparison/synthetic.md): every method of the tutorials, two complete arrays, and single steps against exact solutions and other programs.
-- [Measured data against published results](comparison/published.md): phase velocities in the western United States, and radial anisotropy in southern Tibet.
+## Synthetic data against the truth
 
-| Method | Compared with | Result |
-|---|---|---|
-| [Rayleigh waves: Vs](comparison/synthetic.md#models-of-vs-and-vsh) | true model, 36 stations | correlation 0.65–0.83 with the true structures from the surface to 1.5 km; 49–74 % of their amplitude |
-| [Love waves: Vsh](comparison/synthetic.md#models-of-vs-and-vsh) | true model, 36 stations | correlation 0.82–0.83 down to 0.2 km, 0.50–0.63 below; 33–84 % of the amplitude |
-| [Both waves: Vsh/Vsv](comparison/synthetic.md#both-waves) | true model, 36 stations | ±10 % recovered down to 0.3 km; below, +10 % fades and −10 % reaches too deep |
-| [Both waves: Vsh/Vsv](comparison/published.md#southern-tibet-radial-anisotropy) | published model, southern Tibet | Vs within 2.4 % on average from 15 to 50 km; Vsh/Vsv has the opposite sign at 40–50 km |
-| [Maps of phase velocity](comparison/published.md#western-united-states-phase-velocities) | published maps, western United States | median difference 0.3–0.4 % at 10–25 s, 1.0 % at 8 s |
-| [Maps of phase and group velocity](comparison/synthetic.md#maps-of-velocity) | true maps, 36 stations | phase: correlation 0.72–0.89 from 0.67 to 2 s; group: 0.54–0.75; neither usable at 0.5 s |
-| [Group velocities](comparison/synthetic.md#models-of-vs-and-vsh) | true model, 36 stations | alone weaker than phase velocities at every depth; together about as good |
-| [Travel times of waves](comparison/synthetic.md#travel-times-of-waves) | true model, bodies of 1.5 and 3 km | −14.9 % recovered in the small body at 0.4 km against −10.9 % with rays; the truth is −15 % |
+The data are computed for a known model, so the result can be laid beside the truth. [All of them on one page](comparison/synthetic.md), with checks, corrections and single steps against exact solutions.
 
-How to read the numbers:
+### Results
+
+::::{grid} 2 2 4 4
+:gutter: 3
+:class-container: gallery
+
+:::{grid-item-card} Velocity maps
+:img-top: figures/gallery/maps.png
+:img-alt: Velocity maps
+:link: comparison/synthetic.html#velocity-maps
+:link-type: url
+
+Phase: correlation 0.72–0.89 from 0.67 to 2 s; group: 0.54–0.75
+:::
+
+:::{grid-item-card} 3-D Vs
+:img-top: figures/gallery/quick.png
+:img-alt: 3-D Vs
+:link: comparison/synthetic.html#vs-and-vsh
+:link-type: url
+
+Correlation 0.65–0.83 down to 1.5 km, half to three quarters of the amplitude
+:::
+
+:::{grid-item-card} 3-D Vsh
+:img-top: figures/gallery/love.png
+:img-alt: 3-D Vsh
+:link: comparison/synthetic.html#vs-and-vsh
+:link-type: url
+
+Correlation 0.82–0.83 down to 0.2 km, 0.50–0.63 below
+:::
+
+:::{grid-item-card} Radial anisotropy
+:img-top: figures/gallery/joint.png
+:img-alt: Radial anisotropy
+:link: comparison/synthetic.html#radial-anisotropy
+:link-type: url
+
+±10 % recovered down to 0.3 km
+:::
+::::
+
+### Options of the inversion
+
+::::{grid} 2 2 4 4
+:gutter: 3
+:class-container: gallery
+
+:::{grid-item-card} Group velocities
+:img-top: figures/gallery/group_velocity.png
+:img-alt: Group velocities
+:link: comparison/synthetic.html#group-velocities
+:link-type: url
+
+Alone weaker than phase velocities at every depth
+:::
+
+:::{grid-item-card} Travel times of waves
+:img-top: figures/gallery/waves.png
+:img-alt: Travel times of waves
+:link: comparison/synthetic.html#travel-times-of-waves
+:link-type: url
+
+−14.9 % in a small body, −10.9 % with rays, −15 % true
+:::
+::::
+
+### Larger arrays
+
+::::{grid} 2 2 4 4
+:gutter: 3
+:class-container: gallery
+
+:::{grid-item-card} Areal array, 100 stations
+:img-top: figures/gallery/areal.png
+:img-alt: Areal array, 100 stations
+:link: comparison/synthetic.html#areal-array
+:link-type: url
+
+Phase velocities to 0.17 %; all structures found
+:::
+
+:::{grid-item-card} Line, 81 stations
+:img-top: figures/gallery/line.png
+:img-alt: Line, 81 stations
+:link: comparison/synthetic.html#line
+:link-type: url
+
+Phase velocities to 0.19 %; the deep body is missed
+:::
+::::
+
+## Measured data against published results
+
+The truth is not known; a published result is another estimate. [Both on one page](comparison/published.md).
+
+::::{grid} 2 2 4 4
+:gutter: 3
+:class-container: gallery
+
+:::{grid-item-card} Western United States: phase velocities
+:img-top: figures/gallery/regional.png
+:img-alt: Western United States: phase velocities
+:link: comparison/published.html#western-united-states-phase-velocities
+:link-type: url
+
+Median difference 0.3–0.4 % at 10–25 s, 1.0 % at 8 s
+:::
+
+:::{grid-item-card} Southern Tibet: radial anisotropy
+:img-top: figures/gallery/tibet.png
+:img-alt: Southern Tibet: radial anisotropy
+:link: comparison/published.html#southern-tibet-radial-anisotropy
+:link-type: url
+
+Vs within 2.3 % from 15 to 50 km; the anisotropy has opposite signs at 40–50 km
+:::
+::::
+
+## How to read the numbers
 
 - **Correlation** compares the pattern: 1 when highs and lows are where they are in the truth.
 - **Share of the amplitude** is the slope of the recovered against the true anomalies: below 1 they come out too weak, as smoothing makes them.

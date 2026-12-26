@@ -63,17 +63,9 @@ bash examples/methods/resolution/run.sh ../swant_quick 8
 
 ![Averaging kernels and the averaged true model](../../examples/methods/resolution/figures/resolution.png)
 
-*(a, b) Averaging kernel of the node at the cross, 0.4 km deep, on a map (summed over depth) and in a section. (d, e) The same for the node at 1 km. Dashed: outlines of the structures. (c) Vs at the cross. (f) Thickness and width of the kernels, medians of all nodes.*
+*(a, b) Averaging kernel of the node at the cross, 0.4 km deep, on a map (summed over depth) and in a section. (d, e) The same for the node at 1 km. Dashed: outlines of the structures. (c) Vs at the cross. (f) Thickness and width of the kernels, medians of all nodes. SWANT 4.0.0.*
 
-| Vs (km/s) at the cross | Truth | Truth averaged with the kernel | SWANT |
-|---|---|---|---|
-| 0.4 km | 1.85 | 1.81 | 1.79 |
-| 1.0 km | 2.80 | 2.46 | 2.39 |
-| 2.0 km | 3.15 | 3.13 | 3.29 |
-
-*SWANT 4.0.0.*
-
-The value at 0.4 km averages over about 0.5 km of depth, and the one at 1 km over 2.2 km. The model therefore cannot tell where a structure at 1 km begins or ends. At 0.4 and 1 km the model agrees with the averaged truth within 3 %; compared with the truth itself the value at 1 km would seem 0.4 km/s too slow. At 2 km, near the bottom of the model, it is 5 % too fast.
+The value at 0.4 km averages over about 0.5 km of depth, and the one at 1 km over 2.2 km. The model therefore cannot tell where a structure at 1 km begins or ends. At 0.4 and 1 km the model agrees with the averaged truth within 3 %; compared with the truth itself (2.80 km/s) the value at 1 km (2.39 km/s) would seem 0.4 km/s too slow. At 2 km, near the bottom of the model, it is 5 % too fast.
 
 ## Notes
 

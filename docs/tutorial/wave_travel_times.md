@@ -120,19 +120,9 @@ python ../SWANT/examples/methods/waves/plot.py rays.yaml waves.yaml times.csv wa
 
 ![Delays, and the velocity change in the bodies](../../examples/methods/waves/figures/waves.png)
 
-*(a) Delay of the wave behind a body as a share of the delay along the ray. (b, c) Mean velocity change in each body against depth.*
+*(a) Delay of the wave behind a body as a share of the delay along the ray. (b, c) Mean velocity change in each body against depth. SWANT 4.0.0.*
 
-| Mean change of Vs (%) at depth (km) | 0.2 | 0.4 | 0.6 | 0.8 | 1.0 |
-|---|---|---|---|---|---|
-| Truth | −15 | −15 | −15 | bottom | 0 |
-| 1.5 km body, rays | −15.0 | −10.9 | −6.0 | −2.5 | −0.2 |
-| 1.5 km body, waves | −17.0 | −14.9 | −10.6 | −6.7 | −4.5 |
-| 3 km body, rays | −16.0 | −15.2 | −12.0 | −7.2 | −3.6 |
-| 3 km body, waves | −15.9 | −15.7 | −12.6 | −8.2 | −5.2 |
-
-*SWANT 4.0.0.*
-
-In the small body the waves recover the true change at 0.4 km and more of it at 0.6 km than the rays. In the 3 km body the two hardly differ. Neither shows the sharp bottom at 0.8 km: both smear it downwards, the waves more in the small body. The iterations took 50 s with waves and 25 s with rays.
+In the small body the waves recover the true −15 % at 0.4 km, where the rays give −10.9 %, and more of it at 0.6 km. In the 3 km body the two hardly differ. Neither shows the sharp bottom at 0.8 km: both smear it downwards, the waves more in the small body. The iterations took 50 s with waves and 25 s with rays.
 
 ## With your own data
 
