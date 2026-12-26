@@ -7,13 +7,17 @@ ccf_sections.png    the stacked correlations against distance in sub-bands of th
                     sequence (... 0.5, 1, 2, 5, 10 s), all periods below SHORT_S (0.5 s) in one band (a correlation
                     band edge off the sequence runs to the next value, a piece narrower than a factor 1.5 is left out;
                     a filtered trace of a narrower period range is close to a single period): labelled with
-                    frequencies and periods.  Each panel is an image of the traces averaged in distance bins as wide
-                    as the median station spacing, rounded to 1-2-5 (doubled until there are at most 250 bins), each
-                    pair normalised to its largest value, the image divided by its 98th percentile and clipped to
-                    +-1 (blue-white-red); bins without a pair are white.  Lags of each band to the shorter of PERIODS
-                    periods of its lowest frequency and 1.1 x the slowest velocity's arrival at the longest distance,
-                    rounded up to 1-2-5 (at most cc.maxlag_s); distances to where the slowest velocity arrives at that
-                    lag (at most the longest distance), so high bands show the short offsets their signal reaches.
+                    frequencies and periods.  All panels show the same distances, 0 to the longest pair.  At most
+                    MAX_TRACES pairs: every pair is a line at its own distance, as in the distance plots of MSNoise and
+                    SeisMIC (sect_plot_dist) and in Jiang et al. (2023, G3, fig. 2; about 100 pairs) and Acevedo et al.
+                    (2022, Solid Earth, fig. 3).  More pairs: an image of the traces averaged in distance bins, as
+                    plot_all_moveout of NoisePy, Taylor et al. (2019, Solid Earth, fig. 2: 200 bins) and Jiang & Denolle
+                    (2022, JGR, fig. 3: 80 bins); the bin is the longest distance / 100 rounded down to 1-2-5 (100 to
+                    250 bins); bins without a pair are white.  Each pair is normalised to its largest value, the image
+                    divided by its 98th percentile and clipped to +-1 (red-white-blue).  Lags of each band to PERIODS
+                    periods of its lowest frequency, but at least to the arrival at the longest distance of the
+                    geometric mean of the two velocities below, so that the moveout stays in the panel, and at most to
+                    1.1 x that of the slowest; rounded up to geo.ROUND (at most cc.maxlag_s).
                     Dashed lines: the fastest and slowest velocity of data.velocity_range_kms.  Surface waves appear
                     as a moveout between them, on both sides when the noise comes from all directions.
 ccf_time_<pair>.png three pairs (short, middle, long path) in the middle sub-band: the stack with its signal
@@ -46,16 +50,17 @@ from scipy.signal import butter, resample, sosfiltfilt
 
 from .. import beam
 from ..disp_pairs import branch_snr
-from ..geo import nearest_neighbour_km, nice_number
+from ..geo import ROUND, nice_number
 from ..signal import branches
 from . import convention_figure, style
 from .style import plt
 
 CHUNK = 2000  # pairs read and filtered at a time
 STEPS = (1.0, 2.0, 5.0)
-MAX_BINS = 250
+MAX_TRACES = 200  # pairs drawn one by one; more are averaged in distance bins (display choice)
+TRACE = 0.015  # largest amplitude of a trace, as a share of the longest distance (display choice)
 SHORT_S = 0.5  # periods below this go into one band
-PERIODS = 20  # lag shown: at most this many periods of a band's lowest frequency (display choice)
+PERIODS = 20  # lag shown: about this many periods of a band's lowest frequency (display choice)
 SIGNAL, NOISE = "0.8", "#cfe3f5"  # signal and noise windows
 DB = 12.0  # range of the beam power shown (dB below the largest)
 
@@ -72,20 +77,16 @@ def bands(fmin, fmax):
     return [(float("%.6g" % (1 / b)), float("%.6g" % (1 / a))) for a, b in reversed(pieces)]
 
 
-def bin_width(spacing, dmax):
-    """Distance bins: the station spacing rounded to 1-2-5, doubled (on 1-2-5) until at most MAX_BINS cover dmax."""
-    w = nice_number(spacing, "nearest", STEPS)
-    while dmax / w >= MAX_BINS:
-        w = nice_number(2 * w, "up", STEPS)
-    return w
+def bin_width(dmax):
+    """Distance bins: a hundredth of the longest distance rounded down to 1-2-5, 100 to 250 bins."""
+    return nice_number(dmax / 100, "down", STEPS)
 
 
-def window(band, dmax, v_slow, maxlag):
-    """Lag and distance shown for a band: PERIODS periods of its lowest frequency or 1.1 x the slowest velocity's
-    arrival at dmax, whichever is shorter, rounded up to 1-2-5 (at most maxlag); the distance the slowest velocity
-    covers in that lag (at most dmax)."""
-    tm = min(maxlag, nice_number(min(PERIODS / band[0], 1.1 * dmax / v_slow), "up", STEPS))
-    return tm, min(dmax, tm * v_slow)
+def window(band, dmax, vel, maxlag):
+    """Lag shown for a band: PERIODS periods of its lowest frequency, at least the arrival at dmax of the geometric mean
+    of the velocities vel (fast, slow), at most 1.1 x that of the slowest; rounded up to ROUND (at most maxlag)."""
+    t = min(max(PERIODS / band[0], dmax / math.sqrt(vel[0] * vel[1])), 1.1 * dmax / vel[1])
+    return min(maxlag, nice_number(t, "up", ROUND))
 
 
 def lag_window(dist, v_slow, maxlag, extra=1.1):
@@ -186,62 +187,56 @@ def make(cfg, step):
         xy = np.c_[np.r_[h["lon1"][:], h["lon2"][:]], np.r_[h["lat1"][:], h["lat2"][:]]]
         v_slow, v_fast = (float(v) for v in cfg["data"]["velocity_range_kms"])
         dmax = float(dist[idx].max())
-        u = np.unique(xy, axis=0)
-        spacing = float(np.median(nearest_neighbour_km(u[:, 0], u[:, 1])))
         nlag = h["ccf"].shape[1]
         lag = (np.arange(nlag) - nlag // 2) / fs
-        view = {}  # band -> (lags kept, distance shown, bin edges)
+        order = idx[np.argsort(dist[idx])]
+        single = order.size <= MAX_TRACES
+        if single:  # a row of the section per pair, at its distance
+            width, at, row = None, dist[order], np.arange(order.size)
+        else:  # a row per distance bin
+            width = bin_width(dmax)
+            row = np.floor(dist[order] / width).astype(int)
+            at = width * (np.arange(row[-1] + 1) + 0.5)
+        step.say(
+            "  distances to %.3g km, %s"
+            % (dmax, "every pair a trace" if single else "averaged in bins of %g km" % width)
+        )
+        view = {}  # band -> (samples drawn per sample, lags, those kept)
         for b in bands(fmin, fmax):
-            tm, dm = window(b, dmax, v_slow, maxlag)
-            w = bin_width(spacing, dm)
-            view[b] = (np.abs(lag) <= tm + 0.5 / fs, dm, w * np.arange(math.floor(dm / w) + 2))
-            step.say(
-                "  %g-%g Hz (%s-%s s): lags to %g s, distances to %.3g km, bins %g km"
-                % (*b, _fmt_period(1 / b[1]), _fmt_period(1 / b[0]), tm, dm, w)
-            )
+            tm = window(b, dmax, (v_fast, v_slow), maxlag)
+            up = max(1, math.ceil(12 * b[1] / fs)) if single else 1  # band-limited interpolation, for drawing lines
+            t = lag[0] + np.arange(up * nlag) / (up * fs)
+            view[b] = (up, t, np.abs(t) <= tm * (1 + 1e-9))
+            step.say("  %g-%g Hz (%s-%s s): lags to %g s" % (*b, _fmt_period(1 / b[1]), _fmt_period(1 / b[0]), tm))
         bs = list(view)
         # signal-to-noise ratio of the branches: pairs whose signal window is clear of zero lag and ends inside the lag window
         dlim = {
             b: (float(cfg["disp"]["min_wavelengths"]) * v_fast / math.sqrt(b[0] * b[1]), v_slow * maxlag) for b in bs
         }
         snr = {b: ([], []) for b in bs}
-        acc = {
-            b: [np.zeros((len(e) - 1, k.sum())), np.zeros(len(e) - 1), np.zeros(len(e) - 1)]
-            for b, (k, _, e) in view.items()
-        }
-        order = idx[np.argsort(dist[idx])]
+        acc = {b: np.zeros((at.size, keep.sum())) for b, (_, _, keep) in view.items()}
         for c0 in range(0, order.size, CHUNK):
-            sel = np.sort(order[c0 : c0 + CHUNK])
+            sel, rows = order[c0 : c0 + CHUNK], row[c0 : c0 + CHUNK]
+            up_order = np.argsort(sel)  # h5py reads in increasing order
+            sel, rows = sel[up_order], rows[up_order]
             x = h["ccf"][sel].astype(np.float64)
+            x -= x.mean(axis=1, keepdims=True)
             d = dist[sel]
-            for b, (keep, dm, edges) in view.items():
-                n = d <= dm
-                if not n.any():
-                    continue
-                y = sosfiltfilt(_sos(fs, b), x[n] - x[n].mean(axis=1, keepdims=True), axis=1)[:, keep]
-                y /= np.abs(y).max(axis=1, keepdims=True) + 1e-30
-                i = np.digitize(d[n], edges) - 1
-                a = acc[b]
-                np.add.at(a[0], i, y)
-                np.add.at(a[1], i, 1)
-                np.add.at(a[2], i, d[n])
-            for b, (d0, d1) in dlim.items():
-                n = (d >= d0) & (d <= d1)
-                if not n.any():
-                    continue
-                y = sosfiltfilt(_sos(fs, b), x[n] - x[n].mean(axis=1, keepdims=True), axis=1)
-                sp, sn = branch_snr(*branches(y, fs, maxlag), d[n], fs, (v_fast, v_slow), b[0])
-                snr[b][0].append(sp)
-                snr[b][1].append(sn)
-    empty = [b for b in view if not acc[b][1].any()]
-    if empty:
-        step.say(
-            "  ccf_sections.png: no pair within the distances shown at %s Hz (blank panels)"
-            % ", ".join("%g-%g" % b for b in empty)
-        )
+            for b, (up, _, keep) in view.items():
+                y = sosfiltfilt(_sos(fs, b), x, axis=1)
+                n = (d >= dlim[b][0]) & (d <= dlim[b][1])
+                if n.any():
+                    sp, sn = branch_snr(*branches(y[n], fs, maxlag), d[n], fs, (v_fast, v_slow), b[0])
+                    snr[b][0].append(sp)
+                    snr[b][1].append(sn)
+                y = (resample(y, up * nlag, axis=1) if up > 1 else y)[:, keep]
+                np.add.at(acc[b], rows, y / (np.abs(y).max(axis=1, keepdims=True) + 1e-30))
     with step.figure("ccf_sections"):
         sections(
-            [(acc[b], edges, dm, lag[keep], b) for b, (keep, dm, edges) in view.items()],
+            [(acc[b], t[keep], b) for b, (_, t, keep) in view.items()],
+            at,
+            width,
+            dmax,
             (v_fast, v_slow),
             style.by_period(fmax),
             step.fig("ccf_sections"),
@@ -278,71 +273,51 @@ def make(cfg, step):
             )
 
 
-def tag(ax, text):
-    """Panel label in a white box at the upper left, as in the record sections of papers."""
-    ax.text(
-        0.025,
-        0.975,
-        text,
-        transform=ax.transAxes,
-        ha="left",
-        va="top",
-        fontsize=12,
-        bbox=dict(fc="white", ec="k", lw=0.6, pad=2.5),
-        zorder=10,
-    )
-
-
-def sections(panels, vel, period, out, dpi, note=""):
-    """Record sections side by side; panels: (a = [sum of traces, pairs, sum of distances] per bin, bin edges,
-    distance shown, lags, band); note: text before that of the dashed lines."""
+def sections(panels, at, width, dmax, vel, period, out, dpi, note=""):
+    """Record sections side by side; panels: (sums of the traces per row, lags, band), the rows at the distances at:
+    single pairs drawn as lines (width None) or bins width km wide drawn as an image; note: text before that of the
+    dashed lines."""
     n = len(panels)
-    fig = plt.figure(figsize=(3.3 * n + 0.9, 5.6))
-    gs = fig.add_gridspec(1, n + 1, width_ratios=[1] * n + [0.06], wspace=0.22)
-    for k, (a, edges, dm, t, band) in enumerate(panels):
-        ax = fig.add_subplot(gs[0, k])
-        ok = a[1] > 0
-        img = np.zeros(a[0].shape)
-        img[ok] = a[0][ok] / a[1][ok][:, None]
-        img[ok] /= np.abs(img[ok]).max(axis=1, keepdims=True) + 1e-30
-        if ok.any():  # a band without pairs stays blank
-            img /= np.percentile(np.abs(img[ok]), 98) + 1e-30
-        im = ax.imshow(
-            np.clip(img, -1, 1),
-            aspect="auto",
-            origin="lower",
-            cmap=style.CHANGE,
-            vmin=-1,
-            vmax=1,
-            extent=(t[0], t[-1], edges[0], edges[-1]),
-            interpolation="bilinear",
-            rasterized=True,
-        )
-        top = min(dm + (edges[1] - edges[0]), edges[-1])
+    fig, axs = plt.subplots(
+        1,
+        n,
+        figsize=(3.3 * n + 0.9, 5.6),
+        sharey=True,
+        squeeze=False,
+        layout="constrained",
+        gridspec_kw=dict(wspace=0.04),
+    )
+    top = (1 + 2 * TRACE) * dmax if width is None else dmax
+    for k, (ax, (a, t, band)) in enumerate(zip(axs[0], panels)):
+        img = a / (np.abs(a).max(axis=1, keepdims=True) + 1e-30)
+        if width is None:
+            ax.plot(t, (at[:, None] + TRACE * dmax * img).T, c=style.INK, lw=0.35, rasterized=True)
+        else:
+            img /= np.percentile(np.abs(img[img.any(axis=1)]), 98)
+            im = ax.imshow(
+                np.clip(img, -1, 1),
+                aspect="auto",
+                origin="lower",
+                cmap=style.CHANGE,
+                vmin=-1,
+                vmax=1,
+                extent=(t[0], t[-1], 0, width * at.size),
+                interpolation="bilinear",
+                rasterized=True,
+            )
         for v in vel:
             for sgn in (-1, 1):
-                ax.plot([0, sgn * top / v], [0, top], ls="--", c="k", lw=0.9)
+                ax.plot([0, sgn * top / v], [0, top], ls="--", c="k" if width else style.RED, lw=0.9 if width else 1.2)
         ax.set_xlim(t[0], t[-1])
         ax.set_ylim(0, top)
-        ax.xaxis.set_major_locator(MaxNLocator(nbins=5, steps=[1, 2, 5, 10], symmetric=True))
+        ax.xaxis.set_major_locator(MaxNLocator(nbins=5, steps=[1, 2, 5, 10], symmetric=True, prune="both"))
         ax.xaxis.set_major_formatter(FuncFormatter(lambda x, _: ("%g" % x).replace("-", "\u2212")))
         ax.set_xlabel("Lag time (s)")
-        if k == 0:
-            ax.set_ylabel("Distance (km)")
-        tag(
-            ax,
-            "(%s) %s" % (chr(ord("a") + k), style.band_text(*band, period)),
-        )
-    cb = fig.colorbar(im, cax=fig.add_subplot(gs[0, n]), ticks=[-1, 0, 1])
-    cb.set_label("Normalised amplitude")
-    fig.text(
-        0.5,
-        -0.02,
-        "%sDashed lines: %g and %g km/s" % (note, *vel),
-        ha="center",
-        va="top",
-        fontsize=12,
-    )
+        ax.set_title("(%s) %s" % (chr(ord("a") + k), style.band_text(*band, period)), loc="left", fontsize=13)
+    axs[0, 0].set_ylabel("Distance (km)")
+    if width:
+        fig.colorbar(im, ax=axs, ticks=[-1, 0, 1], aspect=30, pad=0.01).set_label("Normalised amplitude")
+    fig.supxlabel("%sDashed lines: %g and %g km/s" % (note, *vel), fontsize=12)
     style.save(fig, out, dpi)
 
 
