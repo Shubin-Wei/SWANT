@@ -105,6 +105,7 @@ def test_inv_figures_make_logs_figure_name_and_exception_type(tmp_path, monkeypa
     drawn = []
     monkeypatch.setattr(inv_figures, "sections", fail)
     monkeypatch.setattr(inv_figures, "coverage", lambda *args: drawn.append(args))
+    monkeypatch.setattr(gmt, "available", lambda: "PyGMT")
     inv_figures.make(cfg, Step())
     assert "  figures/sections.png not drawn: ValueError: bad range" in said
     assert [str(exc) for exc in Step.undrawn] == ["bad range"] and len(drawn) == 1  # the others are drawn

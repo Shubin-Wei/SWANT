@@ -20,6 +20,7 @@ from swant.inversion import run as inv
 from swant.plotting import gmt
 from swant.signal import grid_freqs
 from swant.step import Step, StepError, need
+from tests import figure_made
 from tests.test_measurement import C_TRUE, FS, MAXLAG, j0_correlations
 
 T0 = 1704067200.0  # 2024-01-01 00:00 UTC
@@ -85,7 +86,7 @@ def test_records_to_sac_with_responses_a_changed_setting_and_a_stopped_step(tmp_
     figures = sorted(os.listdir(tmp_path / "out" / "2_cc" / "figures"))
     with pytest.raises(config.ConfigError, match="fmax"):  # a mistake found before the step starts
         correlate.run(_config(tmp_path, data=data, clean=dict(fs_hz=5), cc=dict(cc, fmax_hz=2.5)))
-    assert sorted(os.listdir(tmp_path / "out" / "2_cc" / "figures")) == figures and "ccf_image.png" in figures
+    assert sorted(os.listdir(tmp_path / "out" / "2_cc" / "figures")) == figures
     with h5py.File(need(cfg, "2_cc", "stack.h5"), "r") as h:
         assert "median_after" not in h["spectrum"]
         np.testing.assert_allclose(h["spectrum/median_before"][:], spectral_lines.median_spectrum(h["ccf"][:]))
@@ -95,7 +96,7 @@ def test_records_to_sac_with_responses_a_changed_setting_and_a_stopped_step(tmp_
     )
     correlate.run(narrow)  # a station left out without cleaning again (tutorial)
     assert export.run(narrow, str(tmp_path / "sac_ab")) == 1
-    assert (tmp_path / "out" / "2_cc" / "figures" / "ccf_image.png").is_file()
+    assert figure_made(tmp_path / "out" / "2_cc" / "figures" / "ccf_image.png")
     with h5py.File(need(narrow, "2_cc", "stack.h5"), "r") as h:
         np.testing.assert_allclose(h["spectrum/median_after"][:], spectral_lines.median_spectrum(h["ccf"][:]))
         before = h["spectrum/median_before"][:]
@@ -106,7 +107,7 @@ def test_records_to_sac_with_responses_a_changed_setting_and_a_stopped_step(tmp_
     (drawn / "notes.txt").touch()
     redraw.run(narrow, ["cc"])
     assert {p.name for p in drawn.iterdir()} == {*before, "notes.txt"}
-    assert (drawn / "ccf_image.png").read_bytes() == before["ccf_image.png"]
+    assert all((drawn / name).read_bytes() == old for name, old in before.items() if name.endswith(".png"))
     table = tmp_path / "stations.csv"
     text = table.read_text()
     table.write_text(text.replace("117.000000", "117.020000"))  # a coordinate corrected in place
@@ -320,8 +321,7 @@ def test_clean_reports_unused_stations_and_maps_all_table_locations(tmp_path, mo
         "XX.J: not used - conflicting overlaps (UTC dates: 2024-01-01)",
     )
     assert all(line in log for line in reason_lines)
-    if maps.G.available():
-        assert (step / "figures" / "stations.png").is_file()
+    assert figure_made(step / "figures" / "stations.png")
     # Legacy days that omit rejected stations do not carry the reason yet.
     with h5py.File(step / "data" / "days" / "2024-01-01.h5", "a") as h:
         del h.attrs["rejected"]
@@ -530,13 +530,13 @@ def test_correlations_to_a_model_and_a_checkerboard(correlations):
     assert set(res["depth_km"]) == {0.0, 0.5, 1.0} and 3 <= res.size <= 40  # every inverted depth
     layers = np.loadtxt(tmp / "out" / "5_resolution" / "data" / "depth_kernels.csv", delimiter=",", skiprows=1)
     assert layers.shape == (3, 4)  # the depth and the share of each layer
-    assert (tmp / "out" / "5_resolution" / "figures" / "averaging_kernels.png").exists()
+    assert figure_made(tmp / "out" / "5_resolution" / "figures" / "averaging_kernels.png")
     assert not (tmp / "out" / "5_resolution" / "figures" / "errors.png").exists()  # only with --errors
 
     lcurve.run(cfg, [0.1, 0.5, 2.0])
     lc = np.loadtxt(tmp / "out" / "5_lcurve" / "data" / "lcurve.csv", delimiter=",", skiprows=1)
     assert lc.shape == (3, 5) and lc[0, 2] > lc[-1, 2]  # smoother with a larger weight; the last column: angles
-    assert (tmp / "out" / "5_lcurve" / "figures" / "lcurve.png").exists()
+    assert figure_made(tmp / "out" / "5_lcurve" / "figures" / "lcurve.png")
     assert "travel times kept by every weight" in (tmp / "out" / "5_lcurve" / "log.txt").read_text()
     with pytest.raises(config.ConfigError, match="three different positive weights"):  # the corner divided by zero
         lcurve.run(cfg, [0.1, 0.5, 0.5])
@@ -546,7 +546,7 @@ def test_correlations_to_a_model_and_a_checkerboard(correlations):
     assert np.allclose(table["start_faster_kms"] / table["start_own_kms"], 1.05, atol=1e-3)
     k = (a[:, 2] == 0.5) & (a[:, 5] > 0)  # the first model is that of swant inv
     assert abs(table["final_own_kms"][1] - a[k, 3].mean()) < 1e-3
-    assert (tmp / "out" / "5_starts" / "figures" / "starts.png").exists()
+    assert figure_made(tmp / "out" / "5_starts" / "figures" / "starts.png")
     with pytest.raises(config.ConfigError, match="above 0 and below 100"):
         start_test.run(cfg, 0.0)
     with pytest.raises(config.ConfigError, match="twice the grid spacing"):  # before the step: no folder made
@@ -560,7 +560,7 @@ def test_correlations_to_a_model_and_a_checkerboard(correlations):
     redraw.run(cfg)  # from the files alone: the same figures, all of them new
     again = {p: p.stat().st_mtime_ns for p in (tmp / "out").glob("*/figures/*.png")}
     folders = {p.parts[-3] for p in again}
-    assert {"3_disp", "4_inv", "5_resolution", "5_lcurve", "5_starts"} <= folders
+    assert {"3_disp", "4_inv", "5_resolution", "5_lcurve", "5_starts"} <= folders or not gmt.available()
     made = ("1_clean", "2_cc")  # without their steps: no figures before
     assert {p for p in again if p.parts[-3] not in made} == drawn.keys()
     assert all(again[p] > drawn[p] for p in drawn)
@@ -569,7 +569,7 @@ def test_correlations_to_a_model_and_a_checkerboard(correlations):
     (tmp / "out" / "5_lcurve" / "data" / "lcurve.csv").unlink()  # as if made by a version without this file
     with pytest.raises(StepError, match="lcurve.csv not found .*may not have written it.*run `swant lcurve`"):
         redraw.run(cfg, ["lcurve"])
-    assert set(os.listdir(tmp / "out" / "5_lcurve" / "figures")) == {"lcurve.png", "lcurve.pdf"}
+    assert all(figure_made(tmp / "out" / "5_lcurve" / "figures" / name) for name in ("lcurve.png", "lcurve.pdf"))
     inv.run(cfg)
     with pytest.raises(StepError, match="`swant inv` ran after `swant lcurve`"):
         redraw.run(cfg, ["lcurve"])

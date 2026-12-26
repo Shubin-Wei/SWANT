@@ -9,6 +9,7 @@ from swant import orientation as O
 from swant.clean import save_day
 from swant.config import ConfigError
 from swant.step import Step
+from tests import figure_made
 from tests.test_pipeline import _config
 
 M, FS, C = 25, 4.0, 2.0  # stations, Hz, km/s
@@ -75,7 +76,7 @@ def test_stations_too_far_apart_get_no_answer(tmp_path, noise):
     out = tmp_path / "out" / "5_orientation"
     got = np.genfromtxt(out / "data" / "orientation.csv", delimiter=",", names=True, dtype=None, encoding=None)
     assert (got["check"] == "too few stations near").all() and np.isnan(got["turn_deg"]).all()
-    assert (out / "figures" / "orientation.png").exists()
+    assert figure_made(out / "figures" / "orientation.png")
 
 
 def test_the_median_of_the_neighbours_leaves_out_stations_without_an_answer():
@@ -101,7 +102,7 @@ def test_the_command_finds_the_wrong_instruments(tmp_path, noise):
     assert {n for n, c in check.items() if c} == {names[k] for k in (*TURNED, *REVERSED, DEAD)}
     assert all(check[names[k]] == "turned" for k in TURNED) and all(check[names[k]] == "reversed" for k in REVERSED)
     assert check[names[DEAD]] == "one channel weak or dead"
-    assert (out / "figures" / "orientation.png").exists()
+    assert figure_made(out / "figures" / "orientation.png")
     with h5py.File(out / "data" / "products.h5", "r") as h:
         near = h["r_over_wavelength"][0] < 0.2
         assert np.median(h["product"][0][near]) > 0.5
