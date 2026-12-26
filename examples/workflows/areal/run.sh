@@ -1,6 +1,6 @@
 #!/bin/bash
 # Areal array: 100 stations, a 10 x 10 grid 1.5 km apart with each node moved at random.  The synthetic example in
-# two parts, then its five figures (docs/gallery/dense_array.md):
+# two parts, compared with its known answer (docs/gallery/dense_array.md):
 #
 #   bash run.sh WORK [CORES] [disp]    WORK: a new folder for the data and results (about 3.5 GB); CORES: default 8
 #                                      disp: start from the correlations of part 1 that an earlier run left in WORK
@@ -10,8 +10,7 @@
 # Part 2, the model with a basin, a fault zone and a buried pluton: the correlations of the same pairs computed from
 #         theory (scripts/make_ccfs.py; raw records through this model would need a 3-D wavefield simulation)
 #         -> swant disp, inv, checker
-# Figures: WORK/figures (../chain_figures.py); the step folders keep SWANT's own figures.  Accuracy against the
-# known answer: WORK/score.txt (../score.py).
+# Accuracy against the known answer (../score.py): printed, and in WORK/score.txt.
 set -e
 [ -n "$1" ] || { echo "Usage: bash run.sh WORK [CORES]   (WORK: a new folder for the data and results)" >&2; exit 2; }
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -39,7 +38,6 @@ swant disp -c config.yaml
 swant inv -c config.yaml
 swant checker -c config.yaml --size 2.5
 
-python "$HERE/../chain_figures.py" areal "$W/part1/config.yaml" "$W/part2/config.yaml" "$W/figures"
-python "$HERE/../score.py" "$W/part1/config.yaml" > "$W/score.txt"  # the accuracy against the known answer
-python "$HERE/../score.py" "$W/part2/config.yaml" >> "$W/score.txt"
-echo "figures: $W/figures"
+for part in part1 part2; do
+    python "$HERE/../score.py" "$W/$part/config.yaml"
+done | tee "$W/score.txt"

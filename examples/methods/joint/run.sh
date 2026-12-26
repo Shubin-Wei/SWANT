@@ -31,4 +31,4 @@ swant disp -c love.yaml
 swant inv -c love.yaml
 
 swant joint -c rayleigh.yaml                                                       # figures: rayleigh/5_joint/figures
-python "$HERE/plot.py" rayleigh.yaml joint.png
+python "$HERE/compare.py" rayleigh.yaml

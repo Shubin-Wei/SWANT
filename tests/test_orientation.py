@@ -8,7 +8,9 @@ from swant import api, geo
 from swant import orientation as O
 from swant.clean import save_day
 from swant.config import ConfigError
+from swant.plotting import orientation_figure
 from swant.step import Step
+from tests import figure_made
 from tests.test_pipeline import _config
 
 M, FS, C = 25, 4.0, 2.0  # stations, Hz, km/s
@@ -75,7 +77,7 @@ def test_stations_too_far_apart_get_no_answer(tmp_path, noise):
     out = tmp_path / "out" / "5_orientation"
     got = np.genfromtxt(out / "data" / "orientation.csv", delimiter=",", names=True, dtype=None, encoding=None)
     assert (got["check"] == "too few stations near").all() and np.isnan(got["turn_deg"]).all()
-    assert (out / "figures" / "orientation.png").exists()
+    assert figure_made(out / "figures" / "orientation.png")
 
 
 def test_the_median_of_the_neighbours_leaves_out_stations_without_an_answer():
@@ -101,9 +103,21 @@ def test_the_command_finds_the_wrong_instruments(tmp_path, noise):
     assert {n for n, c in check.items() if c} == {names[k] for k in (*TURNED, *REVERSED, DEAD)}
     assert all(check[names[k]] == "turned" for k in TURNED) and all(check[names[k]] == "reversed" for k in REVERSED)
     assert check[names[DEAD]] == "one channel weak or dead"
-    assert (out / "figures" / "orientation.png").exists()
+    assert figure_made(out / "figures" / "orientation.png")
     with h5py.File(out / "data" / "products.h5", "r") as h:
         near = h["r_over_wavelength"][0] < 0.2
         assert np.median(h["product"][0][near]) > 0.5
     with pytest.raises(ConfigError, match="data.wave: love"):
         api.run("orient", {**cfg, "data": {**cfg["data"], "wave": "rayleigh"}})
+
+
+def test_the_figure_marks_only_the_stations_that_need_a_look(tmp_path):
+    """Without any the empty column was read as numbers, and all stations were marked."""
+    table = tmp_path / "orientation.csv"
+    head = "station,lon,lat,turn_deg,error_deg,neighbours_deg,coherence,uneven,check\n"
+    for check in ("", "turned"):
+        rows = "A,1,2,0.5,1,0,1,0,\nB,1,2,40,1,0,1,0,%s\nC,1,2,nan,nan,nan,nan,nan,too few stations near\n" % check
+        table.write_text(head + rows)
+        station, turn, listed = orientation_figure.read(table)
+        assert station.tolist() == ["A", "B"] and turn.tolist() == [0.5, 40]
+        assert listed.tolist() == [False, check != ""]

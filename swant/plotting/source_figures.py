@@ -8,7 +8,7 @@ import numpy as np
 import xarray as xr
 
 from .. import geo
-from . import colours, maps
+from . import colours, maps, style
 from . import gmt as G
 
 FLOOR = -6.0  # dB
@@ -20,7 +20,7 @@ def make(cfg, step):
         np.genfromtxt(step.path(name + ".csv"), delimiter=",", names=True, dtype=None, encoding=None, ndmin=1)
         for name in ("bands", "sources")
     )
-    long = G.by_period(np.r_[bands["fmin_hz"], bands["fmax_hz"]])
+    long = style.by_period(np.r_[bands["fmin_hz"], bands["fmax_hz"]])
     with h5py.File(step.path("maps.h5"), "r") as h, step.figure("sources"):
         stations = {k: dict(lon=x, lat=y) for k, (x, y) in enumerate(zip(h["lon"][:], h["lat"][:]))}
         middle = h["middle_lon_lat"][:]

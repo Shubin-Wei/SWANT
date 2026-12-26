@@ -1,8 +1,9 @@
 #!/bin/bash
-# The smoothing weight and the checkerboard, on the quick example (docs/gallery/smoothing_weight.md).
+# The smoothing weight, the starting models and the checkerboard, on the quick example (docs/gallery/smoothing_weight.md,
+# starting_models.md, checkerboard.md).
 #
-#   bash run.sh QUICK WORK [CORES]       QUICK: the work folder of examples/quick, after its run.sh (gets 5_lcurve and
-#                                        5_checker_3km*); WORK: a new folder for two more inversions (about 0.3 GB)
+#   bash run.sh QUICK WORK [CORES]       QUICK: the work folder of examples/quick, after its run.sh (gets 5_lcurve,
+#                                        5_starts and 5_checker_3km*); WORK: a new folder for two more inversions (about 0.3 GB)
 set -e
 export OPENBLAS_NUM_THREADS=1       # the solver is several times faster without the threads of the BLAS library
 [ -n "$2" ] || { echo "Usage: bash run.sh QUICK WORK [CORES]   (QUICK: the work folder of examples/quick)" >&2; exit 2; }
@@ -19,6 +20,7 @@ for weight in 0.02 1; do                                              # far from
     $SET "$W/weight_$weight.yaml" output_dir="$W/weight_$weight" inv.weight=$weight cores=$N
     swant inv -c "$W/weight_$weight.yaml"
 done
+swant starts -c "$Q/config.yaml" --cores $N                           # three other starting models
 swant checker -c "$Q/config.yaml" --size 3 --cores $N                 # travel times of rays
 swant checker -c "$Q/config.yaml" --size 3 --waves --cores $N         # travel times of waves
-python "$HERE/plot.py" "$Q/config.yaml" "$W/weight_0.02.yaml" "$W/weight_1.yaml" "$W/smoothing.png"
+python "$HERE/compare.py" "$Q/config.yaml" "$W/weight_0.02.yaml" "$W/weight_1.yaml"

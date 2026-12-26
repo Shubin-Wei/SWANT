@@ -19,4 +19,4 @@ for data in group both; do
         inv.grid_km=0.5 inv.start_model_file="$START" inv.depths_km="[$DEPTHS]"
     swant inv -c "$W/$data.yaml"
 done
-python "$HERE/plot.py" "$Q/config.yaml" "$W/group.yaml" "$W/both.yaml" "$W/group_velocity.png"
+python "$HERE/compare.py" "$Q/config.yaml" "$W/group.yaml" "$W/both.yaml"

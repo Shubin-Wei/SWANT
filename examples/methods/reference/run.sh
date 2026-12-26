@@ -22,4 +22,4 @@ $SET "$W/wrong.yaml" output_dir="$W/wrong" cores=$N disp.reference=file disp.ref
 $SET "$W/model.yaml" output_dir="$W/model" cores=$N disp.reference=model disp.reference_file="$W/model.csv"
 swant disp -c "$W/wrong.yaml"                                                           # WARNING: reference against ...
 swant disp -c "$W/model.yaml"
-python "$HERE/plot.py" "$Q/config.yaml" "$W/wrong.yaml" "$W/model.yaml" "$W/reference.png"
+python "$HERE/compare.py" "$Q/config.yaml" "$W/wrong.yaml" "$W/model.yaml"

@@ -17,4 +17,4 @@ swant clean -c "$W/config.yaml"
 swant cc -c "$W/config.yaml"
 swant disp -c "$W/config.yaml"
 swant sources -c "$W/config.yaml"                                              # figure: 5_sources/figures/sources.png
-python "$HERE/plot.py" "$Q/config.yaml" "$W/config.yaml" "$W/noise_sources.png" $SOURCE
+python "$HERE/compare.py" "$Q/config.yaml" "$W/config.yaml" $SOURCE

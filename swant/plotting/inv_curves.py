@@ -119,7 +119,8 @@ def lcurve(cfg, step):
                      angle=45, offset="0.14c/0.14c", no_clip=True, **ax.at)  # fmt: skip
         ax.frame(fig, "rms travel-time residual (%)", "rms model roughness (%)")
 
-    return G.draw(cfg, make, step.fig("lcurve"), step.say)
+    with step.figure("lcurve"):
+        G.draw(cfg, make, step.fig("lcurve"), step.say)
 
 
 def starts(cfg, step):
@@ -143,4 +144,5 @@ def starts(cfg, step):
             if k == 1:  # the colours of both
                 legend(ax, fig, [line("1.5p,%s" % c, text) for (_, text), c in zip(names, colours.LINES)], "BL")
 
-    return G.draw(cfg, make, step.fig("starts"), step.say)
+    with step.figure("starts"):
+        G.draw(cfg, make, step.fig("starts"), step.say)

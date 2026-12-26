@@ -97,6 +97,7 @@ def test_a_figure_that_fails_leaves_the_others_and_is_reported_at_the_end(cfg, m
                 Path(step.fig(name + ".png")).write_text(name)
 
     monkeypatch.setattr(clean_figures, "make", make)
+    monkeypatch.setattr("swant.plotting.gmt.available", lambda: "PyGMT")
     figures = Path(cfg["output_dir"], "1_clean", "figures")
     with pytest.raises(FigureError, match=r"figures are not \(ValueError: bad range\)"):
         with Step(cfg, "1_clean", ["data", "clean"]) as step:
@@ -117,6 +118,7 @@ def test_maps_are_left_out_without_pygmt(cfg, monkeypatch, capsys):
     monkeypatch.setattr("swant.plotting.maps.station_map", no_map)
     monkeypatch.setattr("swant.stations.read_csv", lambda path: {})
     monkeypatch.setattr("swant.stations.read_table", lambda path: {})
+    monkeypatch.setattr("swant.plotting.gmt.available", lambda: "PyGMT")
     with pytest.raises(FigureError, match="No module named"), Step(cfg, "1_clean", ["data", "clean"]) as step:
         step.draw()
     monkeypatch.setattr("swant.plotting.gmt.available", lambda: None)

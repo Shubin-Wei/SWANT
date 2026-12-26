@@ -18,7 +18,6 @@ from obspy.io.sac import SACTrace
 
 EXAMPLES = Path(__file__).parents[2] / "examples"
 sys.path.insert(0, str(EXAMPLES / "scripts"))
-import panels  # noqa: E402
 import truth  # noqa: E402
 
 from swant import api  # noqa: E402
@@ -69,19 +68,19 @@ def wave_travel_times(out):
     for name in ("rays", "waves"):
         cfg, places, at, _ = model("waves/%s.yaml" % name)
         lon, lat, v = at(0.4)
-        x, y = np.meshgrid(*panels.grid_km(lon, lat), indexing="ij")
+        x, y = np.meshgrid(*truth.grid_km(lon, lat), indexing="ij")
         beside = (example["inside"](x, y) == 0) & (np.hypot(x, y) < 7)
         layers.append((lon, lat, 100 * (v / np.median(v[beside]) - 1)))
         ends = lon[0], lon[-1], lat[0], lat[-1]
     fine = np.linspace(*ends[:2], 300), np.linspace(*ends[2:], 300)
-    x, y = np.meshgrid(*panels.grid_km(*fine), indexing="ij")
+    x, y = np.meshgrid(*truth.grid_km(*fine), indexing="ij")
     layers.insert(0, (*fine, example["vs_percent"](x, y, 0.4)))
 
     def circles(k, cv, m):
         for a, b, d in example["BODIES"]:
             t = np.linspace(0, 2 * np.pi, 100)
-            x = np.interp(a + d / 2 * np.cos(t), panels.grid_km(*fine)[0], fine[0])
-            y = np.interp(b + d / 2 * np.sin(t), panels.grid_km(*fine)[1], fine[1])
+            x = np.interp(a + d / 2 * np.cos(t), truth.grid_km(*fine)[0], fine[0])
+            y = np.interp(b + d / 2 * np.sin(t), truth.grid_km(*fine)[1], fine[1])
             cv.fig.plot(x=x, y=y, pen="0.8p,black,4_2", **m.at)
 
     maps.panels(cfg, layers, ("True", "Rays", "Waves"), places, out, colours.CHANGE, (-20, 20), "Change of Vs (%)",

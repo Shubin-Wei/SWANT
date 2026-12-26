@@ -11,6 +11,7 @@ from swant import api, geo, noise_sources
 from swant import noise_sources as N
 from swant.config import ConfigError
 from swant.step import Step
+from tests import figure_made
 from tests.test_pipeline import _config
 
 RNG = np.random.default_rng(4)
@@ -144,7 +145,7 @@ def test_the_command_finds_the_source_and_refuses_love_waves(tmp_path, monkeypat
     off = (sources["lon"][0] - middle[0]) * km[0] - point[0], (sources["lat"][0] - middle[1]) * km[1] - point[1]
     assert np.hypot(*off) < 0.15 * bands["wavelength_km"][0]
     assert paths.size == sources["paths_affected"][0] and (paths["lead_periods"] > 0.25).all()
-    assert (out / "figures" / "sources.png").exists() and "WARNING: local sources" in (out / "log.txt").read_text()
+    assert figure_made(out / "figures" / "sources.png") and "WARNING: local sources" in (out / "log.txt").read_text()
     with pytest.raises(ConfigError, match="Rayleigh waves only"):
         api.run("sources", {**cfg, "data": {**cfg["data"], "wave": "love"}})
 

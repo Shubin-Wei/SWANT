@@ -153,7 +153,7 @@ cc.fmax_hz … Hz is above 0.4 x … = … Hz
 ### Narrow spectral lines
 
 ```text
-WARNING: … narrowband spectral line(s) detected in the unnotched stack; inspect ccf_spectrum.png
+WARNING: … narrowband spectral line(s) detected in the unnotched stack; inspect data/spectral_lines.csv
 ```
 
 **Why.** Machines or electronics record at fixed frequencies. In the correlations they look like stripes that repeat over all lags.

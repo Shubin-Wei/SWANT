@@ -153,7 +153,7 @@ cc.fmax_hz … Hz is above 0.4 x … = … Hz
 ### 有窄的谱线
 
 ```text
-WARNING: … narrowband spectral line(s) detected in the unnotched stack; inspect ccf_spectrum.png
+WARNING: … narrowband spectral line(s) detected in the unnotched stack; inspect data/spectral_lines.csv
 ```
 
 **为什么。** 机器或电子设备在固定频率上产生干扰，在互相关里表现为各个时延上重复出现的条纹。

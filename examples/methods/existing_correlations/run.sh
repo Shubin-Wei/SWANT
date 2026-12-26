@@ -23,4 +23,4 @@ for name in right wrong; do
     swant cc -c $name.yaml                                            # table: 2_cc/data/phase_convention.csv
     swant disp -c $name.yaml
 done
-python "$HERE/plot.py" "$Q/config.yaml" right.yaml wrong.yaml existing_correlations.png
+python "$HERE/compare.py" "$Q/config.yaml" right.yaml wrong.yaml

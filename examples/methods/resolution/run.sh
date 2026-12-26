@@ -10,4 +10,4 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 Q=$1 N=${2:-8}
 
 swant resolution -c "$Q/config.yaml" --cores $N
-python "$HERE/plot.py" "$Q/config.yaml" "$Q/resolution.png"
+python "$HERE/compare.py" "$Q/config.yaml"

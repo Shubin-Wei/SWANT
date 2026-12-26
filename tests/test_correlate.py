@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 from swant import cc_kernel as K
+from swant.plotting import gmt
 
 
 def test_pair_sums_add_the_cross_spectra_of_the_good_segments():
@@ -244,6 +245,7 @@ def test_branch_log_gives_the_fractions_passing_the_snr():
     assert "both branches 1/4 (25.0 %), one branch 2/4 (50.0 %)" in log.said[0]
 
 
+@pytest.mark.skipif(not gmt.available(), reason="needs GMT")
 def test_beam_power_finds_the_azimuth_and_slowness_of_a_plane_wave(tmp_path):
     """Correlations with the peak at the lag of a wave from azimuth 60 deg at 2.5 km/s (it reaches the station nearer to
     its source first): the beam peaks there, and the figure is drawn."""
@@ -350,8 +352,6 @@ def test_record_sections_show_one_pair_of_every_bin_and_the_average_of_all():
 
 def test_a_colour_table_of_one_value(tmp_path):
     """A uniform layer (a slice of the starting model) gave makecpt a zero range."""
-    from swant.plotting import gmt
-
     if not gmt.available():
         pytest.skip("PyGMT or GMT missing")
     path = gmt.Canvas(str(tmp_path)).cpt("v", "roma", 2.5, 2.5)

@@ -23,4 +23,4 @@ cp -r rays/{2_cc,3_disp} waves/                                        # the sam
 cp rays.yaml waves.yaml
 $SET waves.yaml output_dir="$W/waves" inv.travel_times=waves
 swant inv -c waves.yaml
-python "$HERE/plot.py" rays.yaml waves.yaml times.csv waves.png
+python "$HERE/compare.py" rays.yaml waves.yaml times.csv

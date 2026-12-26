@@ -11,6 +11,7 @@ from scipy.special import j0
 
 from swant import disp_pairs, fj, ftan, reference
 from swant import dispersion as D
+from swant.plotting import gmt
 from swant.signal import branches, grid_freqs
 
 C_TRUE = lambda f: 2.2 + 0.9 / (1 + (np.asarray(f) / 2.0) ** 1.5)  # km/s, normal dispersion
@@ -809,7 +810,7 @@ def test_swant_disp_with_the_stronger_branch(tmp_path):
         assert np.array_equal(h["side"][:], side) and h.attrs["branch"] == "stronger"
         c, ok = h["c"][:], D.accepted(h["reason"][:], h["c"][:])
     assert ok.sum() >= 20 and np.abs(c[ok] / C_TRUE(grid_freqs(1.0, 4.0))[np.where(ok)[1]] - 1).max() < 0.02
-    assert glob.glob(str(out / "figures" / "pair_*.png"))
+    assert bool(glob.glob(str(out / "figures" / "pair_*.png"))) == bool(gmt.available())
 
 
 def test_mfj_spectrum_reduces_sidelobes_and_recovers_curve():
@@ -1215,7 +1216,7 @@ def test_trace_reports_snapped_guides_and_preserves_picks():
 
 def test_reference_build_logs_guide_snapping_and_is_drawn(tmp_path):
     from swant.config import defaults
-    from swant.plotting import disp_figures, gmt
+    from swant.plotting import disp_figures
 
     f = np.geomspace(1.0, 4.0, 15)
     c_scan = reference.scan_velocities([0.8, 3.0])

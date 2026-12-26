@@ -1,7 +1,6 @@
 #!/bin/bash
-# Quick example: one day of noise records of 36 stations -> correlations -> phase velocities -> 3-D Vs model, and a
-# figure against the true model (docs/installation.md).  The commands can also be typed one at a
-# time, with W and N set by hand.
+# Quick example: one day of noise records of 36 stations -> correlations -> phase velocities -> 3-D Vs model, compared with
+# the true one (docs/installation.md).  The commands can also be typed one at a time, with W and N set by hand.
 #
 #   bash run.sh WORK [CORES]       WORK: a new folder for the data and results (about 0.3 GB); CORES: default 8
 set -e
@@ -17,4 +16,4 @@ swant clean -c "$W/config.yaml"                                                #
 swant cc -c "$W/config.yaml"                                                   # W/output/2_cc/figures
 swant disp -c "$W/config.yaml"                                                 # W/output/3_disp/figures
 swant inv -c "$W/config.yaml"                                                  # W/output/4_inv/figures
-python "$HERE/plot.py" "$W/config.yaml" "$W/quick.png"
+python "$HERE/compare.py" "$W/config.yaml"
