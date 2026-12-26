@@ -26,4 +26,4 @@ swant disp -c config.yaml
 swant maps -c config.yaml
 swant inv -c config.yaml
 swant checker -c config.yaml --size 100
-python "$HERE/plot.py" config.yaml usant15 .                                       # comparison.png, model.png
+python "$HERE/compare.py" config.yaml usant15

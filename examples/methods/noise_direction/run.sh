@@ -14,11 +14,11 @@ python "$HERE/make_correlations.py" "$W"                                        
 cd "$W"
 swant init -o measured.yaml --correlations ZZ --stations stations.txt --out measured --velocity 0.8 3.4
 $SET measured.yaml cores=$N plots.relief=null correlations.convention=C disp.fmax_hz=3
-swant cc -c measured.yaml                                                          # noise_direction.png
+swant cc -c measured.yaml                                                          # measured/2_cc/figures/noise_direction.png
 swant disp -c measured.yaml
 
 mkdir -p corrected && cp -r measured/2_cc corrected/                               # the same correlations
 cp measured.yaml corrected.yaml
 $SET corrected.yaml output_dir=corrected disp.direction_correction=true
 swant disp -c corrected.yaml
-python "$HERE/plot.py" measured.yaml corrected.yaml noise_direction.png
+python "$HERE/compare.py" measured.yaml corrected.yaml
