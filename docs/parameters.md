@@ -77,7 +77,7 @@ How the suggested rate is found: [sampling rate](init_rules.md#sampling-rate).
 | `notch_hz` | `null` | narrowband spectral lines to notch out of the stacked correlations, zero-phase, `[[f_Hz, half_width_Hz], ...]`; `null`: none. Use the suggested centres and half-widths in the `swant cc` log and check `figures/ccf_spectrum.png`. Select the lines to remove yourself. |
 | `overlap` | 0.5 | overlap of segments (Welch averaging; Seats et al. 2012) |
 | `max_over_std` | 20 | reject a segment if its detrended absolute peak exceeds this × the station-day median RMS of detrended windows with nonzero residuals (NoisePy, Jiang & Denolle 2020). 0 disables the peak criterion. Gaps and zero residuals after detrending are always excluded. The log gives the share of gap-free segments not used per station |
-| `stack_method` | `robust` | stack over the sub-stacks: `robust` (a Huber weight per sub-stack, Huber 1981; Pavlis & Vernon 2010: a disturbed day or hour counts less, the waveform is not altered; equal to `linear` when no sub-stack is downweighted) or `linear` (the mean of all segments, Bensen et al. 2007). See [methods section 3](methods/3_correlation.md) |
+| `stack_method` | `robust` | stack over the sub-stacks: `robust` (a weight per sub-stack, the square of the Huber weight, Huber 1981; Pavlis & Vernon 2010: a disturbed day or hour counts less, the waveform is not altered; equal to `linear` when no sub-stack is downweighted) or `linear` (the mean of all segments, Bensen et al. 2007). See [methods section 3](methods/3_correlation.md) |
 
 See [methods, section 3](methods/3_correlation.md) for whitening and spectral-line detection.
 

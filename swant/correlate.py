@@ -16,7 +16,7 @@ outside data.start_date / end_date.  For every day:
      raised to unit amplitude; kept between cc.fmin_hz and cc.fmax_hz with quarter-octave cosine edges;
   3. the segments of each sub-stack (cc.substack_hours) averaged in the frequency domain and transformed back to lags
      -maxlag..+maxlag.  Positive lag: energy travelling from station 1 to station 2 of the pair (names sorted).
-The stack over the sub-stacks: cc.stack_method robust (default; a Huber weight per sub-stack, which leaves out
+The stack over the sub-stacks: cc.stack_method robust (default; a weight per sub-stack, which leaves out
 a disturbed day or hour without changing the waveform, stack_days) or linear (the average of all segments, Bensen et
 al. 2007).
 
@@ -321,12 +321,12 @@ def stack_days(day_files, npair, nlag, method="linear", threads=1):
     None, sub-stacks down-weighted, sub-stacks with data).
 
     linear: the average of all segments, sum_k count_k ccf_k / sum_k count_k (Bensen et al. 2007).
-    robust: the same weighted mean with each sub-stack's count multiplied by a Huber weight (Huber 1981; iteratively
-    reweighted, starting from the median trace): a sub-stack whose misfit to the stack, sqrt(count) x its L2 distance,
+    robust: the same weighted mean with each sub-stack's count multiplied by the square of its Huber weight (Huber
+    1981; iteratively reweighted, starting from the median trace): a sub-stack whose misfit to the stack, sqrt(count) x its L2 distance,
     exceeds median + 2 x max(1.4826 MAD, 0.25 median) of the pair's misfits gets the weight (threshold / misfit)^2
     (robust stacking of sub-stacks: Pavlis & Vernon 2010; compared for noise correlations by Yang et al. 2023).
     One scalar per sub-stack: no change of the waveform; on stationary noise it is the linear stack.  The weights
-    (counts times the Huber weights) go into stack.h5, for the jackknife of swant disp.
+    (counts times these) go into stack.h5, for the jackknife of swant disp.
     nlag: the samples of all components one after the other (_traces): TT and RR of a sub-stack share its weight."""
     if method == "linear":
         tot = np.zeros((npair, nlag))
