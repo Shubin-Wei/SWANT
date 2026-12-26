@@ -47,7 +47,7 @@ class Frame:
             length = 1.3 + km / (geo.km_per_degree(0.5 * (S + N))[0] * (E - W)) * self.width
             for corner in ("BL", "BR"):
                 near = x if corner == "BL" else self.width - x
-                if not np.any((near > 0) & (near < length) & (y > 0) & (y < 1.1)):
+                if not np.any((near > 0) & (near < length) & (y > 0) & (y < 0.8)):
                     return km, corner
         return km, "BL"
 
@@ -80,7 +80,7 @@ class Frame:
         if scale:
             km, corner = self.scale()
             with pygmt.config(**G.MAP_FRAME):
-                place = Position(corner, cstype="inside", offset=("0.55c", "0.75c"))
+                place = Position(corner, cstype="inside", offset=("0.55c", "0.5c"))
                 fig.scalebar(length="%gk" % km, position=place, fancy=True, label="km", label_alignment="right")
         if name:
             fig.text(
