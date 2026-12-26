@@ -25,6 +25,8 @@ When it does not, there are two settings:
     fj_points: [[0.45, 2.6], [2.0, 1.4]]
   ```
 
+  Where a higher mode is stronger over a long stretch, give a point on both sides of that stretch.
+
 - **The ridge ends inside the band** (b). Limit the band of the reference:
 
   ```yaml
