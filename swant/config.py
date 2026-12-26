@@ -194,6 +194,8 @@ def complete(user, path):
         if d[key[-1]] is not None:
             d[key[-1]] = os.path.normpath(os.path.join(base, os.path.expanduser(str(d[key[-1]]))))
     _check_numbers(cfg)
+    if cfg["plots"]["dpi"] <= 0:
+        raise ConfigError("plots.dpi must be positive")
     _check_dates(cfg)
     for key, unit in (("cores", "a positive whole number"), ("checker.noise", "a standard deviation in s (>= 0)")):
         v = get(cfg, key)
@@ -450,6 +452,13 @@ def check_disp(cfg):
         raise ConfigError("disp.fj_points must be a list of [frequency_Hz, c_kms] pairs, e.g. [[1.0, 2.5], [4.0, 1.4]]")
     if p is not None and not all(float(f) > 0 and float(v) > 0 for f, v in p):
         raise ConfigError("disp.fj_points: frequencies and velocities must be positive")
+    band = [float(f) for f in (d["fmin_hz"], d["fmax_hz"]) if f is not None]
+    if any(f <= 0 for f in band) or (len(band) == 2 and band[0] >= band[1]):
+        raise ConfigError("disp.fmin_hz must be positive and below disp.fmax_hz (or null: from the correlation band)")
+    if float(d["snr_min"]) < 0:
+        raise ConfigError("disp.snr_min must be >= 0 (0: no limit)")
+    if float(d["slip_cycles"]) <= 0:
+        raise ConfigError("disp.slip_cycles must be positive")
     if not 0 < float(d["reference_error"]) <= 0.5:
         raise ConfigError("disp.reference_error must be in (0, 0.5]")
     if not 0 < float(d["group_window"]) < 1:
@@ -503,9 +512,12 @@ def check_inv(cfg):
         if (
             not pairs
             or not all(_is_number(x) for p in q for x in p)
+            or q[0][0] < 0
             or any(b[0] <= a[0] for a, b in zip(q[:-1], q[1:]))
         ):
-            raise ConfigError("inv.qs must be a number or [[depth_km, Qs], ...] with increasing depths (or null)")
+            raise ConfigError(
+                "inv.qs must be a number or [[depth_km, Qs], ...] with increasing depths from 0 or deeper (or null)"
+            )
     if q is not None and not min([q] if _is_number(q) else [p[1] for p in q]) > 1:
         raise ConfigError("inv.qs: the quality factor must be above 1")
     f = v["qs_reference_hz"]
