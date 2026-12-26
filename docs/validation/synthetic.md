@@ -151,8 +151,8 @@ bash examples/workflows/areal/run.sh ../swant_areal 8
 
 | Depth (km) | 0 | 0.2 | 0.3 | 0.5 | 0.75 | 1.0 | 1.5 |
 |---|---|---|---|---|---|---|---|
-| Correlation | 0.96 | 0.96 | 0.92 | 0.72 | 0.76 | 0.67 | 0.79 |
-| Amplitude | 1.00 | 0.97 | 0.77 | 1.12 | 0.92 | 0.60 | 0.88 |
+| Correlation | 0.96 | 0.96 | 0.92 | 0.72 | 0.75 | 0.66 | 0.78 |
+| Amplitude | 1.00 | 0.98 | 0.77 | 1.11 | 0.90 | 0.60 | 0.88 |
 
 | Error of the velocities | Phase, median | Phase, 95 % within | Group, median |
 |---|---|---|---|
