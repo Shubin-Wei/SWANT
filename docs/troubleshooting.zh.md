@@ -237,12 +237,12 @@ WARNING: the positive and the negative lags differ by a quarter of a cycle or mo
 ### 周期或台对太少
 
 ```text
-only … periods have … pairs: too few for a 1-D model
+only … periods of the inversion grid have … pairs: too few for a 1-D model
 ```
 
-**为什么。** 质量控制之后，`inv.band_hz` 里剩下的速度太少。
+**为什么。** 质量控制之后，`inv.band_hz` 里剩下的速度太少。反演大约每五个测量频率只取一个（1、1.5、2、3、4、5、7.5 × 10^k Hz 和频带两端），所以频散图上点很多，反演用到的也可能只有一两个。提示的后半段列出了所考虑的各频率有多少台对。
 
-**怎么办。** 看 `3_disp/figures/rejections.png` 里主要的剔除原因（[各是什么意思](files.zh.md#值被剔除的原因)）；如果是 `inv.band_hz` 切掉了好的值，就放宽它。
+**怎么办。** 看 `3_disp/figures/rejections.png` 里主要的剔除原因（[各是什么意思](files.zh.md#值被剔除的原因)）；如果是 `inv.band_hz` 切掉了好的值，就放宽它。`inv.data: both` 会把另一种速度也用上。
 
 ### 反演没有收敛
 

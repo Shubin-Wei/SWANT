@@ -38,6 +38,7 @@ import numpy as np
 from .. import resources
 from ..config import VS_LIMIT
 from ..geo import ROUND, nice_number, round_step
+from ..signal import grid_freqs
 from ..step import Step, need
 from . import attenuation
 from . import project as P
@@ -83,6 +84,38 @@ def inversion_curve(tab, kind, need_pairs):
     return full[[round(float(t), 6) in periods for t in full[:, 0]]]
 
 
+def too_few(problem, tab, avgs, need_pairs, inv):
+    """The error of an inversion without enough periods: the problem, the pairs at the frequencies it can take (avgs:
+    inversion_curve of each kind) and what to change."""
+    text = [
+        "%s. The inversion takes only about every %d-th measured frequency: 1, 1.5, 2, 3, 4, 5, 7.5 x 10^k Hz, and the "
+        "lowest and the highest with enough pairs when they lie 15 %% or more outside these" % (problem, P.INV_EVERY)
+    ]
+    for kind, avg in avgs.items():
+        f, n = np.unique(tab["frequency_hz"][np.isfinite(tab[P.KINDS[kind][0]])], return_counts=True)
+        grid = np.r_[grid_freqs(f[0], f[-1], P.INV_EVERY), 1 / avg[:, 0]]
+        on = np.isclose(f[:, None], grid, rtol=1e-4).any(axis=1)
+        text.append(
+            "%s velocity: %d of %d measured frequencies have %d pairs, %d of them are taken; pairs at the frequencies "
+            "considered: %s"
+            % (
+                kind,
+                (n >= need_pairs).sum(),
+                len(f),
+                need_pairs,
+                len(avg),
+                ", ".join("%.4g Hz %d" % fn for fn in zip(f[on], n[on])) or "none",
+            )
+        )
+    change = ["widen inv.band_hz (now %g-%g Hz)" % tuple(inv["band_hz"])] if inv["band_hz"] else []
+    change += ["use both velocities (inv.data: both)"] if inv["data"] != "both" else []
+    change.append(
+        "have more velocities accepted by swant disp (3_disp/figures/rejections.png shows what rejects them; its band: "
+        "disp.fmin_hz, disp.fmax_hz)"
+    )
+    return RuntimeError(". ".join(text) + ". To change this: " + "; or ".join(change))
+
+
 def grid_spacing(step, inv, tab, kind):
     """inv.grid_km (km), or the rule from the wavelengths of one kind of velocity."""
     if inv["grid_km"] is not None:
@@ -122,7 +155,8 @@ def run(cfg):
                 raise RuntimeError("no %s-velocity measurements in %s" % (kind, disp))
             avgs[kind] = inversion_curve(tab, kind, need_pairs)
             if not len(avgs[kind]):
-                raise RuntimeError("no %s-velocity period has %d pairs" % (kind, need_pairs))
+                problem = "no %s-velocity period has %d pairs" % (kind, need_pairs)
+                raise too_few(problem, tab, {kind: avgs[kind]}, need_pairs, inv)
             used[kind] = {round(float(t), 6) for t in avgs[kind][:, 0]}
         recs, periods, merged = P.records(tab, inv["data"], used)
         if merged:
@@ -132,9 +166,8 @@ def run(cfg):
             )
         for kind, ps in periods.items():
             if len(ps) < 2:
-                raise RuntimeError(
-                    "fewer than 2 %s-velocity periods of the inversion grid have %d pairs" % (kind, need_pairs)
-                )
+                problem = "fewer than 2 %s-velocity periods of the inversion grid have %d pairs" % (kind, need_pairs)
+                raise too_few(problem, tab, avgs, need_pairs, inv)
             step.say(
                 "%s velocity: %d periods %.4g-%.4g Hz (%.4g-%.4g s, %d-th of 1-2-5 grid anchored at both ends)"
                 % (kind, len(ps), 1 / ps[-1], 1 / ps[0], ps[0], ps[-1], P.INV_EVERY)
@@ -143,10 +176,8 @@ def run(cfg):
             "%d pairs, %d travel times (inv.data = %s)" % (len(recs), sum(len(r["values"]) for r in recs), inv["data"])
         )
         if sum(len(a) for a in avgs.values()) < 3:
-            raise RuntimeError(
-                "only %d periods have %d pairs: too few for a 1-D model"
-                % (sum(len(a) for a in avgs.values()), need_pairs)
-            )
+            problem = "only %d periods of the inversion grid have %d pairs: too few for a 1-D model, which needs 3"
+            raise too_few(problem % (sum(len(a) for a in avgs.values()), need_pairs), tab, avgs, need_pairs, inv)
         step.say("average curves: median over the pairs, periods with >= %d pairs" % need_pairs)
         lam_kind = "phase" if "phase" in avgs and len(avgs["phase"]) else "group"
         lam_min = float((avgs[lam_kind][:, 0] * avgs[lam_kind][:, 1]).min())

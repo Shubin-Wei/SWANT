@@ -1,5 +1,6 @@
 """The reference curve against the phase velocity integrated from the group velocities (swant.reference_check)."""
 
+import warnings
 from types import SimpleNamespace
 
 import numpy as np
@@ -95,3 +96,12 @@ def test_the_figure_is_drawn_from_the_table(tmp_path):
     step = SimpleNamespace(path=lambda name: tmp_path / name, fig=lambda name: str(tmp_path / name))
     reference_check_figure.make({"plots": {"dpi": 60}}, step)
     assert (tmp_path / "reference_check.png").exists()
+
+
+def test_no_figure_and_no_warning_without_a_check(tmp_path):
+    reference_check.write_csv(tmp_path / "reference_check.csv", np.empty((0, len(reference_check.COLUMNS))))
+    step = SimpleNamespace(path=lambda name: tmp_path / name, fig=lambda name: str(tmp_path / name))
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        reference_check_figure.make({"plots": {"dpi": 60}}, step)
+    assert not (tmp_path / "reference_check.png").exists()

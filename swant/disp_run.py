@@ -219,17 +219,8 @@ def run(cfg):
                     "follow an alias: limit disp.fj_band_hz below it, or give a reference (disp.reference)"
                     % (spacing, f_alias)
                 )
-        rises = reference.rising(ref["freqs"], ref["c"], ref["u"], float(np.diff(ref["fj_c"][:2])[0]))
-        for band in rises if cfg["disp"]["reference"] == "fj" else []:
-            step.say(
-                "WARNING: the reference phase velocity rises with frequency at %.4g-%.4g Hz (its group velocity is "
-                "above the phase velocity there, and the group arrival is searched around it). Real curves rarely "
-                "do; where the F-J ridge is not clear it is the smoothing following scattered picks: limit "
-                "disp.fj_band_hz to the clear ridge, or run swant inv on that band and give a copy of its 1-D "
-                "4_inv/data/start_model.csv as the reference (disp.reference: model; use 3-D vs_model.csv at most "
-                "once if strong lateral variations make the 1-D reference miss some pairs)." % band
-            )
         if cfg["disp"]["reference"] == "fj":
+            note_rises(ref, step.say)
             step.say(
                 "CHECK figures/fj_reference.png: the reference must follow the fundamental-mode ridge (the slowest "
                 "ridge at each frequency). If it does not, give one or a few points on that ridge (disp.fj_points), "
@@ -319,6 +310,8 @@ def run(cfg):
         step.number("accepted group velocities", int(ok_u.sum()))
         step.number("rejections of c by reason", counts)
         step.number("rejections of U by reason", counts_u)
+        if not ok.any():
+            step.warning = nothing_accepted(counts, len(use), len(freqs), int(ok_u.sum()))
         if med is not None:
             step.number("median of (median c / reference - 1), %", round(med, 2))
         if change is not None:
@@ -329,6 +322,20 @@ def run(cfg):
             )
             step.number("phase velocities moved by more than half a cycle since the previous run", moved)
         step.draw()
+
+
+def note_rises(ref, say):
+    """A warning per band where the F-J reference rises with frequency by more than the velocity step of the image."""
+    for band in reference.rising(ref["freqs"], ref["c"], ref["u"], float(np.diff(ref["fj_c"][:2])[0])):
+        say(
+            "WARNING: the reference phase velocity rises with frequency at %.4g-%.4g Hz (its group velocity, around "
+            "which the group arrival is searched, is above the phase velocity there, or negative where the rise is "
+            "steep, and then no arrival is searched for). Real curves rarely do; where the F-J ridge is not clear it "
+            "is the smoothing following scattered picks: limit disp.fj_band_hz to the clear ridge, or run swant inv on "
+            "that band and give a copy of its 1-D 4_inv/data/start_model.csv as the reference (disp.reference: model; "
+            "use 3-D vs_model.csv at most once if strong lateral variations make the 1-D reference miss some pairs)."
+            % band
+        )
 
 
 def station_spacing(coords):
@@ -368,6 +375,39 @@ def against_previous(path, ok, c, freqs, sta1, sta2, dist):
         both += 1
         moved += abs(dist[q] / c[q, k] - dist[q] / v) * freqs[k] > 0.5
     return both, int(moved), new, len(old)
+
+
+# the settings behind each reason that can reject every value (docs/files.md)
+SETTINGS = {
+    "no_reference": "disp.fj_band_hz",
+    "path_short": "disp.min_wavelengths",
+    "no_arrival": "disp.group_window",
+    "snr": "disp.snr_min",
+    "cycle_ambiguous": "disp.reference_error",
+    "phase_slip": "disp.slip_cycles",
+    "jackknife": "disp.max_jackknife_rel",
+    "short_run": "disp.min_points",
+    "tomographic_residual": "disp.tomographic_qc",
+    "source_direction": "disp.direction_correction",
+}
+
+
+def nothing_accepted(counts, pairs, freqs, n_group):
+    """The warning when no phase velocity was accepted: the three most frequent reasons, and what to look at."""
+    top = sorted((k for k in SETTINGS if counts[k]), key=counts.get, reverse=True)[:3]
+    return (
+        "NO PHASE VELOCITY WAS ACCEPTED on any of the %d pairs (group velocities accepted: %d). Main reasons, of %d "
+        "values (pairs x frequencies; a value can have several): %s. Look first at figures/fj_reference.png: if the "
+        "reference is not on the fundamental-mode ridge, correct it (disp.fj_points, disp.fj_band_hz or "
+        "disp.reference). If it is, figures/rejections.png shows which reason rejects which frequencies: the setting "
+        "is named with each above, and more days of data raise the SNR. Then run `swant disp` again."
+        % (
+            pairs,
+            n_group,
+            pairs * freqs,
+            ", ".join("%s %d (%s)" % (k.replace("_", " "), counts[k], SETTINGS[k]) for k in top),
+        )
+    )
 
 
 def _reasons(counts):

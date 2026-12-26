@@ -4,6 +4,7 @@ model) -> checker with --flip-depth.  They check the orchestration (files, cache
 the accuracy (test_measurement and the benchmark do)."""
 
 import os
+import re
 import shutil
 
 import h5py
@@ -489,6 +490,26 @@ def _chain_config(tmp, **inv_settings):
     return _config(tmp, data=data, disp=disp, inv=settings, checker=dict(noise=0.001))
 
 
+def test_the_error_of_too_few_periods_names_the_frequencies_taken_and_their_pairs(tmp_path):
+    """Seven frequencies with enough pairs between 1.8 and 2.8 Hz, of which the inversion takes 2 and 2.8 Hz."""
+    pairs = {1.5: 2, 1.8: 6, 1.9: 6, 2.0: 7, 2.2: 8, 2.4: 8, 2.6: 8, 2.8: 7, 3.0: 4}
+    data = tmp_path / "out" / "3_disp" / "data"
+    data.mkdir(parents=True)
+    with open(data / "dispersion.csv", "w") as fh:
+        fh.write("sta1,sta2,lon1,lat1,lon2,lat2,dist_km,frequency_hz,period_s,c_kms,sigma_kms,u_kms,u_sigma_kms,snr\n")
+        for f, n in pairs.items():
+            for q in range(n):
+                fh.write("A,B%d,117,40,117.%d,40,9,%.6f,%.6f,2,0.01,,,20\n" % (q, q + 1, f, 1 / f))
+    cfg = _config(tmp_path, data=dict(array="line"), inv=dict(band_hz=[1.5, 3.0]))
+    _finish(cfg, "1_clean", "2_cc", "3_disp")
+    with pytest.raises(RuntimeError, match="only 2 periods .*have 5 pairs: too few for a 1-D model") as err:
+        inv.run(cfg)
+    text = str(err.value)
+    assert "phase velocity: 7 of 9 measured frequencies have 5 pairs, 2 of them are taken" in text
+    assert "considered: 1.5 Hz 2, 2 Hz 7, 2.8 Hz 7, 3 Hz 4." in text
+    assert "inv.band_hz (now 1.5-3 Hz)" in text and "inv.data: both" in text
+
+
 def test_correlations_to_a_model_and_a_checkerboard(correlations):
     tmp = correlations
     cfg = _chain_config(tmp)
@@ -620,6 +641,21 @@ def test_correlations_to_velocity_maps(correlations, array):
         assert abs(np.median(v[:, :, k]) / C_TRUE(1 / period) - 1) < 0.02
     with pytest.raises(ValueError, match="no love velocity"):
         api.read_maps(str(out / "data" / "maps.csv"), "love")
+
+
+def test_swant_disp_without_any_phase_velocity_ends_with_a_warning(correlations, tmp_path, capsys):
+    shutil.copytree(correlations / "out" / "2_cc", tmp_path / "out" / "2_cc")
+    shutil.copy(correlations / "curve.txt", tmp_path)
+    disp = dict(fmin_hz=1.0, fmax_hz=2.0, reference="file", reference_file="curve.txt", snr_min=1e6)
+    cfg = _config(tmp_path, data=dict(velocity_range_kms=[1.5, 3.5]), disp=disp)
+    _finish(cfg, "1_clean", "2_cc")
+    disp_run.run(cfg)
+    end = capsys.readouterr().out.split("run time (s)")[-1]
+    assert "WARNING: NO PHASE VELOCITY WAS ACCEPTED on any of the 36 pairs" in end
+    assert re.search(r"of 396 values .*: snr \d+ \(disp.snr_min\)", end)
+    assert "figures/fj_reference.png" in end and "figures/rejections.png" in end
+    data = tmp_path / "out" / "3_disp" / "data"
+    assert (data / "measurements.h5").exists() and len((data / "dispersion.csv").read_text().splitlines()) == 1
 
 
 def test_distances_along_an_inclined_ground(correlations, tmp_path):
