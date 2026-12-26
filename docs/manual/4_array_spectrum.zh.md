@@ -53,7 +53,7 @@ f > \frac{c}{2\,\Delta x}
 
 （动态规划；`disp.fj_smoothness`，约定取值）。之后对周期做稳健的局部拟合，使曲线平滑。
 
-如果曲线走到了错误的条带上，在 `disp.fj_points` 中给出正确条带上的一个或几个点，路径就会经过它们：[设定参考曲线](../howto/reference.zh.md)。
+如果曲线走到了错误的条带上，在 `disp.fj_points` 中给出正确条带上的一个或几个点，路径就会经过它们：[设定参考曲线](../gallery/reference_curve.zh.md)。
 
 由所得曲线的斜率，按[第 1 页](1_noise_and_surface_waves.zh.md#两种速度相速度与群速度)的公式得到参考群速度。
 

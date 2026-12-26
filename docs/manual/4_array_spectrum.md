@@ -53,7 +53,7 @@ At each frequency the spectrum has several peaks. The peak on the fundamental mo
 
 over all possible paths (dynamic programming; `disp.fj_smoothness`, convention). The curve is then smoothed over period by a robust local fit.
 
-When the curve follows the wrong ridge, give one or more points on the right one in `disp.fj_points`. The path is then led through them: [Set the reference curve](../howto/reference.md).
+When the curve follows the wrong ridge, give one or more points on the right one in `disp.fj_points`. The path is then led through them: [Set the reference curve](../gallery/reference_curve.md).
 
 The slope of the finished curve gives the reference group velocity, by the formula of [page 1](1_noise_and_surface_waves.md#two-speeds-phase-and-group).
 

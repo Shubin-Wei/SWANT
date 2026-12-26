@@ -24,7 +24,7 @@ unknown key '…'
 
 **Why.** You changed a setting or an input file that an earlier step had used, so its results no longer belong to the configuration.
 
-**What to do.** Run the step that the message names, then the ones after it. Which setting belongs to which step: [reruns](tutorial/reruns.md#from-which-step-to-rerun).
+**What to do.** Run the step that the message names, then the ones after it. Which setting belongs to which step: [reruns](commands.md#from-which-step-to-rerun).
 
 ### The figures could not be drawn
 
@@ -54,7 +54,7 @@ the last `swant …` did not finish (…): … again
 
 **Why.** Another run writes this folder, or reads results that this step would replace.
 
-**What to do.** Wait for it. The message gives its process number (PID); `ps -p PID` shows whether it is yours. More: [two runs at the same time](tutorial/reruns.md#two-runs-at-the-same-time).
+**What to do.** Wait for it. The message gives its process number (PID); `ps -p PID` shows whether it is yours. More: [two runs at the same time](commands.md#two-runs-at-the-same-time).
 
 ### A worker process died
 
@@ -158,7 +158,7 @@ WARNING: … narrowband spectral line(s) detected in the unnotched stack; inspec
 
 **Why.** Machines or electronics record at fixed frequencies. In the correlations they look like stripes that repeat over all lags.
 
-**What to do.** Look at `ccf_spectrum.png`. If the lines stand out, copy the list `[centre, half-width]` from the log into `cc.notch_hz` and run `swant cc` again.
+**What to do.** The log names each line. If they disturb the correlations at the periods of interest, copy the list `[centre, half-width]` from the log into `cc.notch_hz` and run `swant cc` again.
 
 ### The phase convention does not fit
 
@@ -168,7 +168,7 @@ WARNING: correlations.convention is … but the data look like …
 
 **Why.** Only with correlations from other programs: the files seem to hold something else than you stated.
 
-**What to do.** Check how the files were made, correct `correlations.convention` and run `swant cc` again ([more](tutorial/existing_correlations.md)).
+**What to do.** Check how the files were made, correct `correlations.convention` and run `swant cc` again ([more](gallery/existing_correlations.md)).
 
 ## `swant disp`
 
@@ -190,7 +190,7 @@ the F-J spectrum gave … picks; at least 3 are needed for a reference curve
 
 **Why.** No ridge is visible in the velocity range and band given.
 
-**What to do.** Look at `ccf_sections.png`: without arrivals there, more days or another band are needed. With arrivals, widen `data.velocity_range_kms` or `disp.fj_band_hz`, or [give a reference](howto/reference.md).
+**What to do.** Look at the [correlations against distance](tutorial/correlate.md): without arrivals there, more days or another band are needed. With arrivals, widen `data.velocity_range_kms` or `disp.fj_band_hz`, or [give a reference](gallery/reference_curve.md).
 
 ### The reference rises with frequency
 
@@ -200,7 +200,7 @@ WARNING: the reference phase velocity rises with frequency at …-… Hz
 
 **Why.** Phase velocities of real ground rarely do this. The picks usually follow scattered peaks where the ridge is not clear, or change to a higher mode.
 
-**What to do.** Look at `fj_reference.png`. Limit `disp.fj_band_hz` to the clear ridge, or put [guide points](tutorial/3_dispersion.md#check-the-reference-curve) on it.
+**What to do.** Look at the [F-J spectrum](tutorial/dispersion.md#reference-curve). Limit `disp.fj_band_hz` to the clear ridge, or put [guide points](gallery/reference_curve.md) on it.
 
 ### The reference and the group velocities disagree
 
@@ -210,7 +210,7 @@ WARNING: …; more than allowed at … Hz, where the reference may be on another
 
 **Why.** The measured group velocities give a phase-velocity curve of another shape than the reference.
 
-**What to do.** Compare the two curves in `reference_check.png`, then look at the ridge in `fj_reference.png` at the frequencies named ([what the check can find](methods/4_reference.md#check-against-the-group-velocities)).
+**What to do.** `3_disp/data/reference_check.csv` holds both curves. Look at the ridge of the F-J spectrum at the frequencies named: does the reference still follow it? ([Method](manual/4_array_spectrum.md))
 
 ### Aliasing on a line
 
@@ -230,7 +230,7 @@ WARNING: the positive and the negative lags differ by a quarter of a cycle or mo
 
 **Why.** On one side other waves are as strong as the direct wave, or the direct wave is missing.
 
-**What to do.** Look at `noise_direction.png`: noise from one direction explains the second case. For the first, [look for sources near the array](howto/noise_sources.md) and leave the frequencies out with `inv.band_hz` ([background](limits.md#errors-of-the-velocities)).
+**What to do.** Look at `noise_direction.png`: noise from one direction explains the second case. For the first, [look for sources near the array](gallery/noise_sources.md) and leave the frequencies out with `inv.band_hz` ([background](limits.md#errors-of-the-velocities)).
 
 ## `swant inv` and the steps after it
 
@@ -242,7 +242,7 @@ only … periods of the inversion grid have … pairs: too few for a 1-D model
 
 **Why.** After quality control too few velocities are left in `inv.band_hz`. The inversion takes only about every fifth measured frequency (1, 1.5, 2, 3, 4, 5, 7.5 × 10^k Hz and the ends of the band), so a curve with many points can still give it one or two. The rest of the message lists the pairs at the frequencies considered.
 
-**What to do.** Look at `3_disp/figures/rejections.png` for the main reason of rejection ([what each one means](files.md#why-a-value-was-rejected)), and widen `inv.band_hz` if it cuts good values. `inv.data: both` adds the other velocity.
+**What to do.** Look in `3_disp/log.txt` for the main reason of rejection ([what each one means](files.md#why-a-value-was-rejected)), and widen `inv.band_hz` if it cuts good values. `inv.data: both` adds the other velocity.
 
 ### The inversion has not converged
 
@@ -252,7 +252,7 @@ NOT CONVERGED: …
 
 **Why.** The rest of the line says why: all iterations were used, no further update lowered the objective, or the bounds of Vs leave no update that would.
 
-**What to do.** All iterations used: raise `inv.iterations`. The bounds: widen `inv.vs_min_kms` and `inv.vs_max_kms`. No update lowers it: look for periods that stay badly fitted in `residuals.png` ([how the iterations end](methods/6_inversion.md#direct-3-d-inversion)).
+**What to do.** All iterations used: raise `inv.iterations`. The bounds: widen `inv.vs_min_kms` and `inv.vs_max_kms`. No update lowers it: look for periods that stay badly fitted in `residuals.png` ([how the iterations end](manual/6_inversion.md)).
 
 ### The checkerboard cells are too small
 

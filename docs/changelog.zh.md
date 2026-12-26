@@ -10,15 +10,14 @@
 
 **新增**
 
-- `swant starts`：换几个起始模型重新反演，看结果有多依赖起始模型（[起始模型](howto/starting_models.zh.md)）。
-- `swant resolution --errors` 会画出 `errors.png`：同一位置的 Vs 和它的误差（[Vs 的误差](howto/averaging_kernels.zh.md#vs-的误差)）。
-- 首页有各步骤的流程图；另有一页说明[程序怎么组织](architecture.zh.md)。
+- `swant starts`：换几个起始模型重新反演，看结果有多依赖起始模型（[起始模型](gallery/starting_models.zh.md)）。
+- `swant resolution --errors`：给出 Vs 的标准差，并画出平面图和剖面（[平均核和误差](gallery/averaging_kernels.zh.md)）。
+- `plots.velocity_colours`：速度图有四种配色可选，也可以用自己的（[对比](gallery/velocity_colours.zh.md)）；`plots.contours`：在剖面上画等速度线。
 
 **改动**
 
-- `ccf_sections.png` 各频带用同一距离范围。台对不超过 200 个时逐条画波形，更多时按很窄的距离分箱，台站稀疏时也能看出到时随距离的变化。
-- `resolution.png` 加了图例，各幅编号连续。
-- 网站：得到的结果、反演的选项、改正、模型的检验分开列出；[结果对比](comparison.zh.md)改用图表示。
+- **所有的图都改用 GMT 绘制**，局部台阵和区域台网样式统一，每张写成 PNG 和矢量 PDF 两份。GMT 和 PyGMT 成为必需的依赖：用 `conda env update -f environment.yml` 更新环境。
+- 新网站：一篇用公开记录从下载做到检验的教程，一个附有完整命令的图库，以及与真实模型、已发表模型的对比。
 - 一条相速度都没有测到时，`swant disp` 在结尾给出警告，写明主要原因和该看什么。
 - 周期太少、不能反演时，报错会列出可用的频率和各自的台对数。
 
@@ -35,11 +34,11 @@
 
 **新增**
 
-- `inv.travel_times: waves`：相位走时按有限波长的波计算，不用射线（[什么时候有用](tutorial/wave_travel_times.zh.md)）。`swant checker --waves` 用这样的走时检验射线反演。
-- `data.topography`：路径沿地面走，不再是海平面上的直线（[地形](howto/topography.zh.md)）。
-- `swant orient`：把各台水平通道的方位角相互核对（[方位角](howto/azimuths.zh.md)）。
-- `disp.higher_mode_model`：从速度里去掉第一高阶模式造成的偏差（[高阶模式](howto/higher_mode.zh.md)）。
-- `inv.qs`：从 Vs 里去掉衰减造成的频散（[衰减](howto/attenuation.zh.md)）。
+- `inv.travel_times: waves`：相位走时按有限波长的波计算，不用射线（[什么时候有用](gallery/wave_travel_times.zh.md)）。`swant checker --waves` 用这样的走时检验射线反演。
+- `data.topography`：路径沿地面走，不再是海平面上的直线（[地形](gallery/topography.zh.md)）。
+- `swant orient`：把各台水平通道的方位角相互核对（[方位角](gallery/azimuths.zh.md)）。
+- `disp.higher_mode_model`：从速度里去掉第一高阶模式造成的偏差（[高阶模式](gallery/higher_mode.zh.md)）。
+- `inv.qs`：从 Vs 里去掉衰减造成的频散（[衰减](gallery/attenuation.zh.md)）。
 - `swant resolution --errors`：走时误差带来的 Vs 标准差。
 - `swant joint` 写出 Vsh/Vsv 来自哪些深度。
 - `swant disp` 会指出正负时延不一致的频率。
@@ -77,9 +76,9 @@
 
 **新增**
 
-- [Love 波](tutorial/love.zh.md)，以及与瑞雷波的[联合反演](tutorial/joint.zh.md)，得到径向各向异性。
-- [单个周期的速度分布图](tutorial/velocity_maps.zh.md)、[找局部噪声源](howto/noise_sources.zh.md)，可以读入[别的程序算的互相关](tutorial/existing_correlations.zh.md)。
-- [噪声不均匀的校正](howto/noise_direction.zh.md)，用群速度核对参考曲线。
+- [Love 波](gallery/love.zh.md)，以及与瑞雷波的[联合反演](gallery/radial_anisotropy.zh.md)，得到径向各向异性。
+- [单个周期的速度分布图](gallery/velocity_maps.zh.md)、[找局部噪声源](gallery/noise_sources.zh.md)，可以读入[别的程序算的互相关](gallery/existing_correlations.zh.md)。
+- [噪声不均匀的校正](gallery/noise_direction.zh.md)，用群速度核对参考曲线。
 - `swant figures` 只重画图，不重新计算；[Python 函数](api.zh.md)。
 
 **改动**

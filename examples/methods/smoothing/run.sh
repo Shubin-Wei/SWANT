@@ -1,5 +1,5 @@
 #!/bin/bash
-# The smoothing weight and the checkerboard, on the quick example (docs/howto/smoothing_weight.md).
+# The smoothing weight and the checkerboard, on the quick example (docs/gallery/smoothing_weight.md).
 #
 #   bash run.sh QUICK WORK [CORES]       QUICK: the work folder of examples/quick, after its run.sh (gets 5_lcurve and
 #                                        5_checker_3km*); WORK: a new folder for two more inversions (about 0.3 GB)

@@ -17,6 +17,19 @@
 
 第一次接触噪声成像，先读第 1、3、5 页。只是规划野外布设，读第 8 页即可。
 
+```{toctree}
+:hidden:
+
+1_noise_and_surface_waves.zh
+2_cleaning.zh
+3_correlation.zh
+4_array_spectrum.zh
+5_dispersion.zh
+6_inversion.zh
+7_resolution.zh
+8_array_design.zh
+```
+
 ## 符号
 
 | 符号 | 含义 | 单位 |
@@ -30,16 +43,3 @@
 | J₀，H₀ | 零阶贝塞尔函数和汉克尔函数 | |
 
 形如 `cc.segment_s` 的名字是配置参数，说明见[参数](../parameters.zh.md)。标有“约定取值”的数是实践中的选择，不能由理论推出。文中引用的论文都列在[参考文献](../references.zh.md)中。
-
-```{toctree}
-:hidden:
-
-1_noise_and_surface_waves.zh
-2_cleaning.zh
-3_correlation.zh
-4_array_spectrum.zh
-5_dispersion.zh
-6_inversion.zh
-7_resolution.zh
-8_array_design.zh
-```

@@ -433,7 +433,7 @@ def run(cfg):
                 "WARNING: local sources or scatterers (a stack cannot tell which).  On the paths they disturb "
                 "(affected_paths.csv) a wave comes before the direct one, and velocities may be missing or wrong.  "
                 "disp.direction_correction takes all sources for distant and does not correct this; nothing is corrected "
-                "here.  See docs/howto/noise_sources.md"
+                "here.  See docs/gallery/noise_sources.md"
             )
         step.draw()
 

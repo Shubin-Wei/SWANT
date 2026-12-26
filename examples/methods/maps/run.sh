@@ -1,5 +1,5 @@
 #!/bin/bash
-# Phase- and group-velocity maps of the quick example (docs/tutorial/velocity_maps.md).
+# Phase- and group-velocity maps of the quick example (docs/gallery/velocity_maps.md).
 #
 #   bash run.sh QUICK [CORES]       QUICK: the work folder of examples/quick, after its run.sh; results: QUICK/output/5_maps
 set -e

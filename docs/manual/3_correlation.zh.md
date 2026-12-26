@@ -112,7 +112,7 @@ B = \frac{\sum_{f}\sum_{ij}\mathrm{Re}\left[C_{ij}(f)\,e^{\,ik(D_j-D_i)}\right]}
 
 ## 读入现成的互相关
 
-公开的数据集常常只提供互相关，不提供记录。设置 `correlations.folder` 后，`swant cc` 从 SAC 文件读入互相关，后面的步骤不变：[从现成的互相关开始](../tutorial/existing_correlations.zh.md)。
+公开的数据集常常只提供互相关，不提供记录。设置 `correlations.folder` 后，`swant cc` 从 SAC 文件读入互相关，后面的步骤不变：[从现成的互相关开始](../gallery/existing_correlations.zh.md)。
 
 这类文件的约定各不相同，有的存 C，有的存 −C、dC/dt 或 −dC/dt，相位相差 180° 或 90°。路径为两个波长时，90° 的相位误差使速度改变 12 %。在 `correlations.convention` 中写明所用的约定，SWANT 会统一换算成 C。
 
@@ -130,7 +130,7 @@ S(c) = \sum_j e^{\,i\varphi_j}\,\frac{\overline{H(\omega r_j/c)}}{|H(\omega r_j/
 - **互相关随时间的变化。** 到时每天都在同一时延处。只在少数几天出现的信号是临时干扰。
 - **噪声方向图和噪声源图**，见上文。
 
-运行方法见[教程：互相关](../tutorial/correlate.zh.md)。噪声来自一侧、台阵附近有噪声源的例子见[图库](../gallery.zh.md)。
+运行方法见[教程：互相关](../tutorial/correlate.zh.md)。噪声来自一侧、台阵附近有噪声源的例子见[图库](../gallery/data.zh.md)。
 
 ## 文献
 

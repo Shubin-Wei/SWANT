@@ -24,7 +24,7 @@ unknown key '…'
 
 **为什么。** 改过的设置或输入文件是前面某一步用过的，那一步的结果与现在的配置对不上了。
 
-**怎么办。** 重跑提示里写的那一步，再依次重跑后面各步。哪项设置属于哪一步，见[从哪一步重跑](tutorial/reruns.zh.md#从哪一步重跑)。
+**怎么办。** 重跑提示里写的那一步，再依次重跑后面各步。哪项设置属于哪一步，见[从哪一步重跑](commands.zh.md#从哪一步重跑)。
 
 ### 图没有画成
 
@@ -54,7 +54,7 @@ the last `swant …` did not finish (…): … again
 
 **为什么。** 另一个运行正在写这个目录，或者正在读这一步要替换的结果。
 
-**怎么办。** 等它结束。提示里有它的进程号（PID），用 `ps -p PID` 看是不是你自己的。详见[同时运行两次](tutorial/reruns.zh.md#同时运行两份)。
+**怎么办。** 等它结束。提示里有它的进程号（PID），用 `ps -p PID` 看是不是你自己的。详见[同时运行两次](commands.zh.md#同时运行两份)。
 
 ### 工作进程中途退出
 
@@ -158,7 +158,7 @@ WARNING: … narrowband spectral line(s) detected in the unnotched stack; inspec
 
 **为什么。** 机器或电子设备在固定频率上产生干扰，在互相关里表现为各个时延上重复出现的条纹。
 
-**怎么办。** 看 `ccf_spectrum.png`。谱线明显时，把日志里的 `[中心频率, 半宽]` 列表抄进 `cc.notch_hz`，重跑 `swant cc`。
+**怎么办。** 日志写明了每条谱线。它们在要用的周期上影响互相关时，把日志里的 `[中心频率, 半宽]` 列表抄进 `cc.notch_hz`，重跑 `swant cc`。
 
 ### 相位约定对不上
 
@@ -168,7 +168,7 @@ WARNING: correlations.convention is … but the data look like …
 
 **为什么。** 只在读入别的程序算的互相关时出现：文件里存的似乎不是你写明的那一种。
 
-**怎么办。** 核对文件是怎样算出来的，改正 `correlations.convention`，重跑 `swant cc`（[详见](tutorial/existing_correlations.zh.md)）。
+**怎么办。** 核对文件是怎样算出来的，改正 `correlations.convention`，重跑 `swant cc`（[详见](gallery/existing_correlations.zh.md)）。
 
 ## `swant disp`
 
@@ -190,7 +190,7 @@ the F-J spectrum gave … picks; at least 3 are needed for a reference curve
 
 **为什么。** 在给定的速度范围和频带里看不到脊。
 
-**怎么办。** 先看 `ccf_sections.png`：图上没有到时，就需要更多天的记录或换频带；有到时，就放宽 `data.velocity_range_kms` 或 `disp.fj_band_hz`，或[自己给参考曲线](howto/reference.zh.md)。
+**怎么办。** 先看[互相关随距离的图](tutorial/correlate.zh.md)：图上没有到时，就需要更多天的记录或换频带；有到时，就放宽 `data.velocity_range_kms` 或 `disp.fj_band_hz`，或[自己给参考曲线](gallery/reference_curve.zh.md)。
 
 ### 参考曲线随频率上升
 
@@ -200,7 +200,7 @@ WARNING: the reference phase velocity rises with frequency at …-… Hz
 
 **为什么。** 真实地层的相速度很少这样。多半是脊不清楚的地方拾取到了零散的峰，或者跳到了高阶模式。
 
-**怎么办。** 看 `fj_reference.png`。把 `disp.fj_band_hz` 限制在脊清楚的频段，或在脊上给[引导点](tutorial/3_dispersion.zh.md#核对参考曲线)。
+**怎么办。** 看 [F-J 谱](tutorial/dispersion.zh.md#参考曲线)。把 `disp.fj_band_hz` 限制在脊清楚的频段，或在脊上给[引导点](gallery/reference_curve.zh.md)。
 
 ### 参考曲线与群速度不符
 
@@ -210,7 +210,7 @@ WARNING: …; more than allowed at … Hz, where the reference may be on another
 
 **为什么。** 由测得的群速度推出的相速度曲线，形状与参考曲线不同。
 
-**怎么办。** 在 `reference_check.png` 上比较两条曲线，再到 `fj_reference.png` 上看提示里那几个频率的脊（[这项核对能发现什么](methods/4_reference.zh.md#与群速度核对)）。
+**怎么办。** 两条曲线都在 `3_disp/data/reference_check.csv` 里。在 F-J 谱上看提示里那几个频率，参考曲线是否还沿着脊走（[原理](manual/4_array_spectrum.zh.md)）。
 
 ### 测线的空间假频
 
@@ -230,7 +230,7 @@ WARNING: the positive and the negative lags differ by a quarter of a cycle or mo
 
 **为什么。** 其中一侧有与直达波一样强的其他波，或者没有直达波。
 
-**怎么办。** 看 `noise_direction.png`：噪声只来自一个方向时，属于后一种。前一种情况要[找台阵附近的源](howto/noise_sources.zh.md)，并用 `inv.band_hz` 去掉这些频率（[背景](limits.zh.md#速度的误差)）。
+**怎么办。** 看 `noise_direction.png`：噪声只来自一个方向时，属于后一种。前一种情况要[找台阵附近的源](gallery/noise_sources.zh.md)，并用 `inv.band_hz` 去掉这些频率（[背景](limits.zh.md#速度的误差)）。
 
 ## `swant inv` 及以后各步
 
@@ -242,7 +242,7 @@ only … periods of the inversion grid have … pairs: too few for a 1-D model
 
 **为什么。** 质量控制之后，`inv.band_hz` 里剩下的速度太少。反演大约每五个测量频率只取一个（1、1.5、2、3、4、5、7.5 × 10^k Hz 和频带两端），所以频散图上点很多，反演用到的也可能只有一两个。提示的后半段列出了所考虑的各频率有多少台对。
 
-**怎么办。** 看 `3_disp/figures/rejections.png` 里主要的剔除原因（[各是什么意思](files.zh.md#值被剔除的原因)）；如果是 `inv.band_hz` 切掉了好的值，就放宽它。`inv.data: both` 会把另一种速度也用上。
+**怎么办。** 看 `3_disp/log.txt` 里主要的剔除原因（[各是什么意思](files.zh.md#值被剔除的原因)）；如果是 `inv.band_hz` 切掉了好的值，就放宽它。`inv.data: both` 会把另一种速度也用上。
 
 ### 反演没有收敛
 
@@ -252,7 +252,7 @@ NOT CONVERGED: …
 
 **为什么。** 这一行后面写着原因：迭代次数用完了，没有哪次更新还能降低目标函数，或者 Vs 的上下限不允许再更新。
 
-**怎么办。** 次数用完：加大 `inv.iterations`。卡在上下限：放宽 `inv.vs_min_kms` 和 `inv.vs_max_kms`。更新不再起作用：在 `residuals.png` 上找始终拟合不好的周期（[迭代怎样结束](methods/6_inversion.zh.md#三维直接反演)）。
+**怎么办。** 次数用完：加大 `inv.iterations`。卡在上下限：放宽 `inv.vs_min_kms` 和 `inv.vs_max_kms`。更新不再起作用：在 `residuals.png` 上找始终拟合不好的周期（[迭代怎样结束](manual/6_inversion.zh.md)）。
 
 ### 棋盘的格子太小
 

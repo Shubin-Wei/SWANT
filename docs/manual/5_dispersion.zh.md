@@ -112,7 +112,7 @@ TT 的第二项是残留的瑞雷波，随距离很快减弱：两种波功率�
 I(\omega,c) = \int\left[\mathrm{TT}\,J_1'(kr) + \mathrm{RR}\,\frac{J_1(kr)}{kr}\right] r\,\mathrm{d}r
 ```
 
-台对的测量与上文相同，对象换成 TT，H₀⁽²⁾ 换成 H₀⁽²⁾ − H₂⁽²⁾。运行方法见[图库中的 Love 波](../gallery.zh.md)。
+台对的测量与上文相同，对象换成 TT，H₀⁽²⁾ 换成 H₀⁽²⁾ − H₂⁽²⁾。运行方法见[图库中的 Love 波](../gallery/data.zh.md)。
 
 ### 水平分量的方位角
 

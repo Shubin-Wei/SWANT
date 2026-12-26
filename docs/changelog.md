@@ -10,15 +10,14 @@ Results of an earlier version can still be used; a step names them in its log. S
 
 **New**
 
-- `swant starts`: repeats the inversion from other starting models and shows how much the result depends on them ([starting models](howto/starting_models.md)).
-- `swant resolution --errors` draws `errors.png`: Vs and its error at the same places ([errors of Vs](howto/averaging_kernels.md#errors-of-vs)).
-- The home page has a flow chart of the steps, and a page explains [how the program is organised](architecture.md).
+- `swant starts`: repeats the inversion from other starting models and shows how much the result depends on them ([starting models](gallery/starting_models.md)).
+- `swant resolution --errors` gives the standard deviation of Vs and draws it on maps and sections ([averaging kernels and errors](gallery/averaging_kernels.md)).
+- `plots.velocity_colours`: four colour tables for velocities, or one of your own ([compared](gallery/velocity_colours.md)); `plots.contours`: lines of equal velocity on the sections.
 
 **Changed**
 
-- `ccf_sections.png` shows every frequency band over the same distances. Up to 200 pairs are drawn as single traces, more in narrow distance bins, so that the arrivals can be followed on sparse arrays too.
-- `resolution.png` explains its marks, and its panels are lettered without gaps.
-- Website: results, options of the inversion, corrections and tests are now separate groups, and the [comparisons](comparison.md) are shown as figures.
+- **All figures are drawn with GMT**, in one style for local and regional arrays, and written as PNG and as vector PDF. GMT and PyGMT are now required: update the environment with `conda env update -f environment.yml`.
+- New website: one tutorial with open records from download to tested model, a gallery with the commands of every example, and comparisons with true and published models.
 - `swant disp` ends with a warning when no phase velocity was accepted, with the main reasons and what to look at.
 - When there are too few periods for an inversion, the error lists the frequencies it can take and their numbers of pairs.
 
@@ -35,11 +34,11 @@ Results of an earlier version can still be used; a step names them in its log. S
 
 **New**
 
-- `inv.travel_times: waves`: phase travel times of waves of finite length instead of rays ([when it helps](tutorial/wave_travel_times.md)). `swant checker --waves` tests ray inversion with such times.
-- `data.topography`: paths along the ground instead of straight lines at sea level ([topography](howto/topography.md)).
-- `swant orient`: compares the azimuths of the horizontal channels with each other ([azimuths](howto/azimuths.md)).
-- `disp.higher_mode_model`: takes the bias by the first higher mode off the velocities ([higher mode](howto/higher_mode.md)).
-- `inv.qs`: takes the dispersion of attenuation out of Vs ([attenuation](howto/attenuation.md)).
+- `inv.travel_times: waves`: phase travel times of waves of finite length instead of rays ([when it helps](gallery/wave_travel_times.md)). `swant checker --waves` tests ray inversion with such times.
+- `data.topography`: paths along the ground instead of straight lines at sea level ([topography](gallery/topography.md)).
+- `swant orient`: compares the azimuths of the horizontal channels with each other ([azimuths](gallery/azimuths.md)).
+- `disp.higher_mode_model`: takes the bias by the first higher mode off the velocities ([higher mode](gallery/higher_mode.md)).
+- `inv.qs`: takes the dispersion of attenuation out of Vs ([attenuation](gallery/attenuation.md)).
 - `swant resolution --errors`: the standard deviation of Vs that comes from the errors of the travel times.
 - `swant joint` writes the depths from which Vsh/Vsv comes.
 - `swant disp` warns of frequencies where the positive and negative lags disagree.
@@ -77,9 +76,9 @@ The program is now called SWANT; it was `lant`.
 
 **New**
 
-- [Love waves](tutorial/love.md), and the [joint inversion](tutorial/joint.md) with Rayleigh waves for radial anisotropy.
-- [Velocity maps of single periods](tutorial/velocity_maps.md), a [search for local noise sources](howto/noise_sources.md), and [correlations computed elsewhere](tutorial/existing_correlations.md) as input.
-- [Correction for uneven noise](howto/noise_direction.md), and a check of the reference curve against the group velocities.
+- [Love waves](gallery/love.md), and the [joint inversion](gallery/radial_anisotropy.md) with Rayleigh waves for radial anisotropy.
+- [Velocity maps of single periods](gallery/velocity_maps.md), a [search for local noise sources](gallery/noise_sources.md), and [correlations computed elsewhere](gallery/existing_correlations.md) as input.
+- [Correction for uneven noise](gallery/noise_direction.md), and a check of the reference curve against the group velocities.
 - `swant figures` draws the figures again without computing; [Python functions](api.md).
 
 **Changed**

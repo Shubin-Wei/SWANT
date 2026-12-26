@@ -112,7 +112,7 @@ Machines that turn at a constant rate give narrow lines in the spectrum. The log
 
 ## Correlations computed elsewhere
 
-Published data sets often contain correlations and not records. With `correlations.folder`, `swant cc` reads them from SAC files, and the later steps are the same: [Start from existing correlations](../tutorial/existing_correlations.md).
+Published data sets often contain correlations and not records. With `correlations.folder`, `swant cc` reads them from SAC files, and the later steps are the same: [Start from existing correlations](../gallery/existing_correlations.md).
 
 Such files follow different conventions. Some hold C, some −C, dC/dt or −dC/dt, and these differ in phase by 180° or 90°. A phase error of 90° changes the velocity of a path of two wavelengths by 12 %. State the convention in `correlations.convention`; SWANT converts the files to C.
 
@@ -130,7 +130,7 @@ is largest at the true phase velocity (φ<sub>j</sub>: phase of pair j; H = H₀
 - **Correlation through time.** The arrival stays at the same lag from day to day. A signal present on a few days only is a passing disturbance.
 - **Noise direction and noise sources**, as described above.
 
-How to run the step: [tutorial, correlation](../tutorial/correlate.md). Noise from one side and sources near the array have their own examples in the [gallery](../gallery.md).
+How to run the step: [tutorial, correlation](../tutorial/correlate.md). Noise from one side and sources near the array have their own examples in the [gallery](../gallery/data.md).
 
 ## Literature
 

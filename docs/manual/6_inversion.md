@@ -82,7 +82,7 @@ All values are rounded to simple numbers. Below the deepest node the ground is a
 
 ## Starting model
 
-The inversion starts from a 1-D model that fits the average dispersion curve. Its first guess places 1.1 times each measured velocity at the depth λ/3; for Love waves, the velocity itself at λ/4. The model is then improved step by step until it fits, with smoothing over depth. A profile of your own can be given in `inv.start_model_file`. To see how much the result depends on this choice, run the inversion from different profiles: [Starting models](../howto/starting_models.md).
+The inversion starts from a 1-D model that fits the average dispersion curve. Its first guess places 1.1 times each measured velocity at the depth λ/3; for Love waves, the velocity itself at λ/4. The model is then improved step by step until it fits, with smoothing over depth. A profile of your own can be given in `inv.start_model_file`. To see how much the result depends on this choice, run the inversion from different profiles: [Starting models](../gallery/starting_models.md).
 
 ## The 3-D inversion
 

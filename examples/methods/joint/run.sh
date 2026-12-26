@@ -1,5 +1,5 @@
 #!/bin/bash
-# Joint inversion of Rayleigh and Love waves for Vsv and Vsh/Vsv (docs/tutorial/joint.md).  It starts from
+# Joint inversion of Rayleigh and Love waves for Vsv and Vsh/Vsv (docs/gallery/radial_anisotropy.md).  It starts from
 # correlations computed elsewhere, SAC files: here from theory, for the quick array in a model with two areas where Vsh
 # and Vsv differ.
 #
@@ -11,7 +11,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 W=$(mkdir -p "$1" && cd "$1" && pwd)
 N=${2:-8}
 SET="python $HERE/../../scripts/set_config.py"
-# the reasons for these settings: docs/tutorial/joint.md
+# the reasons for these settings: docs/gallery/radial_anisotropy.md
 COMMON="cores=$N plots.relief=null plots.dpi=150 correlations.convention=C disp.fmax_hz=4 inv.grid_km=0.7"
 
 python "$HERE/make_correlations.py" "$W"                                           # W/ZZ, W/TT, W/RR, W/stations.txt

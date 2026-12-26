@@ -1,0 +1,39 @@
+# 3. Correlate
+
+[中文](correlate.zh.md) | English
+
+`swant cc` correlates the simultaneous noise of every pair of stations and stacks the days. The result is the surface wave that one station would record if the other were a source.
+
+```bash
+swant cc -c yellowstone.yaml
+```
+
+The 92 stations form 4186 pairs, which take about 2 minutes on 12 cores. The results are in `output/2_cc/`.
+
+![Correlations of all pairs against distance, drawn as waveforms](../figures/tutorial/ccf_waveforms.svg)
+
+*Correlations sorted by the distance between the stations; positive amplitudes are black. The two coloured lines mark constant velocities.*
+
+The surface waves form a V: the farther apart the stations, the later the waves arrive, at positive and at negative lags. They should lie between the two lines. If there is no V, more days or another band of frequencies are needed; continue only when it is there.
+
+![The same correlations drawn as an image](../figures/tutorial/ccf_image.svg)
+
+*The same correlations as an image, averaged in narrow bins of distance.*
+
+## Direction of the noise
+
+![Energy of the noise against direction and slowness](../figures/tutorial/noise_direction.svg)
+
+*Energy of the noise by direction and slowness (the reciprocal of velocity).*
+
+Surface waves form a ring, because they come from many directions at nearly the same velocity. The brighter a part of the ring, the more noise comes from there. A ring that is complete, though uneven, is what the measurement needs. If almost all energy comes from one side, use the [correction for uneven noise](../gallery/noise_direction.md).
+
+## Stability in time
+
+![Daily correlations of one pair](../figures/tutorial/ccf_time.svg)
+
+*Correlations of one pair on each day; at the top the stack of all days.*
+
+The waves arrive at the same lag every day. If they jump on some dates, the clock of a station was wrong; leave these dates or the station out.
+
+Method: [Manual](../manual/3_correlation.md). Next: [Measure dispersion](dispersion.md).

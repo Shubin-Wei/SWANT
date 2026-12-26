@@ -1,0 +1,17 @@
+{# The top of the side bar: logo, version and the other language, search.  On a phone the bar above the page has the last
+   two as well.  other_language and page_suffix come from conf.py. #}
+{%- extends "!layout.html" %}
+{%- set zh = page_suffix == '.zh' %}
+{%- macro switch() %}<a class="other-language" href="{{ other_language }}" hreflang="{{ 'en' if zh else 'zh-CN' }}">{{ 'English' if zh else '中文' }}</a>{% endmacro %}
+
+{%- block sidebartitle %}
+<a href="{{ pathto(root_doc) }}"><img src="{{ pathto('_static/logo/logo-dark.svg', 1) }}" class="logo" alt="SWANT"></a>
+<div class="version-and-language"><a href="{{ pathto('changelog' + page_suffix) }}">{{ version }}</a>{{ switch() }}</div>
+{%- include "searchbox.html" %}
+{%- endblock %}
+
+{%- block mobile_nav %}
+<i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+<a href="{{ pathto(root_doc) }}">SWANT</a>
+{{ switch() }}
+{%- endblock %}

@@ -1,6 +1,6 @@
 """Command line: swant download | init | the steps of swant.steps | figures | export-sac | check.
 
-Run the steps one at a time and look at each step's log and figures before the next one (docs/tutorial.md).
+Run the steps one at a time and look at each step's log and figures before the next one (docs/tutorial/download.md).
 """
 
 import argparse
@@ -16,7 +16,7 @@ def required(info):
     return ["%s %s" % (flag, a["metavar"]) for flag, a in info.options if a.get("required")]
 
 
-EPILOG = """steps (inspect each step's log and figures; see docs/tutorial.md):
+EPILOG = """steps (inspect each step's log and figures; see docs/tutorial/download.md):
   swant download -o DIR --start DAY --end DAY --network NET     (optional) open records from data centres
   swant init -o CONFIG --raw DIR --stations FILE --out DIR [--velocity SLOW FAST]
              (--correlations DIR instead of --raw: correlations computed elsewhere, then swant cc without swant clean)

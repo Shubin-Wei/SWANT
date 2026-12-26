@@ -112,7 +112,7 @@ The second term of TT is a remainder of Rayleigh waves. It fades quickly with di
 I(\omega,c) = \int\left[\mathrm{TT}\,J_1'(kr) + \mathrm{RR}\,\frac{J_1(kr)}{kr}\right] r\,\mathrm{d}r
 ```
 
-The measurement of a pair is the one above, applied to TT, with H₀⁽²⁾ − H₂⁽²⁾ in place of H₀⁽²⁾. How to run it: [Love waves in the gallery](../gallery.md).
+The measurement of a pair is the one above, applied to TT, with H₀⁽²⁾ − H₂⁽²⁾ in place of H₀⁽²⁾. How to run it: [Love waves in the gallery](../gallery/data.md).
 
 ### Azimuths of the horizontal channels
 

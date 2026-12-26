@@ -17,6 +17,19 @@ How surface waves are found in seismic noise, and how they become an image of th
 
 New to the subject? Read pages 1, 3 and 5 first. For planning a deployment, page 8 is enough.
 
+```{toctree}
+:hidden:
+
+1_noise_and_surface_waves
+2_cleaning
+3_correlation
+4_array_spectrum
+5_dispersion
+6_inversion
+7_resolution
+8_array_design
+```
+
 ## Symbols
 
 | Symbol | Meaning | Unit |
@@ -30,16 +43,3 @@ New to the subject? Read pages 1, 3 and 5 first. For planning a deployment, page
 | J₀, H₀ | Bessel and Hankel functions of order zero | |
 
 Names such as `cc.segment_s` are settings, explained in [Parameters](../parameters.md). A value marked *convention* is a practical choice that does not follow from theory. All papers cited are listed in the [References](../references.md).
-
-```{toctree}
-:hidden:
-
-1_noise_and_surface_waves
-2_cleaning
-3_correlation
-4_array_spectrum
-5_dispersion
-6_inversion
-7_resolution
-8_array_design
-```

@@ -2,74 +2,36 @@
 
 [中文](index.zh.md) | English
 
-**SWANT** (*Surface-Wave Ambient Noise Tomography*) images the ground with the surface waves in ambient seismic noise. It takes continuous records or existing correlations through cross-correlation and dispersion measurement to velocity maps, 3-D shear-velocity models and radial anisotropy, with one command per step. It works for areal arrays and lines, from dense local arrays to regional networks.
+**SWANT** (*Surface-Wave Ambient Noise Tomography*) is a Python program that images the ground with the surface waves in ambient seismic noise: from continuous seismic records to a three-dimensional shear-velocity model.
 
-## What you get
+Correlating the noise recorded at two stations gives the surface wave that travels between them. Its speed changes with period, because waves of longer period reach deeper. SWANT measures these speeds for every pair of stations and inverts them for the shear velocity (Vs) below the array. Each step is one command, writes its results to its own folder and draws figures to check them.
 
-::::{grid} 2 2 4 4
-:gutter: 4
-:class-container: gallery
+## Workflow
 
-:::{grid-item-card} Velocity maps
-:img-top: figures/gallery/maps.png
-:img-alt: Phase-velocity maps
-:link: tutorial/velocity_maps
-:link-type: doc
+![The steps of SWANT, from continuous records to a tested velocity model](figures/workflow.svg)
 
-One map of phase or group velocity for each period, without depth
-:::
+The [tutorial](tutorial/download.md) goes through these steps with open records from the region around Yellowstone.
 
-:::{grid-item-card} 3-D Vs
-:img-top: figures/gallery/quick.png
-:img-alt: Vs map
-:link: tutorial/rayleigh
-:link-type: doc
+## Features
 
-From Rayleigh waves, vertical records
-:::
-
-:::{grid-item-card} 3-D Vsh
-:img-top: figures/gallery/love.png
-:img-alt: Vsh map
-:link: tutorial/love
-:link-type: doc
-
-From Love waves, two horizontal channels
-:::
-
-:::{grid-item-card} Radial anisotropy
-:img-top: figures/gallery/joint.png
-:img-alt: Recovered Vsh/Vsv
-:link: tutorial/joint
-:link-type: doc
-
-Vsv and Vsh/Vsv from both waves together
-:::
-::::
-
-Each result has a tutorial that can be followed on its own, with a comparison against the known answer; [Results compared](comparison.md) collects these comparisons and those with published models. Further pages cover [areal arrays, lines and regional networks](tutorial.md#kinds-of-array), [corrections](tutorial.md#corrections) such as those for noise from one side and for topography, [options of the inversion](tutorial.md#options-of-the-inversion) (group velocities, travel times of waves), and [tests of the model](tutorial.md#choose-and-test-the-model).
-
-## From records to a model
-
-Each box is one command, with the files it writes; click it for its page. The solid line is the way from records to a model, dashed steps are optional. Results are in `output/<step>/data`.
-
-```{raw} html
-:file: figures/flowchart.html
-```
-
-## Where to start
-
-| You want to | Start with |
+| | |
 |---|---|
-| see what the program gives | the [gallery](gallery.md) and the [comparisons](comparison.md) |
-| try it | [installation](installation.md), then the [quick start](quickstart.md): a model in two minutes from synthetic records |
-| process your own data | the [tutorials](tutorial.md), by the result you want |
-| look up a setting or a formula | [parameters](parameters.md) and [methods](methods.md) |
-| learn about noise and surface waves | the [background](basics.md), seven short chapters |
+| **Arrays** | [areal arrays](gallery/dense_array.md) and [lines](gallery/line.md), from dense arrays a few kilometres wide to [networks of hundreds of kilometres](tutorial/download.md) and more |
+| **Input** | [local continuous records](prepare.md) in any format ObsPy reads, such as miniSEED and SAC; [download from FDSN data centres](tutorial/download.md); [existing correlations](gallery/existing_correlations.md) in SAC files |
+| **Waves** | [Rayleigh waves](tutorial/dispersion.md) (vertical component) and [Love waves](gallery/love.md) (two horizontal components) |
+| **Dispersion** | [a reference curve](gallery/reference_curve.md) from the frequency–Bessel (F-J) spectrum of the array; [phase and group velocities](tutorial/dispersion.md) of each pair of stations |
+| **Imaging** | [phase- and group-velocity maps](gallery/velocity_maps.md) of each period; [direct inversion of travel times](tutorial/inversion.md) for 3-D Vsv or Vsh; [joint inversion](gallery/radial_anisotropy.md) of both waves for radial anisotropy |
+| **Travel times** | [bent rays](tutorial/inversion.md), or [the wave equation](gallery/wave_travel_times.md) for structures about as wide as the wavelength |
+| **Corrections** | [uneven noise directions](gallery/noise_direction.md), [the first higher mode](gallery/higher_mode.md), [topography](gallery/topography.md), [attenuation](gallery/attenuation.md) |
+| **Noise sources** | [direction of the noise](tutorial/correlate.md#direction-of-the-noise); [position of sources near the array](gallery/noise_sources.md) |
+| **Tests of the model** | [checkerboard](gallery/checkerboard.md), [resolution length and errors](gallery/averaging_kernels.md), [smoothing weight](gallery/smoothing_weight.md) (L-curve), [starting model](gallery/starting_models.md) |
+| **Use** | [one command per step](commands.md), one [configuration file](parameters.md); results as CSV and HDF5, [read from Python](api.md); [figures drawn with GMT](gallery/imaging.md) |
 
-## Install
+Azimuthal anisotropy, monitoring of velocity changes with time and body-wave imaging are not included.
 
-Linux, with [conda](https://docs.conda.io/projects/conda/en/latest/user-guide/index.html) and git:
+## Installation
+
+On Linux, with conda and git:
 
 ```bash
 git clone https://github.com/Shubin-Wei/SWANT.git
@@ -79,17 +41,70 @@ conda activate swant
 swant check
 ```
 
-## Help and citation
+[Installation](installation.md) also has an example that runs in two minutes.
 
-Look in [Troubleshooting](troubleshooting.md) first. For questions and bug reports, [open an issue](https://github.com/Shubin-Wei/SWANT/issues) on GitHub. If SWANT contributes to a publication, please cite the software and the methods you used: see [How to cite](citing.md).
+## Citation
+
+If you use SWANT in a publication, please cite the program and the methods you used. [How to cite](citing.md) lists the papers. Questions and bug reports are welcome as [issues on GitHub](https://github.com/Shubin-Wei/SWANT/issues).
 
 ```{toctree}
 :hidden:
+:caption: Getting started
 
-Get started <installation>
-Tutorials <tutorial>
-Gallery <gallery>
-Results compared <comparison>
-Methods and parameters <reference>
-Help <help>
+installation
+prepare
+```
+
+```{toctree}
+:hidden:
+:caption: Tutorial
+
+tutorial/download
+tutorial/clean
+tutorial/correlate
+tutorial/dispersion
+tutorial/inversion
+tutorial/checks
+```
+
+```{toctree}
+:hidden:
+:caption: Gallery
+
+Imaging <gallery/imaging>
+Data <gallery/data>
+Corrections <gallery/corrections>
+Checks <gallery/checks>
+```
+
+```{toctree}
+:hidden:
+:caption: Validation
+
+validation/synthetic
+validation/published
+validation/steps
+```
+
+```{toctree}
+:hidden:
+:caption: Manual
+
+manual/index
+limits
+commands
+parameters
+files
+troubleshooting
+api
+```
+
+```{toctree}
+:hidden:
+:caption: About
+
+citing
+references
+changelog
+contributing
 ```

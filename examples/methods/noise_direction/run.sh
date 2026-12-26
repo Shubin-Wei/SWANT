@@ -1,5 +1,5 @@
 #!/bin/bash
-# Noise mostly from one side: the bias of the phase velocities and its correction (docs/howto/noise_direction.md).
+# Noise mostly from one side: the bias of the phase velocities and its correction (docs/gallery/noise_direction.md).
 #
 #   bash run.sh WORK [CORES]       WORK: a new folder for the data and results (about 60 MB); CORES: default 8
 set -e

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Open records of a regional broadband network: 20 stations of the USArray Transportable Array around the Uinta Mountains
 # (Utah, Wyoming, Colorado), 1 Hz, two months -> phase velocities at 7-40 s, a Vs model of the crust, and a comparison
-# with published phase velocities (docs/tutorial/regional.md).
+# with published phase velocities (docs/validation/published.md).
 #
 #   bash run.sh WORK [CORES]       WORK: a new folder (about 0.7 GB, of which 0.15 GB are downloaded); CORES: default 8
 #

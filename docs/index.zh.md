@@ -2,74 +2,36 @@
 
 中文 | [English](index.md)
 
-**SWANT**（*Surface-Wave Ambient Noise Tomography*，面波背景噪声成像）用背景噪声里的面波给地下成像。输入是连续记录或现成的互相关，经过互相关和频散测量，得到各周期的速度分布图、三维横波速度模型和径向各向异性，每一步一条命令。面状台阵和测线都能用，从局部密集台阵到区域台网都适用。
+**SWANT**（*Surface-Wave Ambient Noise Tomography*）是一个 Python 程序，用背景噪声里的面波给地下成像：从连续地震记录出发，得到三维横波速度模型。
 
-## 得到什么结果
+把两个台站记录的噪声做互相关，就得到在两台之间传播的面波。周期越长的面波穿透越深，所以它的速度随周期变化。SWANT 测量每一对台站之间的面波速度，再反演出台阵下方的横波速度（Vs）。每一步是一条命令，结果写进各自的文件夹，并画出检查用的图。
 
-::::{grid} 2 2 4 4
-:gutter: 4
-:class-container: gallery
+## 流程
 
-:::{grid-item-card} 速度分布图
-:img-top: figures/gallery/maps.png
-:img-alt: 相速度分布图
-:link: tutorial/velocity_maps.zh
-:link-type: doc
+![SWANT 的各个步骤：从连续记录到经过检验的速度模型](figures/workflow.svg)
 
-每个周期一张相速度或群速度图，不涉及深度
-:::
+[教程](tutorial/download.zh.md)用黄石一带的公开记录，把这些步骤完整做一遍。
 
-:::{grid-item-card} 三维 Vs
-:img-top: figures/gallery/quick.png
-:img-alt: Vs 平面图
-:link: tutorial/rayleigh.zh
-:link-type: doc
+## 功能
 
-用瑞雷波，垂直分量记录
-:::
-
-:::{grid-item-card} 三维 Vsh
-:img-top: figures/gallery/love.png
-:img-alt: Vsh 平面图
-:link: tutorial/love.zh
-:link-type: doc
-
-用 Love 波，两个水平分量
-:::
-
-:::{grid-item-card} 径向各向异性
-:img-top: figures/gallery/joint.png
-:img-alt: 恢复的 Vsh/Vsv
-:link: tutorial/joint.zh
-:link-type: doc
-
-两种波联合反演，求 Vsv 和 Vsh/Vsv
-:::
-::::
-
-每种结果都有一篇可以单独跟着做完的教程，并与已知答案作对比；[结果对比](comparison.zh.md)汇总这些对比，以及与已发表模型的对比。另有[面状台阵、测线和区域台网](tutorial.zh.md#台阵类型)的做法，噪声方向、地形等[改正](tutorial.zh.md#改正)，[反演的选项](tutorial.zh.md#反演的选项)（群速度、波动走时），以及[模型的检验](tutorial.zh.md#选择和检验模型)。
-
-## 从记录到模型
-
-每个方框是一条命令和它写出的文件，点一下就到说明页。实线是从记录到模型的主流程，虚线是可选的步骤。结果在 `output/<步骤>/data` 里。
-
-```{raw} html
-:file: figures/flowchart.zh.html
-```
-
-## 从哪里开始
-
-| 想做什么 | 从这里开始 |
+| | |
 |---|---|
-| 看看程序能给出什么 | [图库](gallery.zh.md)和[结果对比](comparison.zh.md) |
-| 装上试试 | [安装](installation.zh.md)，然后[快速开始](quickstart.zh.md)：用合成记录两分钟得到一个模型 |
-| 处理自己的数据 | [教程](tutorial.zh.md)，按想得到的结果选一篇 |
-| 查某项设置或公式 | [参数](parameters.zh.md)和[方法原理](methods.zh.md) |
-| 了解噪声和面波 | [基础知识](basics.zh.md)，七篇短文 |
+| **台阵** | [面状台阵](gallery/dense_array.zh.md)、[测线](gallery/line.zh.md)；从几公里的密集台阵到[上千公里的区域台网](tutorial/download.zh.md) |
+| **输入数据** | [本地连续记录](prepare.zh.md)（ObsPy 能读的格式，如 miniSEED、SAC）；[从 FDSN 数据中心下载](tutorial/download.zh.md)；[已算好的互相关](gallery/existing_correlations.zh.md)（SAC） |
+| **波的类型** | [瑞雷波](tutorial/dispersion.zh.md)（垂直分量）、[Love 波](gallery/love.zh.md)（两个水平分量） |
+| **频散测量** | 由台阵的频率–贝塞尔（F-J）谱得到[参考曲线](gallery/reference_curve.zh.md)；单台对[相速度和群速度](tutorial/dispersion.zh.md) |
+| **成像** | 各周期[相速度、群速度图](gallery/velocity_maps.zh.md)；由走时[直接反演](tutorial/inversion.zh.md)三维 Vsv、Vsh；两种波[联合反演](gallery/radial_anisotropy.zh.md)径向各向异性 |
+| **走时计算** | [弯曲射线](tutorial/inversion.zh.md)；或[按波动方程计算](gallery/wave_travel_times.zh.md)，适用于与波长大小相近的构造 |
+| **改正** | [噪声来向不均匀](gallery/noise_direction.zh.md)、[第一高阶模式](gallery/higher_mode.zh.md)、[地形](gallery/topography.zh.md)、[衰减](gallery/attenuation.zh.md) |
+| **噪声源** | [噪声方向](tutorial/correlate.zh.md#噪声的方向)；[台阵附近噪声源的位置](gallery/noise_sources.zh.md) |
+| **结果检验** | [棋盘](gallery/checkerboard.zh.md)、[分辨长度和误差](gallery/averaging_kernels.zh.md)、[平滑权重](gallery/smoothing_weight.zh.md)（L 曲线）、[起始模型](gallery/starting_models.zh.md) |
+| **运行方式** | [每步一条命令](commands.zh.md)，一个[配置文件](parameters.zh.md)；结果为 CSV 和 HDF5，[可用 Python 读取](api.zh.md)；[图用 GMT 绘制](gallery/imaging.zh.md) |
+
+不包括：方位各向异性、时间变化监测、体波成像。
 
 ## 安装
 
-需要 Linux、[conda](https://docs.conda.io/projects/conda/en/latest/user-guide/index.html) 和 git：
+在 Linux 上，需要 conda 和 git：
 
 ```bash
 git clone https://github.com/Shubin-Wei/SWANT.git
@@ -79,17 +41,70 @@ conda activate swant
 swant check
 ```
 
-## 帮助与引用
+[安装](installation.zh.md)一页还有一个两分钟的例子。
 
-先查[常见报错](troubleshooting.zh.md)。提问和报告问题请在 GitHub 上[新建 issue](https://github.com/Shubin-Wei/SWANT/issues)。成果用到 SWANT 时，请引用本软件和所用的方法，写法见[怎样引用](citing.zh.md)。
+## 引用
+
+在论文中使用 SWANT 时，请引用本程序和所用的方法，文献见[怎样引用](citing.zh.md)。提问和报告错误请到 [GitHub](https://github.com/Shubin-Wei/SWANT/issues)。
 
 ```{toctree}
 :hidden:
+:caption: 入门
 
-开始使用 <installation.zh>
-教程 <tutorial.zh>
-图库 <gallery.zh>
-结果对比 <comparison.zh>
-原理与参数 <reference.zh>
-帮助 <help.zh>
+installation.zh
+prepare.zh
+```
+
+```{toctree}
+:hidden:
+:caption: 教程
+
+tutorial/download.zh
+tutorial/clean.zh
+tutorial/correlate.zh
+tutorial/dispersion.zh
+tutorial/inversion.zh
+tutorial/checks.zh
+```
+
+```{toctree}
+:hidden:
+:caption: 图库
+
+成像 <gallery/imaging.zh>
+数据 <gallery/data.zh>
+改正 <gallery/corrections.zh>
+检验 <gallery/checks.zh>
+```
+
+```{toctree}
+:hidden:
+:caption: 验证
+
+validation/synthetic.zh
+validation/published.zh
+validation/steps.zh
+```
+
+```{toctree}
+:hidden:
+:caption: 手册
+
+manual/index.zh
+limits.zh
+commands.zh
+parameters.zh
+files.zh
+troubleshooting.zh
+api.zh
+```
+
+```{toctree}
+:hidden:
+:caption: 关于
+
+citing.zh
+references.zh
+changelog.zh
+contributing.zh
 ```

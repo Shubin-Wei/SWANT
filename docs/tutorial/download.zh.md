@@ -1,53 +1,27 @@
-# 从公开数据中心下载记录
+# 1. 下载数据
 
 中文 | [English](download.md)
 
-`swant download` 从 FDSN 数据中心下载固定台网或公开流动台网的连续记录，同时取得仪器响应并生成台站表。下载由 ObsPy 的批量下载功能完成。
-
-## 什么时候用
-
-- 没有自己的记录，或想重做一项已发表的研究。
-- 想给自己的台阵加上固定台。
-
-已经有记录时，把所在文件夹交给 `swant init --raw` 即可。
-
-## 怎么跑
-
-先列出台站和估计的数据量，加 `--list` 时不下载：
+教程用 USArray 流动台阵三个月的公开记录（台网 TA，[doi:10.7914/SN/TA](https://doi.org/10.7914/SN/TA)）给黄石一带的地壳成像：92 个台站，间距约 60–70 km，每秒一个采样。
 
 ```bash
-swant download -o ci --start 2024-03-01 --end 2024-03-02 --network CI \
-    --station PASC,USC,DJJ,RIO,LGB,SRN --channel BHZ \
-    --provider EARTHSCOPE SCEDC --list
+swant download -o ta --start 2008-10-01 --end 2008-12-31 --network TA \
+    --region -117.5 -107 41 47.5 --channel LHZ
 ```
 
-去掉 `--list` 再运行即开始下载。起止日为 UTC 日期，均包含在内。用 `--network`、`--station`（可用通配符）和 `--region 西 东 南 北`（度）选台，台网和区域至少给一个。
+共 1 GB，约十分钟。加上 `--list` 可以先看台站和数据量。下载后，`ta` 文件夹里有记录、仪器响应和台站表。下载中断时，重复这条命令，它只请求缺少的部分。
 
-下载后 `ci` 目录里有：
-
-| 名称 | 内容 |
-|---|---|
-| `waveforms/` | 每台每日一个 miniSEED 文件 |
-| `responses/` | StationXML 文件 |
-| `stations.csv` | 波形和响应都齐全的台站 |
-| `download.log` | 下载了什么、缺了什么 |
-
-接着为这些文件生成配置：
+写配置文件：
 
 ```bash
-swant init -o my.yaml --raw ci/waveforms --stations ci/stations.csv \
-    --response ci/responses --velocity 1 4 --out output
+swant init -o yellowstone.yaml --raw ta/waveforms --stations ta/stations.csv \
+    --response ta/responses --out output
 ```
 
-## 注意
+![教程所用台站和地形](../figures/tutorial/stations.svg)
 
-- 重复同一命令只请求缺少的部分。另一时段可以下载到同一目录，换通道时使用新目录。
-- 数据中心列出的台站，波形可能存在别的中心。可以在 `--provider` 后给出几个中心，程序按顺序尝试。
-- 列出的数据量按压缩记录估计，没有压缩的记录大 2–4 倍。
-- 测量 Love 波时加 `--wave love`，下载两个水平通道。
-- `swant init` 按台间距建议 `clean.fs_hz`。只用长周期时可以调低。
+*92 个台站，范围约 810 × 650 km，最长的台对相距 930 km。*
 
-## 相关页面
+最长的台对决定最长能用多长的周期，也就决定了深度：两台至少要相距两个波长，而面波能反映三分之一到二分之一波长以内的深度。相邻台站的间距决定能分清多小的构造。
 
-- 用在：[区域台网](regional.zh.md)
-- 全部选项：[参数](../parameters.zh.md#swant-download)
+整个教程需要约 10 GB 磁盘空间。用自己的记录时，从[准备数据](../prepare.zh.md)开始。下载的全部选项见[命令](../commands.zh.md#swant-download)。

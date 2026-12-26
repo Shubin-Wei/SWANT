@@ -2,11 +2,11 @@
 
 中文 | [English](architecture.md)
 
-写给想读懂或修改代码的人。怎么用程序见[教程](tutorial.zh.md)，每一步算什么见[方法原理](methods.zh.md)，改代码的规矩见[参与](contributing.zh.md)。
+写给想读懂或修改代码的人。怎么用程序见[教程](tutorial/download.zh.md)，每一步算什么见[方法原理](manual/index.zh.md)，改代码的规矩见[参与](contributing.zh.md)。
 
 ## 从命令到结果
 
-有哪些步骤、先后次序怎样，见[首页的流程图](index.zh.md#从记录到模型)。每一步单独运行：读前面步骤的文件，写自己的文件夹。在代码里，各步走的路都一样：
+有哪些步骤、先后次序怎样，见[首页的流程图](index.zh.md#流程)。每一步单独运行：读前面步骤的文件，写自己的文件夹。在代码里，各步走的路都一样：
 
 1. `swant/cli.py` 读命令行，`swant/config.py` 读配置文件。
 2. `swant/steps.py` 里的 `STEPS` 表写明每一步的函数、文件夹、前一步、选项，以及结果取决于哪些设置。`api.run` 调用这个函数，所以在脚本里运行和用命令运行是一回事。
@@ -35,7 +35,7 @@ swant/                    到频散为止的各步，以及各步共用的部分
   resources.py  lock.py   核数、内存和工作进程；防止两次运行同时改一份结果
   inversion/              swant inv 和它后面的步骤，以及 swant maps
     dsurf_*.py            按 DSurfTomo 写的走时、核函数和迭代
-  plotting/               每一步的图各一个模块；颜色和字体在 style.py
+  plotting/               每一步的图各一个模块，用 GMT 绘制；颜色在 colours.py
 tests/                    单元测试，以及整个流程的小算例
 examples/                 有已知答案的算例，目录见 examples/README.md
 docs/                     本网站，中英两种语言
@@ -48,7 +48,7 @@ docs/                     本网站，中英两种语言
 
 `params.yaml` 记着这次运行的设置、输入文件的校验和、前面各步完成的时间，以及状态：`running`、`finished` 或 `stopped`。`need` 据此判断结果能不能用；不能用时，写明要重跑哪条命令。哪些设置影响哪一步，写在 `STEPS` 的 `inputs` 里。
 
-`swant clean` 和 `swant cc` 每天写一个文件，设置和输入都没变的日期直接沿用；其余步骤每次从头算。每天的文件写完整之后才改成正式的文件名。使用时怎样重跑，见[重跑与导出](tutorial/reruns.zh.md)。
+`swant clean` 和 `swant cc` 每天写一个文件，设置和输入都没变的日期直接沿用；其余步骤每次从头算。每天的文件写完整之后才改成正式的文件名。使用时怎样重跑，见[重跑与导出](commands.zh.md)。
 
 ## 设置
 
@@ -60,7 +60,7 @@ docs/                     本网站，中英两种语言
 
 ## 测试与文档
 
-测试文件按所测的内容命名。`test_pipeline.py` 用小数据把各步依次跑一遍，`test_docs.py` 和 `test_steps.py` 核对文档与程序是否一致。`tests/data` 里的数值由原版程序算出，不能换成 SWANT 自己的结果。改了计算以后，还要跑一遍[快速开始](quickstart.zh.md)，与那里给出的数值对照。
+测试文件按所测的内容命名。`test_pipeline.py` 用小数据把各步依次跑一遍，`test_docs.py` 和 `test_steps.py` 核对文档与程序是否一致。`tests/data` 里的数值由原版程序算出，不能换成 SWANT 自己的结果。改了计算以后，还要跑一遍[安装页的例子](installation.zh.md#两分钟的例子)，与那里给出的数值对照。
 
 各类页面放在哪里，见[参与](contributing.zh.md#修改文档)。
 

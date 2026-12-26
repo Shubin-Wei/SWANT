@@ -31,12 +31,11 @@ python -m pytest tests
 
 | 文件夹 | 内容 |
 |---|---|
-| `docs/basics` | 概念，写给刚接触背景噪声的读者 |
-| `docs/tutorial` | 每种结果一篇完整的教程；共同步骤、台阵类型、数据来源、反演选项各一页 |
-| `docs/howto` | 检查数据、改正、检验模型：用在哪一步、什么时候用、怎样看结果 |
-| `docs/comparison` | 与真值、与已发表结果的对比，注明程序版本 |
-| `docs/methods` | 原理、公式和出处 |
-| `examples` | 示例的代码，说明在对应方法的页面里 |
+| `docs/tutorial` | 从下载到检验模型的一次完整运行：每步一句说明、命令、图和怎样看图 |
+| `docs/gallery` | 每种结果、数据、改正和检验各一页：图、完整的命令，以及它的特别之处 |
+| `docs/validation` | 与真值、已发表模型、其他程序的对比，只列数字 |
+| `docs/manual` | 原理、公式和出处，每步一页 |
+| `examples` | 示例的代码 |
 | `docs/scripts` | 画文档插图的脚本 |
 
 页面换了位置时，在 `docs/moved.txt` 里加一行，旧网址就仍能跳到新页。
@@ -51,3 +50,9 @@ docs-env/bin/sphinx-build -W -t zh docs build/docs/zh
 ```
 
 然后用浏览器打开 `build/docs/en/index.html` 或 `build/docs/zh/index.html`。不需要网页服务器，每一页都有到另一种语言同一页的链接。
+
+```{toctree}
+:hidden:
+
+architecture.zh
+```
