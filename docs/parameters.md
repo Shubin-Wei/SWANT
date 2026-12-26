@@ -172,20 +172,20 @@ Figures drawn against frequency switch to period, in axes, titles and labels, wh
 
 | Command | What it does | Result folder |
 |---|---|---|
-| `swant download` | fetch records, responses and a station table from open data centres ([how](howto/download.md)) | chosen with `-o` |
+| `swant download` | fetch records, responses and a station table from open data centres ([how](tutorial/download.md)) | chosen with `-o` |
 | `swant init` | write the configuration, with values suggested from the records ([how](tutorial/0_prepare.md)) | – |
-| `swant clean` | match the stations, clean and decimate the daily records ([step 1](tutorial/1_clean.md)) | `1_clean` |
+| `swant clean` | match the stations, clean and decimate the daily records ([how](tutorial/1_clean.md)) | `1_clean` |
 | `swant orient` | compare the azimuths of horizontal channels ([how](howto/azimuths.md)) | `5_orientation` |
-| `swant cc` | correlate and stack the station pairs ([step 2](tutorial/2_correlate.md)) | `2_cc` |
-| `swant disp` | measure the phase and group velocities ([step 3](tutorial/3_dispersion.md)) | `3_disp` |
+| `swant cc` | correlate and stack the station pairs ([how](tutorial/2_correlate.md)) | `2_cc` |
+| `swant disp` | measure the phase and group velocities ([how](tutorial/3_dispersion.md)) | `3_disp` |
 | `swant sources` | look for noise sources near the array ([how](howto/noise_sources.md)) | `5_sources` |
-| `swant maps` | velocity maps of single periods ([how](howto/velocity_maps.md)) | `5_maps` |
-| `swant inv` | invert the travel times for a 3-D Vs model ([step 4](tutorial/4_inversion.md)) | `4_inv` |
+| `swant maps` | velocity maps of single periods ([how](tutorial/velocity_maps.md)) | `5_maps` |
+| `swant inv` | invert the travel times for a 3-D Vs model ([how](tutorial/rayleigh.md)) | `4_inv` |
 | `swant lcurve` | compare smoothing weights ([how](howto/smoothing_weight.md)) | `5_lcurve` |
 | `swant checker` | checkerboard test ([how](howto/checkerboard.md)) | `5_checker_<size>km` |
 | `swant resolution` | averaging kernels ([how](howto/averaging_kernels.md)) | `5_resolution` |
-| `swant joint` | invert Rayleigh and Love waves together ([how](howto/joint_inversion.md)) | `5_joint` |
-| `swant figures` | draw the figures of finished steps again ([how](tutorial/6_reruns.md)) | – |
+| `swant joint` | invert Rayleigh and Love waves together ([how](tutorial/joint.md)) | `5_joint` |
+| `swant figures` | draw the figures of finished steps again ([how](tutorial/reruns.md)) | – |
 | `swant export-sac` | write the stacked correlations as SAC files | chosen with `-o` |
 | `swant check` | test the installation ([how](installation.md)) | – |
 
@@ -217,9 +217,3 @@ Gaps are kept, and so are stations less than 1 km apart, which ObsPy drops by de
 ### `swant checker`
 
 Options of the command: `--size KM` (required: a checkerboard only speaks for its own cell size, so test several; at least twice the grid spacing of `swant inv`), `--flip-depth KM` (the sign of the pattern reverses below), `--waves` (phase travel times of waves through the checkerboard, whatever `inv.travel_times`; for cells narrower than about two wavelengths; results in `5_checker_<size>km_waves`) and `--joint` (test `swant joint` with patterns in Vsv and Vsh/Vsv, in one and in the other; run it with the Rayleigh waves' configuration after `swant inv` of both waves; results in `5_checker_joint_<size>km`). See [methods, section 7](methods/7_resolution.md).
-
-```{toctree}
-:hidden:
-
-init_rules
-```

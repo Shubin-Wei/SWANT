@@ -40,3 +40,13 @@ git pull
 conda env update -f environment.yml
 swant --version
 ```
+
+```{toctree}
+:hidden:
+
+quickstart.zh
+troubleshooting.zh
+changelog.zh
+citing.zh
+contributing.zh
+```

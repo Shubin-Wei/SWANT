@@ -1,0 +1,27 @@
+# Pages that moved: old name, new name, without .md.  The site keeps a page at the old address that leads to the new one.
+examples/areal tutorial/areal
+examples/existing_correlations tutorial/existing_correlations
+examples/group_velocity tutorial/group_velocity
+examples/joint tutorial/joint
+examples/line tutorial/line
+examples/love tutorial/love
+examples/maps tutorial/velocity_maps
+examples/noise_direction howto/noise_direction
+examples/noise_sources howto/noise_sources
+examples/python tutorial/python
+examples/quick quickstart
+examples/reference howto/reference
+examples/regional tutorial/regional
+examples/resolution howto/averaging_kernels
+examples/smoothing howto/smoothing_weight
+examples/waves tutorial/wave_travel_times
+howto tutorial
+howto/download tutorial/download
+howto/existing_correlations tutorial/existing_correlations
+howto/joint_inversion tutorial/joint
+howto/love_waves tutorial/love
+howto/velocity_maps tutorial/velocity_maps
+howto/wave_travel_times tutorial/wave_travel_times
+tutorial/4_inversion tutorial/rayleigh
+tutorial/5_resolution howto/checkerboard
+tutorial/6_reruns tutorial/reruns

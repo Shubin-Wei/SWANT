@@ -31,24 +31,32 @@ myst_fence_as_directive = ["math"]  # ```math, the block formulas of GitHub
 
 GITHUB = "https://github.com/Shubin-Wei/SWANT"
 
-html_theme = "sphinx_rtd_theme"
-html_title = "SWANT %s documentation" % release
-html_logo = "_static/logo/logo-dark.svg"
+html_theme = "pydata_sphinx_theme"
+html_title = "SWANT %s" % release
 html_favicon = "_static/logo/favicon.svg"
 html_theme_options = {
-    "logo_only": True,
-    "collapse_navigation": False,
-    "navigation_depth": 3,
-    "titles_only": True,
-    "style_nav_header_background": "#343131",  # that of the side bar
+    "logo": {"image_light": "_static/logo/logo-light.svg", "alt_text": "SWANT", "link": root_doc},
+    "navbar_align": "left",
+    "navbar_end": ["navbar-icon-links"],
+    "navbar_persistent": ["search-button-field", "other-language"],  # also on a phone
+    "icon_links": [{"name": "GitHub", "url": GITHUB, "icon": "fa-brands fa-github"}],
+    "show_nav_level": 2,
+    "show_toc_level": 2,
+    "use_edit_page_button": True,
+    "secondary_sidebar_items": ["page-toc", "edit-this-page"],
+    "footer_start": ["site-footer"],
+    "footer_end": [],
+    "pygments_light_style": "tango",
 }
-html_context = {  # the link "Edit on GitHub"
-    "display_github": True,
-    "github_user": "Shubin-Wei",
+html_context = {
+    "default_mode": "light",  # one look only: the figures have a white ground
+    "github_user": "Shubin-Wei",  # the link "Edit on GitHub"
     "github_repo": "SWANT",
     "github_version": "main",
-    "conf_py_path": "/docs/",
+    "doc_path": "docs",
 }
+html_sidebars = {"**": ["sidebar-nav-bs"]}
+html_sidebars |= {page + (".zh" if zh else ""): [] for page in ("index", "gallery")}  # no side bar: room for figures
 html_show_copyright = False
 html_show_sphinx = False
 templates_path = ["_templates"]
@@ -65,7 +73,7 @@ def site_links(app, docname, source):
         path = posixpath.normpath(posixpath.join("docs", folder, m[2]))
         return m[0] if path.startswith("docs/") else "%s(%s%s)" % (m[1], GITHUB + "/blob/main/", path)
 
-    # every page has this link at the top (breadcrumbs.html)
+    # every page has this link in the bar at the top (other-language.html)
     text = re.sub(
         r"^(\[中文\]\([^)]+\) \| English|中文 \| \[English\]\([^)]+\))\n", "\n", source[0], count=1, flags=re.M
     )
@@ -81,6 +89,23 @@ def other_language(app, pagename, templatename, context, doctree):
     context["page_suffix"] = ".zh" if zh else ""
 
 
+def moved_pages(app, exception):
+    """At the old address of a page that moved, a page that leads to the new one (moved.txt)."""
+    if exception or app.builder.name != "html":
+        return
+    for line in Path(app.srcdir, "moved.txt").read_text().splitlines()[1:]:
+        old, new = (name + (".zh.html" if zh else ".html") for name in line.split())
+        to = posixpath.relpath(new, posixpath.dirname(old) or ".")
+        page = Path(app.outdir, old)
+        page.parent.mkdir(parents=True, exist_ok=True)
+        page.write_text(
+            '<!DOCTYPE html><meta charset="utf-8"><title>SWANT</title><link rel="canonical" href="%s">'
+            '<meta http-equiv="refresh" content="0; url=%s"><a href="%s">%s</a>\n' % (to, to, to, new),
+            encoding="utf-8",
+        )
+
+
 def setup(app):
     app.connect("source-read", site_links)
     app.connect("html-page-context", other_language)
+    app.connect("build-finished", moved_pages)

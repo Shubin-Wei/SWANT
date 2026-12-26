@@ -1,31 +1,89 @@
-/* Small additions to the Read the Docs theme */
+/* Additions to the PyData theme: one blue for links, neutral greys, and room for figures beside lines of readable length */
 
-.wy-nav-content { max-width: 960px; }
-.wy-side-nav-search > a img.logo { width: 150px; padding: 0.5rem 0; }
-.wy-breadcrumbs li.wy-breadcrumbs-aside { line-height: 24px; }
-.wy-breadcrumbs li.other-language { margin-right: 1.5rem; }
+html[data-theme="light"] {
+  --pst-color-primary: #1f5f99;
+  --pst-color-primary-bg: #eef3f8;
+  --pst-color-secondary: #17476f;
+  --pst-color-secondary-bg: #eef3f8;
+  --pst-color-accent: #17476f;
+  --pst-color-link: #1f5f99;
+  --pst-color-link-hover: #17476f;
+  --pst-color-link-higher-contrast: #1f5f99;
+  --pst-color-inline-code: #333;
+  --pst-color-inline-code-links: #1f5f99;
+  --pst-color-surface: #f6f7f8;
+  --pst-color-target: #fff6d6;
+  --pst-color-shadow: transparent;
+}
+html {
+  --pst-font-size-h1: 2rem;
+  --pst-font-size-h2: 1.5rem;
+  --pst-font-size-h3: 1.2rem;
+  --pst-font-size-h4: 1.05rem;
+}
 
-/* Tables: break lines instead of scrolling sideways */
-.wy-table-responsive table td, .wy-table-responsive table th { white-space: normal; }
-.rst-content table.docutils td p, .rst-content table.docutils th p { font-size: inherit; margin-bottom: 0; }
+/* Width: text up to about 80 characters; figures, tables and code use the whole column */
+.bd-page-width, .bd-header .bd-header__inner { max-width: 104rem; }
+.bd-main .bd-content .bd-article-container { max-width: 66rem; }
+.bd-article > section > :is(p, ul, ol, dl), .bd-article > section section > :is(p, ul, ol, dl) { max-width: 48rem; }
+.bd-article section > p:has(> img), .bd-article section > p:has(> em:only-child) { max-width: none; }
+.bd-article h1, .bd-article h2, .bd-article h3 { color: #222; overflow-wrap: anywhere; }
+.bd-article h2 { margin-top: 2.2rem; }
+
+/* Home page and gallery have no side bar */
+body:not(:has(.bd-sidebar-primary .bd-docs-nav)) .bd-article-container { max-width: 84rem; }
+
+/* Nothing but its own box scrolls sideways */
+.bd-article { overflow-wrap: break-word; }
+.bd-article :is(p, li) code.literal { overflow-wrap: anywhere; }
+.bd-article div.math { overflow-x: auto; overflow-y: hidden; }
+.bd-article mjx-container[display="true"] { overflow-x: auto; overflow-y: hidden; max-width: 100%; padding: 0.2rem 0; }
+
+/* Commands of 80 characters fit beside the two side bars */
+.bd-article pre { font-size: 0.8125rem; }
+
+/* Header and side bar */
+.bd-header { border-bottom: 1px solid #d9dde1; box-shadow: none !important; }
+.navbar-brand.logo img { height: 2.1rem; }
+.bd-links__title { display: none; }
+.bd-sidebar-primary p.caption { margin-top: 1rem; }
+.bd-sidebar-primary .caption-text { font-size: 0.85rem; color: #57606a; }
+.bd-sidebar-primary { flex-basis: 18rem; }
+@media (max-width: 599px) {
+  .navbar-brand.logo img { height: 1.6rem; }
+  .navbar-persistent--mobile { gap: 0.6rem; }
+}
+.site-footer { font-size: 0.85rem; color: #57606a; margin: 0; }
+
+/* Commands in the names of pages and headings look like the text around them */
+:is(.bd-sidebar-primary, .bd-sidebar-secondary, .bd-breadcrumbs, .prev-next-area) code { background: none; border: 0; padding: 0; color: inherit; font-weight: inherit; }
+
+/* Tables */
+.bd-article .pst-scrollable-table-container + p:has(> em:first-child:last-child) { font-size: 0.9rem; color: #57606a; }
+.bd-article .pst-scrollable-table-container + p > em:first-child:last-child { font-style: normal; }
+.bd-article table { font-size: 0.93rem; }
+.bd-article table p { margin-bottom: 0; }
+.bd-article table :is(td, th) { padding: 0.4rem 0.7rem; }
+.bd-article td code.literal { white-space: normal; }
 
 /* Figures and their captions, the line in italics below */
-.rst-content img { background: #fff; }
-.rst-content p:has(> img:only-child) { text-align: center; margin-bottom: 1.5rem; }
-.rst-content p:has(> img:only-child):has(+ p > em:only-child) { margin-bottom: 0.5rem; }
-@media (min-width: 769px) { .rst-content img:is([src*="fj_reference"], [src*="phase_curves"], [src*="beam_power"], [src*="stations"], [src*="section.png"]) { max-width: 75%; } }
-.rst-content p:has(> img:only-child) + p:has(> em:only-child) { font-size: 90%; color: #666; margin-bottom: 1.75rem; }
-html[lang^="zh"] .rst-content em { font-style: normal; }
+.bd-article img { background: #fff; }
+.bd-article p:has(> img:only-child) { text-align: center; margin-bottom: 1.4rem; }
+.bd-article p:has(> img:only-child):has(+ p > em:only-child) { margin-bottom: 0.4rem; }
+.bd-article p:has(> img:only-child) + p:has(> em:only-child) { font-size: 0.9rem; color: #57606a; margin: 0 auto 1.6rem; max-width: 56rem; }
+.bd-article p:has(> img:only-child) + p > em { font-style: normal; }
+@media (min-width: 769px) {
+  .bd-article img:is([src*="fj_reference"], [src*="phase_curves"], [src*="beam_power"], [src*="stations"], [src*="section.png"], [src*="start_model"], [src*="residuals"]) { max-width: 40rem; }
+  .bd-article img { max-height: 54rem; width: auto; }
+}
 
-/* Names of files and settings in the text: quiet, not red */
-.rst-content code.literal { color: #404040; background: #f3f6f6; border-color: #e1e4e5; }
-.rst-content a code.literal { color: #2980b9; }
-
-/* Gallery */
+/* Gallery and home page: pictures with a line of text, no boxes */
 .gallery.sd-container-fluid { padding: 0; }
-.gallery .sd-card { border-radius: 0; border: 1px solid #e1e4e5; box-shadow: none !important; }
-.gallery .sd-card:hover { border-color: #2980b9; }
-.gallery .sd-card-img-top { border-radius: 0 !important; padding: 0.5rem 0.5rem 0; }
-.gallery .sd-card-body { padding: 0.5rem; text-align: center; }
-.gallery .sd-card-title { font-size: 95%; font-weight: normal; margin: 0; }
-.gallery .sd-card-title p { margin: 0; line-height: 1.4; }
+.gallery .sd-card { border: 0; border-radius: 0; box-shadow: none !important; background: none; }
+.gallery .sd-card-img-top { border: 1px solid #d9dde1; border-radius: 0 !important; }
+.gallery .sd-card:hover { border: 0; transform: none; }
+.gallery .sd-card:hover .sd-card-img-top { border-color: #1f5f99; }
+.gallery .sd-card-body { padding: 0.5rem 0 0; }
+.gallery .sd-card-title { font-size: 1rem; font-weight: 600; margin: 0 0 0.15rem; color: #1f5f99; }
+.gallery .sd-card-title p { margin: 0; }
+.gallery .sd-card-text { font-size: 0.9rem; color: #444; margin: 0; }
