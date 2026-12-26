@@ -1,4 +1,4 @@
-# Assumptions and limitations
+# Assumptions
 
 [中文](limits.zh.md) | English
 
@@ -8,24 +8,24 @@ SWANT images the ground from the fundamental mode of surface waves in ambient no
 
 | Assumption | How a departure shows | What to do |
 |---|---|---|
-| Noise from many directions, far away | some paths too fast, others too slow | [correct for noise from one side](howto/noise_direction.md) |
-| No strong source inside or beside the array | arrivals before the surface wave | [find noise sources](howto/noise_sources.md) |
+| Noise from many directions, far away | some paths too fast, others too slow | [correct for noise from one side](gallery/noise_direction.md) |
+| No strong source inside or beside the array | arrivals before the surface wave | [find noise sources](gallery/noise_sources.md) |
 | The fundamental mode dominates | a second ridge on the F-J spectrum | [see below](#higher-modes) |
-| Level ground | velocities too low | [topography](howto/topography.md) |
-| No attenuation | Vs from high frequencies too high | [attenuation](howto/attenuation.md) |
-| Structures wider than the wavelength | small bodies too weak | [travel times of waves](tutorial/wave_travel_times.md) |
-| One reference curve suits all pairs | few pairs accepted | [reference curve](howto/reference.md) |
-| Vsv equals Vsh | one Vs does not fit both waves | [joint inversion](tutorial/joint.md) |
+| Level ground | velocities too low | [topography](gallery/topography.md) |
+| No attenuation | Vs from high frequencies too high | [attenuation](gallery/attenuation.md) |
+| Structures wider than the wavelength | small bodies too weak | [travel times of waves](gallery/wave_travel_times.md) |
+| One reference curve suits all pairs | few pairs accepted | [reference curve](gallery/reference_curve.md) |
+| Vsv equals Vsh | one Vs does not fit both waves | [joint inversion](gallery/radial_anisotropy.md) |
 
 ## Higher modes
 
 SWANT measures the fundamental mode. Where the first higher mode is about as strong and arrives at the same time, the measured phase is a mixture. The two modes separate only over a distance of about 2π / (k₀ − k₁), with k₀ and k₁ their wavenumbers.
 
-Over sediments on hard rock, vertical records can change from one mode to the other at some frequency, without a visible break in the ridge of the F-J spectrum. Below that frequency the reference is then too fast, and so is the deep part of the model. If you have horizontal channels, compare with Love waves, which often show one continuous ridge. [Correcting for the first higher mode](howto/higher_mode.md) helps where both modes can be modelled.
+Over sediments on hard rock, vertical records can change from one mode to the other at some frequency, without a visible break in the ridge of the F-J spectrum. Below that frequency the reference is then too fast, and so is the deep part of the model. If you have horizontal channels, compare with Love waves, which often show one continuous ridge. [Correcting for the first higher mode](gallery/higher_mode.md) helps where both modes can be modelled.
 
 ## Cycle counts
 
-The number of cycles of the phase is chosen with the reference curve. A pair that crosses a strong anomaly can differ from the reference by more than `disp.reference_error`, and its count can then be off by one. The velocity error is about one wavelength divided by the length of the path, similar to a real anomaly. Groups of parallel curves in `phase_curves.png` are the sign to look for.
+The number of cycles of the phase is chosen with the reference curve. A pair that crosses a strong anomaly can differ from the reference by more than `disp.reference_error`, and its count can then be off by one. The velocity error is about one wavelength divided by the length of the path, similar to a real anomaly. Groups of parallel curves in the [figure of all pairs](tutorial/dispersion.md#all-pairs) are the sign to look for.
 
 ## Errors of the velocities
 
@@ -43,7 +43,7 @@ Above a depth of about a third of the shortest wavelength, the data fix the mean
 
 ## Resolution at depth
 
-Long waves sense deep layers, and fewer paths are long enough for them. Structures at depth therefore appear wider, weaker and less certain in depth than those near the surface. Test the size of a structure with a [checkerboard](howto/checkerboard.md), and look at the [averaging kernels](howto/averaging_kernels.md) before you give its depth.
+Long waves sense deep layers, and fewer paths are long enough for them. Structures at depth therefore appear wider, weaker and less certain in depth than those near the surface. Test the size of a structure with a [checkerboard](gallery/checkerboard.md), and look at the [averaging kernels](gallery/averaging_kernels.md) before you give its depth.
 
 ## Group velocities
 

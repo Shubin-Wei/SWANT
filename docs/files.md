@@ -30,7 +30,7 @@ Inventory(networks).write("azimuths.xml", format="STATIONXML")
 
 ### Correlations computed elsewhere
 
-Only for [correlations read from files](tutorial/existing_correlations.md) (`correlations.folder`). What the files need:
+Only for [correlations read from files](gallery/existing_correlations.md) (`correlations.folder`). What the files need:
 
 - One file per pair and one component per folder. Copies of a pair count once; two different correlations of one pair stop the step.
 - `evla evlo stla stlo`: a station is recognised by its position in `data.station_file`, within a tenth of the distance to its nearest neighbour; names in the header are not used. Files of stations not in the table are left out and counted in the log.
@@ -42,17 +42,17 @@ NoisePy and ANCC files have this header. MSNoise exports have neither positions 
 ### Reference files for `swant disp`
 
 - 1-D model (`disp.reference: model`): two columns, depth km and Vs km/s; depths start at zero and increase strictly, and Vs is positive. Comma or whitespace separated, with an optional header.
-- 3-D model: a copy of swant inv's `vs_model.csv`; each pair uses the inverse of the mean phase slowness along its straight path (Levshin & Ritzwoller 2001). Both model forward calculations use `inv.vp_vs_ratio` ([methods section 4](methods/4_reference.md)).
+- 3-D model: a copy of swant inv's `vs_model.csv`; each pair uses the inverse of the mean phase slowness along its straight path (Levshin & Ritzwoller 2001). Both model forward calculations use `inv.vp_vs_ratio` ([manual](manual/4_array_spectrum.md)).
 - Curve (`disp.reference: file`): two whitespace-separated columns, frequency Hz and phase velocity km/s, at least two rows, distinct positive frequencies and positive velocities; use `#` for comments. Interpolation is linear in ln f and ln c between endpoints without extrapolation. Manual F-J picks can be saved in this format.
 
-With guides, `fj_reference.png` marks the inputs with red crosses, the snapped peaks with filled circles and their shift with a line. Each log line reports the snapped row, peak velocity, velocity shift and number of candidates. The last guide in a row takes precedence; the log marks overridden guides and those outside `disp.fj_band_hz`, which are not used. For example, the original line guide at [0.45, 2.6] snaps to 2.88 km/s (+0.28 km/s) in the 0.46 Hz row, nearest of five peaks.
+With guide points, the log reports for each point the row of the spectrum it was moved to, the velocity of the peak, the shift and the number of candidates. The last guide in a row takes precedence; the log marks overridden guides and those outside `disp.fj_band_hz`, which are not used.
 
 ## Output files
 
 Every step writes one folder with the same four parts:
 
 ```text
-output/<step>/figures/     diagnostic figures
+output/<step>/figures/     figures, each as PNG and PDF
 output/<step>/params.yaml  settings, derived values and their rules
 output/<step>/log.txt      progress, warnings and summaries
 output/<step>/data/        results:
@@ -85,15 +85,15 @@ Grid dimensions in the log (latitude × longitude) include the fixed outer ring.
 
 ### `5_resolution`
 
-One row of `resolution.csv` is one node; with `--errors` it also has `sd_percent`, the standard deviation of Vs, and its parts. The figures are `resolution.png` and, with `--errors`, `errors.png` ([how to read them](howto/averaging_kernels.md#look-at-the-result)).
+One row of `resolution.csv` is one node; with `--errors` it also has `sd_percent`, the standard deviation of Vs, and its parts. How to read the figures: [Averaging kernels](gallery/averaging_kernels.md).
 
 ### `5_joint`
 
-Results in `5_joint/data`: `vs_model.csv` (one Vs), `anisotropic_model.csv` (Vsv, Vsh, Vsh/Vsv, the Voigt mean √((2 Vsv² + Vsh²)/3) and the anisotropy in percent, 200 (Vsh − Vsv)/(Vsh + Vsv)), both with the DWS of each wave (`dws_*`, 0: the wave has no data at the node), the second also with the share of Vsh/Vsv that comes back and the depths it comes from (`ratio_*`, [methods section 6b](methods/6b_joint_inversion.md#how-deep-the-ratio-can-be-read)), and `fit.csv` (per wave and period: `rms_*` and `mean_*` of the relative travel-time residuals, predicted − observed, in percent, `ratio_*` their weighted mean square relative to the wave inverted alone).
+Results in `5_joint/data`: `vs_model.csv` (one Vs), `anisotropic_model.csv` (Vsv, Vsh, Vsh/Vsv, the Voigt mean √((2 Vsv² + Vsh²)/3) and the anisotropy in percent, 200 (Vsh − Vsv)/(Vsh + Vsv)), both with the DWS of each wave (`dws_*`, 0: the wave has no data at the node), the second also with the share of Vsh/Vsv that comes back and the depths it comes from (`ratio_*`, [manual](manual/6_inversion.md)), and `fit.csv` (per wave and period: `rms_*` and `mean_*` of the relative travel-time residuals, predicted − observed, in percent, `ratio_*` their weighted mean square relative to the wave inverted alone).
 
 ### Why a value was rejected
 
-`rejections.png` assigns each pair with correlation data, at each frequency and velocity kind, to accepted or its first flagged reason in the fixed display order; shares sum to 100%. The log counts every applicable flag, so a value can occur in several categories.
+`3_disp/log.txt` counts the reasons for which values were rejected. A value can have several reasons and is then counted under each.
 
 | Reason | Meaning |
 |---|---|
@@ -107,8 +107,8 @@ Results in `5_joint/data`: `vs_model.csv` (one Vs), `anisotropic_model.csv` (Vsv
 | `jackknife` | Relative jackknife standard deviation above `disp.max_jackknife_rel`, or unavailable uncertainty |
 | `short_run` | The contiguous run is shorter than `disp.min_points` frequencies |
 | `not_longest_run` | The pair has a longer accepted run (one run per pair and velocity kind) |
-| `tomographic_residual` | Phase travel time inconsistent with a smooth coarse-grid slowness map ([methods section 5](methods/5_dispersion.md)) |
-| `source_direction` | Bias by the noise direction undetermined on this path (`disp.direction_correction`; [methods section 5](methods/5_dispersion.md)) |
+| `tomographic_residual` | Phase travel time inconsistent with a smooth coarse-grid slowness map ([manual](manual/5_dispersion.md)) |
+| `source_direction` | Bias by the noise direction undetermined on this path (`disp.direction_correction`; [manual](manual/5_dispersion.md)) |
 
 `measurements.h5` stores measurements of all pairs and frequencies, with bit masks `reason` (phase) and `reason_u` (group). `reason_names` converts each mask to names; acceptance requires a zero mask and finite velocity. Rejected values are retained, with NaN where a value could not be measured. For a pair-wise query, substitute actual station names and order from the HDF5 `sta1` and `sta2` arrays:
 

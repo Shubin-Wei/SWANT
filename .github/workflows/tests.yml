@@ -70,7 +70,7 @@ jobs:
       - name: unit tests
         run: python -m pytest tests -q
 
-  quick:  # the example of docs/quickstart.md, from records to a model; without GMT, so without the maps
+  quick:  # the example of docs/installation.md, from records to a model; without GMT, so without the maps
     runs-on: ubuntu-22.04
     timeout-minutes: 60
     defaults:
@@ -84,7 +84,7 @@ jobs:
       - run: pip install -e .
       - name: run the example
         run: bash examples/quick/run.sh "$RUNNER_TEMP/quick" "$(nproc)" | tee "$RUNNER_TEMP/quick.txt"
-      # docs/quickstart.md gives 0.71-0.83; 0.05 more on both sides for other processors and versions of the libraries
+      # docs/installation.md gives 0.71-0.83; 0.05 more on both sides for other processors and versions of the libraries
       - name: correlation with the true model at the six depths down to 1 km
         run: |
           awk '/^recovered against true/ {table = 1; next}

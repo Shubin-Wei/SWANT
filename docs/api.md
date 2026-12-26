@@ -2,7 +2,7 @@
 
 [中文](api.zh.md) | English
 
-The commands with a configuration file are the main way to use SWANT ([tutorial](tutorial.md)). The twelve functions of `swant.api` are for scripts and notebooks: run a step, read its results as NumPy arrays, or measure and compute single curves. They call the code of the commands, so they give the same numbers.
+The commands with a configuration file are the main way to use SWANT ([tutorial](tutorial/download.md)). The twelve functions of `swant.api` are for scripts and notebooks: run a step, read its results as NumPy arrays, or measure and compute single curves. They call the code of the commands, so they give the same numbers.
 
 | Function | What it does |
 |---|---|
@@ -22,7 +22,7 @@ The commands with a configuration file are the main way to use SWANT ([tutorial]
 
 These functions keep their names, arguments and results between releases; a change is announced in the release notes. Every other function and module of the package is internal and may change at any time.
 
-The examples below run one after the other in the folder of a configuration file `config.yaml`; the printed numbers are those of part 2 of the [areal example](gallery.md).
+The examples below run one after the other in the folder of a configuration file `config.yaml`; the printed numbers are those of part 2 of the [areal example](gallery/dense_array.md).
 
 ## Configuration and steps
 
@@ -112,7 +112,7 @@ print(depth[k], vs[:, :, k][seen].min(), vs[:, :, k][seen].max())
 - The arrays are indexed `[longitude, latitude, depth]`, each axis increasing; for a map at one depth: `plt.pcolormesh(lon, lat, vs[:, :, k].T)`.
 - `dws` is 0 at nodes without data, where the model is only the starting model and the smoothing. The last depth is the fixed half-space.
 - From Love waves `vs_kms` is Vsh.
-- `api.read_model(cfg, joint=True)`, with the configuration of the Rayleigh waves, reads the model of `swant joint` instead: `vsv_kms`, `vsh_kms`, their ratio `vsh_vsv`, `vs_voigt_kms`, `anisotropy_percent`, `dws_rayleigh`, `dws_love`, and `ratio_share`, `ratio_depth_centre_km` and `ratio_depth_thickness_km` ([how deep the ratio can be read](methods/6b_joint_inversion.md#how-deep-the-ratio-can-be-read)). A warning says when one of the two waves was inverted again after `swant joint`.
+- `api.read_model(cfg, joint=True)`, with the configuration of the Rayleigh waves, reads the model of `swant joint` instead: `vsv_kms`, `vsh_kms`, their ratio `vsh_vsv`, `vs_voigt_kms`, `anisotropy_percent`, `dws_rayleigh`, `dws_love`, and `ratio_share`, `ratio_depth_centre_km` and `ratio_depth_thickness_km` ([how deep the ratio can be read](manual/6_inversion.md)). A warning says when one of the two waves was inverted again after `swant joint`.
 
 ## One pair, one array
 

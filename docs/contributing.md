@@ -31,12 +31,11 @@ Every page exists twice, `page.md` in English and `page.zh.md` in Chinese, with 
 
 | Folder | Holds |
 |---|---|
-| `docs/basics` | concepts, for readers new to ambient noise |
-| `docs/tutorial` | one complete tutorial for each result; one page for each common step, kind of array, source of data and option of the inversion |
-| `docs/howto` | checks of the data, corrections, and tests of the model: in which step they belong, when to use them, how to read the result |
-| `docs/comparison` | results against the truth and against published ones, with the version of the program |
-| `docs/methods` | principles, formulas and sources |
-| `examples` | the code of the examples; the page of the method explains it |
+| `docs/tutorial` | one run from the download to the tested model: for each step a sentence, the command, the figure and how to read it |
+| `docs/gallery` | one page for each result, kind of data, correction and test: the figure, the complete commands, and what is particular |
+| `docs/validation` | results against the truth, published models and other programs, as numbers |
+| `docs/manual` | principles, formulas and sources, one page for each step |
+| `examples` | the code of the examples |
 | `docs/scripts` | the scripts that draw the figures of the documents |
 
 A page that moves gets a line in `docs/moved.txt`, so that its old address still leads to it.
@@ -51,3 +50,9 @@ docs-env/bin/sphinx-build -W -t zh docs build/docs/zh
 ```
 
 Then open `build/docs/en/index.html` or `build/docs/zh/index.html` in a browser. No web server is needed, and each page links to the same page in the other language.
+
+```{toctree}
+:hidden:
+
+architecture
+```

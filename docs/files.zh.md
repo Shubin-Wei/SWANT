@@ -30,7 +30,7 @@ Inventory(networks).write("azimuths.xml", format="STATIONXML")
 
 ### 现成的互相关
 
-只用于[从文件读入互相关](tutorial/existing_correlations.zh.md)（`correlations.folder`）。对文件的要求：
+只用于[从文件读入互相关](gallery/existing_correlations.zh.md)（`correlations.folder`）。对文件的要求：
 
 - 每个台对一个文件，一个目录只放一种分量。同一台对的相同文件只用一份；同一台对有两个不同的互相关时停止。
 - `evla evlo stla stlo`：程序按位置在 `data.station_file` 中找台站，允许偏差为该台到最近邻台距离的十分之一；不用文件头里的台名。台站不在表中的文件不用，个数写入日志。
@@ -42,17 +42,17 @@ NoisePy 和 ANCC 的文件符合这些要求。MSNoise 导出的文件头里没�
 ### `swant disp` 的参考文件
 
 - 一维模型（`disp.reference: model`）：深度 km、Vs km/s 两列，深度从 0 开始且严格递增，Vs 为正；逗号或空白分隔，可有表头。
-- 三维模型：swant inv 的 `vs_model.csv` 副本，每个台对采用沿直线路径的慢度平均后取倒数作为参考相速度（Levshin & Ritzwoller 2001）。一维与三维模型的正演均采用 `inv.vp_vs_ratio`（[方法第 4 节](methods/4_reference.zh.md)）。
+- 三维模型：swant inv 的 `vs_model.csv` 副本，每个台对采用沿直线路径的慢度平均后取倒数作为参考相速度（Levshin & Ritzwoller 2001）。一维与三维模型的正演均采用 `inv.vp_vs_ratio`（[手册](manual/4_array_spectrum.zh.md)）。
 - 曲线（`disp.reference: file`）：空白分隔的频率 Hz、相速度 km/s 两列，至少两行，频率唯一且为正、速度为正，注释以 `#` 开头。端点之间按 ln f 对 ln c 插值，端点外不外推。可将人工拾取点保存为此格式。
 
-设置引导点后，`fj_reference.png` 红色加号表示输入、实心圆为吸附峰，连线标明偏移；日志逐点报告频率行、峰值速度、速度偏移及该行候选峰数。同一行多个点时后一个优先，日志还标明哪些点被覆盖、哪些点在 `disp.fj_band_hz` 之外而没有用。例如原测线引导点 [0.45, 2.6] 对应 0.46 Hz 行、2.88 km/s（+0.28 km/s，5 个峰中最近）。
+设置引导点后，日志逐点报告移到的频率行、峰值速度、速度偏移及该行候选峰数。同一行多个点时后一个优先，日志还标明哪些点被覆盖、哪些点在 `disp.fj_band_hz` 之外而没有用。
 
 ## 输出文件
 
 每一步写一个目录，里面都是同样的四部分：
 
 ```text
-output/<步骤>/figures/     诊断图
+output/<步骤>/figures/     图，每张有 PNG 和 PDF 两份
 output/<步骤>/params.yaml  设置、推导值及依据
 output/<步骤>/log.txt      进度、警告、汇总
 output/<步骤>/data/        结果：
@@ -85,15 +85,15 @@ output/<步骤>/data/        结果：
 
 ### `5_resolution`
 
-`resolution.csv` 每行一个节点；加 `--errors` 时还有 Vs 的标准差 `sd_percent` 及其组成部分。图有 `resolution.png`，加 `--errors` 时另有 `errors.png`（[怎么看](howto/averaging_kernels.zh.md#看结果)）。
+`resolution.csv` 每行一个节点；加 `--errors` 时还有 Vs 的标准差 `sd_percent` 及其组成部分。图的看法见[平均核](gallery/averaging_kernels.zh.md)。
 
 ### `5_joint`
 
-结果在 `5_joint/data`：`vs_model.csv`（一个 Vs）；`anisotropic_model.csv`（Vsv、Vsh、Vsh/Vsv、Voigt 平均 √((2 Vsv² + Vsh²)/3)、各向异性 200 (Vsh − Vsv)/(Vsh + Vsv)，单位 %），两个文件都带每种波的 DWS（`dws_*`，0 表示该波在此节点没有数据），后者还给出 Vsh/Vsv 能收回的份额和所来自的深度（`ratio_*`，[方法第 6b 节](methods/6b_joint_inversion.zh.md#γ-能看到多深)）；`fit.csv`（按波、按周期：相对走时残差（预测 − 观测）的均方根 `rms_*` 和平均值 `mean_*`，单位 %；`ratio_*` 为加权均方与该波单独反演之比）。
+结果在 `5_joint/data`：`vs_model.csv`（一个 Vs）；`anisotropic_model.csv`（Vsv、Vsh、Vsh/Vsv、Voigt 平均 √((2 Vsv² + Vsh²)/3)、各向异性 200 (Vsh − Vsv)/(Vsh + Vsv)，单位 %），两个文件都带每种波的 DWS（`dws_*`，0 表示该波在此节点没有数据），后者还给出 Vsh/Vsv 能收回的份额和所来自的深度（`ratio_*`，[手册](manual/6_inversion.zh.md)）；`fit.csv`（按波、按周期：相对走时残差（预测 − 观测）的均方根 `rms_*` 和平均值 `mean_*`，单位 %；`ratio_*` 为加权均方与该波单独反演之比）。
 
 ### 值被剔除的原因
 
-`rejections.png` 按固定显示顺序给每个有互相关的台对、频率和速度类型归入一个首个剔除原因或通过，比例之和为 100%；日志统计全部适用原因，同一值可出现多次。完整的原因名及含义如下。
+`3_disp/log.txt` 按原因统计被剔除的值。一个值可以有几个原因，每个原因下都计一次。
 
 | 原因 | 含义 |
 |---|---|
@@ -107,8 +107,8 @@ output/<步骤>/data/        结果：
 | `jackknife` | 刀切相对标准差超过 `disp.max_jackknife_rel` 或误差不可估 |
 | `short_run` | 所在的连续段短于 `disp.min_points` 个频点 |
 | `not_longest_run` | 该台对另有一段更长的合格段（每个台对每种速度只留一段） |
-| `tomographic_residual` | 相走时与粗网格平滑慢度图不一致（[方法第 5 节](methods/5_dispersion.zh.md)） |
-| `source_direction` | 噪声方向造成的偏差在这条路径上无法确定（`disp.direction_correction`；[方法第 5 节](methods/5_dispersion.zh.md)） |
+| `tomographic_residual` | 相走时与粗网格平滑慢度图不一致（[手册](manual/5_dispersion.zh.md)） |
+| `source_direction` | 噪声方向造成的偏差在这条路径上无法确定（`disp.direction_correction`；[手册](manual/5_dispersion.zh.md)） |
 
 `measurements.h5` 保存全部台对和频率的测量及 `reason`（相速度）、`reason_u`（群速度）位掩码。`reason_names` 将其转换为原因名；通过条件为掩码为 0 且该速度有限。被剔除的测量值仍保存，无法测量时为 NaN。以下为逐台对查询，替换成文件中实际 `sta1`、`sta2` 的名称及顺序：
 

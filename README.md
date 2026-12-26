@@ -12,13 +12,11 @@
 
 [中文](README.zh.md) | English
 
-SWANT images the ground with the surface waves in ambient seismic noise, one command per step, for areal arrays and lines. From continuous records or existing correlations it gives, [each with its own tutorial](https://shubin-wei.github.io/SWANT/en/tutorial.html): 3-D Vs from Rayleigh waves, 3-D Vsh from Love waves, radial anisotropy from both together, and maps of phase and group velocity. The inversion can use group velocities, and travel times of waves instead of rays.
+SWANT is a Python program that images the ground with the surface waves in ambient seismic noise: from continuous seismic records to a three-dimensional shear-velocity model. Each step is one command. It takes areal arrays and lines, records or existing correlations, Rayleigh and Love waves; besides Vs and Vsh it gives radial anisotropy and maps of phase and group velocity.
 
-**Documentation: [shubin-wei.github.io/SWANT](https://shubin-wei.github.io/SWANT/en/)**, with a [gallery](https://shubin-wei.github.io/SWANT/en/gallery.html) and [comparisons with true and published models](https://shubin-wei.github.io/SWANT/en/comparison.html)
+**Documentation: [shubin-wei.github.io/SWANT](https://shubin-wei.github.io/SWANT/en/)**, with a [tutorial](https://shubin-wei.github.io/SWANT/en/tutorial/download.html), a [gallery](https://shubin-wei.github.io/SWANT/en/gallery/imaging.html) with the commands of every example, and [comparisons with true](https://shubin-wei.github.io/SWANT/en/validation/synthetic.html) and [published models](https://shubin-wei.github.io/SWANT/en/validation/published.html)
 
-![Correlations, dispersion and Vs model of one array](docs/figures/home.png)
-
-*Correlations, dispersion curves and the Vs model of a synthetic array of 100 stations.*
+![The steps of SWANT, from continuous records to a tested velocity model](docs/figures/workflow.svg)
 
 ## Install
 
@@ -32,23 +30,17 @@ conda activate swant
 swant check
 ```
 
-## Quickstart
+Conda also installs GMT and PyGMT, which draw the figures.
 
-One day of synthetic noise at 36 stations, from records to a 3-D Vs model in about three minutes on 8 cores. In the folder of the repository:
+## A two-minute example
+
+One day of synthetic noise at 36 stations, from records to a 3-D Vs model on 8 cores:
 
 ```bash
-python examples/scripts/make_quick.py ../swant_quick --cores 8
-cd ../swant_quick
-swant init -o my.yaml --raw raw --stations stations.txt --out output --velocity 0.8 3.4 --cores 8
-python ../SWANT/examples/scripts/set_config.py my.yaml plots.relief=null   # no terrain: an invented place
-
-swant clean -c my.yaml      # match stations, clean and decimate the records
-swant cc    -c my.yaml      # cross-correlate and stack
-swant disp  -c my.yaml      # measure phase and group velocities
-swant inv   -c my.yaml      # invert for Vs
+bash examples/quick/run.sh ../swant_quick 8
 ```
 
-The figures are in `output/<step>/figures/`. How to read them and how to start with your own records: [quick start](https://shubin-wei.github.io/SWANT/en/quickstart.html).
+The figures are in `../swant_quick/output/<step>/figures/`. To start with your own records, see [Preparing data](https://shubin-wei.github.io/SWANT/en/prepare.html).
 
 ## Citation
 

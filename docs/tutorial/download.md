@@ -1,53 +1,27 @@
-# Download records from open data centres
+# 1. Download
 
 [中文](download.zh.md) | English
 
-`swant download` fetches continuous records of permanent and open temporary networks from FDSN data centres, together with the instrument responses and a station table. It uses the mass downloader of ObsPy.
-
-## When to use it
-
-- You have no records of your own, or want to repeat a published study.
-- You want to add permanent stations to your array.
-
-If you already have records, give their folder to `swant init --raw`.
-
-## Run it
-
-List the stations and the estimated size first. Nothing is downloaded with `--list`:
+The tutorial images the crust around Yellowstone with three months of open records from the USArray Transportable Array (network TA, [doi:10.7914/SN/TA](https://doi.org/10.7914/SN/TA)): 92 stations about 60–70 km apart, one sample per second.
 
 ```bash
-swant download -o ci --start 2024-03-01 --end 2024-03-02 --network CI \
-    --station PASC,USC,DJJ,RIO,LGB,SRN --channel BHZ \
-    --provider EARTHSCOPE SCEDC --list
+swant download -o ta --start 2008-10-01 --end 2008-12-31 --network TA \
+    --region -117.5 -107 41 47.5 --channel LHZ
 ```
 
-Repeat the command without `--list` to download. The dates are UTC days, both included. Choose the stations with `--network`, `--station` (wildcards allowed) and `--region WEST EAST SOUTH NORTH` in degrees; a network or a region is required.
+This fetches 1 GB in about ten minutes. Add `--list` to see the stations and the size first. The folder `ta` then holds the records, the instrument responses and the station table. If the download is interrupted, repeat the command: it asks only for what is missing.
 
-The folder `ci` then holds:
-
-| Name | Content |
-|---|---|
-| `waveforms/` | one miniSEED file per station and day |
-| `responses/` | StationXML files |
-| `stations.csv` | the stations with both records and responses |
-| `download.log` | what was fetched and what was missing |
-
-Continue with a configuration for these files:
+Write the configuration file:
 
 ```bash
-swant init -o my.yaml --raw ci/waveforms --stations ci/stations.csv \
-    --response ci/responses --velocity 1 4 --out output
+swant init -o yellowstone.yaml --raw ta/waveforms --stations ta/stations.csv \
+    --response ta/responses --out output
 ```
 
-## Notes
+![Stations of the tutorial on a relief map](../figures/tutorial/stations.svg)
 
-- Repeating a command asks only for what is missing. Other dates can go into the same folder; use a new folder for another channel.
-- A data centre may list a station whose records are kept elsewhere. Give several centres after `--provider`; they are tried in this order.
-- The size in the list assumes compressed records. Uncompressed ones are 2–4 times larger.
-- For Love waves add `--wave love`, which fetches both horizontal channels.
-- `swant init` suggests `clean.fs_hz` from the station spacing. Lower it if you only need long periods.
+*The 92 stations. They cover an area of about 810 × 650 km, so the longest pairs are 930 km apart.*
 
-## See also
+The longest pair sets the longest usable period and with it the depth: a pair should be at least two wavelengths apart, and a wave senses the ground to a third to a half of its wavelength. The distance between neighbouring stations sets the size of the structures that can be told apart.
 
-- Used in: [Regional networks](regional.md)
-- All options: [Parameters](../parameters.md#swant-download)
+The whole tutorial needs about 10 GB of disk space. With your own records, begin at [Preparing data](../prepare.md). All options of the download are in [Commands](../commands.md#swant-download).

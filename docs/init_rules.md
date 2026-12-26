@@ -12,7 +12,7 @@ For the fast bound, use the shear velocity in crystalline upper crust a few kilo
 
 For a longest pair above 100 km init takes 2.5–4.5 km/s instead: such arrays measure waves of 50 km and more, which sense the whole crust and the upper mantle, and a slow end of 0.15 km/s would give correlation lags of hours. The 100 km is a convention.
 
-Init otherwise defaults to 0.15–3.2 km/s (using approximate bounds from the class D Vs30 lower limit and crystalline upper-crust Vs of about 3.5 km/s, each multiplied by 0.9). The slow end can increase the first correlation lag, segment length and storage. Refine the range after the first dispersion pass using `ccf_sections.png`, `fj_reference.png` and representative group wave packets, retaining slow group arrivals and the late-lag noise window.
+Init otherwise defaults to 0.15–3.2 km/s (using approximate bounds from the class D Vs30 lower limit and crystalline upper-crust Vs of about 3.5 km/s, each multiplied by 0.9). The slow end can increase the first correlation lag, segment length and storage. Refine the range after the first dispersion pass using the correlations against distance, the F-J spectrum and the measurements of single pairs, retaining slow group arrivals and the late-lag noise window.
 
 For Love waves (`--wave love`) init takes the same shear velocities without the factor 0.9: 0.15–3.5 km/s, and 2.5–4.8 km/s for a longest pair above 100 km. A Love wave travels at a velocity between the lowest shear velocity of the layers and that of the ground below them.
 

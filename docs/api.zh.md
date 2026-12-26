@@ -2,7 +2,7 @@
 
 中文 | [English](api.md)
 
-SWANT 的主要用法是命令行加配置文件（见[教程](tutorial.zh.md)）。`swant.api` 里的十二个函数供脚本和 notebook 使用：运行一步、把结果读成 NumPy 数组，或者单独测量、计算一条曲线。它们调用的就是命令所用的代码，数值相同。
+SWANT 的主要用法是命令行加配置文件（见[教程](tutorial/download.zh.md)）。`swant.api` 里的十二个函数供脚本和 notebook 使用：运行一步、把结果读成 NumPy 数组，或者单独测量、计算一条曲线。它们调用的就是命令所用的代码，数值相同。
 
 | 函数 | 作用 |
 |---|---|
@@ -22,7 +22,7 @@ SWANT 的主要用法是命令行加配置文件（见[教程](tutorial.zh.md)�
 
 这些函数的名称、参数和返回结果在各版本之间保持不变，如有改动会写在发布说明里。程序包里的其他函数和模块都是内部使用，随时可能改动。
 
-下面的例子在配置文件 `config.yaml` 所在的文件夹里依次运行，打印的数值来自[面阵示例](gallery.zh.md)的第二部分。
+下面的例子在配置文件 `config.yaml` 所在的文件夹里依次运行，打印的数值来自[面阵示例](gallery/dense_array.zh.md)的第二部分。
 
 ## 配置和步骤
 
@@ -112,7 +112,7 @@ print(depth[k], vs[:, :, k][seen].min(), vs[:, :, k][seen].max())
 - 数组的下标次序是 `[经度, 纬度, 深度]`，三个轴都递增；画某一深度的平面图用 `plt.pcolormesh(lon, lat, vs[:, :, k].T)`。
 - 没有数据的节点 `dws` 为 0，那里的模型只来自起始模型和平滑。最后一个深度是固定的半空间。
 - 用 Love 波反演时，`vs_kms` 是 Vsh。
-- 用瑞雷波的配置调用 `api.read_model(cfg, joint=True)`，读的是 `swant joint` 的模型：`vsv_kms`、`vsh_kms`、两者之比 `vsh_vsv`、`vs_voigt_kms`、`anisotropy_percent`、`dws_rayleigh`、`dws_love`，以及 `ratio_share`、`ratio_depth_centre_km` 和 `ratio_depth_thickness_km`（[γ 能看到多深](methods/6b_joint_inversion.zh.md#γ-能看到多深)）。如果 `swant joint` 之后又重新反演过其中一种波，会给出警告。
+- 用瑞雷波的配置调用 `api.read_model(cfg, joint=True)`，读的是 `swant joint` 的模型：`vsv_kms`、`vsh_kms`、两者之比 `vsh_vsv`、`vs_voigt_kms`、`anisotropy_percent`、`dws_rayleigh`、`dws_love`，以及 `ratio_share`、`ratio_depth_centre_km` 和 `ratio_depth_thickness_km`（[γ 能看到多深](manual/6_inversion.zh.md)）。如果 `swant joint` 之后又重新反演过其中一种波，会给出警告。
 
 ## 一个台对，一个台阵
 

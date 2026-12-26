@@ -1,6 +1,6 @@
 #!/bin/bash
 # A strong source of noise inside the array: finding it, and what it does to the phase velocities
-# (docs/howto/noise_sources.md).  The records are those of the quick example with one more source that never stops.
+# (docs/gallery/noise_sources.md).  The records are those of the quick example with one more source that never stops.
 #
 #   bash run.sh QUICK WORK [CORES]       QUICK: the work folder of examples/quick; WORK: a new folder (about 0.3 GB)
 set -e

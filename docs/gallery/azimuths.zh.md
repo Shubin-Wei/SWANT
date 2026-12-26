@@ -1,0 +1,35 @@
+# 水平通道的方位角
+
+中文 | [English](azimuths.md)
+
+测量 Love 波需要知道水平通道的方位角。`swant orient` 比较相邻台站的水平记录，找出装歪、接反或失效的仪器。它在 `swant clean` 之后运行，不改动数据。
+
+![各台站的方位角偏差，以及与理论的比较](../figures/gallery/azimuths.svg)
+
+*左：各台站与邻近台站不一致的角度。右：相邻记录的乘积随距离的变化，通道正确时沿曲线分布。*
+
+## 命令
+
+```bash
+swant orient -c my_love.yaml           # 在 swant clean 之后；一天的记录就够
+```
+
+结果表是 `output/5_orientation/data/orientation.csv`。`turn_deg` 是要加到所给方位角上的角度，`check` 标出需要核对的台站：
+
+| `check` | 含义 |
+|---|---|
+| `turned` | 偏差大于 10° 且大于其误差的两倍，邻近台站没有 |
+| `turned like its neighbours` | 一组台站一起偏 |
+| `reversed` | 两个通道接反，或其中一个符号相反 |
+| `one channel weak or dead` | 不要用这个台站 |
+| `too few stations near` | 无法判断 |
+
+对照野外记录核实，把改正后的方位角写进 [StationXML 文件](../files.zh.md#只有方位角没有响应)，再运行一次 `swant clean`。
+
+## 说明
+
+- 整个台阵一起偏（例如忘了改磁偏角）看不出来，需要一个方位角已知的台站，或者用地震的 P 波。
+- 波长要大于到几个邻近台站距离的 2.6 倍。误差大时，调低 `cc.fmin_hz`，再运行一次 `swant clean`。
+- 台阵内有强噪声源时，它周围的运动方向会改变，应换用其他日期的记录。
+
+[Love 波](love.zh.md) · [手册](../manual/5_dispersion.zh.md)

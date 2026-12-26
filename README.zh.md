@@ -12,13 +12,11 @@
 
 中文 | [English](README.md)
 
-SWANT 用背景噪声里的面波给地下成像，每一步一条命令，面状台阵和测线都能用。输入是连续记录或现成的互相关，可以得到（[各有一篇教程](https://shubin-wei.github.io/SWANT/zh/tutorial.zh.html)）：由瑞雷波求三维 Vs，由 Love 波求三维 Vsh，两种波联合求径向各向异性，以及相速度和群速度分布图。反演还可以使用群速度，或用波动走时代替射线走时。
+SWANT 是一个 Python 程序，用背景噪声里的面波给地下成像：从连续地震记录出发，得到三维横波速度模型。每一步是一条命令。它适用于面状台阵和测线，可用原始记录或已算好的互相关，支持瑞雷波和 Love 波；除了 Vs 和 Vsh，还能得到径向各向异性，以及各周期的相速度图和群速度图。
 
-**文档：[shubin-wei.github.io/SWANT](https://shubin-wei.github.io/SWANT/zh/)**，包括[图库](https://shubin-wei.github.io/SWANT/zh/gallery.zh.html)，以及[与真实模型和已发表结果的对比](https://shubin-wei.github.io/SWANT/zh/comparison.zh.html)
+**文档：[shubin-wei.github.io/SWANT](https://shubin-wei.github.io/SWANT/zh/)**，包括[教程](https://shubin-wei.github.io/SWANT/zh/tutorial/download.zh.html)、附有完整命令的[图库](https://shubin-wei.github.io/SWANT/zh/gallery/imaging.zh.html)，以及与[真实模型](https://shubin-wei.github.io/SWANT/zh/validation/synthetic.zh.html)、[已发表模型](https://shubin-wei.github.io/SWANT/zh/validation/published.zh.html)的对比
 
-![一个台阵的互相关、频散和 Vs 模型](docs/figures/home.png)
-
-*100 个台站的合成台阵：互相关、频散曲线和 Vs 模型。*
+![SWANT 的各个步骤：从连续记录到经过检验的速度模型](docs/figures/workflow.svg)
 
 ## 安装
 
@@ -32,23 +30,17 @@ conda activate swant
 swant check
 ```
 
-## 快速开始
+画图用的 GMT 和 PyGMT 由 conda 一并安装。
 
-36 个台站一天的合成噪声，从记录到三维 Vs 模型，8 核约三分钟。在仓库目录里运行：
+## 两分钟的例子
+
+36 个台站一天的合成噪声，从记录到三维 Vs 模型，8 核：
 
 ```bash
-python examples/scripts/make_quick.py ../swant_quick --cores 8
-cd ../swant_quick
-swant init -o my.yaml --raw raw --stations stations.txt --out output --velocity 0.8 3.4 --cores 8
-python ../SWANT/examples/scripts/set_config.py my.yaml plots.relief=null   # 地点是虚构的，不画地形
-
-swant clean -c my.yaml      # 匹配台站，清洗、降采样
-swant cc    -c my.yaml      # 互相关并叠加
-swant disp  -c my.yaml      # 测量相速度和群速度
-swant inv   -c my.yaml      # 反演 Vs
+bash examples/quick/run.sh ../swant_quick 8
 ```
 
-图在 `output/<步骤>/figures/`。图怎样看、怎样用自己的记录，见[快速开始](https://shubin-wei.github.io/SWANT/zh/quickstart.zh.html)。
+图在 `../swant_quick/output/<步骤>/figures/`。用自己的记录，见[准备数据](https://shubin-wei.github.io/SWANT/zh/prepare.zh.html)。
 
 ## 引用
 

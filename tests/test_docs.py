@@ -2,7 +2,6 @@
 
 import ast
 import re
-import runpy
 from pathlib import Path
 
 import pytest
@@ -61,15 +60,6 @@ def test_the_old_addresses_lead_to_pages():
             assert (DOCS / (new + end)).exists() and not (DOCS / (old + end)).exists(), (old, new)
 
 
-def test_the_flow_chart_is_that_of_its_script_and_links_to_pages():  # Sphinx does not check links in HTML
-    chart = runpy.run_path(str(DOCS / "scripts" / "flowchart.py"))["chart"]
-    for zh, name in enumerate(("flowchart.html", "flowchart.zh.html")):
-        text = (DOCS / "figures" / name).read_text()
-        assert text == chart(zh), "run docs/scripts/flowchart.py"
-        links = re.findall(r'href="(.+?)\.html"', text)
-        assert links and [link for link in links if not (DOCS / (link + ".md")).exists()] == []
-
-
 def test_the_pages_named_by_the_program_exist():
     template = (ROOT / "swant" / "config_template.yaml").read_text()
     named = {m for source in [*SOURCES, template] for m in re.findall(r"docs/([\w/.]+?)\.md", source)}
@@ -77,3 +67,13 @@ def test_the_pages_named_by_the_program_exist():
         named
         and [name for name in sorted(named) if not (DOCS / (moved_pages().get(name, name) + ".md")).exists()] == []
     )
+
+
+def test_the_figures_of_the_site_are_those_of_its_pages():
+    named = {
+        (page.parent / name).resolve()
+        for page in DOCS.rglob("*.md")
+        for name in re.findall(r"[\w./]+\.svg", page.read_text())
+        if "/figures/" in name or name.startswith("figures/")
+    }
+    assert named - set((DOCS / "figures").rglob("*.svg")) == set()
