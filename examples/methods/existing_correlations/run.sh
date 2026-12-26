@@ -20,7 +20,7 @@ for name in right wrong; do
     [ $name = right ] && convention=minus_dC/dt || convention=dC/dt
     swant init -o $name.yaml --correlations egf --stations "$Q/stations.txt" --out $name --velocity 0.8 3.4
     $SET $name.yaml cores=$N plots.relief=null correlations.convention=$convention
-    swant cc -c $name.yaml                                            # figure: 2_cc/figures/phase_convention.png
+    swant cc -c $name.yaml                                            # table: 2_cc/data/phase_convention.csv
     swant disp -c $name.yaml
 done
 python "$HERE/plot.py" "$Q/config.yaml" right.yaml wrong.yaml existing_correlations.png

@@ -96,7 +96,7 @@ disp:
   reference_file: null          # model: depth_km Vs_km/s or a copy of vs_model.csv; keep outside output_dir
                                 # file: two whitespace-separated columns frequency_Hz phase_velocity_km/s
   fj_band_hz: null              # [lo, hi] Hz for F-J picks; null: measurement band
-  fj_max_distance_km: null      # use F-J pairs up to this distance (km); inspect ccf_sections.png
+  fj_max_distance_km: null      # use F-J pairs up to this distance (km); inspect ccf_image.png
   fj_points: null               # guides on fundamental ridge: [[frequency_Hz, phase_velocity_km/s], ...]
 
   # ADVANCED — reference picking and waveform processing
@@ -107,7 +107,7 @@ disp:
   phase_match_isolate: true     # two-pass phase-matched isolation of the surface-wave arrival
   branch: symmetric             # symmetric: average two lag branches; stronger: higher-SNR branch
 
-  # ADVANCED — measurement quality (inspect rejections.png before changing)
+  # ADVANCED — measurement quality (see data/rejections.csv before changing)
   group_window: 0.3             # relative tolerance; main search spans 0.5–1.3 x U_ref by default
   snr_min: 10.0                 # minimum signal-to-noise ratio
   min_wavelengths: 2.0          # minimum path length in wavelengths for phase velocity
