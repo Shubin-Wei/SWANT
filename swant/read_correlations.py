@@ -6,7 +6,7 @@ evlo and stla, stlo, and b the lag of the first sample (counted from the origin 
 are found by these positions in data.station_file, whose names and coordinates are used from then on; the names in the
 headers are not (NoisePy writes none).
   two-sided  b < 0: both branches are kept; positive lags travel from evla to stla (correlations.positive_lag)
-  one-sided  b = 0: folded, or one branch: written to both branches
+  one-sided  b = 0: folded, or one branch: written to both branches (one_sided in stack.h5)
 
 Everything is turned to the cross-correlation C, which swant disp measures: correlations.convention says what the
 files hold.  -C changes sign; a derivative is integrated over the lag, a division by i w of the spectrum (a one-sided
@@ -278,13 +278,16 @@ def run(cfg):
             raise C.ConfigError("cc.fmax_hz %g Hz is above half the sampling rate %g Hz" % (attrs["fmax"], fs))
         as_filed = np.stack([found[p][0][::-1] if found[p][2] else found[p][0] for p in pairs])
         attrs["data_convention"] = check_convention(cfg, step, as_filed, dist, attrs)
-        attrs["convention"] = e["convention"]
+        attrs.update(convention=e["convention"], one_sided=one_sided)
         used = {names[k]: table[names[k]] for k in np.unique(np.r_[iu, ju])}
         stations.write_csv(step.path("stations_used.csv"), used)
         stack.write(cfg, step, ccf, rr, count, None, stack.pair_table(names, table, iu, ju, dist, az), [], attrs)
         step.say("no sub-stacks: swant disp gives no jackknife errors and leaves out disp.max_jackknife_rel")
         if one_sided:
-            step.say("one-sided files: noise_direction.png cannot tell a direction from the opposite one")
+            step.say(
+                "one-sided files: noise_direction.png cannot tell a direction from the opposite one, and swant disp cannot "
+                "compare the two lag sides"
+            )
         step.number("stations", len(used))
         step.number("pairs", len(pairs))
         step.number("pairs with data", int(count.sum()))
