@@ -4,6 +4,7 @@ themselves call (swant.steps, Info.figures): for a change of plots.*, or of the 
 import os
 import shutil
 
+from .config import ConfigError, check_joint
 from .step import Step, StepError, _finished, _record, need
 from .steps import STEPS, function, of
 
@@ -24,6 +25,15 @@ def check(cfg, folder):
     need(cfg, before)
     if _record(cfg, folder)["upstream"].get(before) != _finished(cfg, before):
         raise StepError("`swant %s` ran after `swant %s`: run `swant %s` again" % (info.after, of(folder), of(folder)))
+    if "love" in _record(cfg, folder)["upstream"]:  # swant joint and its checkerboard
+        from .inversion import joint_run
+
+        love = check_joint(cfg)
+        joint_run.inverted(love)
+        if why := joint_run.outdated(cfg, love, folder):
+            raise StepError(
+                "the results in %s are out of date (%s): run `swant %s` again" % (folder, "; ".join(why), of(folder))
+            )
 
 
 def draw(cfg, folder):
@@ -65,7 +75,7 @@ def run(cfg, steps=None):
             try:
                 check(cfg, folder)
                 draw(cfg, folder)
-            except StepError as exc:
+            except (StepError, ConfigError) as exc:
                 if steps:
                     raise
                 print("figures of %s left as they are: %s" % (folder, exc))

@@ -8,7 +8,7 @@ import pytest
 import yaml
 
 pytest.importorskip("numba")
-from swant import api, cli, config  # noqa: E402
+from swant import api, cli, config, redraw  # noqa: E402
 from swant.inversion import checker, dsurf_input, dsurf_main, joint_checker, joint_resolution, joint_run  # noqa: E402
 from swant.inversion.joint import INNER, JointInversion, wave_shares  # noqa: E402
 from swant.step import Step, StepError  # noqa: E402
@@ -256,6 +256,25 @@ def test_a_wave_inverted_again_makes_the_joint_model_out_of_date(tmp_path, recwa
     assert joint_run.outdated(cfg, love)[2] == "joint.gamma_weight changed"
     joint_run.run(cfg)
     assert joint_run.outdated(cfg, love) == []
+
+
+def test_figures_of_both_waves_are_not_drawn_again_after_either_was_inverted_again(tmp_path, capsys):
+    cfg = configs(tmp_path, rayleigh=dict(checker=dict(noise=1e-4)))
+    finished_inversions(tmp_path, cfg)
+    joint_run.run(cfg)
+    checker.run(cfg, 2.8, joint=True)
+    redraw.run(cfg, ["joint", "checker"])
+    again(config.load(cfg["joint"]["love_config"]))
+    for step, folder in (("joint", "5_joint"), ("checker", "5_checker_joint_2.8km")):
+        with pytest.raises(StepError, match=folder + r" .*`swant inv` of the Love waves ran after it.*`swant " + step):
+            redraw.run(cfg, [step])
+    changed = configs(tmp_path, love=dict(inv=dict(weight=0.3)))
+    with pytest.raises(StepError, match="inv.weight changed since `swant inv` ran.*love.yaml"):
+        redraw.run(changed, ["joint"])
+    capsys.readouterr()
+    cfg["joint"]["love_config"] = None
+    redraw.run(cfg)  # every step: those that cannot be drawn are named
+    assert "figures of 5_joint left as they are: " in capsys.readouterr().out
 
 
 def test_love_waves_given_the_nodes_of_an_earlier_rayleigh_inversion_are_named(tmp_path):

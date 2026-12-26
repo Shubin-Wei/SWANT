@@ -91,10 +91,10 @@ def open_runs(cfg, love):
     return data, projects, lowest, separate, [weighted_rms(*a) for a in separate]
 
 
-def outdated(cfg, love):
-    """Why the results of swant joint do not belong to the present inversions of the two waves and settings of joint;
-    [] when they do, or without any."""
-    rec = _record(cfg, FOLDER)
+def outdated(cfg, love, folder=FOLDER):
+    """Why the results of swant joint, or of its checkerboard in folder, do not belong to the present inversions of the
+    two waves and settings of joint; [] when they do, or without any."""
+    rec = _record(cfg, folder)
     if not rec:
         return []
     out = [] if rec["status"] == "finished" else ["the last `swant joint` did not finish"]
