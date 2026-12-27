@@ -104,11 +104,14 @@ def test_one_evaluated_node_is_no_map(tmp_path, monkeypatch, drawn):
 @pytest.mark.parametrize("array, depths", [("areal", 2), ("areal", 6), ("line", 4)])
 def test_the_averaging_kernels_are_drawn(tmp_path, array, depths):
     z, lon, lat = np.arange(depths), 105 + 0.01 * np.arange(-6, 7), 35 - 0.01 * np.arange(-6, 7)
-    names = "lon,lat,depth_km,horizontal_resolution_km,depth_thickness_km"
-    np.savetxt(tmp_path / "resolution.csv", [(105, 35, k, 1.5, 1) for k in z], delimiter=",", header=names, comments="")
+    names = "lon,lat,depth_km,horizontal_resolution_km,depth_centre_km,depth_thickness_km"
+    np.savetxt(
+        tmp_path / "resolution.csv", [(105, 35, k, 1.5, k, 1) for k in z], delimiter=",", header=names, comments=""
+    )
     r = np.hypot(*np.meshgrid(lon - 105, lat - 35, indexing="ij"))
     with h5py.File(tmp_path / "centre_kernels.h5", "w") as h:
         h["lon"], h["lat"], h["depth_km"], h["node_lon_lat"] = lon, lat, z, (105.0, 35.0)
+        h["layer_km"] = np.r_[0.5, np.ones(depths - 1)]
         h["kernels"] = np.eye(depths)[:, :, None, None] * np.exp(-((r / 0.01) ** 2))
     kernels_figure.draw(config(array), str(tmp_path), LINE if array == "line" else STATIONS, str(tmp_path / "x"))
     assert (tmp_path / "x.png").exists() and (tmp_path / "x.pdf").exists()

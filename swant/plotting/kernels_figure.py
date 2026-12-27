@@ -2,8 +2,9 @@
 array, a row for each of up to three depths (after Freissler et al. 2024):
 
 left    the kernel summed over depth; circle: its diameter is the horizontal resolution
-right   the kernel along the section A-A' through the node, the values of its nodes; ellipse: the horizontal resolution
-        and the thickness of the kernel in depth (resolution.csv)
+right   the kernel along the section A-A' through the node, per km of depth (its values are integrals over the layer
+        of each node); ellipse: the horizontal resolution and, around the centre of the kernel in depth, its thickness
+        (resolution.csv)
 
 each relative to its maximum; cross: the node.  A line array: the sections alone.
 """
@@ -28,7 +29,7 @@ MARK = "1.2p,%s" % colours.BLUE
 def draw(cfg, data, stations, out, log=print):
     table = np.genfromtxt(os.path.join(data, "resolution.csv"), delimiter=",", names=True)
     with h5py.File(os.path.join(data, "centre_kernels.h5"), "r") as h:
-        lon, lat, depths = (h[k][()] for k in ("lon", "lat", "depth_km"))
+        lon, lat, depths, layers = (h[k][()] for k in ("lon", "lat", "depth_km", "layer_km"))
         kernels, node = np.moveaxis(h["kernels"][()], 1, -1), h["node_lon_lat"][()]  # [node depth, lon, lat, depth]
     if lat[0] > lat[-1]:
         lat, kernels = lat[::-1], kernels[:, :, ::-1]
@@ -66,11 +67,10 @@ def draw(cfg, data, stations, out, log=print):
                 outline(cv.fig, circle.T, node, m.at)
             y += 0 if is_line else max(m.height - tall, 0) / 2
             cv.at(right, y)
-            section = S.Section(
-                line, (lon, lat, depths, kernels[k] / kernels[k].max()), None, LIMITS, "", name * is_line
-            )
+            density = kernels[k] / layers
+            section = S.Section(line, (lon, lat, depths, density / density.max()), None, LIMITS, "", name * is_line)
             S.picture(cv, section, cpt, length, wide, tall, depths[-1], False, last)
-            ellipse = at + width / 2 * np.cos(turn), depths[k] + thick / 2 * np.sin(turn)
+            ellipse = at + width / 2 * np.cos(turn), row["depth_centre_km"] + thick / 2 * np.sin(turn)
             frame = dict(region=[0, length, 0, depths[-1]], projection="X%.3fc/-%.3fc" % (wide, tall))
             outline(cv.fig, ellipse, (at, depths[k]), frame)
             if i == 0:

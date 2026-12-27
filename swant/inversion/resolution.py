@@ -30,7 +30,8 @@ Results in OUTPUT/5_resolution/data (the figures in its figures/):
                    sd_percent, the standard deviation of Vs, and its parts (model_errors)
   depth_kernels.csv  a row per node depth: what each depth layer contributes to the value there, the kernel summed
                    horizontally (medians over the nodes; negative: the layer enters with the opposite sign)
-  centre_kernels.h5  the kernels of every depth at the node nearest the centre of the array [node depth, depth, lon, lat]
+  centre_kernels.h5  the kernels of every depth at the node nearest the centre of the array [node depth, depth, lon, lat],
+                     integrals over the layers layer_km thick
 """
 
 import os
@@ -298,7 +299,7 @@ def run(cfg, nodes=NODES, errors=False):
             comments="",
         )
         with h5py.File(step.path("centre_kernels.h5"), "w") as h:
-            h["lon"], h["lat"], h["depth_km"] = lon, lat, depths[:nz]
+            h["lon"], h["lat"], h["depth_km"], h["layer_km"] = lon, lat, depths[:nz], np.diff(edges)
             h["node_lon_lat"] = lon[centre // nx], lat[centre % nx]
             h.create_dataset("kernels", data=np.array(column, np.float32), compression="gzip")
         summary = by_depth(table)
