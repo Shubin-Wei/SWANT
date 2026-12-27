@@ -82,6 +82,7 @@ def test_figures_that_fail_leave_the_results_finished_and_are_drawn_later(cfg, m
     log = Path(cfg["output_dir"], "1_clean", "log.txt").read_text()
     assert "days:" in log and "STOPPED" in log and "in broken" in log
     monkeypatch.setattr(clean_figures, "make", lambda cfg, step: Path(step.fig("stations.png")).touch())
+    monkeypatch.setattr("swant.plotting.gmt.available", lambda: "PyGMT")
     redraw.run(cfg, ["clean"])
     assert Path(cfg["output_dir"], "1_clean", "figures", "stations.png").exists()
 

@@ -64,6 +64,7 @@ def test_figures_are_drawn_again_by_one_run_at_a_time_and_not_beside_the_step(tm
         drawn.append(step.folder)
 
     monkeypatch.setattr(clean_figures, "make", make)
+    monkeypatch.setattr("swant.plotting.gmt.available", lambda: "PyGMT")
     redraw.run(cfg, ["clean"])
     with Step(cfg, "2_cc", SECTIONS):  # it only reads the same results
         redraw.run(cfg, ["clean"])

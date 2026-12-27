@@ -103,11 +103,12 @@ def test_records_to_sac_with_responses_a_changed_setting_and_a_stopped_step(tmp_
         assert not np.array_equal(before, h["spectrum/median_after"][:])
     drawn = tmp_path / "out" / "2_cc" / "figures"
     before = {p.name: p.read_bytes() for p in drawn.iterdir()}
-    (drawn / "ccf_time_of_an_earlier_run.png").touch()
-    (drawn / "notes.txt").touch()
-    redraw.run(narrow, ["cc"])
-    assert {p.name for p in drawn.iterdir()} == {*before, "notes.txt"}
-    assert all((drawn / name).read_bytes() == old for name, old in before.items() if name.endswith(".png"))
+    if gmt.available():
+        (drawn / "ccf_time_of_an_earlier_run.png").touch()
+        (drawn / "notes.txt").touch()
+        redraw.run(narrow, ["cc"])
+        assert {p.name for p in drawn.iterdir()} == {*before, "notes.txt"}
+        assert all((drawn / name).read_bytes() == old for name, old in before.items() if name.endswith(".png"))
     table = tmp_path / "stations.csv"
     text = table.read_text()
     table.write_text(text.replace("117.000000", "117.020000"))  # a coordinate corrected in place
@@ -557,17 +558,19 @@ def test_correlations_to_a_model_and_a_checkerboard(correlations):
     assert rec.shape == (3, 4) and (rec[:, 1] > 0).all()  # the inverted depths, all with data
 
     drawn = {p: p.stat().st_mtime_ns for p in (tmp / "out").glob("*/figures/*.png")}
-    redraw.run(cfg)  # from the files alone: the same figures, all of them new
-    again = {p: p.stat().st_mtime_ns for p in (tmp / "out").glob("*/figures/*.png")}
-    folders = {p.parts[-3] for p in again}
-    assert {"3_disp", "4_inv", "5_resolution", "5_lcurve", "5_starts"} <= folders or not gmt.available()
-    made = ("1_clean", "2_cc")  # without their steps: no figures before
-    assert {p for p in again if p.parts[-3] not in made} == drawn.keys()
-    assert all(again[p] > drawn[p] for p in drawn)
+    if gmt.available():
+        redraw.run(cfg)  # from the files alone: the same figures, all of them new
+        again = {p: p.stat().st_mtime_ns for p in (tmp / "out").glob("*/figures/*.png")}
+        folders = {p.parts[-3] for p in again}
+        assert {"3_disp", "4_inv", "5_resolution", "5_lcurve", "5_starts"} <= folders
+        made = ("1_clean", "2_cc")  # without their steps: no figures before
+        assert {p for p in again if p.parts[-3] not in made} == drawn.keys()
+        assert all(again[p] > drawn[p] for p in drawn)
     with pytest.raises(StepError, match="no finished results of `swant maps`"):
         redraw.run(cfg, ["maps"])
     (tmp / "out" / "5_lcurve" / "data" / "lcurve.csv").unlink()  # as if made by a version without this file
-    with pytest.raises(StepError, match="lcurve.csv not found .*may not have written it.*run `swant lcurve`"):
+    why = "lcurve.csv not found .*may not have written it.*run `swant lcurve`" if gmt.available() else "GMT is not"
+    with pytest.raises(StepError, match=why):
         redraw.run(cfg, ["lcurve"])
     assert all(figure_made(tmp / "out" / "5_lcurve" / "figures" / name) for name in ("lcurve.png", "lcurve.pdf"))
     inv.run(cfg)

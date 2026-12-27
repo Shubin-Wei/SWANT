@@ -38,6 +38,8 @@ def check(cfg, folder):
 
 
 def draw(cfg, folder):
+    if not gmt.available():
+        raise FigureError("GMT is not installed (conda install -c conda-forge gmt pygmt): the figures there are kept")
     step = Step(cfg, folder, [])
     step.uses.append((cfg, [folder]))  # its results, read with others; its figures (params.yaml) alone
     if note := step._lock(open(os.path.join(step.dir, "params.yaml"), "a")):
@@ -76,10 +78,6 @@ def run(cfg, steps=None):
         raise ValueError("no step %s: one of %s" % (", ".join(sorted(unknown)), ", ".join(STEPS)))
     if not os.path.isdir(cfg["output_dir"]):
         raise StepError("%s not found: no results to draw" % cfg["output_dir"])
-    if not gmt.available():
-        raise StepError(
-            "GMT is not installed (conda install -c conda-forge gmt pygmt): the figures are left as they are"
-        )
     failed = None
     for name in steps or STEPS:
         folders = finished(cfg, name)

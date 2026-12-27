@@ -11,6 +11,7 @@ pytest.importorskip("numba")
 from swant import api, cli, config, redraw  # noqa: E402
 from swant.inversion import checker, dsurf_input, dsurf_main, joint_checker, joint_resolution, joint_run  # noqa: E402
 from swant.inversion.joint import INNER, JointInversion, wave_shares  # noqa: E402
+from swant.plotting import gmt
 from swant.step import Step, StepError  # noqa: E402
 from tests import figure_made  # noqa: E402
 from tests.test_dsurf_forward import STATIONS, write_project  # noqa: E402
@@ -265,7 +266,8 @@ def test_figures_of_both_waves_are_not_drawn_again_after_either_was_inverted_aga
     finished_inversions(tmp_path, cfg)
     joint_run.run(cfg)
     checker.run(cfg, 2.8, joint=True)
-    redraw.run(cfg, ["joint", "checker"])
+    if gmt.available():
+        redraw.run(cfg, ["joint", "checker"])
     again(config.load(cfg["joint"]["love_config"]))
     for step, folder in (("joint", "5_joint"), ("checker", "5_checker_joint_2.8km")):
         with pytest.raises(StepError, match=folder + r" .*`swant inv` of the Love waves ran after it.*`swant " + step):
@@ -275,8 +277,9 @@ def test_figures_of_both_waves_are_not_drawn_again_after_either_was_inverted_aga
         redraw.run(changed, ["joint"])
     capsys.readouterr()
     cfg["joint"]["love_config"] = None
-    redraw.run(cfg)  # every step: those that cannot be drawn are named
-    assert "figures of 5_joint left as they are: " in capsys.readouterr().out
+    if gmt.available():
+        redraw.run(cfg)  # every step: those that cannot be drawn are named
+        assert "figures of 5_joint left as they are: " in capsys.readouterr().out
 
 
 def test_love_waves_given_the_nodes_of_an_earlier_rayleigh_inversion_are_named(tmp_path):
