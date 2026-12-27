@@ -721,12 +721,8 @@ def test_init_reports_daily_station_counts_for_the_selected_deployment(tmp_path,
     cfg = config.load(str(path))
     assert str(cfg["data"]["start_date"]) == "1970-01-04"
     assert str(cfg["data"]["end_date"]) == "1970-01-05"  # one station alone on the next day
-    shallow = 1.0 / (3 * cfg["cc"]["fmax_hz"])
     deep = 3.0 / (3 * cfg["cc"]["fmin_hz"])
-    assert (
-        "the suggested correlation band corresponds approximately to depths %.3g-%.3g km (lambda/3 heuristic)"
-        % (shallow, deep)
-    ) in output
+    assert "senses the ground down to about %.3g km, a third of its wavelength" % deep in output
 
 
 def test_init_without_velocities_takes_the_default_range_and_says_so(tmp_path, monkeypatch, capsys):

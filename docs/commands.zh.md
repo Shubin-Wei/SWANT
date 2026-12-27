@@ -32,7 +32,7 @@ SWANT 的每一步是一条命令：`swant 命令 -c 配置文件`。`swant 命�
 |---|---|---|
 | `swant orient` | 核对水平通道的方位角（[做法](gallery/azimuths.zh.md)） | `5_orientation` |
 | `swant sources` | 找台阵附近的噪声源（[做法](gallery/noise_sources.zh.md)） | `5_sources` |
-| `swant figures` | 重画已完成步骤的图（[做法](commands.zh.md)） | – |
+| `swant figures` | 重画已完成步骤的图（[做法](#导出与重画)） | – |
 | `swant export-sac` | 把叠加后的互相关写成 SAC 文件 | 由 `-o` 指定 |
 | `swant check` | 检查安装（[做法](installation.zh.md)） | – |
 

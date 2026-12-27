@@ -48,10 +48,12 @@ swant init -o my.yaml --raw raw --stations stations.txt --out output
 |---|---|
 | `data.start_date`、`data.end_date` | 这段时间里多数台站有记录；首尾两天都包含在内 |
 | `data.velocity_range_kms` | 包含当地的面波速度；范围窄一些，后面各步更快 |
-| `clean.fs_hz` | 记录的每个采样率都是它的整数倍 |
+| `clean.fs_hz` | 记录的每个采样率都是它的整数倍，并且不高于目标所需（见下） |
 | `cc.fmin_hz`、`cc.fmax_hz` | 包含想用的周期，上限低于 `clean.fs_hz` 的 0.4 倍 |
 | `cc.substack_hours` | 每个台对至少有三个子叠加；屏幕上有估计值 |
 | `plots.relief` | 地图不要地形时设为 `null` |
+
+**密集台阵。** 建议的采样率由相邻台站的距离推出，可能远高于目标所需，磁盘占用和计算时间也随之增加。波能反映的深度约为波长的三分之一，所以远高于 v/(3z) 的频率没有用处，其中 z 是想看的最浅深度，v 是该处的速度。例如 0.05 km、0.7 km/s 对应约 5 Hz，取 `cc.fmax_hz: 10`、`clean.fs_hz: 25` 就够了。[算例](init_rules.zh.md#算例)给出完整的计算。
 
 [`example.yaml`](../examples/example.yaml) 是一份完整的配置文件。每项设置见[参数](parameters.zh.md)，建议值的规则见 [`swant init` 怎样给出建议](init_rules.zh.md)。
 

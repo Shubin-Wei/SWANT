@@ -48,10 +48,12 @@ Before the first run, open `my.yaml` and check these settings. The others can ke
 |---|---|
 | `data.start_date`, `data.end_date` | most stations recorded in this period; both days are included |
 | `data.velocity_range_kms` | the surface waves of the area lie within it; a narrower range makes the later steps faster |
-| `clean.fs_hz` | every sampling rate of the records is a whole multiple of it |
+| `clean.fs_hz` | every sampling rate of the records is a whole multiple of it, and it is no higher than the target needs, see below |
 | `cc.fmin_hz`, `cc.fmax_hz` | the band holds the periods of interest and ends below 0.4 × `clean.fs_hz` |
 | `cc.substack_hours` | each pair has at least three sub-stacks; the screen shows the estimate |
 | `plots.relief` | it is `null` if the maps should have no relief |
+
+**Dense arrays.** The suggested sampling rate follows from the distance between neighbouring stations and can be far higher than the target needs; the disk space and the time grow with it. A wave senses the ground to about a third of its wavelength, so frequencies far above v/(3 z) add nothing, with z the shallowest depth of interest and v the velocity there. For 0.05 km and 0.7 km/s this is about 5 Hz: `cc.fmax_hz: 10` and `clean.fs_hz: 25` are enough. A [worked example](init_rules.md#worked-example) goes through the numbers.
 
 [`example.yaml`](../examples/example.yaml) is a complete file. [Parameters](parameters.md) describes every setting, and [How `swant init` chooses its suggestions](init_rules.md) gives the rules.
 

@@ -98,7 +98,7 @@ def main(argv=None):
         metavar=("SLOW", "FAST"),
         help="slowest and fastest phase velocity expected (km/s); default 0.15 3.2 (Love waves 0.15 3.5), from stiff "
         "soil to crystalline upper crust, or 2.5 4.5 (Love waves 2.5 4.8) when the longest pair exceeds 100 km "
-        "(docs/parameters.md); refine after examining CC and dispersion results",
+        "(docs/init_rules.md); refine after examining CC and dispersion results",
     )
     i.add_argument("--channel", default="*Z", help="channel codes of the vertical component (default *Z)")
     i.add_argument(

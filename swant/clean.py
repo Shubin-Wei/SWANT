@@ -268,7 +268,10 @@ def run(cfg):
             for f, why in bad:
                 step.say("  not a seismic record (skipped): %s (%s)" % (f, why))
         else:
-            step.say("  %d files skipped (not seismic records): %s ..." % (len(bad), ", ".join(f for f, _ in bad[:5])))
+            step.say(
+                "  %d files skipped (not seismic records): %s ..."
+                % (len(bad), ", ".join(os.path.basename(f) for f, _ in bad[:5]))
+            )
         exclude = set(cfg["data"]["exclude_stations"])
         if love:
             recs, second, notes, unmatched = horizontals.match(rows, table, channel, exclude)
