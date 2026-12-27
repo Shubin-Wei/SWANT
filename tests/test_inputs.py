@@ -1,6 +1,7 @@
 """Station table, record index, station matching, reading a station-day, configuration and swant init."""
 
 import os
+import warnings
 
 import numpy as np
 import pytest
@@ -1216,6 +1217,11 @@ def test_tables_with_an_empty_column_or_one_row(tmp_path):
     p.write_text("period_s,velocity,pairs,v_average_kms,v_start_model_kms\n0.5,phase,9,1.5,\n0.25,phase,8,1.2,\n")
     t = read_table(str(p), ("velocity",))  # inv.start_model_file given: no prediction
     assert list(t["velocity"]) == ["phase", "phase"] and np.isnan(t["v_start_model_kms"]).all()
+    p.write_text("period_s,velocity\n")  # no rows, as sources.csv without a source
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        t = read_table(str(p), ("velocity",))
+    assert t.shape == (0,) and t.dtype.names == ("period_s", "velocity")
 
 
 def test_round_frequencies_and_depths():

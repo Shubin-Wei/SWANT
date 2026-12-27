@@ -54,7 +54,10 @@ def read_table(path, text=("sta1", "sta2")):
     any value as False, which passes np.isfinite, and one row as a 0-d array.)"""
     with open(path) as fh:
         names = fh.readline().strip().split(",")
+        empty = not fh.readline()
     dtype = [(n, "U64" if n in text else float) for n in names]
+    if empty:  # numpy would warn
+        return np.empty(0, dtype)
     return np.genfromtxt(path, delimiter=",", skip_header=1, dtype=dtype, encoding="utf-8", ndmin=1)
 
 
