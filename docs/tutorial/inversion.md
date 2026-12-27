@@ -23,7 +23,7 @@ This takes about 3 minutes on 12 cores. The results are in `output/4_inv/`; the 
 
 *Grey dashed: starting model. Coloured: the final model below each place, coloured by its distance from the median. Black: median of the final model.*
 
-The starting model is the one-dimensional model that fits the average dispersion curve. The spread of the coloured lines shows at which depths the region varies most.
+The starting model is the one-dimensional model that fits the average dispersion curve. It should change smoothly with depth. If it swings up and down, the average curve is not smooth: look for the period at fault in `data/start_fit.csv`, often the longest with the fewest pairs, and leave it out with `inv.band_hz`. The spread of the coloured lines shows at which depths the region varies most.
 
 ## Fit
 
