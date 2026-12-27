@@ -12,7 +12,7 @@ dependencies:
   - h5py>=3.12
   - obspy>=1.5
   - pyyaml>=6.0.1
-  - threadpoolctl>=3.0
+  - threadpoolctl>=3.5
   - gmt>=6.4          # the figures, through PyGMT
   - pygmt>=0.19        # Figure.scalebar
   - xarray>=2024.7    # the grids of the images

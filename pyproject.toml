@@ -25,7 +25,7 @@ classifiers = [
 ]
 dependencies = [
     "numpy>=2.1", "scipy>=1.14", "numba>=0.61", "h5py>=3.12", "obspy>=1.5",
-    "pyyaml>=6.0.1", "threadpoolctl>=3.0", "pygmt>=0.19", "xarray>=2024.7",  # PyGMT needs the GMT library, from conda-forge
+    "pyyaml>=6.0.1", "threadpoolctl>=3.5", "pygmt>=0.19", "xarray>=2024.7",  # PyGMT needs the GMT library, from conda-forge
 ]
 
 [project.optional-dependencies]
