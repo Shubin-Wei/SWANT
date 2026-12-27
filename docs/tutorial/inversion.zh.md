@@ -4,6 +4,13 @@
 
 `swant inv` 把所有台对、所有周期的走时放在一起，反演三维网格上的 Vs。
 
+平滑权重决定相邻节点的速度可以相差多少。用默认值 0.15 时，这个模型出现比台站间距还窄的斑块，所以先在 `yellowstone.yaml` 里设置：
+
+```yaml
+inv:
+  weight: 0.5
+```
+
 ```bash
 swant inv -c yellowstone.yaml
 ```
@@ -32,7 +39,7 @@ swant inv -c yellowstone.yaml
 
 *六个深度的 Vs。红色低速，蓝色高速，每张图各有色标。*
 
-每个周期反映一段深度，所以相邻深度的图相似。近地表的低速区通常是沉积盆地。
+每个周期反映一段深度，所以相邻深度的图相似。近地表的低速区通常是沉积盆地，这里是东南部怀俄明州的几个盆地。44.4° N、110.5° W 附近的低速区位于黄石破火山口下方，40 km 以下向西南延伸到蛇河平原之下。已发表的模型也有这些特征（[对比](../validation/published.zh.md)）。
 
 ## 剖面
 
@@ -52,4 +59,4 @@ swant inv -c yellowstone.yaml
 
 许多路径交叉的地方，模型有数据依据；其余地方的值来自平滑。
 
-模型有斑点或过于平滑时，换一个[平滑权重](../gallery/smoothing_weight.zh.md)。原理见[手册](../manual/6_inversion.zh.md)。下一步：[检验模型](checks.zh.md)。
+其他数据怎样选权重，见[平滑权重](../gallery/smoothing_weight.zh.md)。原理见[手册](../manual/6_inversion.zh.md)。下一步：[检验模型](checks.zh.md)。

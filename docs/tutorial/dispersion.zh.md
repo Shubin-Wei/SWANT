@@ -16,7 +16,7 @@ disp:
 swant disp -c yellowstone.yaml
 ```
 
-12 个核约 15 分钟，得到 4018 个台对的 9.5 万个相速度。结果在 `output/3_disp/`，全部速度在 `data/dispersion.csv`。
+12 个核约 15 至 20 分钟，得到 4018 个台对的 9.5 万个相速度。结果在 `output/3_disp/`，全部速度在 `data/dispersion.csv`。
 
 ## 参考曲线
 

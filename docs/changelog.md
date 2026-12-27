@@ -13,16 +13,19 @@ Results of an earlier version can still be used; a step names them in its log. S
 - `swant starts`: repeats the inversion from other starting models and shows how much the result depends on them ([starting models](gallery/starting_models.md)).
 - `swant resolution --errors` gives the standard deviation of Vs and draws it on maps and sections ([averaging kernels and errors](gallery/averaging_kernels.md)).
 - `plots.velocity_colours`: four colour tables for velocities, or one of your own ([compared](gallery/velocity_colours.md)); `plots.contours`: lines of equal velocity on the sections.
+- `swant clean` writes the power spectral density of every hour and draws it against time, and the spectrum before and after cleaning.
+- `swant checker --flip-depth` takes several depths. For a line array the sign of the pattern also changes with depth unless depths are given.
 
 **Changed**
 
-- **All figures are drawn with GMT**, in one style for local and regional arrays, and written as PNG and as vector PDF. GMT and PyGMT are now required: update the environment with `conda env update -f environment.yml`.
+- **All figures are drawn with GMT**, in one style for local and regional arrays, and written as PNG and as vector PDF. GMT, PyGMT and Python 3.12 or 3.13 are now required: update the environment with `conda env update -f environment.yml`.
 - New website: one tutorial with open records from download to tested model, a gallery with the commands of every example, and comparisons with true and published models.
 - `swant disp` ends with a warning when no phase velocity was accepted, with the main reasons and what to look at.
 - When there are too few periods for an inversion, the error lists the frequencies it can take and their numbers of pairs.
 
 **Corrected**
 
+- Arrays on both sides of the 180° meridian work.
 - The warning of a reference curve that rises with frequency also fits steep rises, where the group velocity is negative.
 - With guide points (`disp.fj_points`), the F-J ridge uses only the frequencies in `disp.fj_band_hz`. **Results with both settings can change.**
 - `disp.group_min_wavelengths` also works below `disp.min_wavelengths`. **Settings of this kind give more group velocities**; the default ones give the same.

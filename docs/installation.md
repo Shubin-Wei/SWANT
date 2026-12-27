@@ -2,7 +2,7 @@
 
 [中文](installation.zh.md) | English
 
-SWANT runs on Linux with Python 3.11 to 3.13. Conda installs everything it needs, including GMT and PyGMT, which draw the figures.
+SWANT runs on Linux with Python 3.12 or 3.13. Conda installs everything it needs, including GMT and PyGMT, which draw the figures.
 
 ```bash
 git clone https://github.com/Shubin-Wei/SWANT.git

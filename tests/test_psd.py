@@ -45,10 +45,18 @@ def test_files_of_the_days_are_joined_in_time(tmp_path):
             h["stations"] = np.array(names, "S")
             h.attrs["fs"] = FS
         psd.write_day(tmp_path / (day + ".h5"), str(tmp_path / "psd" / (day + ".h5")), 1)
-    level = psd.levels(tmp_path / "psd", (0.1, 1.0))
+    level, best = psd.levels(tmp_path / "psd", (0.1, 1.0))
+    assert best == {"A": "2024-01-01", "B": "2024-01-01"}
     assert abs(level["B"] - level["A"] - 20) < 0.5 and psd.middle(level) == "A"
     t0, f, v = psd.read(tmp_path / "psd", ["A", "B"])
     assert t0 == np.datetime64("2024-01-01").astype("datetime64[s]").astype(int) and v.shape == (2, 72, f.size)
     has = np.isfinite(v).all(axis=2)
     assert has[0].tolist() == [True] * 24 + [False] * 48
     assert has[1].tolist() == [True] * 24 + [False] * 24 + [True] * 24
+
+
+def test_no_spectra_of_a_day_whose_every_hour_has_gaps(tmp_path):
+    raw = np.ones((1, int(DAY * FS)))
+    raw[:, :: int(300 * FS)] = np.nan
+    psd.write_spectra(tmp_path / "spectra.csv", "A", "2024-01-01", raw, FS, np.ones(int(DAY * FS)), FS)
+    assert not (tmp_path / "spectra.csv").exists()

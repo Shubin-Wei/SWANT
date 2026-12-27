@@ -7,7 +7,7 @@ swant clean writes (1_clean/data):
   psd/YYYY-MM-DD.h5   psd [station, hour, frequency] float16, NaN in hours with fewer than half of their segments free of gaps;
                       frequency_hz, stations; attribute revision: that of the cleaned day it is of
   spectra.csv         one day of one station before (the raw records) and after swant clean: the median over the hours;
-                      the station with the middle level of all, on the day with most of its data
+                      the station with the middle level of all, on the day with most of its hours
 """
 
 import os
@@ -82,8 +82,9 @@ def write_day(day, out, threads):
 
 
 def levels(folder, band):
-    """{station: median level (dB) over the band (Hz), the hours and the days} of the files in folder."""
-    of_days = {}
+    """Of the files in folder {station: median level (dB) over the band (Hz), the hours and the days}, {station: the day
+    with the most hours}."""
+    of_days, best = {}, {}
     for name in sorted(os.listdir(folder)):
         with h5py.File(os.path.join(folder, name), "r") as h:
             f = h["frequency_hz"][:]
@@ -91,7 +92,9 @@ def levels(folder, band):
             for s, v in zip(h["stations"][:].astype(str), part):
                 if np.isfinite(v).any():
                     of_days.setdefault(str(s), []).append(np.nanmedian(v))
-    return {s: float(np.median(v)) for s, v in of_days.items()}
+                    hours = int(np.isfinite(v).any(axis=1).sum())
+                    best[str(s)] = max(best.get(str(s), (0, "")), (hours, name[:-3]), key=lambda b: b[0])
+    return {s: float(np.median(v)) for s, v in of_days.items()}, {s: day for s, (_, day) in best.items()}
 
 
 def read(folder, stations):
@@ -123,7 +126,10 @@ def write_spectra(path, station, day, raw, raw_fs, clean, fs):
     """spectra.csv from the day of the station: raw records at raw_fs, cleaned ones at fs (Hz)."""
     fine = 24  # intervals of an octave
     f = intervals(raw_fs, fine)
-    before, after = (np.nanmedian(hourly(x, rate, fine), axis=0) for x, rate in ((raw, raw_fs), (clean, fs)))
+    before, after = (hourly(x, rate, fine) for x, rate in ((raw, raw_fs), (clean, fs)))
+    if not np.isfinite(before).any():  # gaps that swant clean filled are left in the raw records
+        return
+    before, after = np.nanmedian(before, axis=0), np.nanmedian(after, axis=0)
     after = np.r_[after, np.full(f.size - after.size, np.nan)]
     with open(path, "w") as fh:
         fh.write("station,day,frequency_hz,before_db,after_db\n")

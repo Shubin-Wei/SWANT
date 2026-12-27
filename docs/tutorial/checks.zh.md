@@ -16,7 +16,7 @@ swant checker -c yellowstone.yaml --size 150
 
 *第一张：输入的图案，格子宽 150 km。其余：几个深度上恢复的图案。*
 
-图案能恢复的地方，这种大小的构造可以解释。图案比输入弱的地方，真实构造也会偏弱。想解释多大的构造，就用多大的格子检验，结果只对这个尺寸有效。
+图案能恢复的地方，这种大小的构造可以解释。本例地表恢复了 84% 的幅度，75 km 处为 35%。图案比输入弱的地方，真实构造也会偏弱。想解释多大的构造，就用多大的格子检验，结果只对这个尺寸有效。
 
 ## 分辨长度和误差
 
@@ -26,15 +26,19 @@ swant checker -c yellowstone.yaml --size 150
 swant resolution -c yellowstone.yaml --errors
 ```
 
-![平面图和剖面上的分辨长度](../figures/tutorial/resolution_length.svg)
+![六个深度的分辨长度](../figures/tutorial/resolution_length.svg)
+
+![沿两条剖面的分辨长度](../figures/tutorial/resolution_length_sections.svg)
 
 *水平分辨长度：模型的每个值是多宽范围内的平均。红：短；蓝：长。*
 
-![平面图和剖面上 Vs 的标准差](../figures/tutorial/errors.svg)
+![六个深度的 Vs 标准差](../figures/tutorial/errors.svg)
+
+![沿两条剖面的 Vs 标准差](../figures/tutorial/errors_sections.svg)
 
 *由实测走时的误差得到的 Vs 标准差。*
 
-一个异常比分辨长度宽，又明显大于所在位置的标准差（例如两倍），才是显著的。
+本例 40 km 以上的标准差约 1%，75 km 处局部超过 3%，因为只有最长的周期还能感受到这个深度。一个异常比分辨长度宽，又明显大于所在位置的标准差（例如两倍），才是显著的。
 
 ![几个深度的平均核](../figures/tutorial/averaging_kernels.svg)
 

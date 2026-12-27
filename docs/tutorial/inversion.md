@@ -4,6 +4,13 @@
 
 `swant inv` inverts the travel times of all pairs and periods together for Vs on a three-dimensional grid.
 
+The smoothing weight sets how much neighbouring nodes may differ. With the default of 0.15 this model has patches narrower than the distance between stations, so set in `yellowstone.yaml`:
+
+```yaml
+inv:
+  weight: 0.5
+```
+
 ```bash
 swant inv -c yellowstone.yaml
 ```
@@ -32,7 +39,7 @@ After the inversion the residuals should be centred at zero and spread less.
 
 *Vs at six depths. Red is slow, blue is fast. Each map has its own colour scale.*
 
-Neighbouring depths look alike, because each period senses a range of depths. Slow areas near the surface are usually sedimentary basins.
+Neighbouring depths look alike, because each period senses a range of depths. Slow areas near the surface are usually sedimentary basins, here those of Wyoming in the south-east. The slow area near 44.4° N, 110.5° W lies below the Yellowstone caldera; from 40 km down it extends south-west below the Snake River Plain. A published model shows the same ([comparison](../validation/published.md)).
 
 ## Sections
 
@@ -52,4 +59,4 @@ Neighbouring depths look alike, because each period senses a range of depths. Sl
 
 The model rests on data where many paths cross. Elsewhere its values come from the smoothing.
 
-If the model looks speckled or too smooth, choose another [smoothing weight](../gallery/smoothing_weight.md). Method: [Manual](../manual/6_inversion.md). Next: [Check the model](checks.md).
+How to choose the weight for other data: [Smoothing weight](../gallery/smoothing_weight.md). Method: [Manual](../manual/6_inversion.md). Next: [Check the model](checks.md).

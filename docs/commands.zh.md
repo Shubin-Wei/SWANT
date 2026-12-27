@@ -69,7 +69,7 @@ SWANT 的每一步是一条命令：`swant 命令 -c 配置文件`。`swant 命�
 
 ### `swant checker`
 
-命令的选项：`--size KM`（必填；棋盘只说明所选格子能否分辨，应多试几个尺寸；至少为 `swant inv` 网格间距的 2 倍）、`--flip-depth KM ...`（该深度以下图案反号，可给几个深度；测线默认就随深度反号，层越深越厚）、`--waves`（不论 `inv.travel_times` 怎样设，棋盘的相速度走时都按波计算；格子小于约两个波长时用；结果在 `5_checker_<size>km_waves`）、`--joint`（检验 `swant joint`，图案分别放在 Vsv 和 Vsh/Vsv 两者、只放前者、只放后者；两种波都跑完 `swant inv` 后用瑞雷波的配置运行；结果在 `5_checker_joint_<格子>km`）。见[手册](manual/7_resolution.zh.md)。
+命令的选项：`--size KM`（必填；棋盘只说明所选格子能否分辨，应多试几个尺寸；至少为 `swant inv` 网格间距的 2 倍）、`--flip-depth KM [KM ...]`（图案在每个所给深度以下反号；不给时，面阵不反号，测线按深度节点自动取）、`--waves`（不论 `inv.travel_times` 怎样设，棋盘的相速度走时都按波计算；格子小于约两个波长时用；结果在 `5_checker_<size>km_waves`）、`--joint`（检验 `swant joint`，图案分别放在 Vsv 和 Vsh/Vsv 两者、只放前者、只放后者；两种波都跑完 `swant inv` 后用瑞雷波的配置运行；结果在 `5_checker_joint_<格子>km`）。见[手册](manual/7_resolution.zh.md)。
 
 ## 从哪一步重跑
 

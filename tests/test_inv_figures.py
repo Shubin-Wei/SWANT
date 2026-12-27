@@ -2,10 +2,11 @@
 
 import numpy as np
 import pytest
+import xarray as xr
 
 from swant import config, step
 from swant.inversion import project as P
-from swant.plotting import colours, gmt, inv_curves, inv_figures, maps, sections
+from swant.plotting import colours, gmt, inv_curves, inv_figures, maps, orientation_figure, sections
 
 
 def _write_line_project(tmp_path):
@@ -152,3 +153,33 @@ def test_sections_without_a_station_near_them(tmp_path):
     rows = [sections.Section(line, model, colours.velocity(cfg), (1, 3), "Vs (km/s)") for line in lines]
     sections.sections(cfg, rows, corners, str(tmp_path / "sections"))
     assert (tmp_path / "sections.png").exists() and (tmp_path / "sections.pdf").exists()
+
+
+def test_names_of_stations_stay_apart_around_the_circle():
+    turns = np.array([179.0, -179.0, 10.0, -178.5])
+    placed = np.sort(orientation_figure.apart(turns) % 360)
+    assert np.diff(placed, append=placed[0] + 360).min() > orientation_figure.APART - 1e-6
+    assert (np.abs((orientation_figure.apart(turns) - turns + 180) % 360 - 180) < 2 * orientation_figure.APART).all()
+
+
+def test_the_range_of_one_value_everywhere():
+    lo, hi = maps.rounded_range(5.0, 5.0)
+    assert lo < 5 < hi
+    lo, hi = maps.rounded_range(0.0, 0.0)
+    assert lo <= 0 < hi
+
+
+@pytest.mark.skipif(not gmt.available(), reason="needs PyGMT")
+def test_a_relief_that_ends_inside_the_map_is_refused(tmp_path):
+    x, y = np.arange(105, 105.05, 0.001), np.arange(34.9, 35.2, 0.001)
+    grid = xr.DataArray(
+        np.random.default_rng(0).random((len(y), len(x))), coords=dict(lat=y, lon=x), dims=("lat", "lon")
+    )
+    grid.to_netcdf(tmp_path / "half.nc", engine="scipy")
+    said = []
+    cfg = config.defaults()
+    cfg["plots"].update(relief=str(tmp_path / "half.nc"), dpi=50)
+    corners = {k: dict(lon=105.01 + 0.1 * (k % 2), lat=35 + 0.08 * (k // 2)) for k in range(4)}
+    maps.panels(cfg, [(np.array([105.01, 105.11]), np.array([35, 35.08]), np.eye(2))], ["a"], corners,
+                str(tmp_path / "map"), colours.velocity(cfg), (0, 1), "Vs (km/s)", log=said.append)  # fmt: skip
+    assert "does not cover the map" in said[0] and (tmp_path / "map.png").exists()

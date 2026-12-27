@@ -575,7 +575,7 @@ def check_checker(cfg, size, flip=None, waves=False):
     check_inv(cfg)
     if not size > 0:
         raise ConfigError("swant checker --size must be a positive cell size in km")
-    if flip is not None and not all(d > 0 for d in (flip if isinstance(flip, (list, tuple)) else [flip])):
+    if flip is not None and not np.all(np.atleast_1d(flip) > 0):
         raise ConfigError("swant checker --flip-depth must be positive depths in km")
     if waves:
         check_level_ground(cfg, "swant checker --waves")

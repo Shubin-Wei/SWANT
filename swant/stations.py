@@ -18,6 +18,8 @@ import csv
 import math
 import os
 
+import numpy as np
+
 from .step import data_dir
 
 COLUMNS = {
@@ -120,6 +122,9 @@ def _named(epochs, path):
         del s["line"]
     if len(out) < 2:
         raise StationError("%s: fewer than two stations" % path)
+    if np.ptp([s["lon"] for s in out.values()]) > 180:  # an array across the date line: longitudes to beyond 180
+        for s in out.values():
+            s["lon"] %= 360
     return out
 
 

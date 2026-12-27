@@ -94,7 +94,7 @@ def run(cfg, size, flip=None):
         write_recovery(step, results)
         step.say(
             "NOTE: the test uses the inversion's own forward calculation and takes the ground to be as the theory of"
-            " swant joint assumes; wrong azimuths, higher modes and directional noise do not show in it (docs/howto/checkerboard.md)"
+            " swant joint assumes; wrong azimuths, higher modes and directional noise do not show in it (docs/gallery/checkerboard.md)"
         )
         step.draw()
 

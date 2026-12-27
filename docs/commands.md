@@ -69,7 +69,7 @@ Gaps are kept, and so are stations less than 1 km apart, which ObsPy drops by de
 
 ### `swant checker`
 
-Options of the command: `--size KM` (required: a checkerboard only speaks for its own cell size, so test several; at least twice the grid spacing of `swant inv`), `--flip-depth KM ...` (the sign of the pattern reverses below this depth, or below each of several; for a line it reverses by default, in layers that grow thicker with depth), `--waves` (phase travel times of waves through the checkerboard, whatever `inv.travel_times`; for cells narrower than about two wavelengths; results in `5_checker_<size>km_waves`) and `--joint` (test `swant joint` with patterns in Vsv and Vsh/Vsv, in one and in the other; run it with the Rayleigh waves' configuration after `swant inv` of both waves; results in `5_checker_joint_<size>km`). See the [manual](manual/7_resolution.md).
+Options of the command: `--size KM` (required: a checkerboard only speaks for its own cell size, so test several; at least twice the grid spacing of `swant inv`), `--flip-depth KM [KM ...]` (the sign of the pattern reverses below each of these depths; without it an areal array keeps one sign, and for a line the depths follow from the depth nodes), `--waves` (phase travel times of waves through the checkerboard, whatever `inv.travel_times`; for cells narrower than about two wavelengths; results in `5_checker_<size>km_waves`) and `--joint` (test `swant joint` with patterns in Vsv and Vsh/Vsv, in one and in the other; run it with the Rayleigh waves' configuration after `swant inv` of both waves; results in `5_checker_joint_<size>km`). See the [manual](manual/7_resolution.md).
 
 ## From which step to rerun
 

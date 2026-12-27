@@ -13,16 +13,19 @@
 - `swant starts`：换几个起始模型重新反演，看结果有多依赖起始模型（[起始模型](gallery/starting_models.zh.md)）。
 - `swant resolution --errors`：给出 Vs 的标准差，并画出平面图和剖面（[平均核和误差](gallery/averaging_kernels.zh.md)）。
 - `plots.velocity_colours`：速度图有四种配色可选，也可以用自己的（[对比](gallery/velocity_colours.zh.md)）；`plots.contours`：在剖面上画等速度线。
+- `swant clean` 给出每小时的功率谱密度，画出它随时间的变化，以及清洗前后的频谱。
+- `swant checker --flip-depth` 可以给几个深度。测线没有给深度时，棋盘图案也随深度反号。
 
 **改动**
 
-- **所有的图都改用 GMT 绘制**，局部台阵和区域台网样式统一，每张写成 PNG 和矢量 PDF 两份。GMT 和 PyGMT 成为必需的依赖：用 `conda env update -f environment.yml` 更新环境。
+- **所有的图都改用 GMT 绘制**，局部台阵和区域台网样式统一，每张写成 PNG 和矢量 PDF 两份。GMT、PyGMT 和 Python 3.12 或 3.13 成为必需：用 `conda env update -f environment.yml` 更新环境。
 - 新网站：一篇用公开记录从下载做到检验的教程，一个附有完整命令的图库，以及与真实模型、已发表模型的对比。
 - 一条相速度都没有测到时，`swant disp` 在结尾给出警告，写明主要原因和该看什么。
 - 周期太少、不能反演时，报错会列出可用的频率和各自的台对数。
 
 **改正**
 
+- 台阵跨 180° 经线时也能用。
 - 参考曲线随频率上升的警告，对陡升、群速度为负的情况也说得对了。
 - 给了引导点（`disp.fj_points`）时，F-J 脊只用 `disp.fj_band_hz` 以内的频率。**两项都设了时，结果可能会变。**
 - `disp.group_min_wavelengths` 小于 `disp.min_wavelengths` 时也起作用。**这样设置时，群速度会多一些**；用默认值时结果不变。

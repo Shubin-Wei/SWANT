@@ -1,11 +1,11 @@
 """What the figures of the documents share: maps of a reference, of SWANT and of their difference side by side, reading the
 stations and the settings of a run, and the conversion to SVG."""
 
-import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
+import web
 import xarray as xr
 
 from swant import api, config
@@ -36,10 +36,7 @@ def run(path):
 
 def svg(out, pages=None):
     """out.pdf -> docs/figures/NAME.svg; the PDF and PNG are kept."""
-    to = FIGURES / (pages or Path(out).name + ".svg")
-    to.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["pdftocairo", "-svg", out + ".pdf", to], check=True)
-    print("%s  %d kB" % (to, to.stat().st_size // 1000))
+    web.svg(out + ".pdf", FIGURES / (pages or Path(out).name + ".svg"))
 
 
 @dataclass

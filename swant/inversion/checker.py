@@ -71,7 +71,7 @@ def flip_depths(step, z, flip):
     if flip is None and step.cfg["data"]["array"] == "line":
         rule = "layers of cells of two depth nodes or more, their bottom three times as deep as their top; --flip-depth sets others"
         return step.derive("flip_depths_km", alternating_depths(z), rule)
-    return [] if flip is None else sorted(float(d) for d in np.atleast_1d(flip))
+    return [] if flip is None else sorted({float(d) for d in np.atleast_1d(flip)})
 
 
 def noise_sd(cfg, src):
@@ -223,7 +223,7 @@ def run(cfg, size, flip_depth=None, joint=False, waves=False):
         own = waves or c.travel_times == "waves"
         step.say(
             "NOTE: the checkerboard shows how the paths and the regularization resolve a pattern of this size; wrong "
-            "cycle counts and higher modes do not show in it%s (docs/howto/checkerboard.md)"
+            "cycle counts and higher modes do not show in it%s (docs/gallery/checkerboard.md)"
             % ("" if own else ", nor that cells about a wavelength wide are weaker for waves than for rays: --waves")
         )
         shutil.rmtree(pdir)

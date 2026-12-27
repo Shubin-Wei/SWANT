@@ -16,7 +16,7 @@ disp:
 swant disp -c yellowstone.yaml
 ```
 
-This takes about 15 minutes on 12 cores and gives 95,000 phase velocities of 4018 pairs. The results are in `output/3_disp/`; `data/dispersion.csv` holds all velocities.
+This takes 15 to 20 minutes on 12 cores and gives 95,000 phase velocities of 4018 pairs. The results are in `output/3_disp/`; `data/dispersion.csv` holds all velocities.
 
 ## Reference curve
 

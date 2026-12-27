@@ -23,6 +23,7 @@ from .inv_curves import _clean_period
 from .sections import Section, sections
 
 SLICES = 6  # maps in one figure at most
+PATHS = 2000  # paths drawn on a map at most: more only make the grey denser and the file larger
 
 
 def slice_depths(cfg, dep):
@@ -191,11 +192,15 @@ def paths(cfg, pdir, sta, out, log=print):
 
     def overlay(i, cv, m):
         rows = a[a[:, 0] == pick[i]]
+        if len(rows) > PATHS:
+            log("  paths at %s: %d of %d drawn" % (names[i], PATHS, len(rows)))
+            rows = rows[np.linspace(0, len(rows) - 1, PATHS).astype(int)]
         path = os.path.join(cv.tmp, "paths%d.txt" % i)
         with open(path, "w") as fh:  # one segment per path
             for r in rows:
                 fh.write(">\n%.6f %.6f\n%.6f %.6f\n" % tuple(r[1:]))
-        cv.fig.plot(data=path, pen="0.25p,gray35", transparency=50 if len(rows) < 3000 else 75, **m.at)
+        pen, clear = ("0.25p,gray35", 60) if len(rows) < 1000 else ("0.1p,gray50", 75)
+        cv.fig.plot(data=path, pen=pen, transparency=clear, **m.at)
 
     names = ["%g %s" % (float("%.3g" % values[k - 1]), "s" if long else "Hz") for k in pick]
     maps.panels(cfg, [None] * len(pick), names, sta, out, ncol=3, overlay=overlay, log=log)
