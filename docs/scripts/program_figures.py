@@ -3,7 +3,7 @@
     python docs/scripts/program_figures.py RUNS [NAME ...]
 
 RUNS holds the runs by the names in FIGURES: tutorial (the run of the tutorial) and those of the examples (examples/*/run.sh).
-A figure that is neither there nor in docs/figures gets a grey sheet with its name.
+A figure that is not there is named, and the file in docs/figures stays as it is.
 """
 
 import sys
@@ -49,11 +49,6 @@ FIGURES = {  # file in docs/figures: run, step folder, figure of SWANT (the firs
     "gallery/checkerboard": ("quick/output", "5_checker_3km", "checker"),
     "gallery/averaging_kernels": ("quick/output", "5_resolution", "averaging_kernels"),
 }
-SHEET = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500">
-<rect x="1" y="1" width="798" height="498" fill="#f2f4f7" stroke="#c4cad3"/>
-<text x="400" y="258" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="26" fill="#7a8494">%s</text>
-</svg>
-"""
 
 runs = Path(sys.argv[1])
 for name in sys.argv[2:] or FIGURES:
@@ -64,6 +59,5 @@ for name in sys.argv[2:] or FIGURES:
     if found:
         svg(found[0], to)
         print("%s  from %s" % (name, found[0].relative_to(runs)))
-    elif not to.exists():
-        to.write_text(SHEET % name.split("/")[1])
+    else:
         print("%s  missing: %s/%s/figures/%s.pdf" % (name, run, step, figure))
