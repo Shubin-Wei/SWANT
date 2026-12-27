@@ -27,6 +27,9 @@ THEME = dict(  # of axes; maps add MAP_FRAME
     MAP_LABEL_OFFSET="4p",
     PS_LINE_JOIN="round",
 )
+# GMT takes a colour like white@15 for a possible remote file and then asks its data server for news, which can take
+# minutes when the server is slow; only the relief needs the server
+OFFLINE = dict(GMT_DATA_UPDATE_INTERVAL="off")
 MAP_FRAME = dict(  # a thin black and white frame, a chequered scale bar
     MAP_FRAME_TYPE="fancy", MAP_FRAME_WIDTH="2.2p", MAP_FRAME_PEN="0.6p", MAP_SCALE_HEIGHT="3.2p"
 )
@@ -160,8 +163,9 @@ def draw(cfg, make, out, log=print, region=None):
         with tempfile.TemporaryDirectory(prefix="swant_gmt_") as tmp:
             canvas = Canvas(tmp)
             try:
-                with pygmt.config(**THEME):
-                    make(canvas, attempt and relief(canvas, attempt, region))
+                ground = attempt and relief(canvas, attempt, region)
+                with pygmt.config(**THEME, **OFFLINE):
+                    make(canvas, ground)
                     for ending in (".png", ".pdf"):  # margin: descenders
                         canvas.fig.savefig(out + ending, dpi=int(cfg["plots"]["dpi"]), crop="+m0.1c")
                 return out + ".png"

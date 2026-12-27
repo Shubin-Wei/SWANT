@@ -1,5 +1,10 @@
 """The images of the pair figures of swant disp (swant.plotting.disp_figures)."""
 
+import os
+import socket
+import subprocess
+import sys
+
 import numpy as np
 import pytest
 
@@ -54,3 +59,27 @@ def test_a_lone_hour_fills_its_cell(tmp_path):
     out = gmt.draw({"plots": {"dpi": 200, "relief": None}}, make, str(tmp_path / "cells"))
     dark = np.asarray(Image.open(out).convert("L"), float) < 128
     assert abs(dark.any(axis=0).sum() - 0.5 / 2.54 * 200) <= 3 and abs(dark.any(axis=1).sum() - 3 / 2.54 * 200) <= 3
+
+
+@pytest.mark.skipif(not gmt.available(), reason="needs PyGMT")
+def test_a_figure_without_relief_does_not_ask_the_data_server_of_gmt(tmp_path):
+    script = """
+import sys
+from swant.plotting import gmt
+
+def make(canvas, relief):
+    fig = canvas.at(1, 1)
+    fig.basemap(region=[0, 1, 0, 1], projection="X4c", frame="af")
+    fig.text(x=0.5, y=0.5, text="name", fill="white@15")
+
+gmt.draw({"plots": {"dpi": 50, "relief": None}}, make, sys.argv[1])
+"""
+    (tmp_path / "gmt").mkdir()  # no catalogue of an earlier day
+    with socket.create_server(("127.0.0.1", 0)) as server:  # accepts, and never answers
+        server.settimeout(0.2)
+        url = "http://127.0.0.1:%d" % server.getsockname()[1]
+        env = dict(os.environ, GMT_DATA_SERVER=url, GMT_USERDIR=str(tmp_path / "gmt"), no_proxy="127.0.0.1")
+        subprocess.run([sys.executable, "-c", script, str(tmp_path / "map")], env=env, check=True)
+        with pytest.raises(TimeoutError):
+            server.accept()
+    assert (tmp_path / "map.png").exists()

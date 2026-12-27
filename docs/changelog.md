@@ -31,6 +31,7 @@ Results of an earlier version can still be used; a step names them in its log. S
 - Correlations from files that were stated to be derivatives but are not: this is now recognised in noisy data too. Before, the log only said that the data do not decide.
 - A name in `data.exclude_stations` that no station has stops the step and names similar ones. Before, it was ignored and the station stayed in.
 - Correlations from files: those of an excluded station could be taken for those of a station near it.
+- Maps no longer wait for the data server of GMT when it is slow or out of reach.
 - The sections of the resolution run between the same ends as those of the model.
 - Arrays on both sides of the 180° meridian work.
 - The warning of a reference curve that rises with frequency also fits steep rises, where the group velocity is negative.
