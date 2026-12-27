@@ -21,9 +21,9 @@ swant figures -c my.yaml        # 只重新画图，不重算
 
 | 名称 | 来源 |
 |---|---|
-| `lu2025` | 据 Lu 等（2025） |
+| `lu2025` | 据 [Lü 等（2025）](https://doi.org/10.5194/se-16-807-2025) |
 | `rdylbu` | ColorBrewer |
-| `birkey2025` | 据 Birkey 等（2025） |
+| `birkey2025` | 据 [Birkey 等（2025）](https://doi.org/10.1029/2024JB030667) |
 | `soft_rainbow` | 颜色柔和的彩虹色 |
 
 ## 说明

@@ -170,7 +170,7 @@ A surface wave follows the ground, which is longer than the line on the map. Wit
 \mathrm{d}s^2 = \mathrm{d}x^2 + \mathrm{d}y^2 + \left(\frac{\partial h}{\partial x}\mathrm{d}x + \frac{\partial h}{\partial y}\mathrm{d}y\right)^2
 ```
 
-A wave does not follow bumps much smaller than its wavelength. The elevation is therefore first smoothed with a Gaussian of standard deviation 2.5 λ/(2π) ([Köhler et al. 2012](https://doi.org/10.1007/s10950-011-9264-5); [Hao et al. 2024](https://doi.org/10.1029/2023JB027454)). For a typical slope of 0.3, ignoring topography makes velocities about 2 % too low.
+A wave does not follow bumps much smaller than its wavelength. The elevation is therefore first smoothed with a Gaussian of standard deviation 2.5 λ/(2π) ([Köhler et al. 2012](https://doi.org/10.1007/s10950-011-9264-5); [Hao et al. 2024](https://doi.org/10.1029/2023JB027454)). On a steady slope of 0.2, ignoring topography makes velocities about 2 % too low.
 
 ### Attenuation
 

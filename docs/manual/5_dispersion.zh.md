@@ -170,7 +170,7 @@ C(f)=\frac{J_0(k_0 r)+q\,J_0(k_1 r)}{1+q}
 \mathrm{d}s^2 = \mathrm{d}x^2 + \mathrm{d}y^2 + \left(\frac{\partial h}{\partial x}\mathrm{d}x + \frac{\partial h}{\partial y}\mathrm{d}y\right)^2
 ```
 
-波不会随着远小于波长的起伏上下，所以先用标准差为 2.5 λ/(2π) 的高斯函数对高程做平滑（[Köhler et al. 2012](https://doi.org/10.1007/s10950-011-9264-5)；[Hao et al. 2024](https://doi.org/10.1029/2023JB027454)）。坡度一般在 0.3 左右时，不考虑地形会使速度偏低约 2 %。
+波不会随着远小于波长的起伏上下，所以先用标准差为 2.5 λ/(2π) 的高斯函数对高程做平滑（[Köhler et al. 2012](https://doi.org/10.1007/s10950-011-9264-5)；[Hao et al. 2024](https://doi.org/10.1029/2023JB027454)）。在坡度为 0.2 的均匀斜坡上，不考虑地形会使速度偏低约 2 %。
 
 ### 衰减
 

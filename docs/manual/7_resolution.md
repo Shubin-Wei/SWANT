@@ -50,7 +50,7 @@ Row i of R is the averaging kernel of node i. With perfect data and no smoothing
 
 | Number | Meaning | Good when |
 |---|---|---|
-| Horizontal resolution | two standard deviations of the Gaussian that fits the kernel ([Barmin et al. 2001](https://doi.org/10.1007/PL00001225); [Levshin et al. 2005](https://doi.org/10.1016/j.pepi.2004.10.006)) | smaller than the structure |
+| Horizontal resolution | two standard deviations of the Gaussian that fits the kernel ([Levshin et al. 2005](https://doi.org/10.1016/j.pepi.2004.10.006); [Barmin et al. 2001](https://doi.org/10.1007/PL00001225) fitted a cone) | smaller than the structure |
 | Centre offset | horizontal distance from the node to the centre of the kernel | small against the resolution |
 | Depth centre and thickness | depth range of the average ([Backus & Gilbert 1970](https://doi.org/10.1098/rsta.1970.0005)) | centre close to the depth of the node |
 | Sum | share of a uniform change that is recovered | near 1; at 0 the starting model remains |

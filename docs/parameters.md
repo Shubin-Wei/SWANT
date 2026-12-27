@@ -161,7 +161,7 @@ Figures against frequency use the period instead when the highest frequency show
 
 | Key | Default | Meaning |
 |---|---|---|
-| `plots.velocity_colours` | `lu2025` | colours of all velocities, red slow and blue fast: `lu2025` (after Lu et al. 2025), `rdylbu` (ColorBrewer), `birkey2025` (after Birkey et al. 2025), `soft_rainbow`, or a GMT colour table file (`.cpt`), whose range is stretched to that of the figure ([the four side by side](gallery/velocity_colours.md)). The other quantities keep their colours |
+| `plots.velocity_colours` | `lu2025` | colours of all velocities, red slow and blue fast: `lu2025` (after Lü et al. 2025), `rdylbu` (ColorBrewer), `birkey2025` (after Birkey et al. 2025), `soft_rainbow`, or a GMT colour table file (`.cpt`), whose range is stretched to that of the figure ([the four side by side](gallery/velocity_colours.md)). The other quantities keep their colours |
 | `plots.relief` | `auto` | relief below the maps and the ground above the sections: `auto`, the grid of the environment variable `SWANT_RELIEF` if set, otherwise GMT's `@earth_relief` at the resolution the map needs, 3 arc seconds for a local array (needs internet; without it the maps are drawn plain); a grid file; or `null` for none |
 | `plots.sections` | `true` | areal arrays: draw two vertical sections along the principal directions of the array, and their lines on the maps. Line arrays always have the section along the line |
 | `plots.contours` | `false` | `true`: labelled lines of equal velocity on the sections |

@@ -21,9 +21,9 @@ swant figures -c my.yaml        # draws the figures again, without computing any
 
 | Name | Source |
 |---|---|
-| `lu2025` | after Lu et al. (2025) |
+| `lu2025` | after [Lü et al. (2025)](https://doi.org/10.5194/se-16-807-2025) |
 | `rdylbu` | ColorBrewer |
-| `birkey2025` | after Birkey et al. (2025) |
+| `birkey2025` | after [Birkey et al. (2025)](https://doi.org/10.1029/2024JB030667) |
 | `soft_rainbow` | a rainbow in soft colours |
 
 ## Notes

@@ -11,7 +11,7 @@ def _table(text):
 
 
 VELOCITY = {
-    # after Lu et al. (2025)
+    # after Lü et al. (2025)
     "lu2025": _table(
         "e60000 ec0001 f70001 ff1700 ff3400 ff4e03 fe6b05 fd8502 ffa501 ffba03 ffc622 ffd04b ffda6f fee399 feedbb "
         "fef7df fefffd deffff bbfdff 97fdff 68ffff 47ffff 22feff 07fbff 01dbfd 00b5fc 0092fe 006eff 004bff 0023ff "
