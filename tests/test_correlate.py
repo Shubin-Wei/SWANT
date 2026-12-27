@@ -652,3 +652,13 @@ def test_correlations_through_time_a_row_for_every_day_of_a_long_record(tmp_path
     cc_figures.through_time({}, step, 0, "A_B", 4.0, fs, maxlag, (1.0, 2.0), (4.0, 2.0), False)
     blank = np.isnan(drawn[0]).all(axis=1)
     assert len(blank) == (6 if days == 2 else 30) and np.flatnonzero(blank).tolist() == ([] if days == 2 else [1])
+
+
+def test_the_sections_show_the_band_where_the_most_pairs_have_both_lag_sides():
+    from swant.plotting import cc_figures
+
+    bs = [(0.1, 0.2), (0.2, 0.5), (0.5, 1.0), (1.0, 1.6)]
+    one_side = np.array([[20.0] * 9, [2.0] * 9])
+    snr = {bs[0]: np.zeros((2, 0)), bs[1]: np.full((2, 4), 12.0), bs[2]: one_side, bs[3]: np.full((2, 9), 3.0)}
+    assert cc_figures.band_shown(bs, snr, 10.0) == bs[1]
+    assert cc_figures.band_shown(bs, snr, 50.0) == bs[2]  # none anywhere: the middle one

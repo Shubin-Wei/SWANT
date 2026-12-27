@@ -9,8 +9,8 @@ ccf_image.png       the same as an image of all pairs: averaged in distance bins
                     al. (2019, Solid Earth, fig. 2: 200 bins) and Jiang & Denolle (2022, JGR, fig. 3: 80 bins); the bin
                     is the longest distance / 100 rounded down to 1-2-5 (100 to 250 bins); bins without a pair are white.
                     Each pair is normalised to its largest value, the image divided by its 98th percentile.
-                    Both in the middle one of the sub-bands of the correlation band (bands), with edges at periods on the
-                    1-2-5 sequence (a trace of a wider band is ruled by its strongest period, that of a narrower one is
+                    Both in the sub-band of the correlation band (bands) where the most pairs reach disp.snr_min on both
+                    lag sides (band_shown), with edges at periods on the 1-2-5 sequence (a trace of a wider band is ruled by its strongest period, that of a narrower one is
                     close to a sine).  Lags to PERIODS periods of the band's lowest frequency, but at least to the arrival
                     at the longest distance of the geometric mean of the two velocities below, so that the moveout stays
                     in the panel, and at most to 1.1 x that of the slowest; rounded up to geo.ROUND (at most cc.maxlag_s).
@@ -70,6 +70,13 @@ def bands(fmin, fmax):
     return [(float("%.6g" % (1 / b)), float("%.6g" % (1 / a))) for a, b in reversed(pieces)]
 
 
+def band_shown(bs, snr, snr_min):
+    """The band of bs where the most pairs reach snr_min on both lag sides (snr: branch_snrs), the one nearest the middle
+    of bs of equal ones."""
+    both = [int(np.sum(np.min(snr[b], axis=0) >= snr_min)) for b in bs]
+    return bs[max(range(len(bs)), key=lambda k: (both[k], -abs(k - len(bs) // 2)))]
+
+
 def bin_width(dmax):
     """Distance bins: a hundredth of the longest distance rounded down to 1-2-5, 100 to 250 bins."""
     return nice_number(dmax / 100, "down", STEPS)
@@ -113,16 +120,17 @@ def make(cfg, step):
         long = cnt >= 0.8 * cnt.max()  # recorded about as long as the best pairs
         vel = tuple(float(v) for v in cfg["data"]["velocity_range_kms"])[::-1]  # fast, slow
         bs = bands(fmin, fmax)
-        band = bs[len(bs) // 2]
+        snr, dlim, snr_min = branch_snrs(cfg, h, order, dist, bs, vel, fs, maxlag)
+        band = band_shown(bs, snr, snr_min)
         lags = window(band, float(dist[idx].max()), vel, maxlag)
         love = cfg["data"]["wave"] == "love"
         threads, _ = resources.cores(cfg["cores"])
         parts = {"ZZ": "ccf"} if not love else {"RR": "ccf_rr", "TT": "ccf"} if "ccf_rr" in h else {"TT": "ccf"}
         parts = {name: section(h[key], order, dist, long, fs, band, lags, threads) for name, key in parts.items()}
-        branch_log(step, *branch_snrs(cfg, h, order, dist, bs, vel, fs, maxlag))
+    branch_log(step, snr, dlim, snr_min)
     step.say(
-        "  correlations against distance to %.3g km: %g-%g Hz (%s-%s s), lags to %g s"
-        % (dist[idx].max(), *band, _period(1 / band[1]), _period(1 / band[0]), lags)
+        "  correlations against distance to %.3g km: %g-%g Hz (%s-%s s; the band with the most pairs above that SNR on "
+        "both branches), lags to %g s" % (dist[idx].max(), *band, _period(1 / band[1]), _period(1 / band[0]), lags)
     )
     period = style.by_period((fmin, fmax))
     for name, kind in (("ccf_waveforms", False), ("ccf_image", True)):
