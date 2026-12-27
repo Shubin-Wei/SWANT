@@ -12,8 +12,8 @@ with the group velocity).  The true values are interpolated in ln f to the measu
           disp.reference_error, or the true U outside the group window, |U_true / U_ref - 1| > disp.group_window;
           for U the latter only;
   within  the rest.
-Part 2 also: per inverted depth node, the correlation and slope of the recovered on the true Vs perturbation (each
-from the median of its depth over the nodes with data, DWS > 0; for a line only the nodes under it, within half a
+Part 2 also: per inverted depth node, the correlation and slope of the recovered on the true Vs perturbation
+(truth.fit; relative to the ground beside the structures, the median of its depth over the nodes with data, DWS > 0; for a line only the nodes under it, within half a
 node spacing of a station: the nodes beside it get values from the smoothing, not from data), and the recovery.csv of
 the checkerboards.
 """
@@ -140,6 +140,7 @@ def inversion(out, line):
     the nodes within half a node spacing of a station."""
     import arrays
     import model3d
+    import truth
 
     r = np.loadtxt(os.path.join(out, "4_inv", "data", "vs_model.csv"), delimiter=",", skiprows=1)
     inverted = np.loadtxt(os.path.join(out, "4_inv", "data", "dsurftomo", "DSurfTomo.inMeasure.dat"), ndmin=2)
@@ -157,12 +158,10 @@ def inversion(out, line):
     for z in np.unique(np.round(inverted[:, 2], 4)):
         m = (np.round(r[:, 2], 4) == z) & (r[:, 5] > 0) & under
         xy = nodes[m]
-        t = model3d.vs(xy[:, 0], xy[:, 1], z)
-        x, y = 100 * (t / np.median(t) - 1), 100 * (r[m, 3] / np.median(r[m, 3]) - 1)
-        ok = m.sum() > 10 and np.std(x) > 0.5  # a perturbation to recover
-        rows.append(
-            (z, int(m.sum()), np.corrcoef(x, y)[0, 1] if ok else np.nan, np.dot(x, y) / np.dot(x, x) if ok else np.nan)
-        )
+        t = 100 * model3d.anomaly(xy[:, 0], xy[:, 1], z)
+        beside = np.abs(t) < 1
+        found = 100 * (r[m, 3] / np.median(r[m, 3][beside]) - 1)
+        rows.append((z, int(m.sum()), *truth.fit(t, found, np.ones(len(t), bool))))
     return rows
 
 

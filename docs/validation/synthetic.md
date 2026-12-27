@@ -129,8 +129,8 @@ bash examples/methods/waves/run.sh ../swant_waves 8
 
 | Depth (km) | 0 | 0.2 | 0.3 | 0.5 | 0.75 | 1.0 | 1.5 |
 |---|---|---|---|---|---|---|---|
-| Correlation | 0.91 | 0.87 | 0.81 | 0.65 | 0.71 | 0.74 | 0.63 |
-| Amplitude | 0.84 | 0.70 | 0.55 | 0.42 | 0.45 | 0.40 | 0.31 |
+| Correlation | 0.91 | 0.87 | 0.81 | 0.65 | 0.71 | 0.74 | 0.62 |
+| Amplitude | 0.79 | 0.64 | 0.48 | 0.36 | 0.42 | 0.39 | 0.30 |
 
 | Error of the velocities | Phase, median | Phase, 95 % within | Group, median |
 |---|---|---|---|
@@ -149,10 +149,12 @@ bash examples/workflows/areal/run.sh ../swant_areal 8
 
 *Part 2: change of Vs against the layers along the line.*
 
+The basin and the fault zone come back at their depths. The fast body does not: it lies at 0.6–1.6 km and appears below 1.5 km. Few pairs of the line are long enough for the waves that reach it.
+
 | Depth (km) | 0 | 0.2 | 0.3 | 0.5 | 0.75 | 1.0 | 1.5 |
 |---|---|---|---|---|---|---|---|
 | Correlation | 0.96 | 0.96 | 0.92 | 0.72 | 0.75 | 0.66 | 0.78 |
-| Amplitude | 1.00 | 0.98 | 0.77 | 1.11 | 0.90 | 0.60 | 0.88 |
+| Amplitude | 1.06 | 1.04 | 0.82 | 1.02 | 0.89 | 0.61 | 0.90 |
 
 | Error of the velocities | Phase, median | Phase, 95 % within | Group, median |
 |---|---|---|---|
