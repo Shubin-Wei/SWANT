@@ -110,7 +110,7 @@ def match(files, names, coords):
 
 def load(cfg, folder, names, coords, say):
     """The correlations C of a folder -> (sampling rate, one-sided, {(i, j): (C two-sided from i to j, i < j, file,
-    whether the lags of the file ran from j to i)})."""
+    the samples to measure the convention on, see as_filed)})."""
     e, maxlag = cfg["correlations"], cfg["cc"]["maxlag_s"]
     files, other = read_files(folder)
     fs, one_sided, L = first_lag(files)
@@ -138,11 +138,13 @@ def load(cfg, folder, names, coords, say):
         if i == j:
             continue
         zero, m = r["zero"], r["L"]
-        x = to_correlation(r["y"][max(0, zero - m) : zero + m + 1], fs, e["convention"], one_sided)[m - L : m + L + 1]
+        y, inner = r["y"][max(0, zero - m) : zero + m + 1], slice(m - L, m + L + 1)
+        x = filed = to_correlation(y, fs, e["convention"], one_sided)[inner].astype(np.float32)
+        if as_filed(e["convention"]) != e["convention"]:
+            filed = to_correlation(y, fs, as_filed(e["convention"]), one_sided)[inner].astype(np.float32)
         if e["positive_lag"] == "stla_to_evla":
             i, j = j, i
-        turned = i > j
-        if turned:
+        if i > j:
             i, j, x = j, i, x[::-1]
         d = geo.geodesic_km(*(coords[names[k]][c] for k in (i, j) for c in ("lon", "lat")))[0]
         if r["dist"] and abs(r["dist"] / d - 1) > 0.01:
@@ -151,12 +153,13 @@ def load(cfg, folder, names, coords, say):
             same = np.abs(x - out[i, j][0]).max() <= 1e-3 * np.abs(x).max()
             if not same:
                 raise DataError(
-                    "two different correlations of %s and %s: %s, %s (a folder holds one component and one stack)"
+                    "two different correlations of %s and %s: %s, %s (a folder holds one component and one stack, and"
+                    " data.station_file all of its stations: data.exclude_stations leaves some out)"
                     % (names[i], names[j], out[i, j][1], r["file"])
                 )
             again += 1
             continue
-        out[i, j] = x.astype(np.float32), r["file"], turned
+        out[i, j] = x, r["file"], filed
     if again:
         say("  %d files repeat a pair (the same correlation): one of each is used" % again)
     if unknown:
@@ -171,10 +174,17 @@ def load(cfg, folder, names, coords, say):
     return fs, one_sided, out
 
 
+def as_filed(convention):
+    """The convention from which the samples are turned to measure their phase: a derivative stays as it is in the file,
+    as the integration raises the noise at low frequencies, which hides the phase of files that hold no derivative."""
+    return "C" if convention.endswith("dC/dt") else convention
+
+
 def data_convention(ccf, dist, attrs, stated, vrange, love):
-    """The convention that correlations, turned to C from the stated one, had by their phase
-    -> dict(freqs, phase, weight: phase_convention.common_phase of the average of the two lag branches; angle; shown: ""
-    when the data do not decide; odd: decided by half the difference of the branches, which have opposite signs)."""
+    """The convention that correlations, turned to C from as_filed(stated), had by their phase
+    -> dict(freqs, phase, weight: phase_convention.common_phase of one lag branch, the phase from that of the stated
+    convention; angle; shown: "" when the data do not decide; cancel: C taken from them has branches of opposite signs).
+    C is even in the lag and its derivative odd: the average of the two branches is measured, or half their difference."""
     freqs = grid_freqs(attrs["fmin"], attrs["fmax"])
     freqs = freqs[np.unique(np.linspace(0, freqs.size - 1, min(freqs.size, 24)).astype(int))]
     pos, neg = branches(ccf, attrs["fs"], attrs["maxlag"])
@@ -182,22 +192,27 @@ def data_convention(ccf, dist, attrs, stated, vrange, love):
         dict(zip(("phase", "weight"), P.common_phase(y, dist, attrs["fs"], freqs, vrange, love)))
         for y in (0.5 * (pos + neg), 0.5 * (pos - neg))
     )
+    turned = as_filed(stated)
+    turn = C.CONVENTIONS[turned] - C.CONVENTIONS[stated]
     for m in (even, odd):
-        m["angle"], relative = P.combine(m["phase"], m["weight"])
-        m.update(freqs=freqs, odd=m is odd, shown=P.shown(stated, relative) if relative else "")
-    return odd if odd["shown"] and not even["shown"] else even
+        angle, relative = P.combine(m["phase"], m["weight"])
+        m.update(freqs=freqs, shown=P.shown(turned, relative) if relative else "", angle=(angle + turn + 180) % 360 - 180)
+        m["phase"] = (m["phase"] + turn + 180) % 360 - 180
+    m = odd if odd["shown"] and not even["shown"] else even
+    m["cancel"] = bool(m["shown"]) and not attrs["one_sided"] and (m is odd) != stated.endswith("dC/dt")
+    return m
 
 
-def check_convention(cfg, step, ccf, dist, attrs):
-    """Measure the phase of the correlations, turned to C as stated, and report it -> what the data show ("": undecided).
-    ccf: with the lags as in the files; a derivative taken for C has the other sign on the turned lags."""
+def check_convention(cfg, step, filed, dist, attrs):
+    """Measure the phase of the samples filed (see load) against the stated convention and report it -> what the data
+    show ("": undecided)."""
     stated, data = cfg["correlations"]["convention"], cfg["data"]
-    m = data_convention(ccf, dist, attrs, stated, data["velocity_range_kms"], data["wave"] == "love")
+    m = data_convention(filed, dist, attrs, stated, data["velocity_range_kms"], data["wave"] == "love")
     shown = m["shown"]
     step.say(
-        "phase of the surface waves, the files read as %s: %+.0f degrees from that of a cross-correlation (0: they hold"
-        " what is stated; +-90 or 180: another convention), from %d of %d frequencies"
-        % (stated, m["angle"], np.isfinite(m["phase"]).sum(), m["freqs"].size)
+        "phase of the surface waves: %+.0f degrees from that of %s, as the files are stated to hold (0: they do; +-90 or"
+        " 180: another convention), from %d of %d frequencies"
+        % (m["angle"], stated, np.isfinite(m["phase"]).sum(), m["freqs"].size)
     )
     np.savetxt(
         step.path("phase_convention.csv"),
@@ -207,7 +222,7 @@ def check_convention(cfg, step, ccf, dist, attrs):
         header="frequency_hz,phase_degrees,weight",
         comments="",
     )
-    if m["odd"]:
+    if m["cancel"]:
         step.say(
             "WARNING: read as %s, the two lag branches have opposite signs and cancel in the average that swant disp"
             " measures (the phase above is that of the positive branch). C and -C are even in the lag, dC/dt and -dC/dt"
@@ -220,7 +235,7 @@ def check_convention(cfg, step, ccf, dist, attrs):
         )
     elif shown != stated:
         step.say(mismatch(stated, shown))
-    elif not m["odd"]:
+    elif not m["cancel"]:
         step.say("the data agree with correlations.convention: %s" % stated)
     step.number("convention stated / shown by the data", "%s / %s" % (stated, shown or "undecided"))
     return shown
@@ -276,9 +291,9 @@ def run(cfg):
         attrs = dict(fs=fs, fmin=float(c["fmin_hz"]), fmax=float(c["fmax_hz"]), maxlag=(ccf.shape[1] // 2) / fs)
         if attrs["fmax"] > 0.5 * fs:
             raise C.ConfigError("cc.fmax_hz %g Hz is above half the sampling rate %g Hz" % (attrs["fmax"], fs))
-        as_filed = np.stack([found[p][0][::-1] if found[p][2] else found[p][0] for p in pairs])
-        attrs["data_convention"] = check_convention(cfg, step, as_filed, dist, attrs)
         attrs.update(convention=e["convention"], one_sided=one_sided)
+        filed = np.stack([found[p][2] for p in pairs])
+        attrs["data_convention"] = check_convention(cfg, step, filed, dist, attrs)
         used = {names[k]: table[names[k]] for k in np.unique(np.r_[iu, ju])}
         stations.write_csv(step.path("stations_used.csv"), used)
         stack.write(cfg, step, ccf, rr, count, None, stack.pair_table(names, table, iu, ju, dist, az), [], attrs)

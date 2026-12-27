@@ -105,22 +105,38 @@ def test_the_data_show_which_convention_they_follow(table, wave, side):
     at = np.array([(table[n]["lon"], table[n]["lat"]) for n in names])
     i, j = np.triu_indices(len(names), 1)
     dist = geodesic_km(*at[i].T, *at[j].T)[0]
-    attrs = dict(fs=FS, fmin=0.4, fmax=2.5, maxlag=LAG / FS)
+    attrs = dict(fs=FS, fmin=0.4, fmax=2.5, maxlag=LAG / FS, one_sided=side == "one")
     for true in config.CONVENTIONS:
         y = np.array([sample(r, true, wave)[LAG if side == "one" else 0 :] for r in dist])
         for stated in config.CONVENTIONS:
-            C = np.array([read_correlations.to_correlation(v, FS, stated, side == "one") for v in y])
-            m = read_correlations.data_convention(C, dist, attrs, stated, [1.0, 3.5], wave == "love")
+            turn = read_correlations.as_filed(stated)
+            filed = np.array([read_correlations.to_correlation(v, FS, turn, side == "one") for v in y])
+            m = read_correlations.data_convention(filed, dist, attrs, stated, [1.0, 3.5], wave == "love")
             assert m["shown"] == true
             # two-sided, an even correlation taken for an odd derivative or the reverse
-            assert m["odd"] == (side == "two" and ("d" in true) != ("d" in stated))
+            assert m["cancel"] == (side == "two" and ("d" in true) != ("d" in stated))
 
 
 def test_noise_without_waves_decides_nothing(table):
     rng = np.random.default_rng(0)
     y, dist = rng.normal(size=(300, 2 * LAG + 1)), rng.uniform(1, 15, 300)
-    m = read_correlations.data_convention(y, dist, dict(fs=FS, fmin=0.4, fmax=2.5, maxlag=40.0), "C", [1.0, 3.5], False)
+    m = read_correlations.data_convention(y, dist, dict(fs=FS, fmin=0.4, fmax=2.5, maxlag=40.0, one_sided=False), "C", [1.0, 3.5], False)
     assert m["shown"] == ""
+
+
+def test_strong_noise_at_low_frequencies_does_not_hide_a_wrong_derivative(table):
+    """Files that hold C, stated to hold -dC/dt, with noise far below the waves: integrated, the noise covers them."""
+    names = sorted(table)
+    at = np.array([(table[n]["lon"], table[n]["lat"]) for n in names])
+    i, j = np.triu_indices(len(names), 1)
+    dist = geodesic_km(*at[i].T, *at[j].T)[0]
+    t = np.arange(-LAG, LAG + 1) / FS
+    phase = np.random.default_rng(0).uniform(0, 2 * np.pi, (len(dist), 1))
+    y = np.array([sample(r) for r in dist])
+    y = y + 3 * np.abs(y).max(axis=1, keepdims=True) * np.cos(2 * np.pi * 0.03 * t + phase)
+    attrs = dict(fs=FS, fmin=0.4, fmax=2.5, maxlag=LAG / FS, one_sided=False)
+    m = read_correlations.data_convention(y, dist, attrs, "minus_dC/dt", [1.0, 3.5], False)
+    assert m["shown"] == "C"
 
 
 # ------------------------------------------------------------------------------------------------------- the files
