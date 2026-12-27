@@ -102,14 +102,15 @@ def match(files, names, coords):
     lon, lat = (np.array([coords[n][k] for n in names]) for k in ("lon", "lat"))
     xy = np.c_[geo.local_xy_km(lon, lat)]
     place = np.array([r["place"] for r in files]).reshape(-1, 2)
+    place[:, 0] = lon.mean() + (place[:, 0] - lon.mean() + 180) % 360 - 180  # as the table writes it (-179.9 or 180.1)
     at = np.c_[geo.local_xy_km(place[:, 0], place[:, 1], lat.mean(), lon.mean())]
     d, i = cKDTree(xy).query(at)
     i[d > NEAR * geo.nearest_neighbour_km(lon, lat)[i]] = -1
     return i.reshape(-1, 2)
 
 
-def load(cfg, folder, names, coords, say):
-    """The correlations C of a folder -> (sampling rate, one-sided, {(i, j): (C two-sided from i to j, i < j, file,
+def load(cfg, folder, names, coords, say, excluded=()):
+    """The correlations C of a folder between the stations names, without the excluded ones -> (sampling rate, one-sided, {(i, j): (C two-sided from i to j, i < j, file,
     the samples to measure the convention on, see as_filed)})."""
     e, maxlag = cfg["correlations"], cfg["cc"]["maxlag_s"]
     files, other = read_files(folder)
@@ -135,7 +136,7 @@ def load(cfg, folder, names, coords, say):
         if i < 0 or j < 0:
             unknown.append(r["file"])
             continue
-        if i == j:
+        if i == j or names[i] in excluded or names[j] in excluded:
             continue
         zero, m = r["zero"], r["L"]
         y, inner = r["y"][max(0, zero - m) : zero + m + 1], slice(m - L, m + L + 1)
@@ -184,7 +185,9 @@ def data_convention(ccf, dist, attrs, stated, vrange, love):
     """The convention that correlations, turned to C from as_filed(stated), had by their phase
     -> dict(freqs, phase, weight: phase_convention.common_phase of one lag branch, the phase from that of the stated
     convention; angle; shown: "" when the data do not decide; cancel: C taken from them has branches of opposite signs).
-    C is even in the lag and its derivative odd: the average of the two branches is measured, or half their difference."""
+    C is even in the lag and its derivative odd: the average of the two branches is measured, or half their difference,
+    as the branches themselves show.  With a stronger wave on one side both are left, and one of them has the wrong sign.
+    Where the branches do not show it (one has no waves) a derivative is told by its phase."""
     freqs = grid_freqs(attrs["fmin"], attrs["fmax"])
     freqs = freqs[np.unique(np.linspace(0, freqs.size - 1, min(freqs.size, 24)).astype(int))]
     pos, neg = branches(ccf, attrs["fs"], attrs["maxlag"])
@@ -200,7 +203,10 @@ def data_convention(ccf, dist, attrs, stated, vrange, love):
             freqs=freqs, shown=P.shown(turned, relative) if relative else "", angle=(angle + turn + 180) % 360 - 180
         )
         m["phase"] = (m["phase"] + turn + 180) % 360 - 180
-    m = odd if odd["shown"] and not even["shown"] else even
+    same = P.parity(pos, neg, dist, attrs["fs"], freqs, vrange)
+    if same == 0:
+        same = -1 if odd["shown"].endswith("dC/dt") and even["shown"] not in ("C", "minus_C") else 1
+    m = even if same > 0 else odd
     m["cancel"] = bool(m["shown"]) and not attrs["one_sided"] and (m is odd) != stated.endswith("dC/dt")
     return m
 
@@ -256,7 +262,7 @@ def run(cfg):
     C.check_correlations(cfg)
     c, e, love = cfg["cc"], cfg["correlations"], cfg["data"]["wave"] == "love"
     table = stations.read_table(cfg["data"]["station_file"])
-    names = sorted(set(table) - stations.excluded(cfg, table))
+    names, excluded = sorted(table), stations.excluded(cfg, table)
     with Step(cfg, "2_cc", ["data", "correlations", "cc", "cores"]) as step:
         resources.limit_threads(resources.cores(cfg["cores"])[0])
         step.say(
@@ -264,10 +270,10 @@ def run(cfg):
         )
         folders = [folder for folder in (e["folder"], e["folder_rr"]) if folder]
         files = {f: input_lists.signature(f) for folder in folders for f in input_lists.find_files(folder)}
-        fs, one_sided, found = load(cfg, e["folder"], names, table, step.say)
+        fs, one_sided, found = load(cfg, e["folder"], names, table, step.say, excluded)
         rr = None
         if e["folder_rr"]:
-            fs_rr, sided_rr, rr = load(cfg, e["folder_rr"], names, table, step.say)
+            fs_rr, sided_rr, rr = load(cfg, e["folder_rr"], names, table, step.say, excluded)
             both = {p for p in found if p in rr and rr[p][0].size == found[p][0].size}
             if (fs_rr, sided_rr) != (fs, one_sided) or not both:
                 raise DataError(

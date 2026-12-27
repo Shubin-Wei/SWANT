@@ -117,6 +117,26 @@ def test_the_data_show_which_convention_they_follow(table, wave, side):
             assert m["cancel"] == (side == "two" and ("d" in true) != ("d" in stated))
 
 
+@pytest.mark.parametrize("stronger", (0.0, 5.0, np.inf))
+def test_a_stronger_wave_on_one_side_does_not_turn_the_convention(table, stronger):
+    """Noise from one side: the average and the difference of the branches both hold waves, one of them with the wrong
+    sign when the negative lags are the stronger ones."""
+    names = sorted(table)
+    at = np.array([(table[n]["lon"], table[n]["lat"]) for n in names])
+    i, j = np.triu_indices(len(names), 1)
+    dist = geodesic_km(*at[i].T, *at[j].T)[0]
+    attrs = dict(fs=FS, fmin=0.4, fmax=2.5, maxlag=LAG / FS, one_sided=False)
+    lag = np.arange(-LAG, LAG + 1)
+    side = np.where(lag < 0, min(stronger, 1.0), min(1 / stronger if stronger else np.inf, 1.0))
+    for true in ("C", "dC/dt", "minus_dC/dt"):
+        y = np.array([sample(r, true) for r in dist]) * side
+        for stated in ("C", "dC/dt"):
+            turn = read_correlations.as_filed(stated)
+            filed = np.array([read_correlations.to_correlation(v, FS, turn, False) for v in y])
+            m = read_correlations.data_convention(filed, dist, attrs, stated, [1.0, 3.5], False)
+            assert m["shown"] == true and m["cancel"] == (("d" in true) != ("d" in stated))
+
+
 def test_noise_without_waves_decides_nothing(table):
     rng = np.random.default_rng(0)
     y, dist = rng.normal(size=(300, 2 * LAG + 1)), rng.uniform(1, 15, 300)
@@ -217,6 +237,24 @@ def test_files_that_cannot_be_used_are_refused(tmp_path, table):
         path, _ = settings(tmp_path, table, str(folder))
         with pytest.raises(DataError, match=message):
             read_correlations.load(config.load(path), str(folder), sorted(table), table, print)
+
+
+def test_positions_across_the_date_line_and_beside_an_excluded_station():
+    """The table counts longitudes beyond 180 there, the files do not.  A file of an excluded station is that station's,
+    not of the one nearest to it."""
+    coords = {"A": dict(lon=179.8, lat=10.0), "B": dict(lon=180.1, lat=10.0), "C": dict(lon=179.9, lat=10.1)}
+    for lon in (-179.9, 180.1):
+        assert read_correlations.match([dict(place=(179.8, 10.0, lon, 10.0))], sorted(coords), coords).tolist() == [
+            [0, 1]
+        ]
+
+
+def test_the_files_of_an_excluded_station_are_left_out(tmp_path):
+    table = {"A": dict(lon=0.0, lat=10.0), "B": dict(lon=0.01, lat=10.0), "C": dict(lon=0.5, lat=10.0)}
+    folder = write(tmp_path / "zz", table)
+    cfg = config.load(settings(tmp_path, table, folder)[0])
+    found = read_correlations.load(cfg, folder, sorted(table), table, print, {"B"})[2]
+    assert list(found) == [(0, 2)]
 
 
 def test_a_repeated_pair_is_used_once_and_a_wrong_distance_is_reported(tmp_path, table):

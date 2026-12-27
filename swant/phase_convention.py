@@ -43,12 +43,39 @@ def _outgoing(kr, love):
     return np.exp(-1j * (kr - np.pi / 4 - np.interp(kr, x, beyond)))
 
 
+def _spectra(y, dist, fs, f, vrange):
+    """The spectrum at f of the surface waves in the one-sided correlations y [n, nt] of pairs dist [n] km apart."""
+    v0, v1 = (float(v) for v in vrange)
+    t = np.arange(y.shape[1]) / fs
+    # from one period before the fastest arrival to one after the slowest (group velocity: 0.6 v_slow, swant.init)
+    rise = (t - dist[:, None] / v1) * f + 1
+    fall = (dist[:, None] / (0.6 * v0) - t) * f + 1
+    window = 0.5 - 0.5 * np.cos(np.pi * np.clip(np.minimum(rise, fall), 0, 1))
+    return (y * window) @ np.exp(-2j * np.pi * f * t)
+
+
+def parity(pos, neg, dist, fs, freqs, vrange):
+    """Whether the waves of the two lag branches have the same sign (1: even in the lag, as C), opposite ones (-1: odd, as
+    its derivative), or the data do not show it (0).  For each pair the mean over the frequencies of cos(phase of one
+    branch - phase of the other), which does not depend on their amplitudes; its mean over the pairs counts beyond 3
+    standard errors."""
+    cos = np.full((len(freqs), dist.size), np.nan)
+    for q, f in enumerate(freqs):
+        use = np.flatnonzero((dist >= WAVELENGTHS[0] * vrange[0] / f) & (dist <= WAVELENGTHS[1] * vrange[1] / f))
+        p, n = (_spectra(y[use], dist[use], fs, f, vrange) for y in (pos, neg))
+        cos[q, use] = (p * n.conj()).real / (np.abs(p * n) + 1e-300)
+    some = np.isfinite(cos).any(axis=0)
+    if some.sum() < MIN_PAIRS:
+        return 0
+    m = np.nanmean(cos[:, some], axis=0)
+    return int(np.sign(m.mean())) if abs(m.mean()) > 3 * m.std() / np.sqrt(m.size) else 0
+
+
 def common_phase(y, dist, fs, freqs, vrange, love=False):
     """One-sided correlations y [n, nt] of pairs dist [n] km apart -> (phase in degrees left after the wave of C,
     its weight, phase velocity), each [nf]; NaN where fewer than MIN_PAIRS pairs are 2-7 wavelengths long or the
     velocity is at the edge of the range vrange."""
     v0, v1 = (float(v) for v in vrange)
-    t = np.arange(y.shape[1]) / fs
     c = np.exp(np.arange(np.log(v0), np.log(v1), 0.0025))
     out = np.full((3, len(freqs)), np.nan)
     for q, f in enumerate(freqs):
@@ -58,11 +85,7 @@ def common_phase(y, dist, fs, freqs, vrange, love=False):
         use = use[np.argsort(dist[use])]
         use = use[np.unique(np.linspace(0, use.size - 1, min(use.size, MAX_PAIRS)).astype(int))]
         d = dist[use]
-        # from one period before the fastest arrival to one after the slowest (group velocity: 0.6 v_slow, swant.init)
-        rise = (t - d[:, None] / v1) * f + 1
-        fall = (d[:, None] / (0.6 * v0) - t) * f + 1
-        window = 0.5 - 0.5 * np.cos(np.pi * np.clip(np.minimum(rise, fall), 0, 1))
-        X = (y[use] * window) @ np.exp(-2j * np.pi * f * t)
+        X = _spectra(y[use], d, fs, f, vrange)
         kr = 2 * np.pi * f * d / c[:, None]
         inside = (kr >= 2 * np.pi * WAVELENGTHS[0]) & (kr <= 2 * np.pi * WAVELENGTHS[1])
         n = inside.sum(axis=1)
