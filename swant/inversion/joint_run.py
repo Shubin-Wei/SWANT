@@ -194,6 +194,18 @@ def run(cfg):
                 "%s waves: %d travel times, %d periods %.4g-%.4g s"
                 % (p.control.wave.title(), len(p.measurements.observed), len(t), t[0], t[-1])
             )
+        shallow = []
+        for wave, d in zip(WAVES, data):
+            lam_min, bounds, (lo_div, hi_div) = shallowest_depth(d, wave)
+            shallow.append(bounds)
+            step.say(
+                "%s waves: shortest wavelength %.3g km; shallowest depth constrained by the data ~%.3g-%.3g km"
+                " (lambda/%d to lambda/%d)" % (wave.title(), lam_min, bounds[0], bounds[1], lo_div, hi_div)
+            )
+            step.number("shallowest depth constrained by %s waves (km)" % wave.title(), [round(b, 2) for b in bounds])
+        limit = (max(b[0] for b in shallow), max(b[1] for b in shallow))
+        step.say("  Vsh/Vsv shallower than ~%.3g-%.3g km is not constrained by both waves: do not interpret it" % limit)
+        step.number("shallowest depth constrained by both waves (km)", [round(b, 2) for b in limit])
         step.say(
             "grid, depth nodes, starting model, Vs smoothing and iterations: those of the Rayleigh-wave inversion"
             " (%d x %d nodes, %d depths)" % (c.nx, c.ny, c.nz)
@@ -250,6 +262,16 @@ def run(cfg):
                     % (at[0], m[INNER].size, name, c.minvel, at[1], c.maxvel)
                 )
         step.draw()
+
+
+def shallowest_depth(data, wave):
+    """Shortest phase wavelength (km) and the shallowest depth range (lo, hi) constrained by the data, using the
+    formula of swant inv (run.py): lambda/3 to lambda/2 for Rayleigh waves, lambda/6 to lambda/4 for Love waves."""
+    curve = read_table(os.path.join(data, "start_fit.csv"), ("velocity",))
+    phase = curve[curve["velocity"] == "phase"]
+    lam_min = float((phase["period_s"] * phase["v_average_kms"]).min())
+    lo, hi = (3, 2) if wave == "rayleigh" else (6, 4)
+    return lam_min, (lam_min / lo, lam_min / hi), (lo, hi)
 
 
 def gamma_terms(cfg):

@@ -227,7 +227,13 @@ def test_the_command_writes_both_models_and_their_fit(tmp_path):
     assert all(figure_made(folder / "figures" / name) for name in names)
     params = yaml.safe_load((folder / "params.yaml").read_text())
     assert params["status"] == "finished" and params["joint"]["gamma_weight"] == 0.15
-    assert "Vsh/Vsv comes from depths down to (km)" in (folder / "log.txt").read_text()
+    log_text = (folder / "log.txt").read_text()
+    assert "Vsh/Vsv comes from depths down to (km)" in log_text
+    assert "lambda/3 to lambda/2" in log_text and "lambda/6 to lambda/4" in log_text
+    assert "is not constrained by both waves: do not interpret it" in log_text
+    assert "shallowest depth constrained by Rayleigh waves (km):  0.13-0.2" in log_text
+    assert "shallowest depth constrained by Love waves (km):      0.07-0.1" in log_text
+    assert "shallowest depth constrained by both waves (km):      0.13-0.2" in log_text
     changed = configs(tmp_path, love=dict(inv=dict(weight=0.3)))
     with pytest.raises(StepError, match=r"inv.weight changed since `swant inv` ran.*love.yaml"):
         joint_run.run(changed)
@@ -394,3 +400,18 @@ def test_vsh_stays_within_the_bounds_of_vs_and_the_update_is_scaled_as_a_whole(t
     change = np.abs(big[0] + vsv[INNER] * big[1]).max()  # of Vsh, the larger one
     np.testing.assert_allclose(factor * change, dsurf_main.MAX_STEP, rtol=1e-6)
     assert j.step_factor([0.01 * q for q in big], vsv, one) == 1
+
+
+def test_shallowest_depth_uses_the_swant_inv_rule(tmp_path):
+    rdir, ldir = tmp_path / "r", tmp_path / "l"
+    rdir.mkdir()
+    ldir.mkdir()
+    (rdir / "start_fit.csv").write_text("velocity,period_s,v_average_kms\nphase,0.5,1.2\nphase,1.0,2.0\n")
+    (ldir / "start_fit.csv").write_text("velocity,period_s,v_average_kms\nphase,0.5,3.6\nphase,1.0,4.0\n")
+    lam_r, b_r, div_r = joint_run.shallowest_depth(rdir, "rayleigh")
+    lam_l, b_l, div_l = joint_run.shallowest_depth(ldir, "love")
+    assert np.isclose(lam_r, 0.6) and div_r == (3, 2)
+    np.testing.assert_allclose(b_r, (0.2, 0.3))
+    assert np.isclose(lam_l, 1.8) and div_l == (6, 4)
+    np.testing.assert_allclose(b_l, (0.3, 0.45))
+    assert (max(b_r[0], b_l[0]), max(b_r[1], b_l[1])) == b_l
