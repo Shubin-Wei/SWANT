@@ -6,7 +6,7 @@ What is new, what changes the numbers, and what to do when you update. `swant --
 
 Results of an earlier version can still be used; a step names them in its log. Start again from `swant clean` when all numbers of a paper should come from one version.
 
-## Unreleased
+## 4.2.0 (2026-12-26)
 
 **New**
 
@@ -21,10 +21,16 @@ Results of an earlier version can still be used; a step names them in its log. S
 - **All figures are drawn with GMT**, in one style for local and regional arrays, and written as PNG and as vector PDF. GMT, PyGMT and Python 3.12 or 3.13 are now required: update the environment with `conda env update -f environment.yml`.
 - New website: one tutorial with open records from download to tested model, a gallery with the commands of every example, and comparisons with true and published models.
 - `swant disp` ends with a warning when no phase velocity was accepted, with the main reasons and what to look at.
+- **The one-dimensional starting model of Rayleigh waves is smoother.** Where the average dispersion curve had errors of about 1 %, Vs of the starting model could swing with depth, and the swings stayed in the final model. **Models change**, most where the starting model swung.
+- `swant disp` draws `fj_reference.png` before it measures the pairs, so that a wrong reference can be stopped at once.
+- `swant sources` refuses stations along a line, which cannot tell one side of the line from the other.
 - When there are too few periods for an inversion, the error lists the frequencies it can take and their numbers of pairs.
 
 **Corrected**
 
+- Correlations from files that were stated to be derivatives but are not: this is now recognised in noisy data too. Before, the log only said that the data do not decide.
+- A name in `data.exclude_stations` that no station has stops the step and names similar ones. Before, it was ignored and the station stayed in.
+- The sections of the resolution run between the same ends as those of the model.
 - Arrays on both sides of the 180° meridian work.
 - The warning of a reference curve that rises with frequency also fits steep rises, where the group velocity is negative.
 - With guide points (`disp.fj_points`), the F-J ridge uses only the frequencies in `disp.fj_band_hz`. **Results with both settings can change.**
