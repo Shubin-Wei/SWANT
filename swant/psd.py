@@ -26,22 +26,22 @@ LOWEST = 10.0  # periods in a segment at the lowest frequency
 
 
 def intervals(fs, per_octave=PER_OCTAVE):
-    """Middle frequencies (Hz) of the intervals, from LOWEST / SEGMENT to half the sampling rate fs."""
+    """Middle frequencies (Hz) of the intervals, from LOWEST / SEGMENT to half the sampling rate fs; none below 0.024 Hz."""
     lo = LOWEST / SEGMENT
-    n = int(per_octave * np.log2(0.5 * fs / lo))
+    n = max(0, int(per_octave * np.log2(0.5 * fs / lo)))
     return lo * 2 ** ((np.arange(n) + 0.5) / per_octave)
 
 
 def band(cfg):
     """The correlation band (Hz) of the configuration, or the whole range of swant clean while it has none yet."""
     cc, fs = cfg["cc"], float(cfg["clean"]["fs_hz"])
-    return float(cc["fmin_hz"] or intervals(fs)[0]), float(cc["fmax_hz"] or 0.4 * fs)
+    return float(cc["fmin_hz"] or LOWEST / SEGMENT), float(cc["fmax_hz"] or 0.4 * fs)
 
 
 def hourly(x, fs, per_octave=PER_OCTAVE):
     """The day x [sample] or [component, sample], NaN in gaps -> psd in dB [24, intervals(fs)]."""
-    n = int(round(SEGMENT * fs))
-    first = (np.arange(PER_HOUR) * n / 4).round().astype(int)
+    n, length = int(round(SEGMENT * fs)), 3600 * fs + 1e-6  # samples of a segment and of an hour
+    first = np.linspace(0, int(length) - n, PER_HOUR).round().astype(int)
     taper = tukey(n, 0.2).astype(np.float32)
     t = np.linspace(-1, 1, n, dtype=np.float32)
     f = np.fft.rfftfreq(n, 1 / fs)
@@ -51,7 +51,7 @@ def hourly(x, fs, per_octave=PER_OCTAVE):
     hi = np.maximum(np.searchsorted(f, middle * half), lo + 1)
     out = np.full((24, middle.size), np.nan)
     for hour in range(24):
-        start = int(round(hour * 3600 * fs))
+        start = int(hour * length)
         s = np.stack([np.atleast_2d(x)[:, start + a : start + a + n] for a in first])
         s = s[np.isfinite(s).all(axis=(1, 2))]
         if len(s) < PER_HOUR / 2:

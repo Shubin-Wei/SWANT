@@ -29,11 +29,11 @@ def make(cfg, step):
     with step.figure("stations"):
         unused = {name: s for name, s in ST.read_table(cfg["data"]["station_file"]).items() if name not in sta}
         maps.station_map(cfg, sta, step.fig("stations"), step.say, unused=unused)
-    if not os.path.isdir(step.path("psd")):  # results of an earlier version
-        step.say("  no power spectral densities in %s: `swant clean` writes them" % step.data)
+    if not os.path.isdir(step.path("psd")):  # results of an earlier version, or a low clean.fs_hz
+        step.say("  no power spectral densities in %s: `swant clean` writes them above 0.024 Hz" % step.data)
         return
     if not psd.levels(step.path("psd"), psd.band(cfg))[0]:
-        step.say("  no power spectral densities to draw: every hour of the records has gaps")
+        step.say("  no power spectral densities to draw: no hour of the records without gaps")
         return
     with step.figure("spectrogram"):
         spectrogram(cfg, step)

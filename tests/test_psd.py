@@ -2,6 +2,7 @@
 
 import h5py
 import numpy as np
+import pytest
 
 from swant import psd
 from swant.records import DAY
@@ -60,3 +61,14 @@ def test_no_spectra_of_a_day_whose_every_hour_has_gaps(tmp_path):
     raw[:, :: int(300 * FS)] = np.nan
     psd.write_spectra(tmp_path / "spectra.csv", "A", "2024-01-01", raw, FS, np.ones(int(DAY * FS)), FS)
     assert not (tmp_path / "spectra.csv").exists()
+
+
+@pytest.mark.parametrize("fs", (0.075, 0.1, 0.3, 4.0))
+def test_every_hour_at_rates_that_do_not_divide_a_segment(fs):
+    """900 s at 0.075 Hz are 67.5 samples: the segments end within the day all the same."""
+    x = np.random.default_rng(3).standard_normal(int(round(DAY * fs)))
+    assert np.isfinite(psd.hourly(x, fs)).all()
+
+
+def test_a_rate_too_low_for_the_segments_has_no_interval():
+    assert psd.intervals(0.02).size == 0 and psd.hourly(np.ones(1728), 0.02).shape == (24, 0)

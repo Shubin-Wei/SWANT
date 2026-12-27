@@ -139,7 +139,7 @@ def _init(shared, threads, active, day_workers):
 def _one_day(t0):
     """Clean a day, or reuse it, and write its power spectral density."""
     name, message, hours, rejected = _clean_day(t0)
-    if hours:
+    if hours and psd.intervals(G["opt"]["fs"]).size:
         out = os.path.join(G["out_dir"], "..", "psd", name + ".h5")
         psd.write_day(os.path.join(G["out_dir"], name + ".h5"), out, G["threads"])
     return name, message, hours, rejected
@@ -221,8 +221,6 @@ def settings(cfg):
 def write_spectra(cfg, step, parts):
     """spectra.csv: the day with most hours of the station with the middle noise level; no file when no hour of it is
     without gaps.  parts: its records by station, for each component."""
-    if os.path.exists(step.path("spectra.csv")):
-        os.remove(step.path("spectra.csv"))
     level, best = psd.levels(step.path("psd"), psd.band(cfg))
     if not level:
         return
@@ -444,8 +442,13 @@ def run(cfg):
         for f in sorted(set(os.listdir(out_dir)) - keep):  # days outside the present selection
             os.remove(os.path.join(out_dir, f))
             step.say("  removed %s (not a day of this run)" % f)
-        for f in set(os.listdir(step.path("psd"))) - keep if keep else ():
+        folder = step.path("psd")
+        if not psd.intervals(fs).size:
+            keep = set()
+        for f in set(os.listdir(folder)) - keep if os.path.isdir(folder) else ():
             os.remove(step.path("psd", f))
+        if os.path.exists(step.path("spectra.csv")):
+            os.remove(step.path("spectra.csv"))
         day_names = [R.day_name(t) for t in days if hours[R.day_name(t)]]
         total = {s: sum(hours[d].get(s, 0.0) for d in day_names) for s in names}
         used = [s for s in names if total[s] > 0]
@@ -472,7 +475,7 @@ def run(cfg):
                 extra[s].update(oriented[s])
         stations.write_csv(step.path("stations_used.csv"), {s: table[s] for s in used}, extra)
         _write_availability(step.path("availability.csv"), hours, used, day_names)
-        if used:
+        if used and os.path.isdir(folder):
             write_spectra(cfg, step, (recs, second) if love else (recs,))
         step.number("stations with data", len(used))
         step.number("days", len(day_names))
