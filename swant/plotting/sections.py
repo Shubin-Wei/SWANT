@@ -30,6 +30,7 @@ class Section:
     limits: tuple
     label: str
     name: str = ""
+    shown: tuple = (-np.inf, np.inf)  # distances (km) between which it is drawn
 
 
 def along(model, a, b, zmax):
@@ -182,9 +183,10 @@ def picture(cv, r, cpt, L, w, tall, zmax, contours, bottom, axis=None):
     fig = cv.fig
     s, z, v = along(r.model, r.line[1], r.line[2], zmax)
     s = np.linspace(0, L, len(s))
+    v = np.where((s >= r.shown[0]) & (s <= r.shown[1]), v, np.nan)
     grid = xr.DataArray(v, coords=dict(z=z, s=s), dims=("z", "s"))
     here = dict(region=[0, L, 0, zmax], projection="X%.3fc/-%.3fc" % (w, tall))
-    fig.grdimage(grid, cmap=cpt, **here)
+    fig.grdimage(grid, cmap=cpt, nan_transparent=True, **here)
     if contours:
         step = geo.nice_number((r.limits[1] - r.limits[0]) / 8, "nearest")
         fig.grdcontour(grid, levels=step, annotation="%g+f7p,%s" % (2 * step, G.FONT), pen="0.35p,gray20",

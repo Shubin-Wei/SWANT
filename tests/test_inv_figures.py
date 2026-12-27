@@ -131,12 +131,12 @@ def test_a_section_goes_through_the_values_of_the_nodes():
     assert sections.directions((10, 20), (10.1, 21)) == ("S", "N")
 
 
-def test_a_line_is_cut_to_the_area_of_the_values():
+def test_the_part_of_a_line_in_the_area_of_the_values():
     ring = np.array([(0, 0), (2, 0), (2, 2), (0, 2), (0, 0)])
-    name, a, b = maps.clip_to_ring(("A", (-1, 1), (5, 1)), ring)
-    np.testing.assert_allclose([*a, *b], [0, 1, 2, 1], atol=0.01)
+    line = "A", (-1, 1), (5, 1)
+    np.testing.assert_allclose(maps.inside_ring(line, ring), np.array([1, 3]) / 6 * maps.line_length(line), atol=0.4)
     with pytest.raises(ValueError, match="does not cross"):
-        maps.clip_to_ring(("A", (3, 0), (3, 2)), ring)
+        maps.inside_ring(("A", (3, 0), (3, 2)), ring)
 
 
 @pytest.mark.skipif(not gmt.available(), reason="needs PyGMT")

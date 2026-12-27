@@ -56,8 +56,8 @@ def areal(cfg, step, name, table, column, nodes, look, stations):
             maps.panels(cfg, shown, names, stations, step.fig(figure), *look, one_bar=True, ring=ring, log=step.say)
     if cfg["plots"]["sections"]:
         with step.figure(name + "_sections"):
-            lines = [maps.clip_to_ring(ln, ring) for ln in maps.section_lines(stations)]
-            rows = [Section(ln, model, *look) for ln in lines]
+            lines = maps.section_lines(stations)
+            rows = [Section(ln, model, *look, shown=maps.inside_ring(ln, ring)) for ln in lines]
             sections(cfg, rows, stations, step.fig(name + "_sections"), contours=False, log=step.say)
 
 
@@ -90,7 +90,6 @@ def along_line(cfg, step, name, table, column, nodes, look, stations):
         v[:, k] = gaussian_filter1d(
             PchipInterpolator(s, mean)(np.clip(fine, s[0], s[-1])), BLUR * NODES, mode="nearest"
         )
-    part = "A", *(tuple(a + np.subtract(b, a) * q / length) for q in ends)
     with step.figure(name + "_sections"):
-        rows = [Section(part, (fine - ends[0], depths, v), *look)]
+        rows = [Section(("A", a, b), (fine, depths, v), *look, shown=ends)]
         sections(cfg, rows, stations, step.fig(name + "_sections"), where=False, contours=False, log=step.say)
