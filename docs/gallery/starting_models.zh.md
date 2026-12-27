@@ -17,6 +17,14 @@ swant starts -c my.yaml --change 20      # 快慢各 20 %，默认 10 %
 
 用时约为三次反演。另外三个起始模型是：快 10 %、慢 10 %，以及从地表速度到半空间速度的一条直线。数值，包括反演前后四个模型之间的标准差，在 `5_starts/data/starts.csv`，拟合差在 `fits.csv`。
 
+## 怀疑有低速层时
+
+默认的一维起始模型在深度方向上加了平滑，避免平均频散曲线的误差引起上下摆动。这会把薄低速层压弱，而三维反演基本保留起始模型的反差，走时拟合差几乎不变。如果钻孔、地质或主动源资料提示有低速层，可以按下面三步检验：
+
+1. 先跑一次 `swant inv -c my.yaml`，查看 `4_inv/data/start_model.csv`（两列：`depth_km,vs_kms`）。
+2. 把它复制一份（例如 `lowv_start.csv`），在怀疑的深度段降低 Vs，在 `my.yaml` 里设 `inv.start_model_file: lowv_start.csv`，再跑 `swant inv -c my.yaml`。
+3. 跑 `swant starts -c my.yaml`，查看 `5_starts/data/fits.csv` 和 `5_starts/data/starts.csv`，并与平滑起始模型那次的拟合差对比。如果走时拟合差几乎不变、而各个最终模型在该深度依然分开，说明仅凭频散数据分辨不出低速层和单调剖面的差别。
+
 ## 说明
 
 - 半空间的速度不参加反演，所以几条线在模型底部附近会分开。

@@ -17,6 +17,14 @@ swant starts -c my.yaml --change 20      # 20 % faster and slower instead of 10 
 
 It takes about as long as three inversions. The three other models are 10 % faster, 10 % slower, and a straight line from the surface velocity to that of the half-space. The numbers, also the standard deviation of the four models before and after the inversion, are in `5_starts/data/starts.csv`, the misfits in `fits.csv`.
 
+## If you suspect a low-velocity layer
+
+The default 1-D starting model is smoothed over depth so errors in the average dispersion curve do not produce oscillations. That smoothing weakens a thin low-velocity layer, and the 3-D inversion mostly retains that contrast while fitting the travel times equally well. To test a low-velocity layer from independent information (boreholes, geology, or active-source data):
+
+1. Run `swant inv -c my.yaml` once and inspect `4_inv/data/start_model.csv` (`depth_km,vs_kms`).
+2. Copy it (for example to `lowv_start.csv`), lower Vs in the suspected depth interval, set `inv.start_model_file: lowv_start.csv` in `my.yaml`, and re-run `swant inv -c my.yaml`.
+3. Run `swant starts -c my.yaml` and compare `5_starts/data/fits.csv` and `5_starts/data/starts.csv` (and the misfit against the smooth run). If the travel-time misfit barely changes and the final models stay apart at that depth, the dispersion data alone do not distinguish the low-velocity layer from a monotonic profile.
+
 ## Notes
 
 - The velocity of the half-space is not inverted, so the lines part near the bottom of the model.
