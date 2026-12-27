@@ -36,6 +36,7 @@ from scipy.sparse import diags, kron
 from threadpoolctl import threadpool_limits
 
 from .. import geo, resources
+from ..disp_pairs import sides_differ_at
 from ..step import Step, need
 from ..steps import STEPS
 from . import dsurf_input, dsurf_main
@@ -154,6 +155,8 @@ def run(cfg, weight=None):
         curves = {kind: a for kind, a in curves.items() if len(a)}
         if not curves:
             raise RuntimeError("no period of %s has %d pairs" % (disp, least))
+        if "phase" in curves:
+            sides_differ_at(os.path.join(os.path.dirname(disp), "measurements.h5"), curves["phase"][:, 0], step.say)
         spacing = grid_spacing(step, inv, tab, next(iter(curves)))
         grid = P.grid([(lat, lon) for lon, lat in stations], spacing)
         step.say("grid: %d x %d nodes (latitude x longitude) every %.3g km" % (grid["nx"], grid["ny"], spacing))

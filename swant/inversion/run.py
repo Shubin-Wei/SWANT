@@ -37,6 +37,7 @@ import numpy as np
 
 from .. import resources
 from ..config import VS_LIMIT
+from ..disp_pairs import sides_differ_at
 from ..geo import ROUND, nice_number, round_step
 from ..signal import grid_freqs
 from ..step import Step, need
@@ -181,6 +182,8 @@ def run(cfg):
         if sum(len(a) for a in avgs.values()) < 3:
             problem = "only %d periods of the inversion grid have %d pairs: too few for a 1-D model, which needs 3"
             raise too_few(problem % (sum(len(a) for a in avgs.values()), need_pairs), tab, avgs, need_pairs, inv)
+        if "phase" in periods:
+            sides_differ_at(os.path.join(os.path.dirname(disp), "measurements.h5"), periods["phase"], step.say)
         step.say("average curves: median over the pairs, periods with >= %d pairs" % need_pairs)
         lam_kind = "phase" if "phase" in avgs and len(avgs["phase"]) else "group"
         lam_min = float((avgs[lam_kind][:, 0] * avgs[lam_kind][:, 1]).min())
@@ -190,6 +193,7 @@ def run(cfg):
             "(lambda/%d to lambda/%d; shallower nodes are controlled mainly by smoothing)"
             % (lam_min, lam_kind, lam_min / lo, lam_min / hi, lo, hi)
         )
+        step.number("shallowest depth constrained by the data (km)", [round(lam_min / k, 2) for k in (lo, hi)])
         if inv["depths_km"] is not None:
             z = np.array(inv["depths_km"], float)
         else:
@@ -557,6 +561,7 @@ def results(pdir, out, z, vs, step):
     step.number("rms residual of all travel times, start-final (s)", [round(rms0_all, 5), round(rms1_all, 5)])
     v = a[a[:, 2] < a[:, 2].max(), 3]  # the inverted nodes, without the fixed half-space
     name = P.VS[step.cfg["data"]["wave"]]
+    step.number("%s values inverted for" % name, int(len(v)))
     step.number("%s range of the model (km/s)" % name, [round(float(v.min()), 3), round(float(v.max()), 3)])
     (lo, hi), n = at_limits(pdir, v)
     step.number("inverted nodes at the %s limits (lower, upper)" % name, n)

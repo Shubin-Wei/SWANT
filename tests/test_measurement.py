@@ -5,6 +5,7 @@ stations r apart is J0(2 pi f r / c(f)) (Aki 1957): the two-station measurement 
 back.  These are exact correlations, not data: they check that the formulas are implemented right.
 """
 
+import h5py
 import numpy as np
 import pytest
 from scipy.special import j0
@@ -1372,3 +1373,17 @@ def test_a_wave_on_one_lag_side_shows_as_a_gap_between_the_sides():
     disp_pairs.sides_differ(np.tile(apart, (20, 1)), np.ones((20, len(freqs)), bool), freqs, said.append)
     disp_pairs.sides_differ(np.zeros((20, len(freqs))), np.ones((20, len(freqs)), bool), freqs, said.append)
     assert len(said) == 1 and "WARNING" in said[0]
+
+
+def test_a_later_step_repeats_the_warning_of_the_lag_sides_for_its_periods(tmp_path):
+    freqs, path, said = np.array([0.2, 0.3, 0.5]), str(tmp_path / "measurements.h5"), []
+    disp_pairs.sides_differ_at(path, 1 / freqs, said.append)  # velocities measured elsewhere
+    gap = np.zeros((20, 3))
+    gap[:4, 1:] = 0.4  # a fifth of the values at 0.3 and 0.5 Hz
+    with h5py.File(path, "w") as h:
+        h["freqs"], h["side_gap"], h["c"] = freqs, gap.astype(np.float32), np.full((20, 3), 3.0)
+        h["reason"] = np.zeros((20, 3), np.int32)
+    disp_pairs.sides_differ_at(path, [round(1 / 0.2, 6)], said.append)
+    assert not said
+    disp_pairs.sides_differ_at(path, [round(1 / f, 6) for f in (0.2, 0.3)], said.append)
+    assert len(said) == 1 and "0.3 Hz (20 %)" in said[0] and "0.5 Hz" not in said[0] and "0.2 Hz" not in said[0]

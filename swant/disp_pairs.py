@@ -2,11 +2,12 @@
 from the day files, and the worker processes; the measurement of one pair is swant.dispersion.measure_pair."""
 
 import json
+import os
 from time import monotonic
 
 import numpy as np
 
-from .dispersion import REASONS, measure_pair
+from .dispersion import REASONS, accepted, measure_pair
 from .signal import branches
 from .spectral_lines import apply_notches
 
@@ -110,13 +111,18 @@ def side_gap(pos, neg, sym, dist, fs, freqs, c_ref, u_ref, p):
     return np.minimum(gap, 1 - gap)
 
 
-def sides_differ(gap, ok, freqs, log=print):
-    """Warns of the frequencies where the two lag sides of more than SIDES_DIFFER of the accepted values ok [pair,
-    frequency] are a quarter of a cycle or more apart (unrelated sides: half of the values)."""
+def sides_apart(gap, ok):
+    """The share of the accepted values ok [pair, frequency] whose two lag sides are a quarter of a cycle or more apart
+    (unrelated sides: half of the values), and where it is more than SIDES_DIFFER -> ([frequency], [frequency])."""
     known = ok & np.isfinite(gap)
     n = known.sum(axis=0)
     share = np.sum(known & (gap >= 0.25), axis=0) / np.maximum(n, 1)
-    bad = (share > SIDES_DIFFER) & (n >= 10)
+    return share, (share > SIDES_DIFFER) & (n >= 10)
+
+
+def sides_differ(gap, ok, freqs, log=print):
+    """Warns of the frequencies where the two lag sides of too many values are apart (sides_apart)."""
+    share, bad = sides_apart(gap, ok)
     if bad.any():
         log(
             "WARNING: the positive and the negative lags differ by a quarter of a cycle or more for over %.0f %% of the "
@@ -131,6 +137,31 @@ def sides_differ(gap, ok, freqs, log=print):
                 *freqs[bad][[0, -1]],
                 100 * share[bad].max(),
                 freqs[np.argmax(np.where(bad, share, 0))],
+            )
+        )
+
+
+def sides_differ_at(path, periods, log=print):
+    """The warning of sides_differ again for the phase velocities of the periods (s) that a later step takes from the
+    measurements.h5 path; nothing without that file (velocities measured elsewhere)."""
+    import h5py
+
+    if not os.path.exists(path):
+        return
+    with h5py.File(path, "r") as h:
+        if "side_gap" not in h:
+            return
+        share, bad = sides_apart(h["side_gap"][:], accepted(h["reason"][:], h["c"][:]))
+        freqs = h["freqs"][:]
+    taken = bad & np.isclose(freqs[:, None] * np.asarray(list(periods)), 1, rtol=1e-4).any(axis=1)
+    if taken.any():
+        log(
+            "WARNING: phase velocities are used at %s, where the positive and the negative lags of more than %.0f %% of "
+            "them are a quarter of a cycle or more apart: they can be off by whole cycles (see the warning in the log of "
+            "swant disp). inv.band_hz leaves frequencies out"
+            % (
+                ", ".join("%.4g Hz (%.0f %%)" % fs for fs in zip(freqs[taken], 100 * share[taken])),
+                100 * SIDES_DIFFER,
             )
         )
 
