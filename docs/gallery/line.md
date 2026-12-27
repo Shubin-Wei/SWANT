@@ -40,6 +40,6 @@ bash examples/workflows/line/run.sh ../swant_line 8
 - The reference curve changes along the line: each pair has that of its own part (`disp.fj_window_wavelengths`).
 - All paths follow the line, so a structure beside it is drawn into the section.
 - The direction of the noise cannot be found from a line. The [correction for uneven noise](noise_direction.md) and the [search for noise sources](noise_sources.md) need an areal array.
-- Only few pairs are long, so the deep part of the section rests on little data. [`--flip-depth`](checkerboard.md) tests the resolution in depth.
+- Only few pairs are long, so the deep part of the section rests on little data. The [checkerboard](checkerboard.md) of a line reverses along the line and with depth, so it tests both.
 
 [Comparison with the true section](../validation/synthetic.md#line) · [Manual](../manual/4_array_spectrum.md)

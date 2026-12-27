@@ -6,7 +6,7 @@ A hundred stations 1.5 km apart image the upper two kilometres. The steps are th
 
 ![Vs at six depths below 100 stations](../figures/gallery/dense_array.svg)
 
-*Vs at six depths below 100 stations. The basin, the fault zone and, from 0.6 km down, the fast body are those of the [true model](../validation/synthetic.md#the-true-model).*
+*Vs at six depths below 100 stations. The basin, the fault zone and the fast body, which shows from 0.5 km down, are those of the [true model](../validation/synthetic.md#the-true-model). At 3 km, below all of them, weak traces remain: depth is resolved less sharply than position.*
 
 ## Commands
 

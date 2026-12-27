@@ -6,7 +6,7 @@ A plant, a road or a waterfall near the array adds arrivals before the direct wa
 
 ![Map of how well a source at each point explains the correlations](../figures/gallery/noise_sources.svg)
 
-*How well a source at each point explains the correlations. Cross: the source found, 0.27 km from its true place; the wavelength is 3.5 km. The line around the cross shows how well the position is known.*
+*How well a source at each point explains the correlations, relative to the best point; blank below −6 dB. Star: the source found, 0.27 km from its true place; the wavelength is 3.5 km. The line around the star shows how well the position is known.*
 
 ## Commands
 
@@ -34,7 +34,7 @@ bash examples/methods/noise_sources/run.sh ../swant_quick ../swant_sources 8
 
 - This source raises the median error of the phase velocities from 0.59 to 1.29 %. Leave out the disturbed paths, or use a time without the source.
 - A source that gives about 10 % or more of the energy recorded inside the array is usually found, one beside the array less often.
-- A cross can also be a strong scatterer.
+- A star can also be a strong scatterer.
 - For distant noise that comes mostly from one side, see [Uneven noise](noise_direction.md).
 
 [Manual](../manual/3_correlation.md)

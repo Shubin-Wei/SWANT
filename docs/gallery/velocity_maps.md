@@ -4,9 +4,9 @@
 
 `swant maps` inverts the travel times of all pairs at one period for a map of the phase or group velocity. The maps show what was measured, before any step to depth. In the tutorial they come after [Measure dispersion](../tutorial/dispersion.md).
 
-![Phase-velocity maps at six periods](../figures/gallery/velocity_maps.svg)
+![Phase-velocity maps at five frequencies](../figures/gallery/velocity_maps.svg)
 
-*Phase velocity at six periods, 36 stations over 11 × 11 km. Long periods sense deeper ground. Neighbouring periods should look alike; one that stands out has a problem in its measurements.*
+*Phase velocity at five frequencies, from periods of 0.5 to 2 s, 36 stations over 11 × 11 km. Long periods sense deeper ground: the fast body in the north-west appears from 1 s on. Neighbouring periods should look alike; one that stands out has a problem in its measurements.*
 
 ## Commands
 

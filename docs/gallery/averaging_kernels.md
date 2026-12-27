@@ -4,9 +4,9 @@
 
 Every value of a model is an average over some width and depth. `swant resolution` computes this averaging kernel for the nodes of the model, and with `--errors` the standard deviation of Vs.
 
-![Averaging kernels at several depths](../figures/gallery/averaging_kernels.svg)
+![Averaging kernels at three depths](../figures/gallery/averaging_kernels.svg)
 
-*Averaging kernels of one place, one row for each depth: on a map (left) and in a section (right). The value at the cross is an average over the coloured volume.*
+*Averaging kernels of one place, one row for each depth: on a map (left) and in a section (right). The value at the cross is an average over the coloured volume; the blue line shows its width and thickness.*
 
 ## Commands
 

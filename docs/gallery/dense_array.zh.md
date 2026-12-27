@@ -6,7 +6,7 @@
 
 ![100 个台站下方六个深度的 Vs](../figures/gallery/dense_array.svg)
 
-*100 个台站下方六个深度的 Vs。盆地、断裂带和 0.6 km 以下的高速体，与[真实模型](../validation/synthetic.zh.md#真实模型)对应。*
+*100 个台站下方六个深度的 Vs。盆地、断裂带和 0.5 km 起出现的高速体，与[真实模型](../validation/synthetic.zh.md#真实模型)对应。3 km 已在它们下方，仍留有微弱的痕迹：深度方向的分辨不如水平方向。*
 
 ## 命令
 

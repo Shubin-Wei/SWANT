@@ -23,8 +23,8 @@ Cells must be at least twice the horizontal grid spacing, which `4_inv/log.txt` 
 ## Notes
 
 - The result holds for one size of cells. Test the size of the structures to be interpreted.
-- The pattern can come back at depth through the vertical smoothing alone. `--flip-depth` shows whether depths are told apart.
-- For cells narrower than about two wavelengths use `--waves`. Here 3 km cells at 1.5 km depth come back with 0.62 of their amplitude with rays and 0.37 with waves.
+- The pattern can come back at depth through the vertical smoothing alone. `--flip-depth` shows whether depths are told apart. For a line the pattern reverses with depth by default.
+- For cells narrower than about two wavelengths use `--waves`. Here 3 km cells at 1.5 km depth come back with 0.62 of their amplitude with rays and 0.36 with waves.
 - The test takes the measurements as correct; it does not replace a look at the dispersion curves.
 
 [Tutorial](../tutorial/checks.md) · [Manual](../manual/7_resolution.md) · [Options](../commands.md#swant-checker)

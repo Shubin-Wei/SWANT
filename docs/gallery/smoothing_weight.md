@@ -6,7 +6,7 @@
 
 ![Misfit against roughness of the model for several weights](../figures/gallery/smoothing_weight.svg)
 
-*Misfit of the travel times against the roughness of the model; the numbers are the weights. A larger weight gives a smoother model and a larger misfit.*
+*Misfit of the travel times against the roughness of the model; the numbers are the weights, red the one in use. A larger weight gives a smoother model and a larger misfit.*
 
 ## Commands
 
@@ -34,7 +34,7 @@ bash examples/methods/smoothing/run.sh ../swant_quick ../swant_smoothing 8
 
 ## Notes
 
-- A circle marks the corner of the curve when there is a clear one. It is a good first choice.
+- `log.txt` names the weight at the corner of the curve when there is a clear one. It is a good first choice.
 - Without a corner, take the largest weight that still fits the data nearly as well as smaller ones.
 - Structures that appear with all weights near the chosen one can be interpreted.
 - Choose the weight before the [checkerboard](checkerboard.md) and the [averaging kernels](averaging_kernels.md), which use it.
