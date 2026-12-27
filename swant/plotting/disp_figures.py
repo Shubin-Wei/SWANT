@@ -100,6 +100,7 @@ def curves(cfg, freqs, kinds, out, log=print):
     w, h, gap = 8.0, 6.5, 1.6
     names = ["%s%s velocity (km/s)" % ("Love " if cfg["data"]["wave"] == "love" else "", kind)
              for kind in ("phase", "group")]  # fmt: skip
+    slow, fast = (float(s) for s in cfg["data"]["velocity_range_kms"])
 
     def make(cv, relief):
         fig = cv.fig
@@ -110,7 +111,10 @@ def curves(cfg, freqs, kinds, out, log=print):
             table = np.array(
                 [(style.abscissa(freqs)[j], np.median(v[ok[:, j], j]), v[ok[:, j], j].std()) for j in many]
             )
-            lo, hi = np.percentile(v[ok] if shown.size else ref[np.isfinite(ref)], (0.5, 99.5))
+            drawn = ref[(ref >= slow) & (ref <= fast)]  # a reference gone astray does not set the axis
+            if shown.size or not drawn.size:
+                drawn = np.r_[drawn, np.percentile(v[ok] if shown.size else ref[np.isfinite(ref)], (0.5, 99.5))]
+            lo, hi = drawn.min(), drawn.max()
             if many.size:
                 lo, hi = min(lo, *(table[:, 1] - table[:, 2])), max(hi, *(table[:, 1] + table[:, 2]))
             pad = 0.07 * (hi - lo) + 0.005 * hi

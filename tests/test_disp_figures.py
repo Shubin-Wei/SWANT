@@ -83,3 +83,17 @@ gmt.draw({"plots": {"dpi": 50, "relief": None}}, make, sys.argv[1])
         with pytest.raises(TimeoutError):
             server.accept()
     assert (tmp_path / "map.png").exists()
+
+
+@pytest.mark.skipif(not gmt.available(), reason="needs PyGMT")
+@pytest.mark.parametrize("astray", [False, True])
+def test_the_curves_show_the_reference_within_the_velocities_of_the_data(tmp_path, monkeypatch, astray):
+    limits, band_axis = [], F.band_axis
+    monkeypatch.setattr(F, "band_axis", lambda f, w, y, h: limits.append(y) or band_axis(f, w, y, h))
+    freqs = np.array([0.1, 0.2, 0.3, 0.4])
+    v = np.tile([np.nan, 3.0, 2.9, np.nan], (5, 1))
+    ref = np.array([3.6, 3.1, 2.8, -9.0 if astray else 2.4])
+    cfg = {"data": {"wave": "rayleigh", "velocity_range_kms": [0.8, 4.0]}, "plots": {"dpi": 50, "relief": None}}
+    F.curves(cfg, freqs, [(v, np.isfinite(v), ref)] * 2, str(tmp_path / "curves"))
+    for lo, hi in limits:
+        assert hi > 3.6 and (2.5 < lo < 2.8 if astray else 2.0 < lo < 2.4)
