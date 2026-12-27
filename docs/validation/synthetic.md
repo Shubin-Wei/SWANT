@@ -24,8 +24,8 @@ Unless stated otherwise, the data are one day of records of 36 stations over 11 
 
 | Depth (km) | 0 | 0.2 | 0.4 | 0.6 | 0.8 | 1.0 | 1.5 |
 |---|---|---|---|---|---|---|---|
-| Correlation | 0.80 | 0.83 | 0.79 | 0.71 | 0.81 | 0.80 | 0.65 |
-| Amplitude | 0.49 | 0.60 | 0.63 | 0.74 | 0.70 | 0.64 | 0.49 |
+| Correlation | 0.79 | 0.83 | 0.79 | 0.71 | 0.81 | 0.80 | 0.65 |
+| Amplitude | 0.49 | 0.60 | 0.63 | 0.74 | 0.70 | 0.63 | 0.49 |
 
 ```bash
 bash examples/quick/run.sh ../swant_quick 8
@@ -39,7 +39,7 @@ bash examples/quick/run.sh ../swant_quick 8
 
 | Depth (km) | 0 | 0.2 | 0.4 | 0.6 | 0.8 | 1.0 | 1.5 |
 |---|---|---|---|---|---|---|---|
-| Correlation | 0.83 | 0.82 | 0.63 | 0.53 | 0.62 | 0.55 | 0.50 |
+| Correlation | 0.82 | 0.82 | 0.63 | 0.53 | 0.61 | 0.55 | 0.50 |
 | Amplitude | 0.82 | 0.84 | 0.68 | 0.54 | 0.39 | 0.33 | 0.35 |
 
 ```bash
@@ -76,9 +76,9 @@ Correlations of the same stations from theory, with 2 % noise. Vsh is 10 % highe
 | Depth (km) | 0 | 0.2 | 0.3 | 0.5 | 0.75 | 1.5 |
 |---|---|---|---|---|---|---|
 | First area, true | 1.10 | 1.10 | 1.10 | 1.10 | 1.10 | 1.00 |
-| First area, SWANT | 1.11 | 1.11 | 1.09 | 1.03 | 1.00 | 0.98 |
+| First area, SWANT | 1.11 | 1.11 | 1.08 | 1.04 | 1.00 | 0.98 |
 | Second area, true | 0.90 | 0.90 | 0.90 | 0.90 | 0.90 | 1.00 |
-| Second area, SWANT | 0.88 | 0.92 | 0.92 | 0.90 | 0.91 | 0.95 |
+| Second area, SWANT | 0.87 | 0.92 | 0.92 | 0.91 | 0.91 | 0.95 |
 | Elsewhere, true | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
 | Elsewhere, SWANT | 0.97 | 1.02 | 1.02 | 1.01 | 0.99 | 0.98 |
 
@@ -92,11 +92,11 @@ The records of the first section, inverted with `inv.data: phase`, `group` and `
 
 | Depth (km) | 0 | 0.2 | 0.4 | 0.6 | 0.8 | 1.0 | 1.5 |
 |---|---|---|---|---|---|---|---|
-| Phase, correlation | 0.80 | 0.83 | 0.79 | 0.71 | 0.81 | 0.80 | 0.65 |
-| Group, correlation | 0.48 | 0.67 | 0.71 | 0.58 | 0.58 | 0.47 | 0.18 |
-| Both, correlation | 0.74 | 0.84 | 0.81 | 0.72 | 0.78 | 0.77 | 0.63 |
-| Phase, amplitude | 0.49 | 0.60 | 0.63 | 0.74 | 0.70 | 0.64 | 0.49 |
-| Group, amplitude | 0.30 | 0.43 | 0.55 | 0.55 | 0.41 | 0.33 | 0.16 |
+| Phase, correlation | 0.79 | 0.83 | 0.79 | 0.71 | 0.81 | 0.80 | 0.65 |
+| Group, correlation | 0.48 | 0.67 | 0.71 | 0.57 | 0.58 | 0.48 | 0.19 |
+| Both, correlation | 0.74 | 0.84 | 0.81 | 0.72 | 0.79 | 0.77 | 0.62 |
+| Phase, amplitude | 0.49 | 0.60 | 0.63 | 0.74 | 0.70 | 0.63 | 0.49 |
+| Group, amplitude | 0.29 | 0.42 | 0.54 | 0.55 | 0.41 | 0.33 | 0.17 |
 | Both, amplitude | 0.51 | 0.68 | 0.73 | 0.71 | 0.61 | 0.65 | 0.55 |
 
 ```bash
@@ -110,10 +110,10 @@ Correlations with travel times from the wave equation, over two round bodies 1.5
 | Depth (km) | 0 | 0.2 | 0.4 | 0.6 | 1.0 | 1.5 |
 |---|---|---|---|---|---|---|
 | True | −15 | −15 | −15 | −15 | 0 | 0 |
-| 1.5 km body, rays | −15.0 | −15.0 | −10.9 | −6.0 | −0.2 | 2.8 |
-| 1.5 km body, waves | −16.4 | −17.0 | −14.9 | −10.5 | −4.5 | −1.6 |
-| 3 km body, rays | −16.1 | −16.0 | −15.2 | −12.0 | −3.6 | 1.5 |
-| 3 km body, waves | −15.8 | −15.8 | −15.7 | −12.6 | −5.2 | −0.9 |
+| 1.5 km body, rays | −15.5 | −15.2 | −10.6 | −5.8 | −0.3 | 2.7 |
+| 1.5 km body, waves | −17.0 | −17.2 | −14.7 | −10.2 | −4.6 | −1.8 |
+| 3 km body, rays | −16.9 | −16.1 | −14.7 | −11.9 | −4.0 | 1.7 |
+| 3 km body, waves | −16.6 | −16.0 | −15.2 | −12.4 | −5.6 | −0.8 |
 
 ```bash
 bash examples/methods/waves/run.sh ../swant_waves 8
@@ -129,8 +129,8 @@ bash examples/methods/waves/run.sh ../swant_waves 8
 
 | Depth (km) | 0 | 0.2 | 0.3 | 0.5 | 0.75 | 1.0 | 1.5 |
 |---|---|---|---|---|---|---|---|
-| Correlation | 0.91 | 0.87 | 0.81 | 0.65 | 0.71 | 0.74 | 0.62 |
-| Amplitude | 0.79 | 0.64 | 0.48 | 0.36 | 0.42 | 0.39 | 0.30 |
+| Correlation | 0.91 | 0.87 | 0.82 | 0.65 | 0.71 | 0.74 | 0.63 |
+| Amplitude | 0.80 | 0.63 | 0.48 | 0.36 | 0.42 | 0.39 | 0.30 |
 
 | Error of the velocities | Phase, median | Phase, 95 % within | Group, median |
 |---|---|---|---|
@@ -153,8 +153,8 @@ The basin and the fault zone come back at their depths. The fast body does not: 
 
 | Depth (km) | 0 | 0.2 | 0.3 | 0.5 | 0.75 | 1.0 | 1.5 |
 |---|---|---|---|---|---|---|---|
-| Correlation | 0.96 | 0.96 | 0.92 | 0.72 | 0.75 | 0.66 | 0.78 |
-| Amplitude | 1.06 | 1.04 | 0.82 | 1.02 | 0.89 | 0.61 | 0.90 |
+| Correlation | 0.95 | 0.96 | 0.91 | 0.71 | 0.75 | 0.66 | 0.77 |
+| Amplitude | 1.09 | 1.03 | 0.82 | 1.03 | 0.90 | 0.61 | 0.88 |
 
 | Error of the velocities | Phase, median | Phase, 95 % within | Group, median |
 |---|---|---|---|

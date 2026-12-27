@@ -38,9 +38,9 @@ bash examples/workflows/regional/run.sh ../swant_regional 8     # downloads 0.15
 | Depth (km) | 5 | 10 | 15 | 20 | 30 | 40 | 50 | 75 |
 |---|---|---|---|---|---|---|---|---|
 | Vs, published (km/s) | 3.35 | 3.49 | 3.59 | 3.66 | 3.79 | 4.06 | 4.29 | 4.29 |
-| Vs, SWANT (km/s) | 3.12 | 3.45 | 3.61 | 3.64 | 3.75 | 4.14 | 4.29 | 4.43 |
-| Median difference (%) | −5.87 | −0.57 | 0.76 | −0.42 | −1.07 | 3.50 | 0.37 | 3.13 |
-| Spread (%) | 2.94 | 2.25 | 1.51 | 1.36 | 1.18 | 2.32 | 1.76 | 1.57 |
+| Vs, SWANT (km/s) | 3.18 | 3.33 | 3.62 | 3.67 | 3.76 | 4.07 | 4.29 | 4.45 |
+| Median difference (%) | −3.93 | −3.89 | 1.13 | 0.29 | −0.84 | 1.78 | 0.33 | 3.58 |
+| Spread (%) | 2.99 | 2.13 | 1.48 | 1.37 | 1.20 | 2.29 | 1.77 | 1.56 |
 | Correlation | 0.58 | 0.47 | 0.61 | 0.74 | 0.82 | 0.59 | 0.74 | 0.93 |
 
 The values are means over the nodes between the stations. The commands are those of the [tutorial](../tutorial/download.md).
@@ -56,11 +56,11 @@ The values are means over the nodes between the stations. The commands are those
 | Depth (km) | 6 | 10 | 15 | 20 | 30 | 40 | 50 |
 |---|---|---|---|---|---|---|---|
 | Vs, published (km/s) | 3.28 | 3.42 | 3.47 | 3.43 | 3.33 | 3.44 | 3.63 |
-| Vs, SWANT (km/s) | 3.54 | 3.59 | 3.43 | 3.36 | 3.35 | 3.43 | 3.55 |
+| Vs, SWANT (km/s) | 3.53 | 3.57 | 3.45 | 3.36 | 3.36 | 3.36 | 3.63 |
 | Anisotropy, published (%) | 0.2 | 0.2 | 0.5 | 1.4 | 3.1 | 3.4 | 2.7 |
-| Anisotropy, SWANT (%) | 1.8 | 3.6 | 3.2 | 2.5 | 1.0 | −1.8 | −4.5 |
+| Anisotropy, SWANT (%) | 1.7 | 3.6 | 3.0 | 2.5 | 1.2 | −1.6 | −4.7 |
 
-The values are means over 559 nodes that rays of both waves cross. Below 30 km the two anisotropies have opposite signs. A change of the Love velocities by 1 % at 8–18 s changes the anisotropy at 50 km by 6.8 percentage points, so these data do not settle its sign there.
+The values are means over 559 nodes that rays of both waves cross. Below 30 km the two anisotropies have opposite signs. A change of the Love velocities by 1 % at 8–18 s changes the anisotropy at 50 km by 6.9 percentage points, so these data do not settle its sign there.
 
 Radial anisotropy is 100 (Vsh − Vsv)/Vs in the paper, with the Voigt average Vs, and 200 (Vsh − Vsv)/(Vsh + Vsv) in SWANT; below 10 % the two differ by less than 0.2 percentage points. Depths are below the ground. The paper does not say where its depths start. They are taken to count from sea level and are shifted by 5 km: with the shift the model predicts the measured travel times to 0.7 % on average, without it they come out 1.0–1.9 % too short.
 

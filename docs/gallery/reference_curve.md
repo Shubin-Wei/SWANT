@@ -43,7 +43,7 @@ bash examples/methods/reference/run.sh ../swant_quick ../swant_reference 8
 | Reference curve | Phase velocities accepted | Median error |
 |---|---|---|
 | from the F-J spectrum | 4275 | 0.59 % |
-| from the 1-D model of the first inversion | 4299 | 0.53 % |
+| from the 1-D model of the first inversion | 4288 | 0.53 % |
 | up to 20 % too fast around 1.2 Hz | 2683 | 0.71 % |
 
 ## In parts of an array
