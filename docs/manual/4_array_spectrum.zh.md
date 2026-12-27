@@ -15,10 +15,10 @@ I(\omega,c) = \int C(r,\omega)\,J_0\!\left(\frac{\omega r}{c}\right) r\,\mathrm{
 J₀ 既包含离开台站的波，也包含朝向台站的波，后者会在谱上形成虚假的条带。SWANT 默认（`disp.fj_method: mfj`）用汉克尔函数 H₀⁽¹⁾ = J₀ + iY₀，只保留向外传播的波（[Xi et al. 2021](https://doi.org/10.1093/gji/ggab008)）：
 
 ```math
-I(\omega,c) = \mathrm{Re}\int \overline{C_+(r,\omega)}\;H_0^{(1)}\!\left(\frac{\omega r}{c}\right) r\,\mathrm{d}r
+I(\omega,c) = \mathrm{Re}\int C_+(r,\omega)\;H_0^{(1)}\!\left(\frac{\omega r}{c}\right) r\,\mathrm{d}r, \qquad C_+(r,\omega)=\int_0^{\infty} C(r,\tau)\,e^{-i\omega\tau}\,\mathrm{d}\tau
 ```
 
-C₊ 是对称互相关正时延部分的频谱。积分对所有台对按距离排序后用梯形法求和。负值是贝塞尔函数的旁瓣，设为零。
+C₊ 是对称互相关正时延部分的频谱。速度为 c₀ 的波在其中的相位为 −ωr/c₀，当 c = c₀ 时恰好被汉克尔函数抵消。积分对所有台对按距离排序后用梯形法求和。负值是贝塞尔函数的旁瓣，设为零。
 
 ![包含基阶和第一高阶的 F-J 谱](../figures/manual/zhang2022_fig7a.png)
 
@@ -37,7 +37,7 @@ f > \frac{c}{2\,\Delta x}
 
 ![三种台距下的空间假频](../figures/manual/foti2018_fig7.png)
 
-*同样的波，台距分别为 (a) 1 m、(b) 10 m、(c) 20 m 时的谱。黑线：界限 c = 2Δx f，其右侧全是假频。[Foti et al.（2018）](https://doi.org/10.1007/s10518-017-0206-7)图 7，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。*
+*同样的波，台距分别为 (a) 1 m、(b) 10 m、(c) 20 m 时的谱。黑线：界限 c = 2Δx f，其右侧，真实的条带旁边出现了假的条带。[Foti et al.（2018）](https://doi.org/10.1007/s10518-017-0206-7)图 7，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。*
 
 不规则的面状台阵有许多不同的台距，几乎不受影响；等间距的测线会受影响，日志给出假频开始出现的频率。
 

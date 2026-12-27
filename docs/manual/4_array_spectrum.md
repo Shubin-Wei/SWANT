@@ -15,10 +15,10 @@ I(\omega,c) = \int C(r,\omega)\,J_0\!\left(\frac{\omega r}{c}\right) r\,\mathrm{
 J₀ contains waves travelling both away from the station and towards it. The second kind draws false ridges across the spectrum. The default of SWANT (`disp.fj_method: mfj`) keeps the outgoing wave only, with the Hankel function H₀⁽¹⁾ = J₀ + iY₀ ([Xi et al. 2021](https://doi.org/10.1093/gji/ggab008)):
 
 ```math
-I(\omega,c) = \mathrm{Re}\int \overline{C_+(r,\omega)}\;H_0^{(1)}\!\left(\frac{\omega r}{c}\right) r\,\mathrm{d}r
+I(\omega,c) = \mathrm{Re}\int C_+(r,\omega)\;H_0^{(1)}\!\left(\frac{\omega r}{c}\right) r\,\mathrm{d}r, \qquad C_+(r,\omega)=\int_0^{\infty} C(r,\tau)\,e^{-i\omega\tau}\,\mathrm{d}\tau
 ```
 
-C₊ is the spectrum of the positive lags of the symmetric correlation. The integral is a sum over the sorted distances of all pairs (trapezoidal rule). Negative values are side lobes of the Bessel function and are set to zero.
+C₊ is the spectrum of the positive lags of the symmetric correlation. A wave of velocity c₀ has the phase −ωr/c₀ in it, which the Hankel function cancels when c = c₀. The integral is a sum over the sorted distances of all pairs (trapezoidal rule). Negative values are side lobes of the Bessel function and are set to zero.
 
 ![F-J spectrum with fundamental and first higher mode](../figures/manual/zhang2022_fig7a.png)
 
@@ -37,7 +37,7 @@ f > \frac{c}{2\,\Delta x}
 
 ![Spatial aliasing for three spacings](../figures/manual/foti2018_fig7.png)
 
-*Spectrum of the same waves recorded with a spacing of (a) 1 m, (b) 10 m and (c) 20 m. Black curves: the limit c = 2Δx f. Everything to the right of them is aliased. Figure 7 of [Foti et al. (2018)](https://doi.org/10.1007/s10518-017-0206-7), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).*
+*Spectrum of the same waves recorded with a spacing of (a) 1 m, (b) 10 m and (c) 20 m. Black curves: the limit c = 2Δx f. To the right of them false ridges appear beside the true one. Figure 7 of [Foti et al. (2018)](https://doi.org/10.1007/s10518-017-0206-7), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).*
 
 An irregular areal array has many different distances and is hardly affected. A line with equal spacing is, and the log gives the frequency at which aliasing starts.
 

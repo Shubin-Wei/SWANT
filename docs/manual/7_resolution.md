@@ -77,7 +77,7 @@ Five parts are computed and their squares added:
 | `half_space` | Vs below the deepest node is not known |
 | `linear` | the relation between Vs and travel time is not exactly linear |
 
-Usually `vp` is the largest and grows with depth. The estimate covers errors that differ from pair to pair or follow from the assumptions above. An error common to all pairs, for example from noise on one side or from a wrong reference, shifts the whole model: 1 % in all velocities changes Vs by about 1 %. Such errors are found on [page 5](5_dispersion.md#corrections).
+Over most depths `vp` and `random` are the largest. At the deepest nodes `half_space` can exceed all others. The estimate covers errors that differ from pair to pair or follow from the assumptions above. An error common to all pairs, for example from noise on one side or from a wrong reference, shifts the whole model: 1 % in all velocities changes Vs by about 1 %. Such errors are found on [page 5](5_dispersion.md#corrections).
 
 ## A checklist before interpreting
 
@@ -89,7 +89,7 @@ Usually `vp` is the largest and grows with depth. The estimate covers errors tha
 
 ## In the figures of the program
 
-- **Checkerboard.** The first panel shows the input, the others the result at each depth, with the edges of the input squares drawn in. Compare position first, then strength.
+- **Checkerboard.** The first panel shows the input, the others the result at each depth. Compare position first, then strength.
 - **Resolution maps and sections.** Warm colours mean fine resolution. It is best in the middle of the array and coarser with depth and towards the edge.
 - **Averaging kernels.** A map and a section for each depth. A compact dark spot at the node is good. A long tail shows from where structure leaks in.
 - **Error maps.** Compare them with the anomalies of Vs at the same depth.

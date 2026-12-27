@@ -68,7 +68,7 @@ For one frequency several speeds are possible, as a string has several tones. Th
 
 ## In the figures of the program
 
-`swant clean` draws the spectrogram of a station. Look for the two sources above: bands that stay through day and night, and bands that follow working hours. Thin horizontal lines at one frequency come from machines. The band with steady energy is the one to use in the next steps.
+`swant clean` draws the spectrograms of the stations with the lowest, the middle and the highest noise level. Look for the two sources above: bands that stay through day and night, and bands that follow working hours. Thin horizontal lines at one frequency come from machines. The band with steady energy is the one to use in the next steps.
 
 ## Literature
 

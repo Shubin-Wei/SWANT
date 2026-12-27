@@ -8,7 +8,7 @@ For every pair of stations and every frequency, `swant disp` finds the arrival o
 
 ![Frequency–time analysis of one correlation](../figures/manual/xu2021_fig8.png)
 
-*Measurement on one correlation, distance 4.79 km. (a) Correlation before (black) and after (red) cutting out the surface wave. (b–d) The correlation filtered at each frequency, one row per frequency; crosses: arrivals chosen by three methods. (e–g) The phase velocities that follow. Grey curves in (f, g): the same phase with one or more cycles added or removed. Figure 8 of [Xu et al. (2021)](https://doi.org/10.1093/gji/ggab260), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).*
+*Measurement on one correlation, distance 4.79 km. (a) Correlation before (black) and after (red) cutting out the surface wave. (b–d) The correlation filtered at each frequency, one row per frequency; crosses: wave crests chosen by three methods. (e–g) The phase velocities that follow. Grey curves in (f, g): the same phase with one or more cycles added or removed. Figure 8 of [Xu et al. (2021)](https://doi.org/10.1093/gji/ggab260), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).*
 
 **1. One signal.** The positive lags and the reversed negative lags are averaged. This is the *symmetric component* ((a) in the figure). The average reduces the effect of noise that is stronger on one side.
 
@@ -32,7 +32,7 @@ For paths of hundreds of kilometres, α is at least the value used by [Yao et al
 U = \frac{r}{t_g}
 ```
 
-The packet is searched within a window of velocities around the reference (`disp.group_window`, 30 % by default and wider for slow arrivals). Like the crosses in (d), the arrivals of all frequencies are chosen together, so that they form one continuous curve. Each arrival is assigned to the frequency the signal really has at t<sub>g</sub>, which can differ from the centre of the filter.
+The packet is searched within a window of velocities around the reference (`disp.group_window`, 30 % by default and wider for slow arrivals). The arrivals of all frequencies are chosen together, so that they form one continuous curve. Each arrival is assigned to the frequency the signal really has at t<sub>g</sub>, which can differ from the centre of the filter.
 
 **4. Second pass.** The group times of the first pass predict how the packet spreads. Removing this spread squeezes the whole surface wave into one short pulse (*phase-matched filter*; Herrin & Goforth 1977). The pulse is cut out, which removes higher modes and late scattered waves, and steps 2 and 3 are repeated.
 
@@ -184,7 +184,7 @@ Given Q in `inv.qs`, the inversion takes this effect out. If all speeds change b
 
 ## In the figures of the program
 
-- **One pair.** Top: the correlation with the windows of signal and noise. The surface wave lies inside the signal window. Bottom: U and c against the reference. Both are smooth, and c is above U where c falls with frequency.
+- **One pair.** Top: the correlation; the lines mark the arrivals of the fastest and the slowest velocity expected. The surface wave lies between them. Bottom: U and c against the reference. Both are smooth, and c is above U where c falls with frequency.
 - **All curves.** The grey curves of the pairs form one bundle around the reference (red). A separate bundle, shifted by a constant step, is a wrong number of cycles: improve the reference at the low frequencies.
 - **Path coverage.** Paths cross in many directions at the periods you want to invert.
 
