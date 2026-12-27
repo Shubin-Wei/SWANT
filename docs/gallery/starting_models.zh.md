@@ -21,9 +21,9 @@ swant starts -c my.yaml --change 20      # 快慢各 20 %，默认 10 %
 
 默认的一维起始模型在深度方向上加了平滑，避免平均频散曲线的误差引起上下摆动。这会把薄低速层压弱，而三维反演基本保留起始模型的反差，走时拟合差几乎不变。如果钻孔、地质或主动源资料提示有低速层，可以按下面三步检验：
 
-1. 先跑一次 `swant inv -c my.yaml`，查看 `4_inv/data/start_model.csv`（两列：`depth_km,vs_kms`）。
-2. 把它复制一份（例如 `lowv_start.csv`），在怀疑的深度段降低 Vs，在 `my.yaml` 里设 `inv.start_model_file: lowv_start.csv`，再跑 `swant inv -c my.yaml`。
-3. 跑 `swant starts -c my.yaml`，查看 `5_starts/data/fits.csv` 和 `5_starts/data/starts.csv`，并与平滑起始模型那次的拟合差对比。如果走时拟合差几乎不变、而各个最终模型在该深度依然分开，说明仅凭频散数据分辨不出低速层和单调剖面的差别。
+1. 先跑一次 `swant inv -c my.yaml`，起始模型在 `4_inv/data/start_model.csv`（两列：`depth_km,vs_kms`）。把 `4_inv` 文件夹复制到别处，下一次运行会覆盖它。
+2. 把 `start_model.csv` 复制一份（例如 `lowv_start.csv`），在怀疑的深度段降低 Vs，在 `my.yaml` 里设 `inv.start_model_file: lowv_start.csv`，再跑 `swant inv -c my.yaml`。
+3. 比较两次运行的拟合差（`4_inv/data/residuals.csv`）。再跑 `swant starts -c my.yaml`：其中直线形的起始模型没有低速层。在 `5_starts/data/starts.csv` 里看由它得到的最终模型在该深度是否向其他几个靠拢，在 `fits.csv` 里看它拟合得是否一样好。如果拟合差相近而模型仍然分开，说明只凭频散数据判断不了有没有这个低速层。
 
 ## 说明
 
