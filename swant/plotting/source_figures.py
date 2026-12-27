@@ -8,6 +8,7 @@ import numpy as np
 import xarray as xr
 
 from .. import geo
+from ..inversion.run import read_table
 from . import colours, maps, style
 from . import gmt as G
 
@@ -16,10 +17,7 @@ AROUND = 0.35  # of the extent of the stations, beyond them on each side
 
 
 def make(cfg, step):
-    bands, sources = (
-        np.genfromtxt(step.path(name + ".csv"), delimiter=",", names=True, dtype=None, encoding=None, ndmin=1)
-        for name in ("bands", "sources")
-    )
+    bands, sources = (read_table(step.path(name + ".csv"), ("place",)) for name in ("bands", "sources"))
     long = style.by_period(np.r_[bands["fmin_hz"], bands["fmax_hz"]])
     with h5py.File(step.path("maps.h5"), "r") as h, step.figure("sources"):
         stations = {k: dict(lon=x, lat=y) for k, (x, y) in enumerate(zip(h["lon"][:], h["lat"][:]))}

@@ -30,7 +30,7 @@ class Section:
     limits: tuple
     label: str
     name: str = ""
-    shown: tuple = (-np.inf, np.inf)  # distances (km) between which it is drawn
+    shown: object = (-np.inf, np.inf)  # distances (km) between which it is drawn, or a row of them for each depth
 
 
 def along(model, a, b, zmax):
@@ -63,10 +63,11 @@ def near(stations, a, b, whole=False):
     kx, ky = geo.km_per_degree(0.5 * (a[1] + b[1]))
     ux, uy = (b[0] - a[0]) * kx, (b[1] - a[1]) * ky
     L = np.hypot(ux, uy)
+    full = maps.line_length(("", a, b))  # on the ellipsoid, as the axis has it
     x, y = (lon - a[0]) * kx, (lat - a[1]) * ky
     s, off = (x * ux + y * uy) / L, np.abs(y * ux - x * uy) / L
     spacing = float(np.median(geo.nearest_neighbour_km(lon, lat)))
-    return s[(s > -1e-6) & (s < L + 1e-6) & (whole | (off <= 0.5 * spacing))]
+    return s[(s > -1e-6) & (s < L + 1e-6) & (whole | (off <= 0.5 * spacing))] * full / L
 
 
 def height(length, zmax, width):
@@ -81,6 +82,9 @@ def sections(cfg, rows, stations, out, zmax=None, *, where=True, contours=None, 
     on it {position: text}; None: the depth."""
     contours = cfg["plots"]["contours"] if contours is None else contours
     zmax = float(max(r.model[-2][-1] for r in rows)) if zmax is None else float(zmax)
+    if zmax <= 0:
+        log("  %s.png not drawn: the model has one depth above its half-space" % os.path.basename(out))
+        return None
     lines = list({r.line[0]: r.line for r in rows}.values())
     is_line = cfg["data"]["array"] == "line"
     lengths = {ln[0]: maps.line_length(ln) for ln in lines}
@@ -183,7 +187,10 @@ def picture(cv, r, cpt, L, w, tall, zmax, contours, bottom, axis=None):
     fig = cv.fig
     s, z, v = along(r.model, r.line[1], r.line[2], zmax)
     s = np.linspace(0, L, len(s))
-    v = np.where((s >= r.shown[0]) & (s <= r.shown[1]), v, np.nan)
+    shown = np.atleast_2d(r.shown)
+    if len(shown) > 1:
+        shown = shown[np.argmin(np.abs(z[:, None] - r.model[-2]), axis=1)]
+    v = np.where((s >= shown[:, :1]) & (s <= shown[:, 1:]), v, np.nan)
     grid = xr.DataArray(v, coords=dict(z=z, s=s), dims=("z", "s"))
     here = dict(region=[0, L, 0, zmax], projection="X%.3fc/-%.3fc" % (w, tall))
     fig.grdimage(grid, cmap=cpt, nan_transparent=True, **here)

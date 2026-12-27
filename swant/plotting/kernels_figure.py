@@ -36,6 +36,7 @@ def draw(cfg, data, stations, out, log=print):
     here = table[np.isclose(table["lon"], node[0], atol=1e-5) & np.isclose(table["lat"], node[1], atol=1e-5)]
     some = np.unique(np.round(np.array([0.17, 0.5, 0.83]) * (len(depths) - 1)).astype(int))[:DEPTHS]
     rows = [here[np.isclose(here["depth_km"], depths[k], atol=1e-4)][0] for k in some]
+    bottom = depths[0] + layers.sum()  # of the layer that the deepest node stands for
     scale = np.array(geo.km_per_degree(node[1]))
     half = AROUND * max(row["horizontal_resolution_km"] for row in rows)
     is_line = cfg["data"]["array"] == "line"
@@ -44,7 +45,7 @@ def draw(cfg, data, stations, out, log=print):
     (W, S_), (E, N) = node - half / scale, node + half / scale
     m = maps.Frame(stations, width=5.6, region=(W, E, S_, N))
     wide = S.WIDTH if is_line else 9.0
-    tall = min(S.height(length, depths[-1], wide), 4.5)
+    tall = min(S.height(length, bottom, wide), 4.5)
     step = (tall if is_line else max(m.height, tall)) + (0.5 if is_line else 0.7)
     right = 2.0 + (0 if is_line else m.width + 2.0)
     turn = np.linspace(0, 2 * np.pi, 181)
@@ -68,10 +69,12 @@ def draw(cfg, data, stations, out, log=print):
             y += 0 if is_line else max(m.height - tall, 0) / 2
             cv.at(right, y)
             density = kernels[k] / layers
-            section = S.Section(line, (lon, lat, depths, density / density.max()), None, LIMITS, "", name * is_line)
-            S.picture(cv, section, cpt, length, wide, tall, depths[-1], False, last)
+            density = np.concatenate((density, density[..., -1:]), axis=-1) / density.max()
+            model = lon, lat, np.r_[depths, bottom], density
+            section = S.Section(line, model, None, LIMITS, "", name * is_line)
+            S.picture(cv, section, cpt, length, wide, tall, bottom, False, last)
             ellipse = at + width / 2 * np.cos(turn), row["depth_centre_km"] + thick / 2 * np.sin(turn)
-            frame = dict(region=[0, length, 0, depths[-1]], projection="X%.3fc/-%.3fc" % (wide, tall))
+            frame = dict(region=[0, length, 0, bottom], projection="X%.3fc/-%.3fc" % (wide, tall))
             outline(cv.fig, ellipse, (at, depths[k]), frame)
             if i == 0:
                 S.ends(cv.fig, wide, *(S.directions(*line[1:]) if is_line else ("A", "A'")), above=tall + 0.1)

@@ -190,7 +190,7 @@ def complete(user, path):
     paths = PATH_KEYS + ([("plots", "relief")] if cfg["plots"]["relief"] != "auto" else [])  # auto: GMT's own
     if str(cfg["plots"]["velocity_colours"]).endswith(".cpt"):
         paths = [*paths, ("plots", "velocity_colours")]
-    elif cfg["plots"]["velocity_colours"] not in VELOCITY:
+    elif str(cfg["plots"]["velocity_colours"]) not in VELOCITY:
         raise ConfigError("plots.velocity_colours must be %s, or a .cpt file" % ", ".join(VELOCITY))
     for key in paths:
         d = cfg

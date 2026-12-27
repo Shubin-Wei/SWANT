@@ -135,8 +135,7 @@ def test_the_part_of_a_line_in_the_area_of_the_values():
     ring = np.array([(0, 0), (2, 0), (2, 2), (0, 2), (0, 0)])
     line = "A", (-1, 1), (5, 1)
     np.testing.assert_allclose(maps.inside_ring(line, ring), np.array([1, 3]) / 6 * maps.line_length(line), atol=0.4)
-    with pytest.raises(ValueError, match="does not cross"):
-        maps.inside_ring(("A", (3, 0), (3, 2)), ring)
+    assert np.isnan(maps.inside_ring(("A", (3, 0), (3, 2)), ring)).all()  # beside it
 
 
 @pytest.mark.skipif(not gmt.available(), reason="needs PyGMT")
@@ -183,3 +182,36 @@ def test_a_relief_that_ends_inside_the_map_is_refused(tmp_path):
     maps.panels(cfg, [(np.array([105.01, 105.11]), np.array([35, 35.08]), np.eye(2))], ["a"], corners,
                 str(tmp_path / "map"), colours.velocity(cfg), (0, 1), "Vs (km/s)", log=said.append)  # fmt: skip
     assert "does not cover the map" in said[0] and (tmp_path / "map.png").exists()
+
+
+def test_stations_lie_on_the_axis_of_a_long_section():
+    """The last station of a line at its end, not beyond: both distances are those on the ellipsoid."""
+    ends = {"A": dict(lon=0.0, lat=0.0), "B": dict(lon=10.0, lat=10.0)}
+    at = sections.near(ends, (0.0, 0.0), (10.0, 10.0), whole=True)
+    np.testing.assert_allclose(at, [0, maps.line_length(("", (0.0, 0.0), (10.0, 10.0)))], atol=1e-9)
+
+
+@pytest.mark.skipif(not gmt.available(), reason="needs PyGMT")
+def test_the_median_of_the_final_model_is_that_of_all_nodes_with_data(tmp_path, monkeypatch):
+    """Also of the nodes above others without data; and a model of one velocity has an axis."""
+    z = [0.0, 1.0, 2.0, 3.0]
+
+    class Step:
+        path = fig = staticmethod(lambda name: str(tmp_path / name))
+        say = staticmethod(print)
+
+    drawn = []
+    monkeypatch.setattr(inv_curves, "_layers", lambda z, v, f=inv_curves._layers: drawn.append(v) or f(z, v))
+    for columns, deep in (([[2, 3, 4, 5], [4, 5, 6, 7], [5, 6, 7, 8]], 0.0), ([[2, 2, 2, 2]] * 3, 1.0)):
+        rows = [
+            (10 + 0.01 * j, 20.0, dep, v, 0.0, 1.0 if k == 0 or j == 0 else deep)
+            for j, column in enumerate(columns)
+            for k, (dep, v) in enumerate(zip(z, column))
+        ]
+        head = dict(delimiter=",", comments="")
+        np.savetxt(tmp_path / "vs_model.csv", rows, header="lon,lat,depth_km,vs_kms,dvs_percent,dws", **head)
+        np.savetxt(tmp_path / "start_model.csv", np.c_[z, columns[0]], header="depth_km,vs_kms", **head)
+        inv_curves.start_model(Step, 50)
+        assert (tmp_path / "vs_model_1d.png").exists()
+        (tmp_path / "vs_model_1d.png").unlink()
+        np.testing.assert_allclose(drawn[-1], [4, 3, 4] if deep == 0 else [2, 2, 2])

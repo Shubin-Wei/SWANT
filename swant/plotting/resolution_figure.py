@@ -29,7 +29,7 @@ def make(cfg, step):
     table = np.genfromtxt(step.path("resolution.csv"), delimiter=",", names=True)
     nodes = np.unique(np.c_[table["lon"], table["lat"]], axis=0)
     line = cfg["data"]["array"] == "line"
-    if np.linalg.matrix_rank(nodes - nodes[0], tol=1e-5) < (1 if line else 2):
+    if spread(nodes) < (1 if line else 2):
         step.say("  maps and sections not drawn: too few nodes for a picture (%d); raise --nodes" % len(nodes))
         return
     for column, name, table_of_colours, label in (
@@ -43,21 +43,29 @@ def make(cfg, step):
             (along_line if line else areal)(cfg, step, name, known, column, nodes, look, stations)
 
 
+def spread(nodes):
+    """0: the nodes [n, 2] are one place, 1: along a line, 2: over an area."""
+    return int(np.linalg.matrix_rank(nodes - nodes[0], tol=1e-5))
+
+
 def areal(cfg, step, name, table, column, nodes, look, stations):
-    ring = maps.hull_ring(*nodes.T)
-    depths = np.unique(table["depth_km"])
-    layers = [surface(table[table["depth_km"] == z], column, nodes) for z in depths]
+    at = {z: table[table["depth_km"] == z] for z in np.unique(table["depth_km"])}
+    at = {z: t for z, t in at.items() if spread(np.c_[t["lon"], t["lat"]]) == 2}  # the depths with a surface
+    depths = np.array(list(at))
+    rings = [maps.hull_ring(t["lon"], t["lat"]) for t in at.values()]  # not every depth has a value at every node
+    layers = [surface(t, column, nodes) for t in at.values()]
     lon, lat = layers[0][:2]
     model = lon, lat, depths, np.dstack([v for _, _, v in layers])
     for figure, some in sheets(name, slice_depths(cfg, depths)):
         with step.figure(figure):
-            shown = [layers[int(np.argmin(np.abs(depths - z)))] for z in some]
+            which = [int(np.argmin(np.abs(depths - z))) for z in some]
+            shown = [maps.image(*layers[k], rings[k]) for k in which]
             names = ["%g km" % z for z in some]
-            maps.panels(cfg, shown, names, stations, step.fig(figure), *look, one_bar=True, ring=ring, log=step.say)
+            maps.panels(cfg, shown, names, stations, step.fig(figure), *look, one_bar=True, log=step.say)
     if cfg["plots"]["sections"]:
         with step.figure(name + "_sections"):
             lines = maps.section_lines(stations)
-            rows = [Section(ln, model, *look, shown=maps.inside_ring(ln, ring)) for ln in lines]
+            rows = [Section(ln, model, *look, shown=[maps.inside_ring(ln, ring) for ring in rings]) for ln in lines]
             sections(cfg, rows, stations, step.fig(name + "_sections"), contours=False, log=step.say)
 
 
@@ -77,19 +85,20 @@ def along_line(cfg, step, name, table, column, nodes, look, stations):
     ((_, a, b),) = maps.section_lines(stations, line=True)
     scale = np.array(geo.km_per_degree(0.5 * (a[1] + b[1])))
     along = np.subtract(b, a) * scale
-    length = np.hypot(*along)
-    distance = lambda lon, lat: (np.c_[lon, lat] - a) * scale @ along / length
+    length = maps.line_length(("", a, b))
+    distance = lambda lon, lat: (np.c_[lon, lat] - a) * scale @ along / (along @ along) * length
     ends = np.clip([f(distance(*nodes.T)) for f in (np.min, np.max)], 0, length)
     fine = np.linspace(*ends, NODES)
     depths = np.unique(table["depth_km"])
-    v = np.empty((NODES, len(depths)))
+    v, shown = np.empty((NODES, len(depths))), np.empty((len(depths), 2))
     for k, z in enumerate(depths):
         t = table[table["depth_km"] == z]
         s, same = np.unique(distance(t["lon"], t["lat"]).round(2), return_inverse=True)  # nodes side by side: the mean
+        shown[k] = np.clip(s[[0, -1]], *ends)
         mean = np.bincount(same.ravel(), t[column]) / np.bincount(same.ravel())
         v[:, k] = gaussian_filter1d(
             PchipInterpolator(s, mean)(np.clip(fine, s[0], s[-1])), BLUR * NODES, mode="nearest"
         )
     with step.figure(name + "_sections"):
-        rows = [Section(("A", a, b), (fine, depths, v), *look, shown=ends)]
+        rows = [Section(("A", a, b), (fine, depths, v), *look, shown=shown)]
         sections(cfg, rows, stations, step.fig(name + "_sections"), where=False, contours=False, log=step.say)

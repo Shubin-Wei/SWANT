@@ -44,8 +44,11 @@ def start_model(step, dpi, vs_name="Vs"):
     _, place = np.unique(q[:, :2], axis=0, return_inverse=True)
     v = np.full((place.max() + 1, depth.size), np.nan)
     v[place.ravel(), np.searchsorted(depth, q[:, 2])] = q[:, 3]
-    v = v[np.isfinite(v).all(axis=1)] if np.isfinite(v).all(axis=1).any() else v
+    if depth.size < 2:
+        step.say("  vs_model_1d.png not drawn: the model has one depth above its half-space")
+        return
     median = np.nanmedian(v, axis=0)
+    v = v[np.isfinite(v).all(axis=1)] if np.isfinite(v).all(axis=1).any() else v
     away = np.nanmean(np.abs(v / median - 1), axis=1)
     order = np.argsort(-away)  # the near ones on top
     order = order[np.unique(np.linspace(0, order.size - 1, min(order.size, PROFILES)).astype(int))]
@@ -53,7 +56,7 @@ def start_model(step, dpi, vs_name="Vs"):
     dashed, black = _layers(z[z < z[-1]], start[z < z[-1]]), _layers(depth, median)
     lo, hi = np.percentile(np.concatenate([v for v, _ in lines]), (0.3, 99.7))
     lo, hi = min(lo, dashed[0].min()), max(hi, dashed[0].max())
-    pad = 0.05 * (hi - lo)
+    pad = 0.05 * (hi - lo) or 0.01 * hi
 
     def make(cv, relief):
         fig = cv.fig

@@ -78,7 +78,24 @@ def test_errors_are_drawn_only_when_calculated(tmp_path, monkeypatch, drawn, arr
         )
         assert row.limits[0] == 0
     if array == "areal":
-        assert [np.ptp(v) < 1e-9 and v[0, 0] for _, _, v in drawn["errors"]] == pytest.approx([3, 4, 5])
+        assert [(float(g.min()), float(g.max())) for g in drawn["errors"]] == [pytest.approx((v, v)) for v in (3, 4, 5)]
+
+
+def test_no_colour_where_a_depth_has_no_value(tmp_path, monkeypatch, drawn):
+    """One depth without the values of the northern half of the nodes: blank there, on its map and in the sections."""
+    monkeypatch.setattr(resolution_figure, "inversion_stations", lambda cfg: STATIONS)
+    write(tmp_path)
+    table = np.genfromtxt(tmp_path / "resolution.csv", delimiter=",", names=True)
+    names, middle = table.dtype.names, np.median(table["lat"])
+    depths = np.unique(table["depth_km"])
+    table["horizontal_resolution_km"][(table["depth_km"] == depths[1]) & (table["lat"] > middle)] = np.nan
+    np.savetxt(tmp_path / "resolution.csv", table, delimiter=",", header=",".join(names), comments="")
+    resolution_figure.make(config("areal"), Results(tmp_path))
+    north = [bool(np.isfinite(g.sel(lat=slice(middle + 0.001, None))).any()) for g in drawn["resolution_length"]]
+    assert north == [True, False, True]
+    for row in drawn["resolution_length_sections"]:
+        length = np.nan_to_num(np.diff(row.shown).ravel())
+        assert length[1] < 0.9 * length[0] and length[0] == length[2]
 
 
 def test_values_between_the_nodes_and_nothing_beyond_them():

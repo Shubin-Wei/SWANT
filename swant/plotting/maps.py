@@ -324,12 +324,13 @@ def clip_section_line(line, lon, lat):
 
 
 def inside_ring(line, ring):
-    """The distances (km) along a section line of its first and its last point inside the closed ring [n, 2]."""
-    name, a, b = line
+    """The distances (km) along a section line of its first and its last point inside the closed ring [n, 2]; NaN
+    where it does not cross it."""
+    _, a, b = line
     t = np.linspace(0, 1, 2001)
     inside = t[inside_polygon(a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), ring)]
     if len(inside) < 2:
-        raise ValueError("section line %s does not cross the area of the values" % name)
+        return np.nan, np.nan
     return inside[0] * line_length(line), inside[-1] * line_length(line)
 
 

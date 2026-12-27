@@ -178,7 +178,7 @@ def sections(cfg, parts, vel, band, out, image, log=print):
     """{component: section} side by side, against distance upwards: as wave forms or as an image."""
     n = len(parts)
     w, h, gap = {1: 9.5, 2: 7.5}[n], 11.0, 0.7
-    top = max(s["at"].max() + (0 if image else TRACE * s["wide"]) for s in parts.values())
+    top = max(len(s["image"]) * s["width"] if image else s["at"].max() + TRACE * s["wide"] for s in parts.values())
 
     def make(cv, relief):
         fig = cv.fig

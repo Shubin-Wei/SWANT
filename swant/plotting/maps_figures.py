@@ -70,7 +70,12 @@ def period_section(cfg, step, table, kind, stations):
     label = "%s velocity (km/s)" % kind.capitalize()
     (line,) = tracks(cfg, stations, (lon, lat))
     text = named(periods)
-    axis = ("Period (s)" if text[0].endswith("s") else "Frequency (Hz)"), {z: t.split()[0] for z, t in zip(down, text)}
+    if len(periods) == 1:  # one band of colours
+        down, v = np.array([0.0, 1.0]), np.repeat(v, 2, axis=2)
+    axis = (
+        ("Period (s)" if text[0].endswith("s") else "Frequency (Hz)"),
+        {z: t.split()[0] for z, t in zip(down if len(periods) > 1 else [0.5], text)},
+    )
     with step.figure("%s_velocity" % kind):
         rows = [Section(line, (lon, lat, down, v), colours.velocity(cfg), limits, label)]
         out = step.fig("%s_velocity" % kind)
