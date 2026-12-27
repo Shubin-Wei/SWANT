@@ -342,7 +342,7 @@ def note_rises(ref, say):
             "WARNING: the reference phase velocity rises with frequency at %.4g-%.4g Hz (its group velocity, around "
             "which the group arrival is searched, is above the phase velocity there, or negative where the rise is "
             "steep, and then no arrival is searched for). Real curves rarely do; where the F-J ridge is not clear it "
-            "is the smoothing following scattered picks: limit disp.fmin_hz and disp.fmax_hz to the clear ridge and run "
+            "is the smoothing following scattered picks: limit disp.fj_band_hz to the clear ridge and run "
             "`swant disp` again. Beyond the ridge no reference is known, and neither is the number of cycles." % band
         )
 
