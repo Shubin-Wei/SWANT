@@ -205,7 +205,7 @@ the F-J spectrum gave … picks; at least 3 are needed for a reference curve
 ### 参考曲线随频率上升
 
 ```text
-WARNING: the reference phase velocity rises with frequency at …-… Hz
+WARNING: the reference phase velocity rises with frequency at …
 ```
 
 **为什么。** 真实地层的相速度很少这样。多半是脊不清楚的地方拾取到了零散的峰，或者跳到了高阶模式。
@@ -215,7 +215,7 @@ WARNING: the reference phase velocity rises with frequency at …-… Hz
 ### 参考曲线与群速度不符
 
 ```text
-WARNING: …; more than allowed at … Hz, where the reference may be on another mode or off the ridge
+WARNING: …; more than allowed at …, where the reference may be on another mode or off the ridge
 ```
 
 **为什么。** 由测得的群速度推出的相速度曲线，形状与参考曲线不同。

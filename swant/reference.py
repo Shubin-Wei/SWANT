@@ -29,6 +29,7 @@ import numpy as np
 from . import fj, local_reference
 from .config import ConfigError
 from .inversion import project as P
+from .periods import by_period, told, told_band
 
 
 def group_velocity(freqs, c):
@@ -188,7 +189,7 @@ def fj_picks(img, c_scan, freqs, points, band, vrange, smoothness=0.0):
     return picks, guides
 
 
-def _log_guides(guides, c_step, log):
+def _log_guides(guides, c_step, period, log):
     """Log one line per F-J guide point showing the frequency row, snapped peak velocity, shift, and candidate count."""
     dec = max(2, -int(np.floor(np.log10(c_step)))) if c_step > 0 else 2
     tol = 0.5 * 10.0 ** (-dec)
@@ -204,8 +205,19 @@ def _log_guides(guides, c_step, log):
             notes.append("outside disp.fj_band_hz: not used")
         extra = "; " + "; ".join(notes) if notes else ""
         log(
-            "  guide %.4g Hz %.*f km/s -> peak %.*f km/s (%+.*f km/s) in the %.4g Hz row (%s)%s"
-            % (g["guide_f"], dec, g["guide_c"], dec, g["peak_c"], dec, dc, g["row_f"], which, extra)
+            "  guide %s, %.*f km/s -> peak %.*f km/s (%+.*f km/s) in the row of %s (%s)%s"
+            % (
+                told(g["guide_f"], period),
+                dec,
+                g["guide_c"],
+                dec,
+                g["peak_c"],
+                dec,
+                dc,
+                told(g["row_f"], period),
+                which,
+                extra,
+            )
         )
 
 
@@ -258,7 +270,7 @@ def build(cfg, X, dist, freqs, log=print, coords=None, n_cores=1, fj_image=None,
     picks, guides = fj_picks(img, c_scan, freqs, points, band, cfg["data"]["velocity_range_kms"], smoothness)
     if d["reference"] == "fj" and guides:
         c_step = float(c_scan[1] - c_scan[0]) if len(c_scan) > 1 else 0.01
-        _log_guides(guides, c_step, log)
+        _log_guides(guides, c_step, by_period(freqs), log)
     vp_vs = P.vp_vs(cfg)  # the model's Vp as swant inv takes it
     material = " (Vp/Vs %g)" % vp_vs if vp_vs else ""
     if d["reference"] == "fj":
@@ -269,7 +281,7 @@ def build(cfg, X, dist, freqs, log=print, coords=None, n_cores=1, fj_image=None,
             how = "F-J continuous ridge (smoothness %g)" % smoothness
         else:
             how = "F-J maxima"
-        source = how + (" in %g-%g Hz" % tuple(band) if band else "")
+        source = how + (" in " + told_band(*band, by_period(freqs)) if band else "")
     elif d["reference"] == "model" and is_3d(d["reference_file"]):
         pair_c, pair_u = pair_curves(d["reference_file"], coords, freqs, n_cores, log, vp_vs, love)
         with np.errstate(all="ignore"):

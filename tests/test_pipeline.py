@@ -508,7 +508,7 @@ def test_the_error_of_too_few_periods_names_the_frequencies_taken_and_their_pair
         inv.run(cfg)
     text = str(err.value)
     assert "phase velocity: 7 of 9 measured frequencies have 5 pairs, 2 of them are taken" in text
-    assert "considered: 1.5 Hz 2, 2 Hz 7, 2.8 Hz 7, 3 Hz 4." in text
+    assert "considered: 1.5 Hz: 2, 2 Hz: 7, 2.8 Hz: 7, 3 Hz: 4." in text
     assert "inv.band_hz (now 1.5-3 Hz)" in text and "inv.data: both" in text
 
 

@@ -22,6 +22,7 @@ waves is taken equal to that of S waves; Rayleigh waves hardly depend on it.
 import numpy as np
 
 from ..config import ConfigError
+from ..periods import by_period, told
 from .dsurf_kernels import depth_kernels
 from .project import KINDS
 from .start_model import MINTHK
@@ -56,7 +57,13 @@ def elastic(periods, velocities, group, loss, reference_hz):
         raise ConfigError(
             "inv.qs, inv.qs_reference_hz: no elastic velocity at %s: the attenuation is too strong for the dispersion "
             "law 1 + ln(f / f0) / (pi Q) so far below f0 = %g Hz. Use a higher Q or a reference frequency in the band"
-            % (", ".join("%.4g Hz (Q %.3g)" % q for q in zip(1 / periods[bad], 1 / loss[0][bad])), reference_hz)
+            % (
+                ", ".join(
+                    "%s, Q %.3g" % (told(1 / t, by_period(1 / periods)), 1 / v)
+                    for t, v in zip(periods[bad], loss[0][bad])
+                ),
+                reference_hz,
+            )
         )
     return periods * grown, velocities / grown * np.where(group, 1 - slope / grown, 1.0)
 

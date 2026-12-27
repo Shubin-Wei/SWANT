@@ -22,6 +22,7 @@ from scipy.io import netcdf_file
 from scipy.ndimage import gaussian_filter, map_coordinates
 
 from .geo import km_per_degree
+from .periods import by_period, told
 
 SMOOTHING = 2.5 / (2 * np.pi)  # standard deviation of the Gaussian, in wavelengths
 TRUSTED = 0.5  # in simulations a quarter of the effect was left above it (40 % at most), below it up to all
@@ -129,7 +130,15 @@ def report(step, freqs, stretch, whole):
         step.say(
             "WARNING: at %s the waves are too long to follow most of the relief: the correction is not reliable there, and "
             "the phase velocities can be off by up to %.2f %% (median path), %.2f %% (roughest path), either way"
-            % ("all frequencies" if f is None else "frequencies below %g Hz" % f, np.median(omitted), omitted.max())
+            % (
+                "all frequencies"
+                if f is None
+                else "periods longer than " + told(f, True)
+                if by_period(freqs)
+                else "frequencies below %g Hz" % f,
+                np.median(omitted),
+                omitted.max(),
+            )
         )
 
 

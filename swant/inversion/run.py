@@ -39,6 +39,7 @@ from .. import resources
 from ..config import VS_LIMIT
 from ..disp_pairs import sides_differ_at
 from ..geo import ROUND, nice_number, round_step
+from ..periods import by_period, told, told_band
 from ..signal import grid_freqs
 from ..step import Step, need
 from . import attenuation
@@ -72,7 +73,7 @@ def measurements(step, inv, disp):
     if inv["band_hz"] is not None:
         lo, hi = (float(f) for f in inv["band_hz"])
         tab = tab[(tab["frequency_hz"] >= lo) & (tab["frequency_hz"] <= hi)]
-        step.say("inv.band_hz: the measurements at %g-%g Hz" % (lo, hi))
+        step.say("inv.band_hz: the measurements at %s" % told_band(lo, hi, by_period((lo, hi))))
     if tab.size == 0:
         raise RuntimeError("%s has no accepted measurement%s" % (disp, " in inv.band_hz" * bool(inv["band_hz"])))
     pairs = len({(r["lat1"], r["lon1"], r["lat2"], r["lon2"]) for r in tab})
@@ -108,7 +109,7 @@ def too_few(problem, tab, avgs, need_pairs, inv):
                 len(f),
                 need_pairs,
                 len(avg),
-                ", ".join("%.4g Hz %d" % fn for fn in zip(f[on], n[on])) or "none",
+                ", ".join("%s: %d" % (told(a, by_period(f)), b) for a, b in zip(f[on], n[on])) or "none",
             )
         )
     change = ["widen inv.band_hz (now %g-%g Hz)" % tuple(inv["band_hz"])] if inv["band_hz"] else []
@@ -173,8 +174,8 @@ def run(cfg):
                 problem = "fewer than 2 %s-velocity periods of the inversion grid have %d pairs" % (kind, need_pairs)
                 raise too_few(problem, tab, avgs, need_pairs, inv)
             step.say(
-                "%s velocity: %d periods %.4g-%.4g Hz (%.4g-%.4g s, %d-th of 1-2-5 grid anchored at both ends)"
-                % (kind, len(ps), 1 / ps[-1], 1 / ps[0], ps[0], ps[-1], P.INV_EVERY)
+                "%s velocity: %d periods, %s, every %d-th of the 1-2-5 grid of frequencies and both ends"
+                % (kind, len(ps), told_band(1 / ps[-1], 1 / ps[0], by_period(1 / np.array(ps))), P.INV_EVERY)
             )
         step.say(
             "%d pairs, %d travel times (inv.data = %s)" % (len(recs), sum(len(r["values"]) for r in recs), inv["data"])

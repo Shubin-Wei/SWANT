@@ -12,6 +12,7 @@
 
 - 正负时延两侧在许多台对上不一致的频率，`swant inv` 和 `swant maps` 用到时会重复 `swant disp` 的警告，便于去掉（`inv.band_hz`）。
 - `swant inv` 的汇总在走时个数旁给出待反演的 Vs 个数，以及数据能约束的最浅深度。
+- 频带中点低于 1 Hz 时，提示和日志先写周期、括号里保留设置要用的频率，如 `2-5 s (0.2-0.5 Hz)`；`spectrogram.png` 的纵轴也改为周期。其他图原来就是这样。设置仍以 Hz 填写。
 - `ccf_waveforms.png`、`ccf_image.png` 和 `ccf_time_*.png` 改为显示两侧都有清楚面波的台对最多的频带，不再固定取中间的频带。
 
 **改正**

@@ -12,6 +12,7 @@ Results of an earlier version can still be used; a step names them in its log. S
 
 - `swant inv` and `swant maps` repeat the warning of `swant disp` when they use frequencies where the two lag sides differ for many pairs, so that these can be left out (`inv.band_hz`).
 - The summary of `swant inv` gives the number of Vs values inverted for, beside that of the travel times, and the shallowest depth the data constrain.
+- Messages and logs tell bands with a middle below 1 Hz by period, with the frequency for the settings: `2-5 s (0.2-0.5 Hz)`; `spectrogram.png` then has an axis of periods. The other figures already did this. Settings stay in Hz.
 - `ccf_waveforms.png`, `ccf_image.png` and `ccf_time_*.png` show the band where the most pairs have a clear wave on both lag sides, instead of the middle one.
 
 **Corrected**

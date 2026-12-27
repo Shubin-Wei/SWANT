@@ -51,6 +51,7 @@ from threadpoolctl import threadpool_limits
 from . import config as C
 from . import geo, resources
 from .dispersion import accepted
+from .periods import by_period, told_band
 from .step import Step, need
 from .steps import STEPS
 
@@ -468,8 +469,8 @@ def one_band(step, h, data, band, late, scatter, n_cores):
         from_far, far = "%.0f or %.0f degrees (one-sided correlations)" % (far % 180, far % 180 + 180), np.nan
     ends = tuple(float(f) for f in band.freqs[[0, -1]])
     step.say(
-        "%.3g-%.3g Hz, wavelength %.3g km: best point inside the array / best rival %.2f (limit %.2f), beside it %.2f "
-        "(limit %.2f); plane waves strongest from %s" % (*ends, band.wavelength, ratio[0], limits[0], ratio[1], limits[1], from_far)
+        "%s, wavelength %.3g km: best point inside the array / best rival %.2f (limit %.2f), beside it %.2f "
+        "(limit %.2f); plane waves strongest from %s" % (told_band(*ends, by_period(ends)), band.wavelength, ratio[0], limits[0], ratio[1], limits[1], from_far)
     )  # fmt: skip
     row = (*ends, band.wavelength, scatter, float(noise / signal) if signal else np.inf)
     row += (*(float(v) for v in b), float(p.max()), far, ratio[0], limits[0], ratio[1], limits[1], len(found))

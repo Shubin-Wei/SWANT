@@ -27,7 +27,7 @@ noise_direction.png where the noise comes from: the beam power of the correlatio
                     ring means noise from all directions.  A line array cannot tell the two sides of the line apart
                     (the figure is symmetric about it).  Not drawn for Love waves: the transverse direction differs
                     from pair to pair, so that the correlations are not those of one record per station.
-Bands are named by period or by frequency (style.by_period).
+Bands are named by period or by frequency (swant.periods).
 """
 
 import json
@@ -42,6 +42,7 @@ from scipy.signal import butter, resample, sosfiltfilt
 from .. import beam, resources
 from ..disp_pairs import branch_snr
 from ..geo import ROUND, nice_number
+from ..periods import by_period, told_band
 from ..signal import branches
 from . import colours, style
 from . import gmt as G
@@ -103,10 +104,6 @@ def _sos(fs, band):
     return butter(4, (lo, hi), btype="band", fs=fs, output="sos")
 
 
-def _period(t):
-    return "%g" % float("%.2g" % t)
-
-
 def make(cfg, step):
     with h5py.File(step.path("stack.h5"), "r") as h:
         fs, maxlag = float(h.attrs["fs"]), float(h.attrs["maxlag"])
@@ -127,12 +124,12 @@ def make(cfg, step):
         threads, _ = resources.cores(cfg["cores"])
         parts = {"ZZ": "ccf"} if not love else {"RR": "ccf_rr", "TT": "ccf"} if "ccf_rr" in h else {"TT": "ccf"}
         parts = {name: section(h[key], order, dist, long, fs, band, lags, threads) for name, key in parts.items()}
-    branch_log(step, snr, dlim, snr_min)
+    period = by_period((fmin, fmax))
+    branch_log(step, snr, dlim, snr_min, period)
     step.say(
-        "  correlations against distance to %.3g km: %g-%g Hz (%s-%s s; the band with the most pairs above that SNR on "
-        "both branches), lags to %g s" % (dist[idx].max(), *band, _period(1 / band[1]), _period(1 / band[0]), lags)
+        "  correlations against distance to %.3g km: %s, the band with the most pairs above that SNR on both branches, "
+        "lags to %g s" % (dist[idx].max(), told_band(*band, period), lags)
     )
-    period = style.by_period((fmin, fmax))
     for name, kind in (("ccf_waveforms", False), ("ccf_image", True)):
         with step.figure(name):
             sections(cfg, parts, vel, style.band_text(*band, period), step.fig(name), kind, step.say)
@@ -237,21 +234,22 @@ def branch_snrs(cfg, h, order, dist, bs, vel, fs, maxlag):
     return {b: np.concatenate(v, axis=1) for b, v in snr.items()}, dlim, float(cfg["disp"]["snr_min"])
 
 
-def branch_log(step, data, dlim, snr_min):
+def branch_log(step, data, dlim, snr_min, period=False):
     """Log, per band {band: (snr_pos, snr_neg)}, the fraction of pairs passing snr_min on both branches and on one
     (one-sided noise), and the bands with no pair within their distances dlim {band: (km, km)}."""
     for b, (sp, sn) in data.items():
         n = sp.size
         if not n:
             step.say(
-                "  branches %g-%g Hz: no pair %.3g-%.3g km long (signal window clear of zero lag: "
-                "disp.min_wavelengths wavelengths at the fastest velocity; inside cc.maxlag_s)" % (*b, *dlim[b])
+                "  branches %s: no pair %.3g-%.3g km long (signal window clear of zero lag: "
+                "disp.min_wavelengths wavelengths at the fastest velocity; inside cc.maxlag_s)"
+                % (told_band(*b, period), *dlim[b])
             )
             continue
         both, one = int(((sp >= snr_min) & (sn >= snr_min)).sum()), int(((sp >= snr_min) ^ (sn >= snr_min)).sum())
         step.say(
-            "  branches %g-%g Hz: SNR >= %g (disp.snr_min): both branches %d/%d (%.1f %%), one branch %d/%d (%.1f %%)"
-            % (*b, snr_min, both, n, 100.0 * both / n, one, n, 100.0 * one / n)
+            "  branches %s: SNR >= %g (disp.snr_min): both branches %d/%d (%.1f %%), one branch %d/%d (%.1f %%)"
+            % (told_band(*b, period), snr_min, both, n, 100.0 * both / n, one, n, 100.0 * one / n)
         )
 
 
@@ -269,9 +267,9 @@ def noise_direction(cfg, step, beams, v_fast, period):
         i, j = np.unravel_index(int(np.argmax(power)), power.shape)
         fast = s[i] + 0.5 * width < 1 / v_fast
         step.say(
-            "  noise direction %g-%g Hz: largest beam power from azimuth %g deg, slowness %.3g s/km (%.3g km/s)%s"
+            "  noise direction %s: largest beam power from azimuth %g deg, slowness %.3g s/km (%.3g km/s)%s"
             % (
-                *b,
+                told_band(*b, period),
                 beam.AZIMUTHS[j],
                 s[i],
                 1 / max(s[i], 1e-9),

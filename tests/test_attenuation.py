@@ -73,7 +73,7 @@ def test_the_starting_model_and_the_records_lose_the_attenuation():
 def test_attenuation_that_leaves_no_elastic_velocity_is_refused(group, f, q):
     """1 + e < 0 at 0.2 Hz; at 0.4 Hz it is positive, but smaller than de / d ln f: no positive group velocity."""
     periods, loss = np.array([1 / f, 1.0]), np.array([[1 / q, 1 / q], [0.0, 0.0]])
-    with pytest.raises(config.ConfigError, match=r"at %g Hz \(Q 1.2\)" % f):
+    with pytest.raises(config.ConfigError, match=r"at %g s \(%g Hz\), Q 1.2" % (1 / f, f)):
         A.elastic(periods, np.ones(2), group, loss, 10.0)
     A.elastic(periods, np.ones(2), group, loss / 20, 10.0)
 

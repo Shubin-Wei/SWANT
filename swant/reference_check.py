@@ -20,6 +20,7 @@ Nothing measured is changed.
 import numpy as np
 from scipy.integrate import cumulative_trapezoid
 
+from .periods import by_period, told, told_band
 from .reference import group_velocity
 from .signal import runs_of
 
@@ -63,14 +64,15 @@ def report(table, reference_error, say):
     f, _, _, _, diff, limit = table.T
     allowed = np.maximum(limit, 100 * reference_error - limit)
     k = int(np.argmax(np.abs(diff) / allowed))
-    text = "reference against the measured group velocities, integrated from %.4g Hz: %+.1f %% at %.4g Hz (allowed %.1f %%)"
-    text %= (f[0], diff[k], f[k], allowed[k])
+    text = "reference against the measured group velocities, integrated from %s: %+.1f %% at %s (allowed %.1f %%)"
+    period = by_period(f)
+    text %= (told(f[0], period), diff[k], told(f[k], period), allowed[k])
     beyond = runs_of(np.abs(diff) > allowed)
     if beyond:
-        bands = ", ".join("%.4g" % f[a] if b - a == 1 else "%.4g-%.4g" % (f[a], f[b - 1]) for a, b in beyond)
+        bands = (told(f[a], period) if b - a == 1 else told_band(f[a], f[b - 1], period) for a, b in beyond)
         say(
-            "WARNING: %s; more than allowed at %s Hz, where the reference may be on another mode or off the ridge: "
-            "see data/reference_check.csv and figures/fj_reference.png" % (text, bands)
+            "WARNING: %s; more than allowed at %s, where the reference may be on another mode or off the ridge: "
+            "see data/reference_check.csv and figures/fj_reference.png" % (text, ", ".join(bands))
         )
     else:
         say(text)

@@ -14,7 +14,7 @@ The 92 stations and 92 days take about 3 minutes on 12 cores. The results are in
 
 *Power spectral density (PSD) of ground velocity against time, in dB relative to 1 (m/s)²/Hz, for the stations with the lowest, the middle and the highest noise level. A row that ends early: the station has no more data.*
 
-The horizontal bands between about 0.05 and 0.3 Hz are the microseisms, which ocean waves produce. They are present on every day and are the strongest part of the signal of the next steps. Short vertical stripes are earthquakes; the correlation reduces their weight. A station whose row differs from all others has a fault: leave it out with `data.exclude_stations`.
+The horizontal bands between periods of about 3 and 20 s are the microseisms, which ocean waves produce. They are present on every day and are the strongest part of the signal of the next steps. Short vertical stripes are earthquakes; the correlation reduces their weight. A station whose row differs from all others has a fault: leave it out with `data.exclude_stations`.
 
 ![Spectra before and after cleaning](../figures/tutorial/spectra.svg)
 

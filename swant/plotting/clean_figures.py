@@ -1,7 +1,7 @@
 """Figures of step 1 (1_clean/figures):
 
 stations.png      all table stations, distinguishing those with cleaned data
-spectrogram.png   the power spectral density of the cleaned records (swant.psd) against time and frequency, a row with its
+spectrogram.png   the power spectral density of the cleaned records (swant.psd) against time and frequency (or period, swant.periods), a row with its
                   own colours for each of three stations: those with the lowest, the middle and the highest median level in
                   the correlation band.  A column for every hour, or the median of every day beyond HOURS hours; blank: no
                   data
@@ -55,7 +55,10 @@ def spectrogram(cfg, step):
     inside = (f >= lo) & (f <= min(hi, 0.4 * float(cfg["clean"]["fs_hz"])))  # below the corner of the low-pass
     f, v = f[inside], v[:, :, inside]
     t = t0 + 3600.0 * hours * (np.arange(v.shape[1]) + 0.5)
-    fine = np.geomspace(f[0], f[-1], 300)  # smooth in frequency; in time a cell for each hour or day
+    period = style.by_period(band)
+    y = 1 / f[::-1] if period else f
+    v = v[:, :, ::-1] if period else v
+    fine = np.geomspace(y[0], y[-1], 300)  # smooth in frequency; in time a cell for each hour or day
     ends = t0, t0 + 3600.0 * hours * v.shape[1]
     w, h, gap = 13.0, 3.2, 0.75
     n = len(names)
@@ -64,14 +67,14 @@ def spectrogram(cfg, step):
         fig = cv.fig
         for k, name in enumerate(names):
             cv.at(1.8, 1.6 + (n - 1 - k) * (h + gap))
-            ax = Panel(ends, (f[0], f[-1]), w, h, log="y")
-            image = np.array([np.interp(np.log(fine), np.log(f), row) for row in v[k]])
+            ax = Panel(ends, (y[0], y[-1]), w, h, log="y")
+            image = np.array([np.interp(np.log(fine), np.log(y), row) for row in v[k]])
             lo, hi = np.nanpercentile(image, (2, 99.5))
             cpt = cv.cpt("psd%d" % k, colours.RECORDS, lo, hi)
             ax.cells(fig, t, fine, image, cpt)
             marks, label, at_marks = dates(cv, "dates", *ends, 6.5)
-            ax.grid(fig, at_marks, style.nice_log_ticks(f[0], f[-1]))
-            ax.frame(fig, label, "Frequency (Hz)", bottom=k == n - 1, x=marks)
+            ax.grid(fig, at_marks, style.nice_log_ticks(y[0], y[-1]))
+            ax.frame(fig, label, "Period (s)" if period else "Frequency (Hz)", bottom=k == n - 1, x=marks)
             ax.title(fig, name)
             cv.colorbar(h, 8, 9, cmap=cpt, position="JMR+o0.3c/0c+w%.2fc/0.25c" % h,
                         frame=["x%s+lPSD (dB)" % G.ticks(lo, hi, 3)], **ax.at)  # fmt: skip

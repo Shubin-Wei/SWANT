@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 from scipy.special import j0
 
-from swant import disp_pairs, fj, ftan, reference
+from swant import disp_pairs, fj, ftan, periods, reference
 from swant import dispersion as D
 from swant.plotting import gmt
 from swant.signal import branches, grid_freqs
@@ -1260,7 +1260,7 @@ def test_reference_build_logs_guide_snapping_and_is_drawn(tmp_path):
     assert "outside disp.fj_band_hz" in guide_logs[0]
     assert "outside disp.fj_band_hz" in guide_logs[1]
     assert "overridden" not in guide_logs[1]
-    assert "in the %.4g Hz row" % f[10] in guide_logs[2]
+    assert "in the row of %s" % periods.told(f[10], periods.by_period(f)) in guide_logs[2]
     assert ref["fj_guides"] is not None and len(ref["fj_guides"]) == 3
 
     if gmt.available():
@@ -1386,4 +1386,12 @@ def test_a_later_step_repeats_the_warning_of_the_lag_sides_for_its_periods(tmp_p
     disp_pairs.sides_differ_at(path, [round(1 / 0.2, 6)], said.append)
     assert not said
     disp_pairs.sides_differ_at(path, [round(1 / f, 6) for f in (0.2, 0.3)], said.append)
-    assert len(said) == 1 and "0.3 Hz (20 %)" in said[0] and "0.5 Hz" not in said[0] and "0.2 Hz" not in said[0]
+    assert (
+        len(said) == 1 and "20 % at 3.33 s (0.3 Hz)" in said[0] and "0.5 Hz" not in said[0] and "0.2 Hz" not in said[0]
+    )
+
+
+def test_messages_tell_long_periods_with_their_frequency_and_short_ones_by_frequency():
+    assert periods.by_period([0.12, 1.1]) and not periods.by_period([1.0, 5.0])
+    assert periods.told_band(0.2, 0.5, True) == "2-5 s (0.2-0.5 Hz)" and periods.told_band(1, 5, False) == "1-5 Hz"
+    assert periods.told([0.3, 0.2], True) == "3.33, 5 s (0.3, 0.2 Hz)" and periods.told(2.5, False) == "2.5 Hz"

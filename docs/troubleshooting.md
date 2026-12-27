@@ -205,7 +205,7 @@ the F-J spectrum gave … picks; at least 3 are needed for a reference curve
 ### The reference rises with frequency
 
 ```text
-WARNING: the reference phase velocity rises with frequency at …-… Hz
+WARNING: the reference phase velocity rises with frequency at …
 ```
 
 **Why.** Phase velocities of real ground rarely do this. The picks usually follow scattered peaks where the ridge is not clear, or change to a higher mode.
@@ -215,7 +215,7 @@ WARNING: the reference phase velocity rises with frequency at …-… Hz
 ### The reference and the group velocities disagree
 
 ```text
-WARNING: …; more than allowed at … Hz, where the reference may be on another mode or off the ridge
+WARNING: …; more than allowed at …, where the reference may be on another mode or off the ridge
 ```
 
 **Why.** The measured group velocities give a phase-velocity curve of another shape than the reference.

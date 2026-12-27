@@ -51,6 +51,7 @@ from . import (
 )
 from . import dispersion as D
 from .inversion import project as P
+from .periods import by_period, told, told_band
 from .plotting import disp_figures
 from .signal import grid_freqs
 from .step import Step, data_dir, need
@@ -160,7 +161,11 @@ def run(cfg):
         if shown and shown != stated:
             step.say(read_correlations.mismatch(stated, shown))
         freqs = measurement_band(cfg, step)
-        step.say("measurement frequencies: %d, %g-%g Hz on the 1-2-5 grid" % (len(freqs), freqs[0], freqs[-1]))
+        period = by_period(freqs)
+        step.say(
+            "measurement frequencies: %d, %s, on the 1-2-5 grid of frequencies"
+            % (len(freqs), told_band(freqs[0], freqs[-1], period))
+        )
         with h5py.File(stack, "r") as h:
             cnt = h["count"][:]
             use = np.where(cnt > 0)[0]
@@ -211,8 +216,8 @@ def run(cfg):
         os.replace(fj_path + ".tmp", fj_path)
         defined = np.isfinite(ref["c"])
         step.say(
-            "reference: %s; defined at %d of %d frequencies (%.4g-%.4g Hz)"
-            % (ref["source"], defined.sum(), len(freqs), freqs[defined].min(), freqs[defined].max())
+            "reference: %s; defined at %d of %d frequencies, %s"
+            % (ref["source"], defined.sum(), len(freqs), told_band(freqs[defined].min(), freqs[defined].max(), period))
         )
         if cfg["data"]["array"] == "line" and cfg["disp"]["reference"] == "fj":
             spacing = station_spacing(coords)
@@ -220,9 +225,9 @@ def run(cfg):
             if f_alias is not None:
                 step.say(
                     "WARNING: stations %.3g km apart along the line: the F-J spectrum is spatially aliased above "
-                    "c / (2 x spacing), from %.4g Hz at the reference (Wang et al. 2019, eq. 14); picks above it can "
+                    "c / (2 x spacing), from %s at the reference (Wang et al. 2019, eq. 14); picks above it can "
                     "follow an alias: limit disp.fj_band_hz below it, or give a reference (disp.reference)"
-                    % (spacing, f_alias)
+                    % (spacing, told(f_alias, period))
                 )
         with step.figure("fj_reference"):  # before the measurement, which rests on it
             longest = float(dist.max()) / float(cfg["disp"]["min_wavelengths"])
@@ -339,11 +344,12 @@ def note_rises(ref, say):
     """A warning per band where the F-J reference rises with frequency by more than the velocity step of the image."""
     for band in reference.rising(ref["freqs"], ref["c"], ref["u"], float(np.diff(ref["fj_c"][:2])[0])):
         say(
-            "WARNING: the reference phase velocity rises with frequency at %.4g-%.4g Hz (its group velocity, around "
+            "WARNING: the reference phase velocity rises with frequency at %s (its group velocity, around "
             "which the group arrival is searched, is above the phase velocity there, or negative where the rise is "
             "steep, and then no arrival is searched for). Real curves rarely do; where the F-J ridge is not clear it "
             "is the smoothing following scattered picks: limit disp.fj_band_hz to the clear ridge and run "
-            "`swant disp` again. Beyond the ridge no reference is known, and neither is the number of cycles." % band
+            "`swant disp` again. Beyond the ridge no reference is known, and neither is the number of cycles."
+            % told_band(*band, by_period(ref["freqs"]))
         )
 
 

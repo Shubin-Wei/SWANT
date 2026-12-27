@@ -2,14 +2,7 @@
 
 import numpy as np
 
-PERIOD_HZ = 1.0  # figures of bands whose middle is below this show periods
-
-
-def by_period(f):
-    """Whether values at the frequencies f (Hz; or the ends of a band) are drawn against period: when the middle of the band
-    (on a logarithmic axis) is below 1 Hz.  Long-period (regional) surface waves are described by their period, those of
-    local arrays by their frequency."""
-    return bool(np.sqrt(np.min(f) * np.max(f)) < PERIOD_HZ)
+from ..periods import by_period
 
 
 def abscissa(f):

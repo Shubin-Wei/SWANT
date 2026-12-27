@@ -1446,14 +1446,13 @@ def test_plots_sections_relief_env_and_cli_cores(monkeypatch, tmp_path):
     assert cli.main(["inv", "-c", str(tmp_path / "missing.yaml"), "--cores", "0"]) == 1
 
 
-def test_fragmented_index_collapse_inversion_freqs_and_period_fmt(tmp_path):
+def test_fragmented_index_collapse_and_inversion_freqs(tmp_path):
     from unittest.mock import patch
 
     import obspy
 
     from swant import records
     from swant.inversion import project as P
-    from swant.plotting import cc_figures
 
     # 1. Fragmented miniSEED collapsing in build_index
     t0 = obspy.UTCDateTime("2026-01-01T00:00:00")
@@ -1499,8 +1498,6 @@ def test_fragmented_index_collapse_inversion_freqs_and_period_fmt(tmp_path):
     assert np.allclose(P.inversion_freqs(1 / t), [0.5, 0.75, 1, 1.5, 2, 3, 4, 5, 7], rtol=1e-5)
 
     # 3. clean period formatting
-    assert cc_figures._period(1.0 / 0.3) == "3.3"
-    assert cc_figures._period(2.0) == "2"
 
 
 def test_slice_depths_include_deepest_inverted_node():

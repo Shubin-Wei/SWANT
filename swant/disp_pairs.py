@@ -8,6 +8,7 @@ from time import monotonic
 import numpy as np
 
 from .dispersion import REASONS, accepted, measure_pair
+from .periods import by_period, told, told_band
 from .signal import branches
 from .spectral_lines import apply_notches
 
@@ -126,7 +127,7 @@ def sides_differ(gap, ok, freqs, log=print):
     if bad.any():
         log(
             "WARNING: the positive and the negative lags differ by a quarter of a cycle or more for over %.0f %% of the "
-            "accepted phase velocities at %d frequencies between %.4g and %.4g Hz (most, %.0f %%, at %.4g Hz): on one side "
+            "accepted phase velocities at %d frequencies in %s; most, %.0f %%, at %s: on one side "
             "other waves are as strong as the direct wave, or the direct wave is missing. In the first case velocities can "
             "be off by whole cycles, which SWANT cannot tell pair by pair: look for nearby sources (swant sources), or "
             "leave these frequencies out (disp.fmax_hz, inv.band_hz). The second is noise from one direction "
@@ -134,9 +135,9 @@ def sides_differ(gap, ok, freqs, log=print):
             % (
                 100 * SIDES_DIFFER,
                 bad.sum(),
-                *freqs[bad][[0, -1]],
+                told_band(*freqs[bad][[0, -1]], by_period(freqs)),
                 100 * share[bad].max(),
-                freqs[np.argmax(np.where(bad, share, 0))],
+                told(freqs[np.argmax(np.where(bad, share, 0))], by_period(freqs)),
             )
         )
 
@@ -156,12 +157,14 @@ def sides_differ_at(path, periods, log=print):
     taken = bad & np.isclose(freqs[:, None] * np.asarray(list(periods)), 1, rtol=1e-4).any(axis=1)
     if taken.any():
         log(
-            "WARNING: phase velocities are used at %s, where the positive and the negative lags of more than %.0f %% of "
-            "them are a quarter of a cycle or more apart: they can be off by whole cycles (see the warning in the log of "
-            "swant disp). inv.band_hz leaves frequencies out"
+            "WARNING: at frequencies used here the positive and the negative lags of more than %.0f %% of the phase "
+            "velocities are a quarter of a cycle or more apart: %s. These velocities can be off by whole cycles (see the "
+            "warning in the log of swant disp); inv.band_hz leaves frequencies out"
             % (
-                ", ".join("%.4g Hz (%.0f %%)" % fs for fs in zip(freqs[taken], 100 * share[taken])),
                 100 * SIDES_DIFFER,
+                ", ".join(
+                    "%.0f %% at %s" % (100 * s, told(f, by_period(freqs))) for f, s in zip(freqs[taken], share[taken])
+                ),
             )
         )
 

@@ -38,6 +38,7 @@ from .correlate import band_taper
 from .disp_pairs import one_sided
 from .dispersion import accepted, measure_pair
 from .noise_direction import without_gaps
+from .periods import by_period, told, told_band
 from .resources import limit_threads, processes
 from .signal import branches, grid_freqs
 
@@ -226,12 +227,12 @@ def correct(m, stack, path, coords, dist, freqs, c_ref, u_ref, p, n_cores, vp_vs
     m["c"][done] = 1 / (1 / m["c"] - full / dist[:, None])[done]
     m["sigma"][done] *= (m["c"][done] / before) ** 2  # of the measurement, not of the delay
     s0, s1, strength = s0[at], s1[at], strength[at]
-    band = freqs[found]
+    band, period = freqs[found], by_period(freqs)
     if band.size:
         k = np.argmax(strength)
         log(
-            "higher mode: %.4g-%.4g Hz, strongest at %.4g Hz (%.2f x the fundamental mode)"
-            % (band[0], band[-1], freqs[k], strength[k])
+            "higher mode: %s, strongest at %s (%.2f x the fundamental mode)"
+            % (told_band(band[0], band[-1], period), told(freqs[k], period), strength[k])
         )
     else:
         log("higher mode: not found in the correlations")
@@ -251,8 +252,8 @@ def correct(m, stack, path, coords, dist, freqs, c_ref, u_ref, p, n_cores, vp_vs
     if poor.any():
         log(
             "WARNING: the model misses the velocities of more than %d %% of the paths by a quarter of a cycle or more at "
-            "%d of the %d frequencies with a higher mode (%s Hz): nothing is corrected there. Its structures are too "
+            "%d of the %d frequencies with a higher mode, %s: nothing is corrected there. Its structures are too "
             "weak or misplaced: use a model with less smoothing or from more data, or leave disp.higher_mode_model null"
-            % (100 * (1 - SHARE), poor.sum(), band.size, ", ".join("%.4g" % v for v in freqs[poor]))
+            % (100 * (1 - SHARE), poor.sum(), band.size, told(freqs[poor], period))
         )
     return dict(s0=s0, s1=s1, strength=strength)
