@@ -145,7 +145,7 @@ def pair(cfg, step, q, name, dist, freqs, ref, m, ok, ok_u):
     group, phase = images(cfg, sym, fs, dist, freqs, c_ref, fine, v)
     band = (freqs[0], min(freqs[-1], 0.45 * fs))
     t, y = waveform(sym[0], fs, band, min(maxlag, 1.6 * dist / slow + 2.0 / freqs[0]))
-    what = {0: "symmetric component", 1: "positive lags", -1: "negative lags"}[side]
+    what = {0: "symmetric", 1: "positive lags", -1: "negative lags"}[side]
     title = "%s, %.4g km: %s%s, %s" % (
         name.replace("_", "\u2013"),
         dist,

@@ -51,6 +51,7 @@ from . import (
 )
 from . import dispersion as D
 from .inversion import project as P
+from .plotting import disp_figures
 from .signal import grid_freqs
 from .step import Step, data_dir, need
 
@@ -189,6 +190,7 @@ def run(cfg):
             X = np.stack(X, axis=-1) if cfg["data"]["wave"] == "love" else X[0]
         ref = reference.build(cfg, X, dist, freqs, step.say, coords, n_cores, fj_image=cached_fj, use=use)
         if ground:
+            step.say("topography: smoothing the ground to the wavelength of every frequency")
             stretch_c, stretch_u = topography.stretches(ground, coords, freqs, ref["c"])
             if cfg["disp"]["reference"] == "fj":  # that one, with the distances on the map, gave the wavelengths
                 ref = reference.build(cfg, X, dist, freqs, step.say, coords, n_cores, use=use, stretch=stretch_c[use])
@@ -222,6 +224,9 @@ def run(cfg):
                     "follow an alias: limit disp.fj_band_hz below it, or give a reference (disp.reference)"
                     % (spacing, f_alias)
                 )
+        with step.figure("fj_reference"):  # before the measurement, which rests on it
+            longest = float(dist.max()) / float(cfg["disp"]["min_wavelengths"])
+            disp_figures.fj_reference(cfg, ref, longest, step.fig("fj_reference"), step.say)
         if cfg["disp"]["reference"] == "fj":
             note_rises(ref, step.say)
             step.say(
@@ -232,8 +237,10 @@ def run(cfg):
             )
         else:
             step.say(
-                "CHECK figures/fj_reference.png: the reference (%s) should follow the fundamental-mode ridge, and in "
-                "figures/dispersion.png the median of the accepted pairs should follow the reference." % ref["source"]
+                "CHECK figures/fj_reference.png: the reference (%s) should follow the fundamental-mode ridge. Where the "
+                "spectrum shows no ridge nothing here tests it, and a reference off by half a cycle puts the velocities on "
+                "a wrong one. A model holds at the frequencies it was fitted to (4_inv/data/start_fit.csv): keep "
+                "disp.fmin_hz and disp.fmax_hz within them." % ref["source"]
             )
         step.say("measuring %d pairs, %d with data (%d jackknife groups: the sub-stacks)" % (len(cnt), len(use), nsub))
         p = settings(cfg)
@@ -335,10 +342,8 @@ def note_rises(ref, say):
             "WARNING: the reference phase velocity rises with frequency at %.4g-%.4g Hz (its group velocity, around "
             "which the group arrival is searched, is above the phase velocity there, or negative where the rise is "
             "steep, and then no arrival is searched for). Real curves rarely do; where the F-J ridge is not clear it "
-            "is the smoothing following scattered picks: limit disp.fj_band_hz to the clear ridge, or run swant inv on "
-            "that band and give a copy of its 1-D 4_inv/data/start_model.csv as the reference (disp.reference: model; "
-            "use 3-D vs_model.csv at most once if strong lateral variations make the 1-D reference miss some pairs)."
-            % band
+            "is the smoothing following scattered picks: limit disp.fmin_hz and disp.fmax_hz to the clear ridge and run "
+            "`swant disp` again. Beyond the ridge no reference is known, and neither is the number of cycles." % band
         )
 
 
