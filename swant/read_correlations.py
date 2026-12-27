@@ -196,7 +196,9 @@ def data_convention(ccf, dist, attrs, stated, vrange, love):
     turn = C.CONVENTIONS[turned] - C.CONVENTIONS[stated]
     for m in (even, odd):
         angle, relative = P.combine(m["phase"], m["weight"])
-        m.update(freqs=freqs, shown=P.shown(turned, relative) if relative else "", angle=(angle + turn + 180) % 360 - 180)
+        m.update(
+            freqs=freqs, shown=P.shown(turned, relative) if relative else "", angle=(angle + turn + 180) % 360 - 180
+        )
         m["phase"] = (m["phase"] + turn + 180) % 360 - 180
     m = odd if odd["shown"] and not even["shown"] else even
     m["cancel"] = bool(m["shown"]) and not attrs["one_sided"] and (m is odd) != stated.endswith("dC/dt")
@@ -254,7 +256,7 @@ def run(cfg):
     C.check_correlations(cfg)
     c, e, love = cfg["cc"], cfg["correlations"], cfg["data"]["wave"] == "love"
     table = stations.read_table(cfg["data"]["station_file"])
-    names = sorted(set(table) - set(cfg["data"]["exclude_stations"]))
+    names = sorted(set(table) - stations.excluded(cfg, table))
     with Step(cfg, "2_cc", ["data", "correlations", "cc", "cores"]) as step:
         resources.limit_threads(resources.cores(cfg["cores"])[0])
         step.say(

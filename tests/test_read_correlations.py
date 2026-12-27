@@ -120,7 +120,9 @@ def test_the_data_show_which_convention_they_follow(table, wave, side):
 def test_noise_without_waves_decides_nothing(table):
     rng = np.random.default_rng(0)
     y, dist = rng.normal(size=(300, 2 * LAG + 1)), rng.uniform(1, 15, 300)
-    m = read_correlations.data_convention(y, dist, dict(fs=FS, fmin=0.4, fmax=2.5, maxlag=40.0, one_sided=False), "C", [1.0, 3.5], False)
+    m = read_correlations.data_convention(
+        y, dist, dict(fs=FS, fmin=0.4, fmax=2.5, maxlag=40.0, one_sided=False), "C", [1.0, 3.5], False
+    )
     assert m["shown"] == ""
 
 

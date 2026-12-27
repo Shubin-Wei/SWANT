@@ -18,6 +18,15 @@ def test_stations_after_swant_cc_leave_out_the_excluded(tmp_path):
     assert sorted(stations.used(cfg)) == ["XX.A1", "XX.A3"]
 
 
+def test_a_station_to_exclude_that_does_not_exist_is_reported():
+    known = ["XX.00125", "XX.00126", "YY.B1"]
+    cfg = lambda *names: {"data": {"exclude_stations": list(names)}}
+    assert stations.excluded(cfg("XX.00125"), known) == {"XX.00125"}
+    for name, hint in (("00125", "did you mean XX.00125"), ("XX.0126", "XX.00126"), ("Q", "e.g. XX.00125")):
+        with pytest.raises(stations.StationError, match="no station %s; .*%s" % (name, hint)):
+            stations.excluded(cfg(name), known)
+
+
 def test_station_table_forms(tmp_path):
     p = tmp_path / "a.csv"
     p.write_text("network,station,longitude,latitude,elevation\nXX,A1,100.0,30.0,12\nXX,A2,100.01,30.01,\n")
@@ -556,9 +565,12 @@ def test_values_types_duplicates_paths_and_samples_are_checked(tmp_path):
     cc = "cc:\n  fmin_hz: 1\n  fmax_hz: 4\n  maxlag_s: 5\n  segment_s: 20\n"
     for text, why in (
         (base + "data:\n  channel: DPZ\n", "key 'data' is given twice"),
-        (base + "clean:\n  fs_hz: fifty\n", "clean.fs_hz must be finite numbers"),
-        (base + "cc:\n  overlap: .nan\n", "cc.overlap must be finite numbers"),
-        ("output_dir: out\ndata:\n  velocity_range_kms: [1, .inf]\n", "data.velocity_range_kms must be finite"),
+        (base + "clean:\n  fs_hz: fifty\n", "clean.fs_hz: a number is needed, not 'fifty'"),
+        (base + "cc:\n  overlap: .nan\n", "cc.overlap: a number is needed, not nan"),
+        (
+            "output_dir: out\ndata:\n  velocity_range_kms: [1, .inf]\n",
+            r"data.velocity_range_kms: a list of numbers is needed, not \[1, inf\]",
+        ),
     ):
         p.write_text(text)
         with pytest.raises(config.ConfigError, match=why):
@@ -1611,8 +1623,8 @@ def test_whole_numbers_lists_and_dates_of_the_configuration(tmp_path):
     p = tmp_path / "c.yaml"
     for text, why in (
         ("cc:\n  substack_hours: 2.9\n", "cc.substack_hours must be whole"),  # was taken as 2
-        ("inv:\n  iterations: null\n", "inv.iterations must be finite numbers"),
-        ("inv:\n  depths_km: 1.0\n", "inv.depths_km must be finite numbers"),
+        ("inv:\n  iterations: null\n", "inv.iterations: a number is needed, not None"),
+        ("inv:\n  depths_km: 1.0\n", "inv.depths_km: a list of numbers is needed, not 1.0"),
         ("data:\n  start_date: '2024-1-1'\n", "data.start_date must be a day"),  # swant cc compared it as text
         ("data:\n  start_date: 2024-01-05\n  end_date: 2024-01-01\n", "after"),
         ("plots:\n  dpi: 0\n", "plots.dpi"),

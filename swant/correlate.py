@@ -54,7 +54,7 @@ from . import cc_kernel as K
 from . import clean, geo, horizontals, read_correlations, resources, stack, stations
 from . import config as C
 from . import records as R
-from .step import Step, data_dir, need
+from .step import Step, _record, data_dir, need
 
 DAY_FORMAT = 5  # recompute earlier days: whitening width follows the segment's frequency spacing
 WHITEN_SMOOTH_BINS = 10  # width in FFT bins, rounded up to a centered odd window (NoisePy, Seats et al. 2012)
@@ -408,7 +408,8 @@ def cleaned(cfg):
     folder = data_dir(cfg, "1_clean")
     table = need(cfg, "1_clean", "stations_used.csv")
     coords = stations.read_csv(table)
-    names = sorted(set(coords) - set(cfg["data"]["exclude_stations"]))
+    left_out = _record(cfg, "1_clean")["data"]["exclude_stations"]  # by swant clean
+    names = sorted(set(coords) - stations.excluded(cfg, {*coords, *left_out}))
     lo, hi = cfg["data"]["start_date"], cfg["data"]["end_date"]
     files = []
     for f in sorted(glob.glob(os.path.join(folder, "days", "*.h5"))):

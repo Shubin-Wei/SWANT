@@ -102,7 +102,7 @@ def test_settings_from_python_are_checked_as_those_of_the_file(tmp_path, monkeyp
         api.read_dispersion(cfg)
     del cfg["disp"]["snr_mim"]
     for section, key, value, message in (
-        ("disp", "snr_min", "high", "disp.snr_min must be finite numbers"),
+        ("disp", "snr_min", "high", "disp.snr_min: a number is needed, not 'high'"),
         ("data", "exclude_stations", "XX.A", "must be a list of station names"),
         ("data", "start_date", "June", "must be a day"),
     ):

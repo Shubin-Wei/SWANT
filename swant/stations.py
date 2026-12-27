@@ -15,6 +15,7 @@ each row becomes a station of its own, NET.STA@1, NET.STA@2 ... in time order.
 """
 
 import csv
+import difflib
 import math
 import os
 
@@ -175,6 +176,20 @@ def read_csv(path):
                 elev=float(r["elevation"]) if r["elevation"] else float("nan"),
             )
     return out
+
+
+def excluded(cfg, known):
+    """The stations of data.exclude_stations; StationError for a name that is none of the known ones."""
+    names = set(cfg["data"]["exclude_stations"])
+    for name in sorted(names - set(known)):
+        alike = sorted(k for k in known if k.split(".")[-1] == name) or difflib.get_close_matches(name, known, 3)
+        hint = (
+            "did you mean %s?" % " or ".join(alike)
+            if alike
+            else "names are as in stations_used.csv, e.g. %s" % min(known)
+        )
+        raise StationError("data.exclude_stations: there is no station %s; %s" % (name, hint))
+    return names
 
 
 def used(cfg):

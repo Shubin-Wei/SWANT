@@ -100,7 +100,8 @@ def _check_numbers(cfg):
     bad += [k for k in lists if not isinstance(get(cfg, k), (list, tuple))]
     bad += [k for k in lists if not all(_is_number(x) for x in flat(get(cfg, k)))]
     if bad:
-        raise ConfigError("%s must be finite numbers (a list where the template has one)" % ", ".join(bad))
+        given = ("%s: a list of numbers is needed" if k in NUMBER_LISTS else "%s: a number is needed" for k in bad)
+        raise ConfigError("; ".join(g % k + ", not %r" % (get(cfg, k),) for g, k in zip(given, bad)))
     whole = [k for k in sorted(keys) if type(get(tpl, k)) is int and not float(get(cfg, k)).is_integer()]
     if whole:
         raise ConfigError("%s must be whole numbers" % ", ".join(whole))
