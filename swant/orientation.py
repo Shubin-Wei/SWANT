@@ -204,8 +204,9 @@ def judge(turn, error, around, uneven, hand):
     return out
 
 
-def _days(files, names):
-    for path in files:
+def _days(files, names, say):
+    for n, path in enumerate(files, 1):
+        say("  day %d of %d" % (n, len(files)))
         have, x, ok, attrs = load_day(path, names)
         yield np.searchsorted(names, have), x, ok, float(attrs["fs"])
 
@@ -227,7 +228,7 @@ def run(cfg):
         bands = half_octaves(r, velocities[1], flat)
         step.derive("bands_hz", [[float("%.3g" % f) for f in b] for b in bands], "pairs inside the first lobe of J0")
         segment = step.derive("segment_s", round(PERIODS / bands[0][0], 1), "%d periods of the lowest band" % PERIODS)
-        A, B, count = products(_days(files, names), len(files), len(names), segment, bands)
+        A, B, count = products(_days(files, names, step.say), len(files), len(names), segment, bands)
         turn, error, coherence, uneven, hand, about = turns(A, B, count, r, bands, velocities)
         around = neighbours(turn, r)
         check = judge(turn, error, around, uneven, hand)

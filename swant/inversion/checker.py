@@ -178,7 +178,7 @@ def run(cfg, size, flip_depth=None, joint=False, waves=False):
                 "DSurfTomo.in",
                 n_cores,
                 dws_file="dws.txt",
-                screen=Progress(step.say) if idx == 0 else None,
+                screen=Progress(step.say),
                 write_iterations=False,
                 vp_vs=P.vp_vs(cfg),
                 true_waves=waves,
