@@ -18,6 +18,8 @@ python examples/methods/python/my_figure.py ../swant_quick/config.yaml my_figure
 :language: python
 ```
 
+For your own results, copy the file and change the depth and the two ends of the section at its top.
+
 ## Notes
 
 - The other results are read in the same way: `api.read_correlations`, `api.read_dispersion`, `api.read_reference`, `api.read_maps`. [Python functions](../api.md) lists them all.

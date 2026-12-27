@@ -20,7 +20,7 @@ inv:
 swant inv -c my.yaml
 ```
 
-Replace the numbers with those of your area. SWANT does not measure Q. `4_inv/log.txt` lists the mean 1/Q at each period.
+Replace the numbers with those of your area. SWANT does not measure Q. The summary at the end of `4_inv/log.txt` lists the mean Q that the waves of each period sense.
 
 From 0.5 to 5 Hz the phase velocity of Rayleigh waves on soft ground over bedrock changes by:
 

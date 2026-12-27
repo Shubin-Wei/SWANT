@@ -40,6 +40,8 @@ swant resolution -c yellowstone.yaml --errors
 
 *Standard deviation of Vs. It combines the scatter of the travel times with what the inversion has to assume: Vp, the change of Vs between the nodes, and Vs below the deepest node.*
 
+The resolution length is not the width that comes back in full. A single structure as wide as the resolution length keeps about half of its amplitude, one twice as wide most of it. Cells of a checkerboard of this width keep less than a tenth, because fast and slow neighbours cancel, and cells twice as wide about half.
+
 An anomaly is significant when it is wider than the resolution length and than about one wavelength of the waves that reach its depth, and clearly larger than the standard deviation at its place, for example twice as large. In this model the standard deviation is about 1 % down to 40 km. At 75 km its median is 2.6 % and it exceeds 3 % in places, mainly because Vs below the deepest node is not known.
 
 ![Averaging kernels at several depths](../figures/tutorial/averaging_kernels.svg)

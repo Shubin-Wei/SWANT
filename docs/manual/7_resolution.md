@@ -55,6 +55,15 @@ Row i of R is the averaging kernel of node i. With perfect data and no smoothing
 | Depth centre and thickness | depth range of the average ([Backus & Gilbert 1970](https://doi.org/10.1098/rsta.1970.0005)) | centre close to the depth of the node |
 | Sum | share of a uniform change that is recovered | near 1; at 0 the starting model remains |
 
+The horizontal resolution L = 2σ says how much of a structure is left. Averaging with the Gaussian of the kernel leaves at the centre of a square body of the width s the share erf(s/(√2 L))², and of a checkerboard with cells of the width s the share exp(−(πL/2s)²):
+
+| Width s | Single body | Checkerboard |
+|---|---|---|
+| L | 47 % | 8 % |
+| 1.5 L | 75 % | 33 % |
+| 2 L | 91 % | 54 % |
+| 3 L | 99 % | 76 % |
+
 An averaging kernel is not a sensitivity kernel ([page 1](1_noise_and_surface_waves.md#how-deep-a-wave-sees)). The sensitivity kernel belongs to one frequency. The averaging kernel combines all frequencies, all paths and the smoothing.
 
 `swant maps` gives the same horizontal resolution for each velocity map.

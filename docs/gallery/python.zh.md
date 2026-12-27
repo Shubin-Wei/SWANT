@@ -18,6 +18,8 @@ python examples/methods/python/my_figure.py ../swant_quick/config.yaml my_figure
 :language: python
 ```
 
+画自己的结果时，复制这个文件，改掉开头的深度和剖面两端的坐标。
+
 ## 说明
 
 - 其他结果用同样的方法读取：`api.read_correlations`、`api.read_dispersion`、`api.read_reference`、`api.read_maps`。全部函数见 [Python 函数](../api.zh.md)。

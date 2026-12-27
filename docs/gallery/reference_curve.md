@@ -12,7 +12,7 @@
 
 | Situation | What to do |
 |---|---|
-| The curve leaves the ridge at the end of the band | limit the band: `disp.fj_band_hz` |
+| The curve leaves the ridge at the end of the band, or rises where there is no ridge | end the band there: `disp.fj_band_hz` |
 | The curve is on a wrong ridge | give points on the right one: `disp.fj_points` |
 | No ridge can be used | give a 1-D Vs model or a curve: `disp.reference` |
 
@@ -32,7 +32,7 @@ disp:
 swant disp -c my.yaml
 ```
 
-The model of a first inversion can serve as the reference of a second measurement: copy `4_inv/data/start_model.csv` out of the output folder. The formats of the files are in [Files](../files.md#reference-files-for-swant-disp).
+The model of a first inversion can serve as the reference of a second measurement: copy `4_inv/data/start_model.csv` out of the output folder. Such a model holds only at the frequencies it was fitted to, listed in `4_inv/data/start_fit.csv`. Keep the measurement within them (`disp.fmin_hz`, `disp.fmax_hz`): beyond them its curve is a guess, and the cycle counts would follow it. The formats of the files are in [Files](../files.md#reference-files-for-swant-disp).
 
 The example measures the same data with three reference curves (40 s with 8 cores):
 
@@ -59,6 +59,7 @@ For a line the reference already changes along the line.
 ## Notes
 
 - The reference decides only how many whole cycles lie between two stations. It may be wrong by up to 10 % (`disp.reference_error`).
+- The accepted velocities always lie near the reference, also near a wrong one. Only the ridge of the F-J spectrum and the group velocities (`reference_check.csv`) test it.
 - Many values rejected as `cycle_ambiguous` in `log.txt` point to a wrong reference.
 - Update the reference once. Repeated updates pull the measurements towards the model.
 

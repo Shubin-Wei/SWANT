@@ -118,6 +118,16 @@ sampling rates not a whole multiple of clean.fs_hz = … Hz (swant clean only de
 
 **怎么办。** 把 `clean.fs_hz` 设成能整除所有原始采样率的数（200 和 250 Hz 的记录可用 50、25 或 10），或者用 `data.exclude_stations` 去掉提示里的台站。
 
+### 重叠的记录不一致
+
+```text
+…: not used - conflicting overlaps
+```
+
+**为什么。** 两个文件在同一时间的采样值不同，例如两台仪器用了同一个台名。
+
+**怎么办。** 比较这个台这一天的文件，把错的一个从数据目录里拿走。不处理时，这段时间按缺数据对待。
+
 ### 水平通道没有方位角
 
 ```text
@@ -200,7 +210,7 @@ WARNING: the reference phase velocity rises with frequency at …-… Hz
 
 **为什么。** 真实地层的相速度很少这样。多半是脊不清楚的地方拾取到了零散的峰，或者跳到了高阶模式。
 
-**怎么办。** 看 [F-J 谱](tutorial/dispersion.zh.md#参考曲线)。把 `disp.fj_band_hz` 限制在脊清楚的频段，或在脊上给[引导点](gallery/reference_curve.zh.md)。
+**怎么办。** 看 [F-J 谱](tutorial/dispersion.zh.md#参考曲线)。把 `disp.fj_band_hz` 限制在脊清楚的频段，或在脊上给[引导点](gallery/reference_curve.zh.md)。脊在哪个频率结束，就测到哪个频率：再往上，整周数无从确定。
 
 ### 参考曲线与群速度不符
 

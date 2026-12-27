@@ -26,7 +26,7 @@ swant disp -c my.yaml
 swant inv  -c my.yaml
 ```
 
-`3_disp/log.txt` 列出发现高阶模式的频率，只有这些频率会改正。`measurements.h5` 里有每个值的改正量（`mode_delay`）和高阶模式相对基阶的强度（`mode_strength`）。
+`3_disp/log.txt` 列出发现高阶模式的频率，只有这些频率会改正。一个也没有发现时，速度不变，不必重新反演。`measurements.h5` 里有每个值的改正量（`mode_delay`）和高阶模式相对基阶的强度（`mode_strength`）。
 
 ## 说明
 

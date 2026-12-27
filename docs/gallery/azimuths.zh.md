@@ -24,7 +24,21 @@ swant orient -c my_love.yaml           # 在 swant clean 之后；一天的记�
 | `one channel weak or dead` | 不要用这个台站 |
 | `too few stations near` | 无法判断 |
 
-对照野外记录核实，把改正后的方位角写进 [StationXML 文件](../files.zh.md#只有方位角没有响应)，再运行一次 `swant clean`。
+先对照野外记录核实。没有野外记录时，标为 `turned` 的台站按 `turn_deg` 改正，这是现有的最好估计。`turned like its neighbours` 的一组台站，可能是附近噪声源或地下结构造成的，换几天的记录仍得到同样的角度时才改。
+
+下面这段程序写出方位角表，再按[文件](../files.zh.md#只有方位角没有响应)一页生成 StationXML 文件；它假定原来都按通道指北处理：
+
+```python
+import csv
+
+with open("azimuths.csv", "w") as out:
+    out.write("network,station,longitude,latitude,azimuth\n")
+    for r in csv.DictReader(open("output/5_orientation/data/orientation.csv")):
+        turn = float(r["turn_deg"]) if r["check"] == "turned" else 0.0
+        out.write("%s,%s,%s,%.1f\n" % (r["station"].replace(".", ",", 1), r["lon"], r["lat"], turn))
+```
+
+在 `data.response` 填上 StationXML 文件，把文件里没有的台站写进 `data.exclude_stations`，再运行一次 `swant clean`。
 
 ## 说明
 

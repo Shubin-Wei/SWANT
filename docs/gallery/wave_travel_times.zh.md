@@ -20,7 +20,7 @@ inv:
 
 ```bash
 mkdir -p output_waves
-cp -r output/{2_cc,3_disp} output_waves/
+cp -r output/{1_clean,2_cc,3_disp} output_waves/   # 从文件读入互相关时没有 1_clean
 swant inv     -c waves.yaml                    # my.yaml 的副本，按上面修改
 swant checker -c waves.yaml --size 2 --waves   # 检验数据也按波动方程计算
 ```

@@ -33,7 +33,7 @@ Inventory(networks).write("azimuths.xml", format="STATIONXML")
 Only for [correlations read from files](gallery/existing_correlations.md) (`correlations.folder`). What the files need:
 
 - One file per pair and one component per folder. Copies of a pair count once; two different correlations of one pair stop the step.
-- `evla evlo stla stlo`: a station is recognised by its position in `data.station_file`, within a tenth of the distance to its nearest neighbour; names in the header are not used. Files of stations not in the table are left out and counted in the log.
+- `evla evlo stla stlo`: a station is recognised by its position in `data.station_file`, within a tenth of the distance to its nearest neighbour; names in the header are not used. Files of stations not in the table are left out and counted in the log. Keep all stations of the files in the table and name those not wanted in `data.exclude_stations`: with few stations in the table this distance is large, and a missing station could be taken for its neighbour.
 - `b`: the lag of the first sample (counted from `o` when that is set), with a sample at lag 0. `b` < 0: two-sided; `b` = 0: one-sided or folded, used for both branches; `stack.h5` then has the attribute `one_sided`, and `side_gap` in `measurements.h5`, the difference between the two lag sides, is NaN. Such files do not tell a direction from the opposite one: `disp.direction_correction` refuses them, and `swant sources` finds places near the array but leaves `plane_azimuth_deg`, the direction of the distant noise, empty in `bands.csv`.
 - One sampling rate. The shortest file limits `cc.maxlag_s`.
 

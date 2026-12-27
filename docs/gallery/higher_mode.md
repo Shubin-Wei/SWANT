@@ -26,7 +26,7 @@ swant disp -c my.yaml
 swant inv  -c my.yaml
 ```
 
-`3_disp/log.txt` lists the frequencies at which a higher mode was found; only these are corrected. `measurements.h5` holds the correction of each value (`mode_delay`) and the strength of the higher mode relative to the fundamental (`mode_strength`).
+`3_disp/log.txt` lists the frequencies at which a higher mode was found; only these are corrected. When it finds none, the velocities stay as they were and nothing needs to be inverted again. `measurements.h5` holds the correction of each value (`mode_delay`) and the strength of the higher mode relative to the fundamental (`mode_strength`).
 
 ## Notes
 

@@ -14,11 +14,15 @@ The 92 stations form 4186 pairs, which take about 3 minutes on 12 cores. The res
 
 *Correlations sorted by the distance between the stations: one pair for every 20 km, each scaled to its own maximum, positive amplitudes black. The two coloured lines mark constant velocities.*
 
-The surface waves form a V: the farther apart the stations, the later the waves arrive, at positive and at negative lags. One side can be stronger: more noise travels that way. They should lie between the two lines. If there is no V, more days or another band of frequencies are needed; continue only when it is there.
+The surface waves form a V: the farther apart the stations, the later the waves arrive, at positive and at negative lags. One side can be stronger: more noise travels that way. They should lie between the two lines; if they do not, widen `data.velocity_range_kms` and run the step again. If there is no V in either figure, more days or another band of frequencies are needed; continue only when it is there.
 
 ![The same correlations drawn as an image](../figures/tutorial/ccf_image.svg)
 
 *The same correlations as an image, averaged in narrow bins of distance.*
+
+The average suppresses the noise of single pairs, so weak waves show here first. With a dense array look at this figure before the waveforms.
+
+When `log.txt` lists narrow spectral lines, frequencies at which machines run, copy them into `cc.notch_hz` and run the step again ([more](../troubleshooting.md#narrow-spectral-lines)).
 
 ## Direction of the noise
 

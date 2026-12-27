@@ -24,9 +24,9 @@ The phase repeats with every cycle, so an approximate velocity is needed to know
 
 ![F-J spectrum with the reference curve](../figures/tutorial/fj_reference.svg)
 
-*F-J spectrum of the array. The line is the reference curve.*
+*F-J spectrum of the array. Black: reference curve. Blue, dashed: the longest wavelength measured.*
 
-The curve has to follow the fundamental mode, usually the lowest continuous ridge. If it leaves the ridge, [correct it](../gallery/reference_curve.md) and run the command again.
+The curve has to follow the fundamental mode, usually the lowest continuous ridge. This figure, `figures/fj_reference.png`, is drawn before the pairs are measured. If the curve leaves the ridge, stop the command, [correct the curve](../gallery/reference_curve.md) and start again.
 
 ## One pair
 
@@ -34,7 +34,7 @@ The curve has to follow the fundamental mode, usually the lowest continuous ridg
 
 *Top: the correlation of one pair and the arrivals of the fastest and the slowest velocity expected. Bottom left: group velocity. Bottom right: phase velocity.*
 
-The group velocity follows the ridge of the energy. The phase velocity follows one of several parallel curves, each a whole cycle apart; the reference curve tells which one.
+The group velocity follows the ridge of the energy. The phase velocity follows one of several parallel curves, each a whole cycle apart; the reference curve tells which one. The image is drawn from the whole correlation, while the points are measured after other arrivals have been taken away, so they can lie a little beside its stripes.
 
 ## All pairs
 

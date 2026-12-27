@@ -24,7 +24,7 @@ swant disp -c my.yaml
 swant inv  -c my.yaml
 ```
 
-The grid must hold all stations and should reach two of the longest wavelengths beyond them.
+The grid must hold all stations and should reach two of the longest wavelengths beyond them. A spacing of about a tenth of the shortest wavelength is enough; a finer grid only takes longer (some minutes for 2000 × 1500 points).
 
 ## Notes
 

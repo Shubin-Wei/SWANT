@@ -20,7 +20,7 @@ inv:
 
 ```bash
 mkdir -p output_waves
-cp -r output/{2_cc,3_disp} output_waves/
+cp -r output/{1_clean,2_cc,3_disp} output_waves/   # no 1_clean with correlations from files
 swant inv     -c waves.yaml                    # a copy of my.yaml with the settings above
 swant checker -c waves.yaml --size 2 --waves   # the test data are computed with waves too
 ```

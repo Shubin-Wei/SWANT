@@ -28,6 +28,7 @@ bash examples/methods/resolution/run.sh ../swant_quick 8
 - Before comparing the model with a borehole, average the log over the depths of the kernel. Average 1/(ρVs²), not Vs: for waves much longer than the layers, a stack of thin layers acts as one softer medium (Backus 1962).
 - In the example the value at 0.4 km averages over about 0.5 km of depth, and that at 1 km over 2.2 km.
 - The errors come from the scatter of the travel times and from the assumptions on Vp, on Vs between the nodes and on Vs below the model. Errors shared by all pairs, such as a wrong reference curve or uneven noise, are not included.
+- Where the horizontal distance from the node to the centre of its kernel (`centre_offset_km`) is as large as the resolution length, the value comes from beside the node: this happens at the edge of an array and near the ends of a line.
 - With rays the kernels do not contain the width of the waves: details narrower than about one wavelength are not resolved.
 - The memory grows with the square of the number of travel times: 3.8 GB for 21 800. `swant joint` and `inv.damping: 0` are not covered.
 

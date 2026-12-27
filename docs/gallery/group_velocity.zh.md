@@ -33,6 +33,6 @@ bash examples/methods/group_velocity/run.sh ../swant_quick ../swant_group 8
 - 群速度不需要参考曲线，也不需要确定整周数，适合找不到参考曲线的情况。
 - 相速度更准：[密集台阵](dense_array.zh.md)的记录里，相速度误差的中位数为 0.17 %，群速度为 1.0 %。
 - 同一周期的群速度反映的深度更浅。
-- `log.txt` 分别给出两种数据的残差。群速度拟合得差很多时，用 `phase`。
+- `4_inv/data/residuals.csv` 按周期分别给出两种数据的残差。群速度拟合得差很多时，用 `phase`。
 
 [与真实模型的对比](../validation/synthetic.zh.md#群速度) · [手册](../manual/5_dispersion.zh.md) · [参数](../parameters.zh.md#inv第-4-步)

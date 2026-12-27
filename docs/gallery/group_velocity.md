@@ -33,6 +33,6 @@ bash examples/methods/group_velocity/run.sh ../swant_quick ../swant_group 8
 - Group velocities need no reference curve and no count of cycles. They are useful where no reference curve can be found.
 - Phase velocities are more accurate: in the records of the [dense array](dense_array.md) their median error is 0.17 %, that of the group velocities 1.0 %.
 - At the same period the group velocity senses shallower ground.
-- `log.txt` gives the residuals of both kinds. When the group velocities fit much worse, keep `phase`.
+- `4_inv/data/residuals.csv` gives the residuals of both kinds for every period. When the group velocities fit much worse, keep `phase`.
 
 [Comparison with the true model](../validation/synthetic.md#group-velocities) · [Manual](../manual/5_dispersion.md) · [Parameters](../parameters.md#inv-step-4)

@@ -118,6 +118,16 @@ sampling rates not a whole multiple of clean.fs_hz = … Hz (swant clean only de
 
 **What to do.** Set a `clean.fs_hz` that divides all raw rates (from 200 and 250 Hz records: 50, 25 or 10), or leave the stations named out with `data.exclude_stations`.
 
+### Overlapping records differ
+
+```text
+…: not used - conflicting overlaps
+```
+
+**Why.** Two files hold different samples for the same time, for example of two instruments under one name.
+
+**What to do.** Compare the files of that station and day, and remove the wrong one from the data folder. Without that the time is treated as a gap.
+
 ### The direction of horizontal channels is missing
 
 ```text
@@ -200,7 +210,7 @@ WARNING: the reference phase velocity rises with frequency at …-… Hz
 
 **Why.** Phase velocities of real ground rarely do this. The picks usually follow scattered peaks where the ridge is not clear, or change to a higher mode.
 
-**What to do.** Look at the [F-J spectrum](tutorial/dispersion.md#reference-curve). Limit `disp.fj_band_hz` to the clear ridge, or put [guide points](gallery/reference_curve.md) on it.
+**What to do.** Look at the [F-J spectrum](tutorial/dispersion.md#reference-curve). Limit `disp.fj_band_hz` to the clear ridge, or put [guide points](gallery/reference_curve.md) on it. Above the last frequency with a ridge the number of cycles is not known: do not measure there.
 
 ### The reference and the group velocities disagree
 
@@ -230,7 +240,7 @@ WARNING: the positive and the negative lags differ by a quarter of a cycle or mo
 
 **Why.** On one side other waves are as strong as the direct wave, or the direct wave is missing.
 
-**What to do.** Look at `noise_direction.png`: noise from one direction explains the second case. For the first, [look for sources near the array](gallery/noise_sources.md) and leave the frequencies out with `inv.band_hz` ([background](limits.md#errors-of-the-velocities)).
+**What to do.** Look at `noise_direction.png` of `swant cc`: noise from one direction explains the second case. For the first, [look for sources near the array](gallery/noise_sources.md) (both need an areal array) and leave the frequencies out with `inv.band_hz` ([background](limits.md#errors-of-the-velocities)).
 
 ## `swant inv` and the steps after it
 

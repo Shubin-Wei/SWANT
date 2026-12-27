@@ -12,7 +12,7 @@
 
 | 情况 | 办法 |
 |---|---|
-| 曲线在频带两端离开了脊 | 限制频带：`disp.fj_band_hz` |
+| 曲线在频带一端离开了脊，或在没有脊的地方上升 | 频带到此为止：`disp.fj_band_hz` |
 | 曲线落在错误的脊上 | 在正确的脊上给几个点：`disp.fj_points` |
 | 没有可用的脊 | 给一个一维 Vs 模型或一条曲线：`disp.reference` |
 
@@ -32,7 +32,7 @@ disp:
 swant disp -c my.yaml
 ```
 
-第一次反演的模型可以作第二次测量的参考：把 `4_inv/data/start_model.csv` 复制到输出目录之外。文件格式见[文件](../files.zh.md#swant-disp-的参考文件)。
+第一次反演的模型可以作第二次测量的参考：把 `4_inv/data/start_model.csv` 复制到输出目录之外。这个模型只在它拟合过的频率上有效，这些频率列在 `4_inv/data/start_fit.csv`。测量频带（`disp.fmin_hz`、`disp.fmax_hz`）不要超出它们：超出的部分只是外推，整周数会跟着它出错。文件格式见[文件](../files.zh.md#swant-disp-的参考文件)。
 
 示例用三条参考曲线测量同一份数据（8 核 40 秒）：
 
@@ -59,6 +59,7 @@ bash examples/methods/reference/run.sh ../swant_quick ../swant_reference 8
 ## 说明
 
 - 参考曲线只用来确定两台之间有多少整周，允许有 10 % 的误差（`disp.reference_error`）。
+- 接受的速度总在参考曲线附近，参考曲线错了也一样。能检验它的只有 F-J 谱上的脊和群速度（`reference_check.csv`）。
 - `log.txt` 里 `cycle_ambiguous` 的剔除个数很多，说明参考曲线有问题。
 - 参考曲线只更新一次。反复更新会使测量向模型靠拢。
 
