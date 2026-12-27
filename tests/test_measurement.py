@@ -1214,6 +1214,21 @@ def test_trace_reports_snapped_guides_and_preserves_picks():
     assert np.all(np.isnan(empty_picks)) and empty_snapped == []
 
 
+def test_a_guide_counts_by_its_own_frequency():
+    """Inside the band it takes the nearest row with peaks inside; outside it is not used, whatever row is nearest."""
+    f, c = np.array([0.99, 1.0, 1.2, 1.3]), np.arange(1.0, 6.0)
+    img = np.array([[0, 1, 0, 0.75, 0]] * 4)
+    img[1] = 0
+    picks, (guide,) = fj.trace(img, c, f, [[1.01, 2.0]], band=[1.0, 1.3])
+    np.testing.assert_allclose(picks[2:], 2.0)
+    assert np.isnan(picks[:2]).all() and guide["in_band"] and guide["row_f"] == 1.2
+    img[1] = img[0]
+    picks, (inside, outside) = fj.trace(img, c, f, [[1.2, 2.0], [0.9, 4.0]], band=[1.0, 1.3])
+    np.testing.assert_allclose(picks[1:], 2.0)
+    assert inside["in_band"] and not outside["in_band"]
+    assert np.isnan(fj.trace(img, c, f, [[0.9, 4.0]], band=[1.0, 1.3])[0]).all()
+
+
 def test_reference_build_logs_guide_snapping_and_is_drawn(tmp_path):
     from swant.config import defaults
     from swant.plotting import disp_figures

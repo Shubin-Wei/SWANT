@@ -265,8 +265,8 @@ def _ridge_path(img, c, rows, candidates, weight, log_freqs=None, required=None)
 def trace(img, c, freqs, points, band=None, every_row=False):
     """Find one F-J ridge constrained by all guide points simultaneously.
 
-    Each guide fixes the nearest positive interior peak in the nearest row with peaks. Rows outside `band` take no
-    part, nor do guides on them: without a guide inside there is no ridge (no picks). The score rewards
+    Each guide fixes the nearest positive interior peak in the nearest row with peaks. Rows and guides outside `band`
+    take no part: without a guide inside there is no ridge (no picks). The score rewards
     the square root of the relative peak height and penalizes the integrated squared slope
     in log frequency and log velocity. Rows without peaks supply no pick or amplitude score.
     Between the guides every row with peaks gets a pick.  Beyond them a row whose peaks all cost more than they add is
@@ -288,10 +288,16 @@ def trace(img, c, freqs, points, band=None, every_row=False):
     if rows:
         log_rows = log_freqs[rows]
         grid = np.arange(len(c))
-        target_k = [int(np.argmin(np.abs(log_rows - np.log(f)))) for f, _ in points]
-        last_for_k = {k: idx for idx, k in enumerate(target_k)}
         lo, hi = band or (0, np.inf)
-        inside = range(*np.searchsorted(freqs[rows], [lo * (1 - 1e-9), hi * (1 + 1e-9)]))
+        lo, hi = lo * (1 - 1e-9), hi * (1 + 1e-9)
+        inside = range(*np.searchsorted(freqs[rows], [lo, hi]))
+        used = [len(inside) > 0 and bool(lo <= f <= hi) for f, _ in points]
+        near = [log_rows[inside.start : inside.stop] if u else log_rows for u in used]
+        target_k = [
+            int(np.argmin(np.abs(x - np.log(f)))) + u * inside.start for x, u, (f, _) in zip(near, used, points)
+        ]
+        last = {place: idx for idx, place in enumerate(zip(used, target_k))}
+        guided = {k: idx for (u, k), idx in last.items() if u}
         for idx, (f, v) in enumerate(points):
             f, v = float(f), float(v)
             k = target_k[idx]
@@ -307,13 +313,12 @@ def trace(img, c, freqs, points, band=None, every_row=False):
                     row_f=row_f,
                     peak_c=peak_c,
                     n_peaks=int(len(peaks)),
-                    in_band=k in inside,
-                    overridden=(idx != last_for_k[k]),
+                    in_band=used[idx],
+                    overridden=idx != last[used[idx], k],
                 )
             )
-        guided = [k for k in last_for_k if k in inside]
-        for k in guided:
-            v = points[last_for_k[k]][1]
+        for k, idx in guided.items():
+            v = points[idx][1]
             peaks = candidates[k]
             candidates[k] = peaks[[np.argmin(np.abs(c[peaks] - v))]]
         if guided:
