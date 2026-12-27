@@ -28,7 +28,7 @@ python -m pytest tests
 | Correlations of 100 stations, 0.4–1.2 Hz | theory | correlation 0.66 | `workflows/areal` |
 | Phase velocities of 36 stations | true velocities | median error 0.59 % | `methods/reference` |
 | Correlations read from files, right convention | true velocities | median error 0.6 % | `methods/existing_correlations` |
-| Correlations read from files, wrong convention | true velocities | median error 13 % | `methods/existing_correlations` |
+| Correlations read from files, sign reversed (dC/dt for −dC/dt) | true velocities | median error 13 % | `methods/existing_correlations` |
 | Source inside the array | its true place | 0.27 km (wavelength 3.5 km) | `methods/noise_sources` |
 | Azimuths of 36 stations | true azimuths | half within 0.5°, largest 2.6° | `methods/love` |
 

@@ -12,13 +12,13 @@ The 92 stations and 92 days take about 3 minutes on 12 cores. The results are in
 
 ![Spectra of the cleaned records of several stations against time](../figures/tutorial/spectrogram.svg)
 
-*Power spectral density (PSD) of the cleaned records against time, for the stations with the lowest, the middle and the highest noise level. A row that ends early: the station has no more data.*
+*Power spectral density (PSD) of ground velocity against time, in dB relative to 1 (m/s)²/Hz, for the stations with the lowest, the middle and the highest noise level. A row that ends early: the station has no more data.*
 
-The horizontal bands between about 0.05 and 0.3 Hz are the microseisms, which ocean waves produce. They are present on every day and are the signal of the next steps. Short vertical stripes are earthquakes; the correlation reduces their weight. A station whose row differs from all others has a fault: leave it out with `data.exclude_stations`.
+The horizontal bands between about 0.05 and 0.3 Hz are the microseisms, which ocean waves produce. They are present on every day and are the strongest part of the signal of the next steps. Short vertical stripes are earthquakes; the correlation reduces their weight. A station whose row differs from all others has a fault: leave it out with `data.exclude_stations`.
 
 ![Spectra before and after cleaning](../figures/tutorial/spectra.svg)
 
-*Spectra of one station before and after cleaning.*
+*Spectra of one station before and after cleaning, each relative to its own median within the band: compare the shapes, not the levels.*
 
 After cleaning, the spectrum no longer contains the instrument response and ends at 0.4 times the new sampling rate.
 

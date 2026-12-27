@@ -32,7 +32,7 @@ The curve has to follow the fundamental mode, usually the lowest continuous ridg
 
 ![Measurement of one pair](../figures/tutorial/pair.svg)
 
-*Top: the correlation of one pair and the time window of the wave. Bottom left: group velocity. Bottom right: phase velocity.*
+*Top: the correlation of one pair and the arrivals of the fastest and the slowest velocity expected. Bottom left: group velocity. Bottom right: phase velocity.*
 
 The group velocity follows the ridge of the energy. The phase velocity follows one of several parallel curves, each a whole cycle apart; the reference curve tells which one.
 
@@ -40,7 +40,7 @@ The group velocity follows the ridge of the energy. The phase velocity follows o
 
 ![Dispersion curves of all pairs](../figures/tutorial/dispersion.svg)
 
-*Grey: accepted curves of all pairs. Red: reference curve. Black: median of the pairs at each period; the bars show the spread between pairs.*
+*Left: phase velocity. Right: group velocity, which scatters more and is not used in the inversion of this tutorial. Grey: accepted curves, of 2000 pairs at most. Red: reference curve. Black: median of the pairs at each period; the bars show one standard deviation between pairs.*
 
 The curves should be smooth and form one bundle around the reference. The width of the bundle shows how much the velocities vary across the region. A second bundle, parallel to the first, means wrong cycle counts: check the reference curve there.
 

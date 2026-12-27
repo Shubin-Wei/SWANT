@@ -2,7 +2,7 @@
 
 [中文](download.zh.md) | English
 
-The tutorial images the crust around Yellowstone with three months of open records from the USArray Transportable Array (network TA, [doi:10.7914/SN/TA](https://doi.org/10.7914/SN/TA)): 92 stations about 60–70 km apart, one sample per second.
+The tutorial images the crust around Yellowstone with three months of open records from the USArray Transportable Array (network TA, [doi:10.7914/SN/TA](https://doi.org/10.7914/SN/TA)): 92 stations about 50–70 km apart, one sample per second.
 
 ```bash
 swant download -o ta --start 2008-10-01 --end 2008-12-31 --network TA \

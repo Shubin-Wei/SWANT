@@ -28,7 +28,7 @@ python -m pytest tests
 | 100 个台站的互相关，0.4–1.2 Hz | 理论 | 相关系数 0.66 | `workflows/areal` |
 | 36 个台站的相速度 | 真实速度 | 误差中位数 0.59 % | `methods/reference` |
 | 读入的互相关，约定正确 | 真实速度 | 误差中位数 0.6 % | `methods/existing_correlations` |
-| 读入的互相关，约定错误 | 真实速度 | 误差中位数 13 % | `methods/existing_correlations` |
+| 读入的互相关，正负号填反（−dC/dt 填成 dC/dt） | 真实速度 | 误差中位数 13 % | `methods/existing_correlations` |
 | 台阵内的噪声源 | 真实位置 | 相距 0.27 km（波长 3.5 km） | `methods/noise_sources` |
 | 36 个台站的方位角 | 真实方位角 | 一半在 0.5° 以内，最大 2.6° | `methods/love` |
 

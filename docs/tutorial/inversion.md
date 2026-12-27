@@ -2,7 +2,7 @@
 
 [中文](inversion.zh.md) | English
 
-`swant inv` inverts the travel times of all pairs and periods together for Vs on a three-dimensional grid.
+`swant inv` inverts the travel times of all pairs and periods together for Vs on a three-dimensional grid. It uses the phase velocities at a few periods spread over the band, here 19,640 travel times at 7 periods, because neighbouring periods carry nearly the same information.
 
 The smoothing weight sets how much neighbouring nodes may differ. With the default of 0.15 this model has patches narrower than the distance between stations, so set in `yellowstone.yaml`:
 
@@ -23,13 +23,13 @@ This takes about 3 minutes on 12 cores. The results are in `output/4_inv/`; the 
 
 *Grey dashed: starting model. Coloured: the final model below each place, coloured by its distance from the median. Black: median of the final model.*
 
-The starting model is the layered model that fits the average dispersion curve. The spread of the coloured lines shows at which depths the region varies most.
+The starting model is the one-dimensional model that fits the average dispersion curve. The spread of the coloured lines shows at which depths the region varies most.
 
 ## Fit
 
 ![Travel-time residuals before and after the inversion](../figures/tutorial/residuals.svg)
 
-*Differences between predicted and measured travel times, before (grey) and after (red) the inversion.*
+*Measured minus predicted travel times, before (grey) and after (red) the inversion.*
 
 After the inversion the residuals should be centred at zero and spread less.
 
@@ -51,11 +51,11 @@ Neighbouring depths look alike, because each period senses a range of depths. Sl
 
 ![Paths of the measurements at several periods](../figures/tutorial/paths.svg)
 
-*Paths between the stations at several periods.*
+*Paths between the stations at several periods, at most 2000 for each.*
 
 ![Coverage of the sections by the paths](../figures/tutorial/coverage.svg)
 
-*Coverage of the two sections by the data: how much the measured travel times depend on Vs at each place.*
+*Coverage of the two sections by the data: how much the measured travel times depend on Vs at each place. Deeper nodes stand for thicker layers, hence the steps.*
 
 The model rests on data where many paths cross. Elsewhere its values come from the smoothing.
 

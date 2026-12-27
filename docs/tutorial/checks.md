@@ -16,7 +16,9 @@ swant checker -c yellowstone.yaml --size 150
 
 *First map: input pattern with cells of 150 km. The others: the pattern recovered at several depths.*
 
-Where the pattern comes back, structures of this size can be interpreted. Here 84 % of the amplitude comes back at the surface and 35 % at 75 km. Where it is weaker than the input, real structures come out weaker too. Run the test with the size of the structures of interest: the answer holds for that size only.
+Where the pattern comes back, the paths are dense enough for structures of this size. Here 84 % of the amplitude comes back at the surface and 35 % at 75 km. Where it is weaker than the input, real structures come out weaker too. Run the test with the size of the structures of interest: the answer holds for that size only.
+
+The test uses rays, so a second limit remains: structures narrower than about one wavelength come out too weak, whatever the test shows. The wavelength is about 20 km at 6.7 s and 190 km at 50 s.
 
 ## Resolution length and errors
 
@@ -30,15 +32,15 @@ swant resolution -c yellowstone.yaml --errors
 
 ![Resolution length along two sections](../figures/tutorial/resolution_length_sections.svg)
 
-*Horizontal resolution length: the width of the area each value is an average of. Red: short; blue: long.*
+*Horizontal resolution length: two standard deviations of the Gaussian that fits the averaging kernel. Red: short; blue: long.*
 
 ![Standard deviation of Vs at six depths](../figures/tutorial/errors.svg)
 
 ![Standard deviation of Vs along two sections](../figures/tutorial/errors_sections.svg)
 
-*Standard deviation of Vs, from errors of the measured travel times.*
+*Standard deviation of Vs. It combines the scatter of the travel times with what the inversion has to assume: Vp, the change of Vs between the nodes, and Vs below the deepest node.*
 
-An anomaly is significant when it is wider than the resolution length and clearly larger than the standard deviation at its place, for example twice as large. In this model the standard deviation is about 1 % down to 40 km and exceeds 3 % in places at 75 km, where only the longest periods still sense the ground.
+An anomaly is significant when it is wider than the resolution length and than about one wavelength of the waves that reach its depth, and clearly larger than the standard deviation at its place, for example twice as large. In this model the standard deviation is about 1 % down to 40 km. At 75 km its median is 2.6 % and it exceeds 3 % in places, mainly because Vs below the deepest node is not known.
 
 ![Averaging kernels at several depths](../figures/tutorial/averaging_kernels.svg)
 

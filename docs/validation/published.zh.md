@@ -62,7 +62,7 @@ bash examples/workflows/regional/run.sh ../swant_regional 8     # 下载 0.15 GB
 
 表中是两种波的射线都经过的 559 个节点的平均值。30 km 以下，两者各向异性的符号相反。8–18 s 的 Love 波速度改变 1 %，50 km 处的各向异性就改变 6.8 个百分点，所以这批数据定不了那里的符号。
 
-深度从地面算起。已发表模型的深度视为从海平面算起，加了 5 km。
+径向各向异性在论文里是 100 (Vsh − Vsv)/Vs，Vs 为 Voigt 平均；在 SWANT 里是 200 (Vsh − Vsv)/(Vsh + Vsv)。10 % 以内两者相差不到 0.2 个百分点。深度从地面算起。论文没有写明深度从哪里起算，这里视为从海平面算起，加了 5 km：加上之后，模型预测的走时与实测平均相差 0.7 % 以内，不加则偏短 1.0–1.9 %。
 
 ```bash
 swant init -o rayleigh.yaml --correlations CCFs_ZZ --stations stations_zz.txt --out rayleigh --velocity 2.5 4.5

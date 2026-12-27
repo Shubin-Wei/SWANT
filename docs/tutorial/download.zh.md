@@ -2,7 +2,7 @@
 
 中文 | [English](download.md)
 
-教程用 USArray 流动台阵三个月的公开记录（台网 TA，[doi:10.7914/SN/TA](https://doi.org/10.7914/SN/TA)）给黄石一带的地壳成像：92 个台站，间距约 60–70 km，每秒一个采样。
+教程用 USArray 流动台阵三个月的公开记录（台网 TA，[doi:10.7914/SN/TA](https://doi.org/10.7914/SN/TA)）给黄石一带的地壳成像：92 个台站，间距约 50–70 km，每秒一个采样。
 
 ```bash
 swant download -o ta --start 2008-10-01 --end 2008-12-31 --network TA \

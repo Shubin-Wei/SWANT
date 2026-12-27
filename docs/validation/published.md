@@ -62,7 +62,7 @@ The values are means over the nodes between the stations. The commands are those
 
 The values are means over 559 nodes that rays of both waves cross. Below 30 km the two anisotropies have opposite signs. A change of the Love velocities by 1 % at 8–18 s changes the anisotropy at 50 km by 6.8 percentage points, so these data do not settle its sign there.
 
-Depths are below the ground. Those of the published model are taken to count from sea level and are shifted by 5 km.
+Radial anisotropy is 100 (Vsh − Vsv)/Vs in the paper, with the Voigt average Vs, and 200 (Vsh − Vsv)/(Vsh + Vsv) in SWANT; below 10 % the two differ by less than 0.2 percentage points. Depths are below the ground. The paper does not say where its depths start. They are taken to count from sea level and are shifted by 5 km: with the shift the model predicts the measured travel times to 0.7 % on average, without it they come out 1.0–1.9 % too short.
 
 ```bash
 swant init -o rayleigh.yaml --correlations CCFs_ZZ --stations stations_zz.txt --out rayleigh --velocity 2.5 4.5
