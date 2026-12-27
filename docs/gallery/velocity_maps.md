@@ -32,7 +32,7 @@ bash examples/methods/maps/run.sh ../swant_quick 8
 
 ## Notes
 
-- `phase_resolution` and `group_resolution` show the width of the area each value is an average of. Only wider structures can be interpreted.
+- `phase_resolution` and `group_resolution` show the width of the area each value is an average of. Only structures wider than this and than about one wavelength can be interpreted.
 - Few rays cross a very slow basin, because the first arrival goes around it. The resolution is low there and the velocity comes out too high.
 - For a line, the figure shows velocity along the line against frequency.
 

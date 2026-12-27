@@ -6,7 +6,7 @@
 
 ![Misfit against roughness of the model for several weights](../figures/gallery/smoothing_weight.svg)
 
-*Misfit of the travel times against the roughness of the model; the numbers are the weights, red the one in use. A larger weight gives a smoother model and a larger misfit.*
+*Roughness of the model against the misfit of the travel times; the numbers are the weights, red the one in use. A larger weight gives a smoother model and a larger misfit.*
 
 ## Commands
 

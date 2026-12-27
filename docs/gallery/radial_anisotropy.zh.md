@@ -6,7 +6,7 @@
 
 ![三个深度的 Vsv 和径向各向异性](../figures/gallery/radial_anisotropy.svg)
 
-*左：Vsv；右：径向各向异性；每行一个深度。红：Vsh > Vsv；蓝：Vsh < Vsv。真实模型里两种符号各有一块，从地表到 1 km。*
+*左：Vsv；右：径向各向异性；每行一个深度。径向各向异性为 200 (Vsh − Vsv)/(Vsh + Vsv)，单位 %；红：Vsh > Vsv；蓝：Vsh < Vsv。真实模型里两种符号各有一块，从地表到 1 km。*
 
 ## 命令
 

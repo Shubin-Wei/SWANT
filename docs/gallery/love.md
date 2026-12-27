@@ -6,7 +6,7 @@ Love waves move the ground horizontally, across the path. SWANT measures them on
 
 ![Vsh at six depths](../figures/gallery/love.svg)
 
-*Vsh at six depths from Love waves, 36 stations over 11 × 11 km. At the same wavelength Love waves sense shallower ground than Rayleigh waves, so the deep maps show only broad structures.*
+*Vsh at six depths from Love waves, 36 stations over 11 × 11 km. At the same wavelength Love waves sense shallower ground than Rayleigh waves, so the deep maps show only broad structures. At 2 km, below all structures, only their traces remain.*
 
 ## Commands
 

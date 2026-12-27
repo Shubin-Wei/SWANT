@@ -6,7 +6,7 @@ Stations along a line give one vertical section below them. The steps are those 
 
 ![Vertical section of Vs below a line of stations](../figures/gallery/line.svg)
 
-*Vs below 81 stations 0.2 km apart. The slow basin and the slow fault zone lie where the [true section](../validation/synthetic.md#line) has them.*
+*Vs below 81 stations 0.2 km apart. The slow basin and the slow fault zone lie where the [true section](../validation/synthetic.md#line) has them. The fast body in the north lies at 0.6–1.6 km in truth and comes out too deep.*
 
 ## Commands
 

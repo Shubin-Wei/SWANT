@@ -32,7 +32,7 @@ bash examples/methods/maps/run.sh ../swant_quick 8
 
 ## 说明
 
-- `phase_resolution`、`group_resolution` 两张图给出每个值是多宽范围内的平均，只有更宽的构造可以解释。
+- `phase_resolution`、`group_resolution` 两张图给出每个值是多宽范围内的平均，只有比它宽、也比约一个波长宽的构造可以解释。
 - 速度很低的盆地里射线很少，因为初至波会绕开它。那里分辨率低，速度也会偏高。
 - 对测线，图上画的是速度随测线位置和频率的变化。
 

@@ -37,7 +37,7 @@ bash examples/methods/existing_correlations/run.sh ../swant_quick ../swant_exist
 
 ## Notes
 
-- A wrong convention shifts every travel time by a quarter or half a period, and the curves still look smooth. A quarter period changes the phase velocity by 5 % on paths of five wavelengths and by 12 % at two. Here the median error is 0.6 % with the right convention and 13 % with the wrong one.
+- A wrong convention shifts every travel time by a quarter or half a period, and the curves still look smooth. A quarter period changes the phase velocity by 5 % on paths of five wavelengths and by 12 % at two. In the example the files hold −dC/dt. The median error is 0.6 % with this setting and 13 % with `dC/dt`, which is half a period off.
 - `swant cc` compares the phase of the data with the convention and prints a `WARNING` when they disagree. It needs at least 20 pairs 2–7 wavelengths long.
 - Stacked files hold no sub-stacks, so there are no jackknife errors.
 

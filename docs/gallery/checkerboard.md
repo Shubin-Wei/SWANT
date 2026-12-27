@@ -2,7 +2,7 @@
 
 [中文](checkerboard.zh.md) | English
 
-`swant checker` puts a pattern of fast and slow cells into the model, computes the travel times along the paths of the data, adds noise and inverts them. Where the pattern comes back, structures of this size are resolved.
+`swant checker` puts a pattern of fast and slow cells into the model, computes the travel times along the paths of the data, adds noise and inverts them. Where the pattern comes back, the paths can resolve structures of this size; with rays, do not go below about one wavelength.
 
 ![Input pattern and recovered checkerboard at several depths](../figures/gallery/checkerboard.svg)
 

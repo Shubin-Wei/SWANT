@@ -6,7 +6,7 @@
 
 ![测线下方的 Vs 剖面](../figures/gallery/line.svg)
 
-*81 个台站、间距 0.2 km 的测线下方的 Vs。低速盆地和低速断裂带的位置与[真实剖面](../validation/synthetic.zh.md#测线)一致。*
+*81 个台站、间距 0.2 km 的测线下方的 Vs。低速盆地和低速断裂带的位置与[真实剖面](../validation/synthetic.zh.md#测线)一致。北段的高速体实际在 0.6–1.6 km，结果偏深。*
 
 ## 命令
 
