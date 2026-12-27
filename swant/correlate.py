@@ -408,7 +408,10 @@ def cleaned(cfg):
     folder = data_dir(cfg, "1_clean")
     table = need(cfg, "1_clean", "stations_used.csv")
     coords = stations.read_csv(table)
-    names = sorted(set(coords) - stations.excluded(cfg, stations.read_table(cfg["data"]["station_file"])))
+    left_out = set(cfg["data"]["exclude_stations"])
+    if left_out - set(coords):  # stations without data, or names that do not exist
+        stations.excluded(cfg, stations.read_table(cfg["data"]["station_file"]))
+    names = sorted(set(coords) - left_out)
     lo, hi = cfg["data"]["start_date"], cfg["data"]["end_date"]
     files = []
     for f in sorted(glob.glob(os.path.join(folder, "days", "*.h5"))):
