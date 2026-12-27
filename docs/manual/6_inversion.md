@@ -24,9 +24,9 @@ The profiles differ, above all at depth, yet their curves can hardly be told apa
 
 ![Smoothing: too little, in between, too much](../figures/manual/smoothing.svg)
 
-*Synthetic dispersion curve, 0.4–5 Hz, with errors of 1 %. (a–c) True (black) and inverted (red) Vs for three weights of the smoothing. (d) Misfit against roughness of the model; numbers: weights.*
+*Synthetic dispersion curve, 0.4–5 Hz, with errors of 1 %. (a–c) True (black) and inverted (red) Vs for three weights of the smoothing. (d) Roughness of the model against the misfit; numbers: weights, red the one of (b).*
 
-With too little smoothing (a) the model follows the errors of the data and oscillates. With too much (c) it no longer fits. In between (b) it recovers the true profile. Panel (d) is the *L-curve* ([Hansen 1992](https://doi.org/10.1137/1034115)). At large weights a smaller weight improves the fit a lot. At small weights it only makes the model rougher. The corner is a good choice, and here it fits the data to 1 %, which is their error. `swant lcurve` draws this curve for your data, with the misfit along the horizontal axis.
+With too little smoothing (a) the model follows the errors of the data and oscillates. With too much (c) it no longer fits. In between (b) it recovers the true profile. Panel (d) is the *L-curve* ([Hansen 1992](https://doi.org/10.1137/1034115)). At large weights a smaller weight improves the fit a lot. At small weights it only makes the model rougher. The corner is a good choice, and here it fits the data to 1 %, which is their error. `swant lcurve` draws this curve for your data, with the weight in use in red.
 
 ## Forward calculation
 

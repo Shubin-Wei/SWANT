@@ -33,8 +33,8 @@ def smoothing():
         x = least_squares(residuals, start, diff_step=0.01, bounds=(np.log(0.1), np.log(6)), max_nfev=40).x
         rms = 100 * error * np.sqrt(np.mean(residuals(x)[: freqs.size] ** 2))
         models[weight] = np.exp(x)
-        points.append((np.sqrt(np.sum(np.diff(x) ** 2)), rms))
-        print("weight %g: misfit %.2f %%, roughness %.2f" % (weight, rms, points[-1][0]))
+        points.append((rms, np.sqrt(np.sum(np.diff(x) ** 2))))
+        print("weight %g: misfit %.2f %%, roughness %.2f" % (weight, *points[-1]))
     points = np.array(points)
 
     def make(canvas):
@@ -54,7 +54,7 @@ def smoothing():
                 fig.legend(position="JTR+jTR+o0.1c", box=False)
         fig = canvas.at(13.9, 0)
         fig.basemap(
-            region=[0.15, 6, 0.4, 20], projection="X6cl/7cl", frame=["WSrt", "xa2f3+lRoughness", "ya1f3+lMisfit (%)"]
+            region=[0.4, 20, 0.15, 6], projection="X6cl/7cl", frame=["WSrt", "xa1f3+lMisfit (%)", "ya2f3+lRoughness"]
         )
         fig.plot(x=points[:, 0], y=points[:, 1], pen="0.8p,black,-")
         fig.plot(x=points[:, 0], y=points[:, 1], style="c0.2c", pen="0.8p,black", fill="white")

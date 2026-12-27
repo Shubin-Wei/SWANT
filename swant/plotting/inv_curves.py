@@ -118,6 +118,7 @@ def lcurve(cfg, step):
             fig.text(x=p, y=q, text="%g" % w, font="9p,%s,%s" % (G.BOLD if chosen else G.FONT, colour), justify="LM",
                      angle=45, offset="0.14c/0.14c", no_clip=True, **ax.at)  # fmt: skip
         ax.frame(fig, "rms travel-time residual (%)", "rms model roughness (%)")
+        ax.title(fig, "red: weight in use (inv.weight)")
 
     with step.figure("lcurve"):
         G.draw(cfg, make, step.fig("lcurve"), step.say)
