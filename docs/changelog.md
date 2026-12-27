@@ -6,6 +6,19 @@ What is new, what changes the numbers, and what to do when you update. `swant --
 
 Results of an earlier version can still be used; a step names them in its log. Start again from `swant clean` when all numbers of a paper should come from one version.
 
+## Unreleased
+
+**Changed**
+
+- `swant inv` and `swant maps` repeat the warning of `swant disp` when they use frequencies where the two lag sides differ for many pairs, so that these can be left out (`inv.band_hz`).
+- The summary of `swant inv` gives the number of Vs values inverted for, beside that of the travel times, and the shallowest depth the data constrain.
+- `ccf_waveforms.png`, `ccf_image.png` and `ccf_time_*.png` show the band where the most pairs have a clear wave on both lag sides, instead of the middle one.
+
+**Corrected**
+
+- `dispersion.png` no longer cuts off the reference curve; a reference outside `data.velocity_range_kms` does not stretch the axis.
+- `swant sources` without a source, and other tables without rows, no longer give a warning of NumPy.
+
 ## 4.2.0 (2026-12-26)
 
 **New**

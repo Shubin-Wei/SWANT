@@ -6,6 +6,19 @@
 
 旧版本的结果仍可使用，读到时日志里会写明。写论文需要全部数值出自同一版本时，从 `swant clean` 重新开始。
 
+## 未发布
+
+**改变**
+
+- 正负时延两侧在许多台对上不一致的频率，`swant inv` 和 `swant maps` 用到时会重复 `swant disp` 的警告，便于去掉（`inv.band_hz`）。
+- `swant inv` 的汇总在走时个数旁给出待反演的 Vs 个数，以及数据能约束的最浅深度。
+- `ccf_waveforms.png`、`ccf_image.png` 和 `ccf_time_*.png` 改为显示两侧都有清楚面波的台对最多的频带，不再固定取中间的频带。
+
+**改正**
+
+- `dispersion.png` 不再截掉参考曲线；超出 `data.velocity_range_kms` 的参考值不会撑大纵轴。
+- `swant sources` 没有找到源时，以及读其他空表时，不再出现 NumPy 的警告。
+
 ## 4.2.0（2026-12-26）
 
 **新增**
