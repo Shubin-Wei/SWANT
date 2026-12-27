@@ -40,9 +40,9 @@ First ask whether the data need anisotropy. `5_joint/data/fit.csv` gives the mis
 ## Notes
 
 - Dividing the models of two separate inversions does not give Vsh/Vsv, because the two waves sense different depths.
-- `swant joint` logs the shortest-wavelength depth limit of each wave (Rayleigh λ/3–λ/2, Love λ/6–λ/4). Do not interpret Vsh/Vsv shallower than the deeper of the two; when the high-frequency band is limited, surface nodes can show artificial anisotropy even in an isotropic medium.
+- `swant joint` logs the shallowest depth that both waves constrain: λ/3 to λ/2 of the shortest Rayleigh wavelength or λ/6 to λ/4 of the shortest Love wavelength, whichever is deeper. Do not interpret Vsh/Vsv above it. When the band does not reach high enough frequencies, Vsh/Vsv there differs from 1 even in an isotropic ground, and the nodes just below can deviate by a few per cent the other way.
 - Values within 3 % of 1 are not significant, nor within 6 % when Vp/Vs and density are poorly known. Noise from one narrow sector raises this to about 9 %.
-- In crustal studies radial anisotropy is typically within roughly ±10–15 %, while finely layered sediments or shales can reach stronger positive values (+20–35 % from thin-layer averaging or clay alignment). Extreme values (for example, Vsh/Vsv well below 0.8 or well above 1.4) are usually artefacts from strongly unequal ray coverage across sharp lateral velocity contrasts (such as basin–bedrock margins), depths outside the constraints of both waves (`ratio_depth_centre_km`), or mode misidentification in one wave. Check `dws_rayleigh`, `dws_love`, the separate `4_inv` models, and `fit.csv`.
+- Published values: about −5 to +15 % in the crust of an old orogen ([Acevedo et al. 2022](https://doi.org/10.5194/se-13-659-2022)); on average −10 % above about 220 m and +15 % from there to 600 m in the sediments of an oil field ([Tomar et al. 2017](https://doi.org/10.1093/gji/ggw480)). Where the model goes far beyond such values, check first whether one wave has far fewer rays there (`dws_rayleigh`, `dws_love`), as near the edge of a basin; whether the value comes from another depth (`ratio_depth_centre_km`); and whether one of the waves was measured on a higher mode.
 - Leave out the deepest nodes, and places that only one of the two waves crosses.
 - Thin layers of different velocity also give Vsh > Vsv.
 
