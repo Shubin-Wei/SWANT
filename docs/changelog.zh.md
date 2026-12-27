@@ -11,7 +11,7 @@
 **新增**
 
 - `swant starts`：换几个起始模型重新反演，看结果有多依赖起始模型（[起始模型](gallery/starting_models.zh.md)）。
-- `swant resolution --errors`：给出 Vs 的标准差，并画出平面图和剖面（[平均核和误差](gallery/averaging_kernels.zh.md)）。
+- `swant resolution --errors` 把 Vs 的标准差画成平面图和剖面（[平均核和误差](gallery/averaging_kernels.zh.md)）。
 - `plots.velocity_colours`：速度图有四种配色可选，也可以用自己的（[对比](gallery/velocity_colours.zh.md)）；`plots.contours`：在剖面上画等速度线。
 - `swant clean` 给出每小时的功率谱密度，画出它随时间的变化，以及清洗前后的频谱。
 - `swant checker --flip-depth` 可以给几个深度。测线没有给深度时，棋盘图案也随深度反号。
