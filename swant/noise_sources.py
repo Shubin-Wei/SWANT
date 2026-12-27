@@ -399,6 +399,11 @@ def run(cfg):
             "are turned across the direction from every trial point (Gal et al. 2018), and the stack holds only those "
             "across the paths"
         )
+    if cfg["data"]["array"] == "line":
+        raise C.ConfigError(
+            "swant sources needs an areal array (data.array: areal): stations along a line cannot tell a source on one "
+            "side of it from one on the other"
+        )
     data = read_stack(need(cfg, "2_cc", "stack.h5"))
     freqs, c = mean_velocity(need(cfg, "3_disp", "median_vs_reference.csv"))
     spread = path_scatter(need(cfg, "3_disp", "measurements.h5"))

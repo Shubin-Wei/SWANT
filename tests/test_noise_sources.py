@@ -148,6 +148,8 @@ def test_the_command_finds_the_source_and_refuses_love_waves(tmp_path, monkeypat
     assert figure_made(out / "figures" / "sources.png") and "WARNING: local sources" in (out / "log.txt").read_text()
     with pytest.raises(ConfigError, match="Rayleigh waves only"):
         api.run("sources", {**cfg, "data": {**cfg["data"], "wave": "love"}})
+    with pytest.raises(ConfigError, match="needs an areal array"):
+        api.run("sources", {**cfg, "data": {**cfg["data"], "array": "line"}})
 
 
 def test_stations_along_a_line_have_no_band():
