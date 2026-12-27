@@ -121,7 +121,7 @@ sampling rates not a whole multiple of clean.fs_hz = … Hz (swant clean only de
 ### Overlapping records differ
 
 ```text
-…: not used - conflicting overlaps
+… conflicting overlaps …
 ```
 
 **Why.** Two files hold different samples for the same time, for example of two instruments under one name.

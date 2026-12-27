@@ -121,7 +121,7 @@ sampling rates not a whole multiple of clean.fs_hz = … Hz (swant clean only de
 ### 重叠的记录不一致
 
 ```text
-…: not used - conflicting overlaps
+… conflicting overlaps …
 ```
 
 **为什么。** 两个文件在同一时间的采样值不同，例如两台仪器用了同一个台名。
