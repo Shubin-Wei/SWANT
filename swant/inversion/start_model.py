@@ -118,10 +118,11 @@ def depth_nodes(avg):
     return np.array(z)
 
 
-# RMS relative velocity misfit per unit gradient of ln Vs.  Love waves: the average curve of paths through different
-# structures is about 1 % off that of any 1-D model, and a closer fit makes Vs oscillate with depth; the smoothest model
-# that fits as well as the curve deserves is taken (Constable et al. 1987)
-SMOOTH = {"rayleigh": 0.003, "love": 0.03}
+# RMS relative velocity misfit per unit gradient of ln Vs.  The average curve of paths through different structures is up
+# to about 1 % off that of any 1-D model, and a closer fit makes Vs oscillate with depth; a smooth model that fits as well
+# as the curve deserves is taken (Constable et al. 1987).  Rayleigh waves, five layered models: with errors of 0.5-1 % of
+# the curve 0.01 leaves 2-4 % error in Vs (0.003: 4-12 %) and keeps a low-velocity layer of 20 %, which 0.03 smooths away
+SMOOTH = {"rayleigh": 0.01, "love": 0.03}
 DAMP = 0.015  # damping of each Gauss-Newton step in the same units as the data rows
 ITERATIONS = 14
 MAX_STEP = 0.15  # largest change of ln Vs per step
