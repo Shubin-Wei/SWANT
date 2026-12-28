@@ -57,7 +57,6 @@ from .clock_measure import (
     make_window_stack,
     max_measurable_offset,
     measure_coarse_symmetry,
-    measure_envelope_symmetry,
     measure_rcf_shifts,
     measure_symmetry,
     partition_days,
@@ -102,7 +101,6 @@ __all__ = [
     "iterative_symmetry",
     "max_measurable_offset",
     "measure_coarse_symmetry",
-    "measure_envelope_symmetry",
     "measure_rcf_shifts",
     "measure_symmetry",
     "partition_days",
@@ -175,8 +173,11 @@ def _align_windows_rcf(
         # Re-stack shifted windows into an updated RCF without keeping all windows in RAM
         aligned_num = np.zeros((npair, nlag), dtype=np.float64)
         aligned_w = np.zeros(npair, dtype=np.float64)
+        measured = np.isfinite(var_s)
         for k, cw, ws in _iter_windows(day_files, edges, npair, nlag):
             dt_k = np.nan_to_num(var_s[k])
+            usable = measured[k] | ~measured.any(axis=0)  # a window with an unknown shift would blur the stack
+            ws = ws * (usable[i_idx] & usable[j_idx])
             shifted = shift_ccf(cw, fs, -(dt_k[i_idx] - dt_k[j_idx]))
             aligned_num += shifted * ws[:, None]
             aligned_w += ws
@@ -344,10 +345,11 @@ def run(cfg):
             pass_share = float(sym_m["pass_share"])
             rms_res = float(sym_inv["rms_res"])
             if n_win >= 2:
-                with np.errstate(invalid="ignore"):
-                    var_centered = var_s - np.nanmean(var_s, axis=0, keepdims=True)
-                offset = mean_tau[None, :] + var_centered
+                # the aligned stack is at the clock of the reference: its offset plus the shift of each window
+                offset = mean_tau[None, :] + var_s
                 error = np.hypot(mean_err[None, :], var_err)
+                some = np.isfinite(offset).any(axis=0)
+                mean_tau[some] = np.nanmean(offset[:, some], axis=0)
             else:
                 offset = mean_tau[None, :]
                 error = mean_err[None, :]

@@ -244,6 +244,10 @@ def test_step_jump_stability(tmp_path):
         assert np.std(pre) < 0.1
     if len(post) >= 2:
         assert np.std(post) < 0.1
+    offset = np.array([float(r["offset_s"]) for r in s_rows])
+    day = np.array([float(r["mid_day"]) for r in s_rows])
+    np.testing.assert_allclose(offset[day < 10], 0.0, atol=0.15)  # the level too, not only the size of the step
+    np.testing.assert_allclose(offset[day > 11], 2.0, atol=0.15)
 
 
 def test_strongly_directional_noise_no_false_offset(tmp_path):

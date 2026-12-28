@@ -338,9 +338,6 @@ def measure_coarse_symmetry(ccf_filt, dist_km, fs, maxlag, f_lo, f_hi, vel_range
     return {"d": d, "ok": ok, "pass_share": pass_share, "n_elig": n_elig, "delta_max": delta_max}
 
 
-measure_envelope_symmetry = measure_coarse_symmetry
-
-
 def measure_symmetry(
     ccf_filt, dist_km, fs, maxlag, f_lo, f_hi, vel_range, apriori=None, upsample=UPSAMPLE_FINE, n_cores=1
 ):
