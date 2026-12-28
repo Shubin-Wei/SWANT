@@ -514,6 +514,14 @@ def _objective(obst, dsyn, weight, reg, inner):
     return float(r @ r / max(1.0, w @ w)) + reg.penalty(inner)
 
 
+def _held(vs, downhill, c):
+    """Nodes at a bound of Vs that the objective pushes outwards (downhill: minus half its gradient).  They keep their
+    velocity and the update is solved for the others: with them in the system, the others are given an update that counts
+    on theirs, which the bound then cuts (projected Gauss-Newton: Bertsekas 1982, SIAM J. Control Optim. 20, 221-246;
+    SimPEG ProjectedGNCG)."""
+    return ((vs <= F(c.minvel)) & (downhill < 0)) | ((vs >= F(c.maxvel)) & (downhill > 0))
+
+
 def _iteration(out, directory, inputfile, project, obst, maxvp, it, predict, state, seconds, reg, write_iterations):
     """One update of the model from state (_predict of the present model) -> (state of the new model, its forward
     seconds, whether to go on).  The Gauss-Newton update is shortened until it lowers the objective enough (Armijo's
@@ -538,7 +546,10 @@ def _iteration(out, directory, inputfile, project, obst, maxvp, it, predict, sta
     out.say(" solving the linear system (LSMR)...")  # SWANT: a stage line between the rays and the result
     start = time.perf_counter()
     a_rows, a_cols, a_values = np.r_[rows, r_rows], np.r_[cols, r_cols], np.r_[values * scale, r_values]
-    solution = solve(a_rows, a_cols, a_values, dall + reg.row_count(), maxvp, rhs)
+    held = _held(old.ravel(), np.bincount(a_cols, a_values.astype(np.float64) * rhs[a_rows], maxvp), c)
+    seconds["held"] = int(held.sum())
+    free = ~held[a_cols] if held.any() else slice(None)
+    solution = solve(a_rows[free], a_cols[free], a_values[free], dall + reg.row_count(), maxvp, rhs)
     seconds["lsmr"] = time.perf_counter() - start
     seconds["lsmr_iterations"] = solution.itn
     seconds["lsmr_istop"] = int(solution.istop)

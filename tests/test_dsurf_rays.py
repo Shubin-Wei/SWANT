@@ -110,6 +110,14 @@ def test_source_next_to_the_last_node_stays_inside_the_weights():
         assert abs(-float(fdm.sum()) * VELOCITY**2 - d) < 0.05 * d
 
 
+@pytest.mark.parametrize("x", [47.25, 47.5, 47.75])
+def test_a_source_next_to_the_last_column_is_reached_from_everywhere(x):
+    """The refined march used to stop at the edge of the model, with no final node to resume the coarse march from."""
+    for z in (12.3, 20.81, 40.0):
+        for receiver in ((30.2, 22.5), (10.0, 50.0), (5.5, 5.5)):
+            assert ray_weights(*receiver, source=(x, z))[0] == 0
+
+
 def test_a_ray_that_does_not_reach_the_source_is_an_error():
     """A ray that runs its nnx x nnz steps without reaching the source returned success with a partial path; here a
     field reversed in sign leads the ray away from the source, to the edge of the grid."""

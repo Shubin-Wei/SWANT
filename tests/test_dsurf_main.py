@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 pytest.importorskip("numba")
-from swant.inversion import dsurf_input, dsurf_main  # noqa: E402
+from swant.inversion import dsurf_input, dsurf_main, least_squares  # noqa: E402
 from tests.test_dsurf_forward import uniform_kernels, write_project  # noqa: E402
 
 
@@ -172,13 +172,34 @@ def test_skip_iteration_model_files(tmp_path):
 
 
 def test_an_lsmr_that_stops_at_its_iteration_limit_is_reported(tmp_path, monkeypatch):
-    from swant.inversion import least_squares
-
     folder = project(tmp_path, iterations=1)
     monkeypatch.setattr(dsurf_main, "solve", lambda *a: least_squares.solve(*a, maxiter=1))
     screen = io.StringIO()
     timings = dsurf_main.run(folder, "DSurfTomo.in", kernels=fake_kernels(folder), screen=screen)
     assert timings[0]["lsmr_istop"] == 7 and "LSMR stopped before converging after 1 iterations" in screen.getvalue()
+
+
+def test_nodes_held_at_a_bound_take_no_part_in_the_solve(tmp_path, monkeypatch):
+    """Nodes at the lower bound that the data push below it are left out of the system, the others are not; away from
+    the bounds the whole system is solved."""
+    c = dsurf_input.read_project(project(tmp_path)).control
+    vs = np.array([c.minvel, c.minvel, 2.0, c.maxvel, c.maxvel], np.float32)
+    held = dsurf_main._held(vs, np.array([-1.0, 1.0, -1.0, 1.0, -1.0]), c)
+    assert held.tolist() == [True, False, False, True, False]
+
+    left = []
+
+    def solve(rows, cols, values, m, n, b):
+        left.append(n - len(np.unique(cols)))
+        return least_squares.solve(rows, cols, values, m, n, b)
+
+    monkeypatch.setattr(dsurf_main, "solve", solve)
+    (tmp_path / "bounds").mkdir()
+    folder = project(tmp_path / "bounds", iterations=3)
+    text = (folder / "DSurfTomo.in").read_text().replace("1.0 5.0  ", "2.0 2.4  ")
+    (folder / "DSurfTomo.in").write_text(text)
+    timings = dsurf_main.run(folder, "DSurfTomo.in", kernels=fake_kernels(folder), screen=io.StringIO())
+    assert left == [t["held"] for t in timings] and max(left) > 0
 
 
 def test_an_update_that_overshoots_is_shortened(tmp_path, monkeypatch):
