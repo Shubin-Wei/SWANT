@@ -22,7 +22,7 @@ from collections import defaultdict
 
 import numpy as np
 
-from ..signal import on_grid
+from ..signal import grid_freqs, on_grid
 from ..step import data_dir
 from ..topography import read
 
@@ -58,12 +58,20 @@ INV_EVERY = 5  # inversion frequencies: every fifth point of the 1-2-5 measureme
 # point; every fifth is the nearer to the 3 per octave (R10) of the earlier default
 
 
+def on_grid_or_empty(freqs, every):
+    """As on_grid, including an interval containing no grid frequency."""
+    f = np.asarray(freqs, float)
+    if not f.size or not grid_freqs(f.min() * (1 - 1e-4), f.max() * (1 + 1e-4), every).size:
+        return np.zeros(f.shape, bool)
+    return on_grid(f, every)
+
+
 def inversion_freqs(freqs_available, every=INV_EVERY):
     """Frequencies on the inversion grid (every-th of 1-2-5), anchored at both ends of freqs_available."""
     f = np.sort(np.unique(np.asarray(freqs_available, float)))
     if f.size <= 2:
         return f
-    g = f[on_grid(f, every)]
+    g = f[on_grid_or_empty(f, every)]
     if not g.size:
         return np.array([f[0], f[-1]])
     out = list(g)
@@ -72,6 +80,14 @@ def inversion_freqs(freqs_available, every=INV_EVERY):
     if f[-1] / g[-1] >= 1.15:
         out.append(float(f[-1]))
     return np.array(out)
+
+
+def external_periods(table, kind):
+    """Periods explicitly supplied from elsewhere (as opposed to native densely measured frequencies)."""
+    flag = "external_c" if kind == "phase" else "external_u"
+    if flag not in table.dtype.names:
+        return np.array([], float)
+    return np.unique(np.round(table["period_s"][table[flag] == 1], 6))
 
 
 def records(table, data="phase", only=None):
@@ -83,12 +99,13 @@ def records(table, data="phase", only=None):
     between the same two places (two stations at one place) become one record holding the mean of their
     velocities; merged counts the velocities that went into such a mean beyond the first."""
     by, place = defaultdict(dict), {}
-    if only is None:
-        keep = on_grid(table["frequency_hz"], INV_EVERY)
-    else:
+    if only is not None:
         all_only = {round(float(t), 6) for ps in only.values() for t in ps}
         keep = np.isin(np.round(table["period_s"], 6), list(all_only))
+    native_keep = on_grid_or_empty(table["frequency_hz"], INV_EVERY) if only is None else None
     for kind in kinds(data):
+        if only is None:
+            keep = native_keep | np.isin(np.round(table["period_s"], 6), external_periods(table, kind))
         col = table[KINDS[kind][0]]
         ground = table[GROUND[kind]] if GROUND[kind] in table.dtype.names else np.ones(len(col))
         for i in np.where(keep & np.isfinite(col))[0]:
@@ -112,7 +129,7 @@ def records(table, data="phase", only=None):
     periods = {kind: sorted({t for _, v, _ in joined for (k, t) in v if k == kind}) for kind in kinds(data)}
     if sum(len(p) for p in periods.values()) > MAX_PERIODS:
         raise RuntimeError(
-            "%d periods; DSurfTomo takes at most %d: narrow the measurement band (disp.fmin_hz, fmax_hz)"
+            "%d periods; DSurfTomo takes at most %d: narrow inv.band_hz or the measurement band (disp.fmin_hz, fmax_hz)"
             % (sum(len(p) for p in periods.values()), MAX_PERIODS)
         )
     idx = {(kind, t): (KINDS[kind][1], n + 1) for kind, ps in periods.items() for n, t in enumerate(ps)}

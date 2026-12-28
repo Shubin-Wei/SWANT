@@ -153,6 +153,8 @@ def run(cfg, weight=None):
             maps.hull_ring(*stations.T)  # stations on a line have none: say so before the inversions
         curves = {kind: inversion_curve(tab, kind, least) for kind in P.KINDS}
         curves = {kind: a for kind, a in curves.items() if len(a)}
+        if sum(len(curve) for curve in curves.values()) > P.MAX_PERIODS:
+            raise RuntimeError("more than %d periods; narrow inv.band_hz" % P.MAX_PERIODS)
         if not curves:
             raise RuntimeError("no period of %s has %d pairs" % (disp, least))
         if "phase" in curves:

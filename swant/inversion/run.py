@@ -85,20 +85,34 @@ def measurements(step, inv, disp):
 def inversion_curve(tab, kind, need_pairs):
     """The average curve of one kind of velocity at the periods inverted: rows (period, median velocity, pairs)."""
     full = S.average_curve(np.round(tab["period_s"], 6), tab[P.KINDS[kind][0]], need_pairs)
-    periods = {round(float(1.0 / f), 6) for f in P.inversion_freqs(1.0 / full[:, 0], P.INV_EVERY)}
+    external = P.external_periods(tab, kind)
+    flag = "external_c" if kind == "phase" else "external_u"
+    native = full[:, 0]
+    if flag in tab.dtype.names:
+        native_periods = np.round(tab["period_s"][(tab[flag] != 1) & np.isfinite(tab[P.KINDS[kind][0]])], 6)
+        native = native[np.isin(native, native_periods)]
+    periods = {round(float(1.0 / f), 6) for f in P.inversion_freqs(1.0 / native, P.INV_EVERY)}
+    periods.update(external)
     return full[[round(float(t), 6) in periods for t in full[:, 0]]]
 
 
-def too_few(problem, tab, avgs, need_pairs, inv):
+def too_few(problem, tab, avgs, need_pairs, inv, imported=False):
     """The error of an inversion without enough periods: the problem, the pairs at the frequencies it can take (avgs:
     inversion_curve of each kind) and what to change."""
     text = [
         "%s. The inversion takes only about every %d-th measured frequency: 1, 1.5, 2, 3, 4, 5, 7.5 x 10^k Hz, and the "
         "lowest and the highest with enough pairs when they lie 15 %% or more outside these" % (problem, P.INV_EVERY)
     ]
+    if any(P.external_periods(tab, kind).size for kind in avgs):
+        text = [
+            problem.replace(" of the inversion grid", ""),
+            "Explicitly supplied periods are retained when they have enough pairs; native measurements use the inversion grid",
+        ]
     for kind, avg in avgs.items():
         f, n = np.unique(tab["frequency_hz"][np.isfinite(tab[P.KINDS[kind][0]])], return_counts=True)
-        grid = np.r_[grid_freqs(f[0], f[-1], P.INV_EVERY), 1 / avg[:, 0]]
+        if not f.size:
+            continue
+        grid = np.r_[grid_freqs(f[0], f[-1], P.INV_EVERY), 1 / avg[:, 0], 1 / P.external_periods(tab, kind)]
         on = np.isclose(f[:, None], grid, rtol=1e-4).any(axis=1)
         text.append(
             "%s velocity: %d of %d measured frequencies have %d pairs, %d of them are taken; pairs at the frequencies "
@@ -113,11 +127,15 @@ def too_few(problem, tab, avgs, need_pairs, inv):
             )
         )
     change = ["widen inv.band_hz (now %g-%g Hz)" % tuple(inv["band_hz"])] if inv["band_hz"] else []
-    change += ["use both velocities (inv.data: both)"] if inv["data"] != "both" else []
-    change.append(
-        "have more velocities accepted by swant disp (3_disp/data/rejections.csv shows what rejects them; its band: "
-        "disp.fmin_hz, disp.fmax_hz)"
-    )
+    if inv["data"] != "both" and (not imported or all(np.isfinite(tab[col]).any() for col, _ in P.KINDS.values())):
+        change.append("use both velocities (inv.data: both)")
+    if imported:
+        change.append("supply more periods or station pairs of accepted dispersion")
+    else:
+        change.append(
+            "have more velocities accepted by swant disp (3_disp/data/rejections.csv shows what rejects them; its band: "
+            "disp.fmin_hz, disp.fmax_hz)"
+        )
     return RuntimeError(". ".join(text) + ". To change this: " + "; or ".join(change))
 
 
@@ -161,7 +179,7 @@ def run(cfg):
             avgs[kind] = inversion_curve(tab, kind, need_pairs)
             if not len(avgs[kind]):
                 problem = "no %s-velocity period has %d pairs" % (kind, need_pairs)
-                raise too_few(problem, tab, {kind: avgs[kind]}, need_pairs, inv)
+                raise too_few(problem, tab, {kind: avgs[kind]}, need_pairs, inv, bool(cfg["dispersion"]["file"]))
             used[kind] = {round(float(t), 6) for t in avgs[kind][:, 0]}
         recs, periods, merged = P.records(tab, inv["data"], used)
         if merged:
@@ -172,17 +190,29 @@ def run(cfg):
         for kind, ps in periods.items():
             if len(ps) < 2:
                 problem = "fewer than 2 %s-velocity periods of the inversion grid have %d pairs" % (kind, need_pairs)
-                raise too_few(problem, tab, avgs, need_pairs, inv)
+                raise too_few(problem, tab, avgs, need_pairs, inv, bool(cfg["dispersion"]["file"]))
+            rule = (
+                "supplied periods plus the native inversion grid"
+                if P.external_periods(tab, kind).size
+                else "every %d-th of the 1-2-5 grid of frequencies and both ends" % P.INV_EVERY
+            )
             step.say(
-                "%s velocity: %d periods, %s, every %d-th of the 1-2-5 grid of frequencies and both ends"
-                % (kind, len(ps), told_band(1 / ps[-1], 1 / ps[0], by_period(1 / np.array(ps))), P.INV_EVERY)
+                "%s velocity: %d periods, %s, %s"
+                % (kind, len(ps), told_band(1 / ps[-1], 1 / ps[0], by_period(1 / np.array(ps))), rule)
             )
         step.say(
             "%d pairs, %d travel times (inv.data = %s)" % (len(recs), sum(len(r["values"]) for r in recs), inv["data"])
         )
         if sum(len(a) for a in avgs.values()) < 3:
             problem = "only %d periods of the inversion grid have %d pairs: too few for a 1-D model, which needs 3"
-            raise too_few(problem % (sum(len(a) for a in avgs.values()), need_pairs), tab, avgs, need_pairs, inv)
+            raise too_few(
+                problem % (sum(len(a) for a in avgs.values()), need_pairs),
+                tab,
+                avgs,
+                need_pairs,
+                inv,
+                bool(cfg["dispersion"]["file"]),
+            )
         if "phase" in periods:
             sides_differ_at(os.path.join(os.path.dirname(disp), "measurements.h5"), periods["phase"], step.say)
         step.say("average curves: median over the pairs, periods with >= %d pairs" % need_pairs)

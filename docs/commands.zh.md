@@ -114,3 +114,7 @@ swant figures -c my.yaml --steps inv    # 只重画 swant inv 的图
 ```
 
 `plots.*` 设置切片深度、色标范围、地形和图的分辨率。模型和测量结果都是普通表格和 HDF5 文件，格式见[文件](files.zh.md)，也可以用 [Python 函数](api.zh.md)读取。
+
+### 现成频散
+
+在配置中填 `dispersion.file` 和 `data.station_file`。运行 `swant disp -c my.yaml` 再运行 `swant inv -c my.yaml`。还需从互相关测量时，设 `dispersion.merge: true`，先运行上游步骤。见[现成频散](gallery/existing_dispersion.zh.md)。

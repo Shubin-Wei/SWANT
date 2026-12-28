@@ -65,8 +65,15 @@ cc:
   stack_method: robust          # robust: downweight disturbed sub-stacks; linear: mean of all joint segments
   # Whitening uses 11 FFT bins (about 11 / segment_s Hz), limited by the retained band.
 
+# Optional — read previously measured station-pair dispersion in swant disp
+dispersion:
+  file: null                   # CSV or DSurfTomo surfdata.dat; null: measure from correlations
+  merge: false                 # true: also measure from correlations, average overlapping observations
+  control_file: null           # DSurfTomo period table (DSurfTomo.in); null: beside surfdata.dat
+
 # Step 3 — dispersion measurements
 disp:
+  exclude_pairs: []            # unordered station pairs, e.g. [["NET.A", "NET.B"]]
   # REVIEW — reference and measurement band; inspect fj_reference.png and the curves
   fmin_hz: null                 # low measurement frequency (Hz); null: derive from correlation band
   fmax_hz: null                 # high measurement frequency (Hz); null: derive from correlation band

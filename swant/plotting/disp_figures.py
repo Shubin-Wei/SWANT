@@ -52,6 +52,12 @@ def read(step):
 
 
 def make(cfg, step):
+    imported = cfg.get("dispersion", {}).get("file")
+    if imported:
+        with step.figure("dispersion"):
+            imported_curves(cfg, step)
+        if not cfg["dispersion"]["merge"]:
+            return
     ref, m = read(step)
     freqs, dist, sta1, sta2 = m["freqs"], m["dist_km"], m["sta1"].astype(str), m["sta2"].astype(str)
     ok, ok_u = D.accepted(m["reason"], m["c"]), D.accepted(m["reason_u"], m["u"])
@@ -62,9 +68,10 @@ def make(cfg, step):
     if "local" in ref:
         with step.figure("fj_local_maps"):
             local_maps(cfg, ref, step.fig("fj_local_maps"), step.say)
-    with step.figure("dispersion"):
-        near = np.argsort(dist, kind="stable")
-        curves(cfg, freqs, [(m[v][near], good[near], ref[v]) for v, good in (("c", ok), ("u", ok_u))],
+    if not imported:
+        with step.figure("dispersion"):
+            near = np.argsort(dist, kind="stable")
+            curves(cfg, freqs, [(m[v][near], good[near], ref[v]) for v, good in (("c", ok), ("u", ok_u))],
                step.fig("dispersion"), step.say)  # fmt: skip
     n_ok = ok.sum(axis=1)
     have = np.where(n_ok >= 3)[0]
@@ -76,6 +83,79 @@ def make(cfg, step):
             name = "%s_%s" % (sta1[q], sta2[q])
             with step.figure("pair_" + name):
                 pair(cfg, step, q, name, float(dist[q]), freqs, ref, m, ok, ok_u)
+
+
+def imported_curves(cfg, step):
+    """Draw the supplied station-pair measurements, and the two input sets when merging."""
+    from ..inversion.run import read_table
+
+    combined = read_table(step.path("dispersion.csv"))
+    merging = cfg["dispersion"]["merge"]
+    sources = [(combined, "steelblue", "Imported")]
+    if merging:
+        sources = [
+            (read_table(step.path("measured_dispersion.csv")), "gray65", "Measured"),
+            (read_table(step.path("imported_dispersion.csv")), "steelblue", "Imported"),
+        ]
+    freqs = np.unique(combined["frequency_hz"])
+    kinds = [(v, title) for v, title in (("c_kms", "Phase"), ("u_kms", "Group")) if np.isfinite(combined[v]).any()]
+    period_axis = style.by_period(freqs)
+
+    def ordered(f, values):
+        x = 1 / f if period_axis else f
+        order = np.argsort(x)
+        return x[order], values[order]
+
+    def make(cv, relief):
+        fig = cv.fig
+        for i, (v, title) in enumerate(kinds):
+            cv.at(i * 9.6, 0)
+            values = combined[v][np.isfinite(combined[v])]
+            lo, hi = values.min(), values.max()
+            for tab, _, _ in sources:
+                val = tab[v][np.isfinite(tab[v])]
+                if val.size:
+                    lo, hi = min(lo, val.min()), max(hi, val.max())
+            pad = 0.07 * (hi - lo) + 0.005 * hi
+            ax, xlabel = band_axis(freqs, 8, (lo - pad, hi + pad), 6.5)
+            for j, (tab, colour, _) in enumerate(sources):
+                pairs = {}
+                for row in tab[np.isfinite(tab[v])]:
+                    pairs.setdefault((row["sta1"], row["sta2"]), []).append(row)
+                keys = sorted(pairs)
+                some = np.unique(np.linspace(0, len(keys) - 1, min(len(keys), CURVES)).astype(int))
+                lines = []
+                for k in some:
+                    a = np.array(pairs[keys[k]], dtype=tab.dtype)
+                    x, y = ordered(a["frequency_hz"], a[v])
+                    if len(x) == 1:
+                        fig.plot(x=x, y=y, style="c0.06c", fill=colour, **ax.at)
+                    else:
+                        lines.append((x, y))
+                if lines:
+                    fig.plot(data=segments(cv, "import%d_%d" % (i, j), lines), pen="0.35p,%s" % colour, **ax.at)
+            med = np.array(
+                [
+                    (f, np.median(combined[v][(combined["frequency_hz"] == f) & np.isfinite(combined[v])]))
+                    for f in freqs
+                    if np.isfinite(combined[v][combined["frequency_hz"] == f]).any()
+                ]
+            )
+            x, y = ordered(*med.T)
+            fig.plot(x=x, y=y, style="c0.12c", fill="black", pen="0.5p,black", **ax.at)
+            if len(x) > 1:
+                fig.plot(x=x, y=y, pen="1p,black", **ax.at)
+            wave = "Love " if cfg["data"]["wave"] == "love" else ""
+            ax.frame(fig, xlabel, wave + title.lower() + " velocity (km/s)" if wave else title + " velocity (km/s)")
+            legend(
+                ax,
+                fig,
+                [line("0.8p," + c, label) for tab, c, label in sources if np.isfinite(tab[v]).any()]
+                + [symbol("c", 0.15, "black", "0.5p,black", "Median")],
+                "TL" if y[-1] > y[0] else "TR",
+            )
+
+    return G.draw(cfg, make, step.fig("dispersion"), step.say)
 
 
 def fj_reference(cfg, ref, longest, out, log=print):

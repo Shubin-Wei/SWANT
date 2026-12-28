@@ -26,6 +26,8 @@ PATH_KEYS = [
     ("data", "topography"),
     ("correlations", "folder"),
     ("correlations", "folder_rr"),
+    ("dispersion", "file"),
+    ("dispersion", "control_file"),
     ("disp", "reference_file"),
     ("disp", "higher_mode_model"),
     ("inv", "start_model_file"),
@@ -213,6 +215,16 @@ def complete(user, path):
         raise ConfigError(  # a bare string would be taken letter by letter, 001 read by YAML as the number 1
             'data.exclude_stations must be a list of station names in quotes, e.g. ["XX.A01", "XX.A02"]'
         )
+    pairs = cfg["disp"]["exclude_pairs"]
+    if not isinstance(pairs, list) or not all(
+        isinstance(pair, list) and len(pair) == 2 and all(isinstance(name, str) for name in pair) and pair[0] != pair[1]
+        for pair in pairs
+    ):
+        raise ConfigError('disp.exclude_pairs must be a list of two different station names, e.g. [["NET.A", "NET.B"]]')
+    if not isinstance(cfg["dispersion"]["merge"], bool):
+        raise ConfigError("dispersion.merge must be true or false")
+    if cfg["dispersion"]["merge"] and not cfg["dispersion"]["file"]:
+        raise ConfigError("dispersion.merge needs dispersion.file")
     cfg["_file"] = os.path.abspath(path)
     return cfg
 
@@ -401,6 +413,29 @@ def check_disp(cfg):
     check_velocity_range(cfg)
     _check_array(cfg)
     d = cfg["disp"]
+    if cfg["dispersion"]["file"]:
+        require(cfg, "data.station_file")
+        output = os.path.realpath(cfg["output_dir"])
+        for key in ("file", "control_file"):
+            path = cfg["dispersion"][key]
+            if path and os.path.commonpath([output, os.path.realpath(path)]) == output:
+                raise ConfigError("keep dispersion.%s outside output_dir, so SWANT cannot overwrite it" % key)
+        if cfg["data"]["topography"]:
+            raise ConfigError(
+                "dispersion.file cannot be used with data.topography: the distance convention of imported velocities must be known"
+            )
+        for key in ("direction_correction", "higher_mode_model"):
+            if d[key]:
+                raise ConfigError("disp.%s needs waveforms and cannot be used with dispersion.file" % key)
+        if not cfg["dispersion"]["merge"]:
+            defaults_disp = defaults()["disp"]
+            for key in d:
+                if (key.startswith("fj_") or key in ("reference", "reference_file")) and d[key] != defaults_disp[key]:
+                    raise ConfigError(
+                        "disp.%s needs measured correlations; dispersion.file alone has no F-J spectrum or reference"
+                        % key
+                    )
+            return
     if d["reference"] not in ("fj", "model", "file"):
         raise ConfigError("disp.reference must be fj, model or file")
     if d["fj_method"] not in ("mfj", "fj"):

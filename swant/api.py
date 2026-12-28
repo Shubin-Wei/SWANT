@@ -149,7 +149,10 @@ def run(step, config, **options):
 
     if step not in STEPS:
         raise ValueError("step must be one of %s: %r" % (", ".join(STEPS), step))
-    function(STEPS[step].run)(_config(config), **options)
+    cfg = _config(config)
+    if step == "sources" and cfg["dispersion"]["file"]:
+        raise ValueError("swant sources needs correlations and SWANT measurements; unavailable with dispersion.file")
+    function(STEPS[step].run)(cfg, **options)
 
 
 def redraw(config, steps=None):
@@ -185,6 +188,8 @@ def _result(source, folder, name):
     if not isinstance(source, dict) and str(source).endswith(os.path.splitext(name)[1]):
         return source
     cfg = _config(source)
+    if name == "reference.csv" and cfg["dispersion"]["file"] and not cfg["dispersion"]["merge"]:
+        raise ValueError("imported dispersion has no waveform reference curve; read dispersion.csv instead")
     path = need(cfg, folder, name)
     if note := other_versions(cfg, chain(cfg, folder)):
         warnings.warn(note, stacklevel=3)

@@ -32,6 +32,8 @@ import json
 import math
 import os
 import shutil
+import tempfile
+from contextlib import ExitStack
 
 import h5py
 import numpy as np
@@ -45,9 +47,11 @@ from . import (
     higher_mode,
     noise_direction,
     read_correlations,
+    read_dispersion,
     reference,
     reference_check,
     resources,
+    stations,
     topography,
 )
 from . import dispersion as D
@@ -89,7 +93,7 @@ def measurement_band(cfg, step):
 FJ_FORMAT = 3
 
 
-def _reusable_fj(path, stack_path, freqs, c_scan, max_dist, fj_method="fj"):
+def _reusable_fj(path, stack_path, freqs, c_scan, max_dist, fj_method="fj", exclude_pairs=()):
     if not os.path.exists(path):
         return None
     st = os.stat(stack_path)
@@ -100,6 +104,7 @@ def _reusable_fj(path, stack_path, freqs, c_scan, max_dist, fj_method="fj"):
                 h.attrs.get("fj_format") == FJ_FORMAT
                 and "topography" not in h.attrs
                 and h.attrs.get("fj_method", "fj") == fj_method
+                and h.attrs.get("exclude_pairs", "[]") == json.dumps(sorted(exclude_pairs))
                 and h.attrs.get("stack_size") == st.st_size
                 and h.attrs.get("stack_mtime") == st.st_mtime_ns
                 and float(h.attrs.get("fj_max_distance_km", -2.0)) == want_dist
@@ -111,6 +116,17 @@ def _reusable_fj(path, stack_path, freqs, c_scan, max_dist, fj_method="fj"):
             return h["image"][:] if same else None
     except (OSError, KeyError):
         return None
+
+
+def selected_stack(stack, path, count):
+    """A temporary view of the same stack with zero counts for excluded pairs. Preserve row indices for daily stacks."""
+    with h5py.File(stack, "r") as source, h5py.File(path, "w") as selected:
+        selected.attrs.update(source.attrs)
+        for name in source:
+            if name != "count":
+                selected[name] = h5py.ExternalLink(os.path.abspath(stack), "/" + name)
+        selected["count"] = count
+    return path
 
 
 def settings(cfg):
@@ -136,7 +152,13 @@ def settings(cfg):
 
 def run(cfg):
     C.check_disp(cfg)
+    imported, imported_coords = ({}, {})
+    if cfg["dispersion"]["file"] and not cfg["dispersion"]["merge"]:
+        imported, imported_coords = read_dispersion.read(cfg)
+        return read_dispersion.run(cfg, imported, imported_coords)
     stack = need(cfg, "2_cc", "stack.h5")
+    if cfg["dispersion"]["file"]:
+        imported, imported_coords = read_dispersion.read(cfg)
     with h5py.File(stack, "r") as h:  # the days of this stack
         day_files = [data_dir(cfg, "2_cc", "days", d) for d in h["days"][:].astype(str)]
         stated, shown = h.attrs.get("convention"), h.attrs.get("data_convention")
@@ -156,7 +178,7 @@ def run(cfg):
             "%d sub-stacks: the jackknife needs at least 3; use shorter cc.substack_hours (and run "
             "swant cc again) or set disp.max_jackknife_rel to null" % nsub
         )
-    with Step(cfg, "3_disp", ["data", "disp", "cores"]) as step:
+    with Step(cfg, "3_disp", ["data", "disp", "dispersion", "cores"]) as step, ExitStack() as cleanup:
         n_cores, how = resources.cores(cfg["cores"])
         step.say("cores: %d (%s)" % (n_cores, how))
         if shown and shown != stated:
@@ -169,11 +191,31 @@ def run(cfg):
         )
         with h5py.File(stack, "r") as h:
             cnt = h["count"][:]
-            use = np.where(cnt > 0)[0]
-            dist = h["dist_km"][use]
             sta1, sta2 = [x.decode() for x in h["sta1"][:]], [x.decode() for x in h["sta2"][:]]
             coords = {k: h[k][:] for k in ("lon1", "lat1", "lon2", "lat2")}
             dist_all = h["dist_km"][:]
+        known = set(sta1) | set(sta2) | set(imported_coords)
+        if cfg["disp"]["exclude_pairs"]:
+            folder = "2_cc" if cfg["correlations"]["folder"] else "1_clean"
+            known.update(stations.read_csv(data_dir(cfg, folder, "stations_used.csv")))
+            known.update(cfg["data"]["exclude_stations"])
+            listed = set(stations.read_table(cfg["data"]["station_file"]))
+            known.update(name for name in listed if "." in name or not any(n.split(".")[-1] == name for n in known))
+        exclude_pairs = stations.excluded_pairs(cfg, known)
+        measurement_stack = stack
+        if exclude_pairs:
+            omitted = np.array([tuple(sorted(pair)) in exclude_pairs for pair in zip(sta1, sta2)])
+            step.say(
+                "disp.exclude_pairs: %d pairs listed, %d with correlations omitted from measurement and F-J"
+                % (len(exclude_pairs), np.count_nonzero(omitted & (cnt > 0)))
+            )
+            cnt[omitted] = 0
+            if not cnt.any():
+                raise C.ConfigError("no pairs with correlations left after disp.exclude_pairs")
+            tmp = cleanup.enter_context(tempfile.TemporaryDirectory(dir=step.data))
+            measurement_stack = selected_stack(stack, os.path.join(tmp, "stack.h5"), cnt)
+        use = np.where(cnt > 0)[0]
+        dist = dist_all[use]
         for f in glob.glob(step.path("reference_input_*")) + glob.glob(step.path("higher_mode_input_*")):  # earlier run
             os.remove(f)
         if cfg["disp"]["reference"] != "fj":  # kept with the results: swant inv rewrites its vs_model.csv
@@ -185,7 +227,9 @@ def run(cfg):
         fj_path = step.path("fj.h5")
         fj_method = cfg["disp"]["fj_method"]
         c_scan = reference.scan_velocities(cfg["data"]["velocity_range_kms"])
-        cached_fj = _reusable_fj(fj_path, stack, freqs, c_scan, cfg["disp"]["fj_max_distance_km"], fj_method)
+        cached_fj = _reusable_fj(
+            fj_path, stack, freqs, c_scan, cfg["disp"]["fj_max_distance_km"], fj_method, exclude_pairs
+        )
         ground = topography.read(cfg["data"]["topography"]) if cfg["data"]["topography"] else None
         if ground and not ground.holds(*(np.r_[coords[k + "1"], coords[k + "2"]] for k in ("lon", "lat"))):
             raise C.ConfigError("data.topography does not reach all stations")
@@ -212,6 +256,8 @@ def run(cfg):
             h.attrs["guides"] = json.dumps(ref["fj_guides"], default=float)
             h.attrs["fj_format"] = FJ_FORMAT
             h.attrs["fj_method"] = fj_method
+            if exclude_pairs:
+                h.attrs["exclude_pairs"] = json.dumps(sorted(exclude_pairs))
             h.attrs["stack_size"] = st.st_size
             h.attrs["stack_mtime"] = st.st_mtime_ns
             h.attrs["fj_max_distance_km"] = -1.0 if md is None else float(md)
@@ -260,7 +306,7 @@ def run(cfg):
         c_ref, u_ref = ref.get("pair_c", ref["c"]), ref.get("pair_u", ref["u"])
         # the pairs are measured with their distances on the map: with topography, against the velocities on the map
         c_map, u_map = (c_ref / stretch_c, u_ref / stretch_u) if ground else (c_ref, u_ref)
-        m = disp_pairs.measure_all(stack, day_files, freqs, c_map, u_map, p, vel, n_cores, step.say)
+        m = disp_pairs.measure_all(measurement_stack, day_files, freqs, c_map, u_map, p, vel, n_cores, step.say)
         energy = None
         if p["direction_correction"]:
             step.say("bias of the phase velocities by the source direction, from the correlations")
@@ -341,6 +387,8 @@ def run(cfg):
                 " a cycle; %d new, %d no longer accepted" % (both, moved, 100 * moved / max(1, both), new, gone)
             )
             step.number("phase velocities moved by more than half a cycle since the previous run", moved)
+        if cfg["dispersion"]["file"]:
+            read_dispersion.finish(cfg, step, imported, imported_coords)
         step.draw()
 
 

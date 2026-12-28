@@ -125,3 +125,7 @@ with h5py.File("output/3_disp/data/measurements.h5", "r") as h:
     for f, c, r, u, ru in zip(h["freqs"][:], h["c"][q], h["reason"][q], h["u"][q], h["reason_u"][q]):
         print("%5.2f Hz  c %.3f %-24s U %.3f %s" % (f, c, " ".join(reason_names(r)), u, " ".join(reason_names(ru))))
 ```
+
+### 现成的台对频散
+
+CSV 表头为 `sta1,sta2,period_s,c_kms`（也可用 `frequency_hz`、`u_kms`）。可选 `sigma_kms,u_sigma_kms,snr`，空白代表缺值。坐标和距离由台站表确定。DSurfTomo 数据的源行是 `# lat lon period_index wave kind`，接收行是 `lat lon velocity`；波型 2 为瑞雷波、1 为 Love 波，速度类型 0 为相速度、1 为群速度。编号从对应周期表的 1 开始。合并时 `3_disp/data/measured_dispersion.csv` 和 `imported_dispersion.csv` 保存两套输入，dispersion.csv 的可选数值列 `external_c,external_u` 标记反演时明确给定的周期。只读入时另写 `stations_used.csv`，没有波形参考和测量文件。

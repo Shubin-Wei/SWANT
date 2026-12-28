@@ -119,3 +119,24 @@ def test_failed_remote_relief_is_tried_once(tmp_path, monkeypatch):
         gmt.draw({"plots": {"relief": src, "dpi": 50}}, make, str(tmp_path / str(k)), messages.append, region)
     assert attempted == ["@unavailable", "missing.nc", "missing.nc", "@another"]
     assert len(messages) == 4
+
+
+@pytest.mark.skipif(not gmt.available(), reason="needs PyGMT")
+def test_imported_curves_use_the_same_axis_for_each_pair(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    (tmp_path / "dispersion.csv").write_text(
+        "sta1,sta2,frequency_hz,c_kms,u_kms\nA,B,0.4,3.1,\nA,B,0.5,3,\nA,C,2,2.5,\nA,C,3,2.4,\n"
+    )
+    segments, seen = F.segments, []
+
+    def capture(canvas, name, lines):
+        seen.extend(lines)
+        return segments(canvas, name, lines)
+
+    monkeypatch.setattr(F, "segments", capture)
+    cfg = {"dispersion": {"merge": False}, "data": {"wave": "rayleigh"}, "plots": {"dpi": 50, "relief": None}}
+    step = SimpleNamespace(path=lambda name: str(tmp_path / name), fig=lambda name: str(tmp_path / name), say=print)
+    F.imported_curves(cfg, step)
+    np.testing.assert_array_equal(seen[0][0], [0.4, 0.5])
+    np.testing.assert_array_equal(seen[1][0], [2, 3])

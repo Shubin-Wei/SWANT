@@ -15,6 +15,11 @@ Other kinds of input, and checks of the records and of the measurement. Click a 
 :link-type: doc
 :::
 
+:::{grid-item-card} Existing dispersion
+:link: existing_dispersion
+:link-type: doc
+:::
+
 :::{grid-item-card} Azimuths of horizontal channels
 :img-top: ../figures/gallery/azimuths.svg
 :img-alt: Azimuths of horizontal channels
@@ -48,6 +53,7 @@ Other kinds of input, and checks of the records and of the measurement. Click a 
 :hidden:
 
 existing_correlations
+existing_dispersion
 azimuths
 clocks
 noise_sources

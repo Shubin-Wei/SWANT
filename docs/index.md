@@ -17,7 +17,7 @@ The [tutorial](tutorial/download.md) goes through these steps with open records 
 | | |
 |---|---|
 | **Arrays** | [areal arrays](gallery/dense_array.md) and [lines](gallery/line.md), from dense arrays a few kilometres wide to [networks of hundreds of kilometres](tutorial/download.md) and more |
-| **Input** | [local continuous records](prepare.md) in any format ObsPy reads, such as miniSEED and SAC; [download from FDSN data centres](tutorial/download.md); [existing correlations](gallery/existing_correlations.md) in SAC files |
+| **Input** | [local continuous records](prepare.md) in any format ObsPy reads, such as miniSEED and SAC; [download from FDSN data centres](tutorial/download.md); [existing correlations](gallery/existing_correlations.md) in SAC files; [existing dispersion](gallery/existing_dispersion.md) |
 | **Waves** | [Rayleigh waves](tutorial/dispersion.md) (vertical component) and [Love waves](gallery/love.md) (two horizontal components) |
 | **Dispersion** | [a reference curve](gallery/reference_curve.md) from the frequency–Bessel (F-J) spectrum of the array; [phase and group velocities](tutorial/dispersion.md) of each pair of stations |
 | **Imaging** | [phase- and group-velocity maps](gallery/velocity_maps.md) of each period; [direct inversion of travel times](tutorial/inversion.md) for 3-D Vsv or Vsh; [joint inversion](gallery/radial_anisotropy.md) of both waves for radial anisotropy |

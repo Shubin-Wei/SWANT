@@ -83,10 +83,21 @@
 
 频带、时延、段长和子叠加的建议值怎样得出，以及一个算例，见[初始化怎样给出建议值](init_rules.zh.md#频带时延段长和子叠加)。
 
+## dispersion（现成的台对频散）
+
+| 参数 | 默认 | 含义 |
+| --- | --- | --- |
+| `file` | `null` | CSV 或 DSurfTomo surfdata.dat 中已接受的速度；从 `swant disp` 开始 |
+| `merge` | `false` | `true`：也从互相关测量，共同台对、周期和速度类型的值取平均 |
+| `control_file` | `null` | 含周期表的 DSurfTomo.in；null：与数据文件同目录 |
+
+见[现成频散](gallery/existing_dispersion.zh.md)。满足路径数要求的外部周期全部保留，求解器总上限为 60；必要时缩窄 `inv.band_hz`。
+
 ## disp（第 3 步）
 
 | 键 | 默认 | 含义与依据 |
 |---|---|---|
+| `exclude_pairs` | `[]` | 从测量、F-J 谱和读入频散中剔除这些台对，顺序不限。如 `[["NET.A", "NET.B"]]`。修改后重跑 disp，互相关可复用。 |
 | `fmin_hz`、`fmax_hz` | `null` | 测量频带（Hz）；默认由互相关频带向内收至滤波器半增益点在带内。按 1-2-5 网格测量；频率网格及反演抽频规则见[手册](manual/5_dispersion.zh.md) |
 | `reference` | `fj` | `fj`（本台阵 F-J 谱）、`model`（一维或三维 Vs 模型）、`file`（相速度曲线）；所有模式均绘制 F-J 谱，见[手册](manual/4_array_spectrum.zh.md) |
 | `reference_file` | `null` | model/file 的输入文件，格式见[参考文件](files.zh.md#swant-disp-的参考文件)。须在 `output_dir` 之外；修改文件或模型参考使用的 `inv.vp_vs_ratio` 后需重跑 disp |

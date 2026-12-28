@@ -17,7 +17,7 @@
 | | |
 |---|---|
 | **台阵** | [面状台阵](gallery/dense_array.zh.md)、[测线](gallery/line.zh.md)；从几公里的密集台阵到[上千公里的区域台网](tutorial/download.zh.md) |
-| **输入数据** | [本地连续记录](prepare.zh.md)（ObsPy 能读的格式，如 miniSEED、SAC）；[从 FDSN 数据中心下载](tutorial/download.zh.md)；[已算好的互相关](gallery/existing_correlations.zh.md)（SAC） |
+| **输入数据** | [本地连续记录](prepare.zh.md)（ObsPy 能读的格式，如 miniSEED、SAC）；[从 FDSN 数据中心下载](tutorial/download.zh.md)；[已算好的互相关](gallery/existing_correlations.zh.md)（SAC）；[现成频散](gallery/existing_dispersion.zh.md) |
 | **波的类型** | [瑞雷波](tutorial/dispersion.zh.md)（垂直分量）、[Love 波](gallery/love.zh.md)（两个水平分量） |
 | **频散测量** | 由台阵的频率–贝塞尔（F-J）谱得到[参考曲线](gallery/reference_curve.zh.md)；单台对[相速度和群速度](tutorial/dispersion.zh.md) |
 | **成像** | 各周期[相速度、群速度图](gallery/velocity_maps.zh.md)；由走时[直接反演](tutorial/inversion.zh.md)三维 Vsv、Vsh；两种波[联合反演](gallery/radial_anisotropy.zh.md)径向各向异性 |

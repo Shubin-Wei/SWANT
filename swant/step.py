@@ -56,6 +56,8 @@ def data_dir(cfg, folder, *parts):
 def chain(cfg, folder):
     """The folders of the steps up to folder, in order; correlations read from files need no swant clean."""
     folders = list(CHAIN)[: list(CHAIN).index(folder) + 1]
+    if cfg.get("dispersion", {}).get("file") and not cfg["dispersion"]["merge"] and "3_disp" in folders:
+        return folders[folders.index("3_disp") :]
     return [f for f in folders if f != "1_clean"] if cfg["correlations"]["folder"] else folders
 
 
@@ -72,6 +74,13 @@ def step_inputs(cfg, folder):
         }
     if folder == "1_clean" and cfg["data"]["wave"] == "love":
         out["data"] = [k for k in out["data"] if k != "channel"] + ["horizontal_channels"]
+    if folder == "3_disp" and "dispersion" not in cfg:
+        out.pop("dispersion", None)
+    if folder == "3_disp" and cfg.get("dispersion", {}).get("file"):
+        out["dispersion"] = None
+        out["data"] = [*out["data"], "station_file", "wave", "exclude_stations"]
+        if not cfg["dispersion"]["merge"]:
+            return out
     if folder == "3_disp" and (cfg["disp"]["reference"] == "model" or cfg["disp"]["higher_mode_model"]):
         out["inv"] = ["vp_vs_ratio"]
     return out
@@ -105,6 +114,13 @@ def input_files(cfg, folder="1_clean"):
 
     d = cfg["data"]
     out = {}
+    if folder == "3_disp" and cfg.get("dispersion", {}).get("file"):
+        from .read_dispersion import input_paths
+
+        out["dispersion.file"] = files_sha1(input_paths(cfg))
+        out["data.station_file"] = files_sha1([d["station_file"]])
+        if not cfg["dispersion"]["merge"]:
+            return out
     if folder == "3_disp" and cfg["disp"]["reference"] != "fj":
         out["disp.reference_file"] = files_sha1([cfg["disp"]["reference_file"]])
     if folder == "3_disp" and d["topography"]:
@@ -233,6 +249,8 @@ class Step:
         self.environment = _environment()
         after = steps.STEPS[steps.of(folder)].after
         before = chain(cfg, steps.STEPS[after].folder) if after else []
+        if folder == "3_disp" and cfg.get("dispersion", {}).get("file") and not cfg["dispersion"]["merge"]:
+            before = []
         self.uses = [(cfg, before)] + ([(love, chain(love, "4_inv"))] if love else [])
         self.upstream = {f: _finished(cfg, f) for f in before}
         if love:
@@ -443,7 +461,7 @@ def need(cfg, folder, *parts):
             % (sec, k, "" if k in rec.get(sec, {}) else " (not recorded then)")  # a setting of a later version
             for sec, keys in step_inputs(cfg, f).items()
             for k in (keys or cfg[sec])
-            if rec.get(sec, {}).get(k) != _plain(cfg[sec][k])
+            if rec.get(sec, {}).get(k, [] if (sec, k) == ("disp", "exclude_pairs") else None) != _plain(cfg[sec][k])
         ]
         if f == "1_clean" and rec.get("data", {}).get("wave", "rayleigh") != cfg["data"]["wave"]:
             changed.append("data.wave")
