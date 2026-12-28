@@ -184,9 +184,9 @@ def test_settings_that_do_not_fit_together_are_named(tmp_path, love, rayleigh, m
         joint_run.run(cfg)
 
 
-def finished_inversions(tmp_path, cfg):
+def finished_inversions(tmp_path, cfg, iterations=2):
     """swant inv of both waves, the steps before it recorded as finished."""
-    paths, _ = folders(tmp_path, iterations=2)
+    paths, _ = folders(tmp_path, iterations=iterations)
     rows = ["XX,S%d,%.4f,%.4f" % (k, lon, lat) for k, (lat, lon) in enumerate(STATIONS)]
     (tmp_path / "stations.csv").write_text("network,station,longitude,latitude\n" + "\n".join(rows) + "\n")
     for c, folder in ((cfg, paths[0]), (config.load(cfg["joint"]["love_config"]), paths[1])):
@@ -361,7 +361,7 @@ def test_the_recovery_gives_the_share_that_comes_back_and_the_share_that_leaks()
 
 def test_the_checkerboard_of_the_joint_inversion(tmp_path, capsys):
     cfg = configs(tmp_path, rayleigh=dict(checker=dict(noise=1e-4)))
-    finished_inversions(tmp_path, cfg)
+    finished_inversions(tmp_path, cfg, iterations=4)
     command = ["checker", "-c", cfg["_file"], "--joint", "--size"]
     assert cli.main([*command, "0.01"]) == 1 and "twice the grid spacing" in capsys.readouterr().err
     assert cli.main([*command, "2.8"]) == 0  # 2.5 grid spacings
