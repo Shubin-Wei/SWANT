@@ -255,7 +255,10 @@ def run(cfg):
                     for t, v, n in a:
                         fh.write("%.6f,%s,%d,%.5f,\n" % (t, kind, n, v))
         else:
-            step.say("starting model: 1-D inversion of the average curve%s" % ("s" if len(avgs) > 1 else ""))
+            step.say(
+                "starting model: 1-D inversion of the average curve%s, %d velocities at %d periods, for Vs at %d depth nodes"
+                % ("s" if len(avgs) > 1 else "", len(T), len(np.unique(T)), len(z))
+            )
             invert = partial(S.invert1d, z=z, log=step.say, group=grp, vp_vs=P.vp_vs(cfg), wave=wave)
             if inv["qs"] is None:
                 vs, pred, _ = invert(T, d)

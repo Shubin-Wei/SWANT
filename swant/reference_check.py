@@ -25,6 +25,7 @@ from .reference import group_velocity
 from .signal import runs_of
 
 MIN_PAIRS = 10  # at each frequency, as for the median deviation of median_vs_reference.csv
+LARGEST = 3  # pairs named in the log
 COLUMNS = ("frequency_hz", "c_ref_kms", "c_from_group_kms", "median_c_kms", "difference_percent", "limit_percent")
 
 
@@ -76,6 +77,39 @@ def report(table, reference_error, say):
         )
     else:
         say(text)
+
+
+def cycles_off(freqs, c_ref, c, ok, length):
+    """Cycles between the phase of every accepted velocity and its reference, f length (1 / c - 1 / c_ref), positive
+    where the pair is slower -> [pair, frequency], NaN where not accepted.  length: the distance (km), [pair, 1], or
+    [pair, frequency] along the ground."""
+    return np.where(ok, freqs * length * (1 / c - 1 / c_ref), np.nan)
+
+
+def report_cycles(freqs, off, sta1, sta2, say):
+    """One log line on cycles_off, and nothing without a phase velocity.  The number of cycles is set by the reference
+    at the first frequency of a curve only (swant.dispersion, step 5): further up the curve may leave it by any amount,
+    with a wrong number of cycles or with the structure: in a synthetic areal array most pairs a cycle off were right."""
+    pairs = np.flatnonzero(np.isfinite(off).any(axis=1))
+    if not len(pairs):
+        return
+    at = np.nanargmax(np.abs(off[pairs]), axis=1)
+    most = off[pairs, at]
+    first = np.argsort(-np.abs(most))[:LARGEST]
+    say(
+        "phase velocities against the reference of the pair, in cycles (frequency x distance x (1/c - 1/c_ref)): %d of %d "
+        "pairs reach half a cycle or more, %d a whole cycle or more (another structure along the path, or a wrong number of "
+        "cycles); largest: %s"
+        % (
+            (np.abs(most) >= 0.5).sum(),
+            len(pairs),
+            (np.abs(most) >= 1).sum(),
+            ", ".join(
+                "%s-%s %+.2f at %s" % (sta1[pairs[i]], sta2[pairs[i]], most[i], told(freqs[at[i]], by_period(freqs)))
+                for i in first
+            ),
+        )
+    )
 
 
 def write_csv(path, table):

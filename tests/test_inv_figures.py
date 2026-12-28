@@ -154,6 +154,27 @@ def test_sections_without_a_station_near_them(tmp_path):
     assert (tmp_path / "sections.png").exists() and (tmp_path / "sections.pdf").exists()
 
 
+@pytest.mark.skipif(not gmt.available(), reason="needs PyGMT")
+def test_the_sections_of_a_figure_have_their_elevations_in_one_unit(tmp_path, monkeypatch):
+    """The ground rises by 1.5 km along the first line and is level along the second."""
+    x, y = np.arange(104.9, 105.2, 0.005), np.arange(34.9, 35.2, 0.005)
+    rise = np.broadcast_to(15000 * (x - 104.9), (len(y), len(x)))
+    grid = xr.DataArray(rise, coords=dict(lat=y, lon=x), dims=("lat", "lon"))
+    grid.lat.attrs["units"], grid.lon.attrs["units"] = "degrees_north", "degrees_east"
+    grid.to_netcdf(tmp_path / "rise.nc", engine="scipy")
+    corners = {k: dict(lon=105 + 0.1 * (k % 2), lat=35 + 0.08 * (k // 2)) for k in range(4)}
+    model = np.linspace(105, 105.1, 5), np.linspace(35, 35.08, 5), np.arange(3.0), np.ones((5, 5, 3)) + np.arange(3)
+    lines = [("A", (105, 35.04), (105.1, 35.04)), ("B", (105.05, 35), (105.05, 35.08))]
+    cfg = config.defaults()
+    cfg["plots"].update(relief=str(tmp_path / "rise.nc"), dpi=50)
+    rows = [sections.Section(line, model, colours.velocity(cfg), (1, 3), "Vs (km/s)") for line in lines]
+    units, draw = [], sections.ground
+    monkeypatch.setattr(sections, "ground", lambda cv, el, unit, *a: (units.append(unit), draw(cv, el, unit, *a)))
+    sections.sections(cfg, rows, corners, str(tmp_path / "both"))
+    sections.sections(cfg, rows[1:], corners, str(tmp_path / "level"))
+    assert units == ["km", "km", "m"]
+
+
 def test_names_of_stations_stay_apart_around_the_circle():
     turns = np.array([179.0, -179.0, 10.0, -178.5])
     placed = np.sort(orientation_figure.apart(turns) % 360)
@@ -229,6 +250,30 @@ def test_scale_bar_avoids_stations_in_bottom_corners():
     both = dict(bl, BR=dict(lon=105.15, lat=35.0))
     assert maps.Frame(both, width=6.0).scale(name="0 km")[1:] == ("TR", True)
     assert maps.Frame(both, width=6.0).scale(name=None)[1:] == ("TL", True)
+
+
+@pytest.mark.parametrize("nodes, most, drawn", [(6, None, 6), (9, None, 6), (6, 4, 3)])
+def test_a_checkerboard_shows_the_depths_or_tells_which(tmp_path, monkeypatch, nodes, most, drawn):
+    from swant.plotting import checker_figures
+
+    seen, said = [], []
+
+    class Step:
+        say = staticmethod(said.append)
+        path = fig = staticmethod(lambda name: str(tmp_path / name))
+
+    monkeypatch.setattr(checker_figures, "inversion_stations", lambda cfg: {})
+    monkeypatch.setattr(maps, "panels", lambda cfg, layers, names, *a, ncol, **k: seen.append((names, ncol)))
+    z, y, x = np.meshgrid(np.arange(nodes), [35.0, 35.1], [105.0, 105.1], indexing="ij")
+    v = np.where((x > 105) == (y > 35), 10.0, -10.0)
+    m = np.c_[x.ravel(), y.ravel(), z.ravel(), v.ravel(), v.ravel()]
+    checker_figures.draw(config.defaults(), Step(), "checker", m, [("", 3, 4)], "dVs (%)", most)
+    ((names, ncol),) = seen
+    assert names[0] == "Input" and len(names) == 1 + drawn and names[-1] == "%d km" % (nodes - 1)
+    assert ncol == (4 if len(names) > 6 else 3)
+    assert len(said) == (drawn < nodes)
+    if said:
+        assert "maps at %d of the %d depths, 0, " % (drawn, nodes) in said[0]
 
 
 def test_checker_recovery_titles(tmp_path):

@@ -89,3 +89,20 @@ def test_the_table_holds_the_check(tmp_path):
     reference_check.write_csv(path, check(curve(F)))
     a = np.genfromtxt(path, delimiter=",", names=True)
     assert a.dtype.names == reference_check.COLUMNS and np.allclose(a["frequency_hz"], F)
+
+
+def test_the_log_names_the_pairs_that_leave_the_reference_by_cycles():
+    freqs, dist = np.array([1.0, 2.0, 4.0]), np.array([[10.0], [10.0], [10.0], [10.0]])
+    want = np.array([[0.1, 0.2, 0.3], [0.2, -0.6, 0.4], [0.3, 0.7, 1.2], [np.nan] * 3])
+    c = 1 / (1 / 2.0 + want / (freqs * dist))
+    ok = np.isfinite(want)
+    ok[2, 0] = False
+    off = reference_check.cycles_off(freqs, np.full(3, 2.0), c, ok, dist)
+    np.testing.assert_allclose(off[ok], want[ok])
+    assert np.isnan(off[~ok]).all()
+    said = []
+    reference_check.report_cycles(freqs, off, list("ABCD"), list("EFGH"), said.append)
+    assert "2 of 3 pairs reach half a cycle or more, 1 a whole cycle or more" in said[0]
+    assert said[0].endswith("C-G +1.20 at 4 Hz, B-F -0.60 at 2 Hz, A-E +0.30 at 4 Hz")
+    reference_check.report_cycles(freqs, np.full((2, 3), np.nan), "AB", "CD", said.append)
+    assert len(said) == 1
