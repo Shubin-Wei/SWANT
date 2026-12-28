@@ -2,7 +2,7 @@
 
 [中文](synthetic.zh.md) | English
 
-The data are computed for a known model and processed like measured ones. Each figure shows the true model, the result of SWANT and their difference. In the tables, *correlation* compares the pattern with the truth and *amplitude* is the recovered share of its strength; both are 1 for a perfect result.
+The data are computed for a known model and processed like measured ones. Each figure shows the true model, the result of SWANT and their difference. In the tables, *correlation* compares the pattern with the truth and *amplitude* is the regression slope of recovered on true perturbation (both relative to the median outside the structures, where the true anomaly is below 1 %); both are 1 for a perfect result. The radial-anisotropy and wave-equation tables report medians and inner-half means directly, as noted in their sections.
 
 ## The true model
 
@@ -55,9 +55,9 @@ bash examples/methods/love/run.sh ../swant_quick ../swant_love 8
 | Period (s) | 0.5 | 0.67 | 1.0 | 1.33 | 2.0 |
 |---|---|---|---|---|---|
 | Phase velocity, correlation | 0.25 | 0.86 | 0.89 | 0.84 | 0.72 |
-| Phase velocity, amplitude | 0.09 | 0.64 | 0.73 | 0.69 | 0.56 |
+| Phase velocity, amplitude | 0.09 | 0.64 | 0.74 | 0.70 | 0.57 |
 | Group velocity, correlation | 0.19 | 0.54 | 0.75 | 0.73 | – |
-| Group velocity, amplitude | 0.06 | 0.27 | 0.42 | 0.49 | – |
+| Group velocity, amplitude | 0.06 | 0.27 | 0.42 | 0.52 | – |
 
 The shortest period of the group velocities is 0.53 s; at 2 s no pair is long enough for one.
 

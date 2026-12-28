@@ -97,7 +97,7 @@ Let m be Vs at a node, m₀ its starting value and u = (m − m₀)/m₀ the rel
 ```
 
 - **Misfit.** The mean square of the relative travel-time residuals. S is the sum of all wᵢ², and wᵢ is 1 for normal data. A residual far from the others, more than 3 robust standard deviations from the median of its period, is weighted down: its wᵢ² falls as the inverse of this distance (Huber weights; `inv.outlier_mad`). One wrong value then cannot distort the model.
-- **Smoothness.** D<sub>h</sub> takes the horizontal difference of u over a third of a wavelength and D<sub>z</sub> its curvature with depth; n is the number of unknowns. The weight w is `inv.weight`, 0.15 by default. Because the difference is taken over a fixed fraction of the wavelength, one weight acts alike on fine and coarse grids.
+- **Smoothness.** D<sub>h</sub> takes the horizontal difference of u over a third of a wavelength (and, like B, reduces its weight where depth steps are small), and D<sub>z</sub> takes its curvature with depth; n is the number of unknowns. The weight w is `inv.weight`, 0.15 by default. Because the difference is taken over a fixed fraction of the wavelength, one weight acts alike on fine and coarse grids.
 - **Closeness.** It holds the nodes that no wave reaches at their starting value. The weight d is `inv.damping`, 0.03 by default. B reduces the damping where depth steps are small.
 
 The travel times are not linear in Vs, because rays move when the model changes. The program therefore iterates: it traces the rays, computes the derivatives G = ∂t/∂m, solves the linear least-squares problem for the change of the model, and starts again. No change exceeds 0.5 km/s in one iteration, and a change that does not lower the sum is shortened. The iterations end when the sum falls by less than 0.1 %, or after 20 iterations (`inv.iterations`).
@@ -112,7 +112,7 @@ The travel times are not linear in Vs, because rays move when the model changes.
 \min_v\ \frac{1}{S}\sum_i w_i^2\left(\frac{t_i^{\mathrm{obs}}-t_i(v)}{t_i^{\mathrm{obs}}}\right)^2+\frac{w^2}{n}\|D u\|^2+\frac{d^2}{n}\|u\|^2, \qquad u=\frac{v-v_0}{v_0}
 ```
 
-v₀ is the median velocity of the period. This is the common tomography of surface waves ([Barmin et al. 2001](https://doi.org/10.1007/PL00001225); [Lin et al. 2008](https://doi.org/10.1111/j.1365-246X.2008.03720.x)), here with bent rays. The maps are close to the data and are a good first check. A feature that appears in the maps of several neighbouring periods is supported by independent measurements.
+v₀ is the median velocity of the period and D takes horizontal differences over a third of its wavelength. This is the common tomography of surface waves ([Barmin et al. 2001](https://doi.org/10.1007/PL00001225); [Lin et al. 2008](https://doi.org/10.1111/j.1365-246X.2008.03720.x)), here with bent rays. The maps are close to the data and are a good first check. A feature that appears in the maps of several neighbouring periods is supported by independent measurements.
 
 ## Rayleigh and Love waves together
 

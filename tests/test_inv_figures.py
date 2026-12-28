@@ -215,3 +215,42 @@ def test_the_median_of_the_final_model_is_that_of_all_nodes_with_data(tmp_path, 
         assert (tmp_path / "vs_model_1d.png").exists()
         (tmp_path / "vs_model_1d.png").unlink()
         np.testing.assert_allclose(drawn[-1], [4, 3, 4] if deep == 0 else [2, 2, 2])
+
+
+def test_scale_bar_avoids_stations_in_bottom_corners():
+    # Empty corners -> inside bottom left
+    top = {f"S{i}": dict(lon=105.0 + 0.05 * i, lat=35.1) for i in range(4)}
+    top["C"] = dict(lon=105.075, lat=35.0)
+    assert maps.Frame(top, width=6.0).scale(name="0 km")[1:] == ("BL", False)
+    # Bottom left occupied -> inside bottom right
+    bl = dict(top, BL=dict(lon=105.0, lat=35.0))
+    assert maps.Frame(bl, width=6.0).scale(name="0 km")[1:] == ("BR", False)
+    # Both bottom corners occupied -> outside top right (or top left without panel title)
+    both = dict(bl, BR=dict(lon=105.15, lat=35.0))
+    assert maps.Frame(both, width=6.0).scale(name="0 km")[1:] == ("TR", True)
+    assert maps.Frame(both, width=6.0).scale(name=None)[1:] == ("TL", True)
+
+
+def test_checker_recovery_titles(tmp_path):
+    from swant.plotting import checker_figures
+
+    class Step:
+        def path(self, name):
+            return str(tmp_path / name)
+
+    assert checker_figures._recovery(Step(), "checker") == []
+    (tmp_path / "recovery.csv").write_text(
+        "depth_km,nodes_with_data,correlation,slope\n0.0000,100,0.950,0.845\n75.0000,90,0.849,0.353\n"
+    )
+    rows = checker_figures._recovery(Step(), "checker")
+    assert checker_figures._slope(rows, "", 0.0) == pytest.approx(0.845)
+    assert checker_figures._slope(rows, "", 75.0) == pytest.approx(0.353)
+    assert checker_figures._slope(rows, "", 10.0) is None
+    (tmp_path / "recovery.csv").write_text(
+        "case,parameter,depth_km,nodes_with_data,correlation,slope,rms_error_percent,slope_min,slope_max\n"
+        "both,vsv,0.2000,100,0.900,0.840,1.0,0.8,0.9\n"
+        "both,gamma,0.2000,100,0.800,nan,1.0,nan,nan\n"
+    )
+    jrows = checker_figures._recovery(Step(), "pattern_both")
+    assert checker_figures._slope(jrows, "Vsv", 0.2) == pytest.approx(0.84)
+    assert checker_figures._slope(jrows, "Vsh/Vsv", 0.2) is None

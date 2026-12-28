@@ -43,7 +43,7 @@ bash examples/workflows/regional/run.sh ../swant_regional 8     # downloads 0.15
 | Spread (%) | 2.99 | 2.13 | 1.48 | 1.37 | 1.20 | 2.29 | 1.77 | 1.56 |
 | Correlation | 0.58 | 0.47 | 0.61 | 0.74 | 0.82 | 0.59 | 0.74 | 0.93 |
 
-The values are means over the nodes between the stations. The commands are those of the [tutorial](../tutorial/download.md).
+The values are means over the nodes between the stations. At 5 and 10 km SWANT is about 4 % slower. The shortest period, 6.7 s, has a wavelength of about 20 km and cannot separate the slow layers near the surface from the crust below them; the inversion spreads them over the upper 10 km. US.2016 also uses receiver functions, which respond to such layers. Averaged over 0–15 km, the two models differ by 0.4 %. The commands are those of the [tutorial](../tutorial/download.md).
 
 ## Southern Tibet: radial anisotropy
 
