@@ -112,3 +112,45 @@ def test_merges_at_exact_period_only(tmp_path):
     assert joined["A", "B", 6]["c_kms"] == 3.5
     assert joined["A", "B", 10]["c_kms"] == 3.2
     assert "1 pairs" in messages[0]
+
+
+def test_excluded_pair_is_unordered_and_checked(tmp_path):
+    cfg = configuration(tmp_path, HEADER + "A,B,5,3\nA,C,5,3\n")
+    cfg["disp"]["exclude_pairs"] = [["B", "A"]]
+    rows, _ = R.read(cfg)
+    assert set(rows) == {("A", "C", 5)}
+    cfg["disp"]["exclude_pairs"] = [["A", "D"]]
+    with pytest.raises(ValueError, match="disp.exclude_pairs: there is no station D"):
+        R.read(cfg)
+
+
+def test_pair_selection_preserves_stack_rows_and_cache(tmp_path):
+    import h5py
+
+    from swant.disp_run import FJ_FORMAT, _reusable_fj, selected_stack
+
+    stack, filtered, fj = [str(tmp_path / name) for name in ("stack.h5", "selected.h5", "fj.h5")]
+    with h5py.File(stack, "w") as h:
+        h["ccf"] = np.arange(12).reshape(3, 4)
+        h["count"] = [4, 5, 6]
+        h.attrs["fs"] = 2.0
+    selected_stack(stack, filtered, np.array([4, 0, 6]))
+    with h5py.File(filtered, "r") as h:
+        np.testing.assert_array_equal(h["ccf"][:], np.arange(12).reshape(3, 4))
+        np.testing.assert_array_equal(h["count"][:], [4, 0, 6])
+        assert h.attrs["fs"] == 2.0
+    with h5py.File(stack, "r") as h:
+        np.testing.assert_array_equal(h["count"][:], [4, 5, 6])
+    st = Path(stack).stat()
+    f, c = np.array([1.0, 2.0]), np.array([2.0, 3.0])
+    with h5py.File(fj, "w") as h:
+        h.attrs.update(
+            fj_format=FJ_FORMAT,
+            stack_size=st.st_size,
+            stack_mtime=st.st_mtime_ns,
+            fj_max_distance_km=-1.0,
+            exclude_pairs='[["A", "B"]]',
+        )
+        h["freqs"], h["c"], h["image"] = f, c, np.ones((2, 2))
+    assert _reusable_fj(fj, stack, f, c, None) is None
+    assert _reusable_fj(fj, stack, f, c, None, exclude_pairs={("A", "B")}) is not None

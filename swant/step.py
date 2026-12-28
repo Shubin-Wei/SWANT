@@ -80,7 +80,7 @@ def step_inputs(cfg, folder):
         out["dispersion"] = None
         out["data"] = [*out["data"], "station_file", "wave", "exclude_stations"]
         if not cfg["dispersion"]["merge"]:
-            out.pop("disp")
+            out["disp"] = ["exclude_pairs"]
             return out
     if folder == "3_disp" and (cfg["disp"]["reference"] == "model" or cfg["disp"]["higher_mode_model"]):
         out["inv"] = ["vp_vs_ratio"]
@@ -462,7 +462,7 @@ def need(cfg, folder, *parts):
             % (sec, k, "" if k in rec.get(sec, {}) else " (not recorded then)")  # a setting of a later version
             for sec, keys in step_inputs(cfg, f).items()
             for k in (keys or cfg[sec])
-            if rec.get(sec, {}).get(k) != _plain(cfg[sec][k])
+            if rec.get(sec, {}).get(k, [] if (sec, k) == ("disp", "exclude_pairs") else None) != _plain(cfg[sec][k])
         ]
         if f == "1_clean" and rec.get("data", {}).get("wave", "rayleigh") != cfg["data"]["wave"]:
             changed.append("data.wave")

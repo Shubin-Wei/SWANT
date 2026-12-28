@@ -211,9 +211,12 @@ def read(cfg):
         for entry in result.values():
             for (v, _), flag in zip(VELOCITIES, FLAGS):
                 entry[flag] = int(entry[v] is not None)
-    result = {key: row for key, row in result.items() if not omitted.intersection(key[:2])}
+    excluded_pairs = stations.excluded_pairs(cfg, coords)
+    result = {
+        key: row for key, row in result.items() if not omitted.intersection(key[:2]) and key[:2] not in excluded_pairs
+    }
     if not result:
-        raise ValueError("%s: no dispersion left after station selection" % path)
+        raise ValueError("%s: no dispersion left after station or pair selection" % path)
     return result, coords
 
 

@@ -97,6 +97,7 @@
 
 | 键 | 默认 | 含义与依据 |
 |---|---|---|
+| `exclude_pairs` | `[]` | 从测量、F-J 谱和读入频散中剔除这些台对，顺序不限。如 `[["NET.A", "NET.B"]]`。修改后重跑 disp，互相关可复用。 |
 | `fmin_hz`、`fmax_hz` | `null` | 测量频带（Hz）；默认由互相关频带向内收至滤波器半增益点在带内。按 1-2-5 网格测量；频率网格及反演抽频规则见[手册](manual/5_dispersion.zh.md) |
 | `reference` | `fj` | `fj`（本台阵 F-J 谱）、`model`（一维或三维 Vs 模型）、`file`（相速度曲线）；所有模式均绘制 F-J 谱，见[手册](manual/4_array_spectrum.zh.md) |
 | `reference_file` | `null` | model/file 的输入文件，格式见[参考文件](files.zh.md#swant-disp-的参考文件)。须在 `output_dir` 之外；修改文件或模型参考使用的 `inv.vp_vs_ratio` 后需重跑 disp |

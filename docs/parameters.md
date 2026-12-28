@@ -97,6 +97,7 @@ See [Existing dispersion](gallery/existing_dispersion.md). Explicit external per
 
 | Key | Default | Meaning and basis |
 |---|---|---|
+| `exclude_pairs` | `[]` | omit these unordered station pairs from measurements, F-J spectra and imported dispersion. Example: `[["NET.A", "NET.B"]]`. Rerun disp after editing; correlations can be reused. |
 | `fmin_hz`, `fmax_hz` | `null` | measurement band (Hz); by default the correlation band narrowed to keep the half-gain points of the edge filters inside it. See the [manual](manual/5_dispersion.md) for the 1-2-5 grid and inversion frequency selection |
 | `reference` | `fj` | `fj` (array F-J spectrum), `model` (1-D or 3-D Vs model), `file` (phase velocity curve); all modes plot F-J, see the [manual](manual/4_array_spectrum.md) |
 | `reference_file` | `null` | input file for model/file, [formats](files.md#reference-files-for-swant-disp). Must be outside `output_dir`; rerun disp after changing it or the `inv.vp_vs_ratio` used by a model reference |

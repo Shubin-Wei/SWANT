@@ -181,15 +181,26 @@ def read_csv(path):
 def excluded(cfg, known):
     """The stations of data.exclude_stations; StationError for a name that is none of the known ones."""
     names = set(cfg["data"]["exclude_stations"])
+    _check_names(names, known, "data.exclude_stations")
+    return names
+
+
+def _check_names(names, known, setting):
     for name in sorted(names - set(known)):
         alike = sorted(k for k in known if k.split(".")[-1] == name) or difflib.get_close_matches(name, known, 3)
         hint = (
             "did you mean %s?" % " or ".join(alike)
             if alike
-            else "names are as in stations_used.csv, e.g. %s" % min(known)
+            else "names are as in stations_used.csv" + (", e.g. %s" % min(known) if known else "")
         )
-        raise StationError("data.exclude_stations: there is no station %s; %s" % (name, hint))
-    return names
+        raise StationError("%s: there is no station %s; %s" % (setting, name, hint))
+
+
+def excluded_pairs(cfg, known):
+    """Unordered station pairs excluded from dispersion only."""
+    pairs = {tuple(sorted(pair)) for pair in cfg["disp"]["exclude_pairs"]}
+    _check_names({name for pair in pairs for name in pair}, known, "disp.exclude_pairs")
+    return pairs
 
 
 def used(cfg):

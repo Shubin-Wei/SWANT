@@ -215,6 +215,12 @@ def complete(user, path):
         raise ConfigError(  # a bare string would be taken letter by letter, 001 read by YAML as the number 1
             'data.exclude_stations must be a list of station names in quotes, e.g. ["XX.A01", "XX.A02"]'
         )
+    pairs = cfg["disp"]["exclude_pairs"]
+    if not isinstance(pairs, list) or not all(
+        isinstance(pair, list) and len(pair) == 2 and all(isinstance(name, str) for name in pair) and pair[0] != pair[1]
+        for pair in pairs
+    ):
+        raise ConfigError('disp.exclude_pairs must be a list of two different station names, e.g. [["NET.A", "NET.B"]]')
     if not isinstance(cfg["dispersion"]["merge"], bool):
         raise ConfigError("dispersion.merge must be true or false")
     if cfg["dispersion"]["merge"] and not cfg["dispersion"]["file"]:
