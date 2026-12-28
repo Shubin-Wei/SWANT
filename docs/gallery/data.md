@@ -22,6 +22,13 @@ Other kinds of input, and checks of the records and of the measurement. Click a 
 :link-type: doc
 :::
 
+:::{grid-item-card} Clock errors
+:img-top: ../figures/gallery/clocks.png
+:img-alt: Clock errors
+:link: clocks
+:link-type: doc
+:::
+
 :::{grid-item-card} Noise sources near the array
 :img-top: ../figures/gallery/noise_sources.svg
 :img-alt: Noise sources near the array
@@ -42,6 +49,7 @@ Other kinds of input, and checks of the records and of the measurement. Click a 
 
 existing_correlations
 azimuths
+clocks
 noise_sources
 reference_curve
 ```

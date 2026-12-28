@@ -63,6 +63,7 @@ output/<步骤>/data/        结果：
                       median_vs_reference.csv, rejections.csv, fj.h5
   4_inv               vs_model.csv, start_model.csv, start_fit.csv, residuals.csv, dsurftomo/
   5_orientation       orientation.csv, bands.csv, products.h5
+  5_clock             clocks.csv, stations.csv, bands.csv
   5_sources           bands.csv, sources.csv, affected_paths.csv, maps.h5
   5_maps              maps.csv, fit.csv, stations.csv
   5_lcurve            lcurve.csv
