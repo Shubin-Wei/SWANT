@@ -154,6 +154,27 @@ def test_sections_without_a_station_near_them(tmp_path):
     assert (tmp_path / "sections.png").exists() and (tmp_path / "sections.pdf").exists()
 
 
+@pytest.mark.skipif(not gmt.available(), reason="needs PyGMT")
+def test_the_sections_of_a_figure_have_their_elevations_in_one_unit(tmp_path, monkeypatch):
+    """The ground rises by 1.5 km along the first line and is level along the second."""
+    x, y = np.arange(104.9, 105.2, 0.005), np.arange(34.9, 35.2, 0.005)
+    rise = np.broadcast_to(15000 * (x - 104.9), (len(y), len(x)))
+    grid = xr.DataArray(rise, coords=dict(lat=y, lon=x), dims=("lat", "lon"))
+    grid.lat.attrs["units"], grid.lon.attrs["units"] = "degrees_north", "degrees_east"
+    grid.to_netcdf(tmp_path / "rise.nc", engine="scipy")
+    corners = {k: dict(lon=105 + 0.1 * (k % 2), lat=35 + 0.08 * (k // 2)) for k in range(4)}
+    model = np.linspace(105, 105.1, 5), np.linspace(35, 35.08, 5), np.arange(3.0), np.ones((5, 5, 3)) + np.arange(3)
+    lines = [("A", (105, 35.04), (105.1, 35.04)), ("B", (105.05, 35), (105.05, 35.08))]
+    cfg = config.defaults()
+    cfg["plots"].update(relief=str(tmp_path / "rise.nc"), dpi=50)
+    rows = [sections.Section(line, model, colours.velocity(cfg), (1, 3), "Vs (km/s)") for line in lines]
+    units, draw = [], sections.ground
+    monkeypatch.setattr(sections, "ground", lambda cv, el, unit, *a: (units.append(unit), draw(cv, el, unit, *a)))
+    sections.sections(cfg, rows, corners, str(tmp_path / "both"))
+    sections.sections(cfg, rows[1:], corners, str(tmp_path / "level"))
+    assert units == ["km", "km", "m"]
+
+
 def test_names_of_stations_stay_apart_around_the_circle():
     turns = np.array([179.0, -179.0, 10.0, -178.5])
     placed = np.sort(orientation_figure.apart(turns) % 360)

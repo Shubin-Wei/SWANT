@@ -98,6 +98,8 @@ def sections(cfg, rows, stations, out, zmax=None, *, where=True, contours=None, 
 
     def make(cv, relief):
         y = 60.0  # cm: downwards from here
+        heights = {ln[0]: elevation(relief["topo"], *ln[1:]) if relief else None for ln in lines}
+        unit = "km" if relief and max(np.nanmax(el) - np.nanmin(el) for el in heights.values()) >= 1000 else "m"
         if where:
             y -= m.height
             cv.at(x0 + (WIDTH - m.width) / 2, y)
@@ -114,7 +116,7 @@ def sections(cfg, rows, stations, out, zmax=None, *, where=True, contours=None, 
             if first[i]:
                 y -= 0.7 + (GROUND if relief else 0.15)
                 cv.at(x0, y)
-                ground(cv, relief, L, w, a, b, near(stations, a, b, is_line))
+                ground(cv, heights[name], unit, L, w, near(stations, a, b, is_line))
                 named = directions(a, b) if is_line else (name, name + "'")
                 ends(cv.fig, w, *named, above=(GROUND if relief else 0.3) + 0.12)
             y -= tall + (0 if first[i] else 0.25)
@@ -142,33 +144,42 @@ def _ends_of_bar(limits):
     return "+ef" if limits[0] == 0 else "+e"
 
 
-def ground(cv, relief, L, w, a, b, at):
-    """The elevation along the line with the stations at distances at on it; without relief the stations alone."""
+def elevation(topo, a, b):
+    """The elevation (m) of the grid topo at SAMPLES[0] points of the line a-b."""
+    t = np.linspace(0, 1, SAMPLES[0])
+    lat, lon = (topo.coords[d].values for d in topo.dims)
+    points = np.c_[a[1] + t * (b[1] - a[1]), a[0] + t * (b[0] - a[0])]
+    return RegularGridInterpolator((lat, lon), topo.values, bounds_error=False)(points)
+
+
+def ground(cv, el, unit, L, w, at):
+    """The elevation el (m) along the line, in the unit, with the stations at distances at on it; None: the stations
+    alone."""
+    import pygmt
+
     fig = cv.fig
-    if not relief:
+    if el is None:
         if len(at):  # GMT takes no empty table
             fig.plot(x=at, y=np.zeros(len(at)), style="i0.2c", fill="black", no_clip=True, offset="0c/0.1c",
                      region=[0, L, 0, 1], projection="X%.3fc/0.15c" % w)  # fmt: skip
         return
-    topo = relief["topo"]
     s = np.linspace(0, L, SAMPLES[0])
-    lat, lon = (topo.coords[d].values for d in topo.dims)
-    el = RegularGridInterpolator((lat, lon), topo.values, bounds_error=False)(
-        np.c_[a[1] + s / L * (b[1] - a[1]), a[0] + s / L * (b[0] - a[0])]
-    )
-    lo, hi = float(np.nanmin(el)), float(np.nanmax(el))
-    unit = "km" if hi - lo >= 1000 else "m"
     if unit == "km":
-        el, lo, hi = el / 1000, lo / 1000, hi / 1000
+        el = el / 1000
+    lo, hi = float(np.nanmin(el)), float(np.nanmax(el))
     span = max(hi - lo, 0.02 if unit == "km" else 10.0)
     here = dict(region=[0, L, lo - 0.45 * span, hi + 0.45 * span], projection="X%.3fc/%.3fc" % (w, GROUND))
     base = here["region"][2]
     fig.plot(x=np.r_[0, s, L], y=np.r_[base, el, base], fill="gray60", pen="0.5p,black", **here)
     step = G.nice_step(span, 2)
+    numbers = ["%g" % v for v in np.arange(np.ceil(lo / step), hi / step + 0.4) * step]
     marks = os.path.join(cv.tmp, "elevations.txt")  # clear of the numbers of the section below
     with open(marks, "w") as fh:
-        fh.writelines("%g a\n" % v for v in np.arange(np.ceil(lo / step), hi / step + 0.4) * step)
-    fig.basemap(frame=["Wsn", "yc%s+lElev. (%s)" % (marks, unit)], **here)
+        fh.writelines("%s a\n" % v for v in numbers)
+    # the title is longer than the axis: beside short numbers it is moved out, clear of those of the section below
+    short = max(0, 4 - max(map(len, numbers), default=0))
+    with pygmt.config(MAP_LABEL_OFFSET="%gp" % (4 + 4.5 * short)):  # a digit of 8 points is 4.5 points wide
+        fig.basemap(frame=["Wsn", "yc%s+lElev. (%s)" % (marks, unit)], **here)
     if len(at):
         fig.plot(x=at, y=np.interp(at, s, el), style="i0.18c", fill="black", offset="0c/0.08c", no_clip=True, **here)
 
