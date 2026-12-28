@@ -231,6 +231,30 @@ def test_scale_bar_avoids_stations_in_bottom_corners():
     assert maps.Frame(both, width=6.0).scale(name=None)[1:] == ("TL", True)
 
 
+@pytest.mark.parametrize("nodes, most, drawn", [(6, None, 6), (9, None, 6), (6, 4, 3)])
+def test_a_checkerboard_shows_the_depths_or_tells_which(tmp_path, monkeypatch, nodes, most, drawn):
+    from swant.plotting import checker_figures
+
+    seen, said = [], []
+
+    class Step:
+        say = staticmethod(said.append)
+        path = fig = staticmethod(lambda name: str(tmp_path / name))
+
+    monkeypatch.setattr(checker_figures, "inversion_stations", lambda cfg: {})
+    monkeypatch.setattr(maps, "panels", lambda cfg, layers, names, *a, ncol, **k: seen.append((names, ncol)))
+    z, y, x = np.meshgrid(np.arange(nodes), [35.0, 35.1], [105.0, 105.1], indexing="ij")
+    v = np.where((x > 105) == (y > 35), 10.0, -10.0)
+    m = np.c_[x.ravel(), y.ravel(), z.ravel(), v.ravel(), v.ravel()]
+    checker_figures.draw(config.defaults(), Step(), "checker", m, [("", 3, 4)], "dVs (%)", most)
+    ((names, ncol),) = seen
+    assert names[0] == "Input" and len(names) == 1 + drawn and names[-1] == "%d km" % (nodes - 1)
+    assert ncol == (4 if len(names) > 6 else 3)
+    assert len(said) == (drawn < nodes)
+    if said:
+        assert "maps at %d of the %d depths, 0, " % (drawn, nodes) in said[0]
+
+
 def test_checker_recovery_titles(tmp_path):
     from swant.plotting import checker_figures
 

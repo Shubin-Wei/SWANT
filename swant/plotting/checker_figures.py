@@ -43,10 +43,10 @@ def _slope(rows, text, depth):
     return None
 
 
-def draw(cfg, step, name, m, quantities, label, most=SLICES):
+def draw(cfg, step, name, m, quantities, label, most=None):
     """The input and the recovered pattern of each of the quantities (its name, the columns of both in m); areal arrays:
-    a row of at most so many maps for each when there are several, else six; more depths (plots.slice_depths_km) in
-    further figures."""
+    the depths of the figure slices of swant inv, or for several quantities a row of at most so many maps for each; more
+    depths (plots.slice_depths_km) in further figures."""
     sta = inversion_stations(cfg)
     pairs = [(text, *(grid_model(np.c_[m[:, :3], m[:, k]]) for k in columns)) for text, *columns in quantities]
     top = 5 * float(np.ceil(np.abs(m[:, [columns[0] for _, *columns in quantities]]).max() / 5 - 0.01))
@@ -62,10 +62,13 @@ def draw(cfg, step, name, m, quantities, label, most=SLICES):
         sections(cfg, rows, sta, step.fig(name), where=False, contours=False, log=step.say)
         return
     dep = pairs[0][1][2]
-    room = most - max(len(signs(true)) for _, true, _ in pairs)
+    room = most - max(len(signs(true)) for _, true, _ in pairs) if most else SLICES
     depths = slice_depths(cfg, dep)
     if not cfg["plots"]["slice_depths_km"]:
         depths = spread(depths, room)
+        if len(depths) < len(dep):
+            shown = name, len(depths), len(dep), ", ".join("%g" % z for z in depths)
+            step.say("  %s: maps at %d of the %d depths, %s km; others: plots.slice_depths_km" % shown)
     slopes = _recovery(step, name)
     for file, some in sheets(name, depths, room):
         layers, names = [], []
@@ -80,7 +83,7 @@ def draw(cfg, step, name, m, quantities, label, most=SLICES):
                         if s is not None:
                             depth = "%s, %.0f %%" % (depth, 100 * s)
                     names.append(title(text, ", ".join(filter(None, (what, depth)))) if what or text else depth)
-        ncol = len(layers) // len(pairs) if len(pairs) > 1 else 3
+        ncol = len(layers) // len(pairs) if len(pairs) > 1 else 3 if len(layers) <= 6 else 4
         maps.panels(cfg, layers, names, sta, step.fig(file), *look, ncol=ncol, one_bar=True, log=step.say)
 
 
