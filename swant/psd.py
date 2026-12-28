@@ -10,6 +10,7 @@ swant clean writes (1_clean/data):
                       the station with the middle level of all, on the day with most of its hours
 """
 
+import csv
 import os
 from concurrent.futures import ThreadPoolExecutor
 
@@ -81,11 +82,9 @@ def write_day(day, out, threads):
     os.replace(out + ".tmp", out)
 
 
-def levels(folder, band):
-    """Of the files in folder {station: median level (dB) over the band (Hz), the hours and the days}, {station: the day
-    with the most hours}."""
-    of_days, best = {}, {}
-    for name in sorted(os.listdir(folder)):
+def _daily_levels(folder, band):
+    of_days, best, counts = {}, {}, {}
+    for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else ():
         with h5py.File(os.path.join(folder, name), "r") as h:
             f = h["frequency_hz"][:]
             part = h["psd"][:, :, (f >= band[0]) & (f <= band[1])].astype(np.float32)
@@ -93,8 +92,38 @@ def levels(folder, band):
                 if np.isfinite(v).any():
                     of_days.setdefault(str(s), []).append(np.nanmedian(v))
                     hours = int(np.isfinite(v).any(axis=1).sum())
+                    counts[str(s)] = counts.get(str(s), 0) + hours
                     best[str(s)] = max(best.get(str(s), (0, "")), (hours, name[:-3]), key=lambda b: b[0])
+    return of_days, best, counts
+
+
+def levels(folder, band):
+    """Of the files in folder {station: median level (dB) over the band (Hz), the hours and the days}, {station: the day
+    with the most hours}."""
+    of_days, best, _ = _daily_levels(folder, band)
     return {s: float(np.median(v)) for s, v in of_days.items()}, {s: day for s, (_, day) in best.items()}
+
+
+def write_station_summary(path, folder, band, hours, log):
+    """One row per station, with the median of daily levels and its scatter in dB."""
+    daily, _, counts = _daily_levels(folder, band)
+    level = {s: float(np.median(v)) for s, v in daily.items()}
+    centre = np.median(list(level.values())) if level else np.nan
+    delta = {s: v - centre for s, v in level.items()}
+    # The same robust standard deviation as the spatial QC in disp_qc.
+    mad = 1.4826 * np.median(np.abs(list(delta.values()))) if delta else np.nan
+    with open(path, "w", newline="") as fh:
+        writer = csv.writer(fh)
+        writer.writerow(["station", "hours", "psd_hours", "median_db", "relative_db", "day_mad_db"])
+        for s, h in sorted(hours.items()):
+            values = []
+            if s in level:
+                scatter = 1.4826 * np.median(np.abs(np.array(daily[s]) - level[s]))
+                values = ["%.2f" % level[s], "%.2f" % delta[s], "%.2f" % scatter if len(daily[s]) > 1 else ""]
+            writer.writerow([s, "%.2f" % h, counts.get(s, 0), *(values or ["", "", ""])])
+    unusual = sorted(delta, key=lambda s: -abs(delta[s]))
+    for s in [s for s in unusual if abs(delta[s]) > 3 * mad][:5]:
+        log("  %s: noise level %+.2f dB relative to array median (see station_noise.csv)" % (s, delta[s]))
 
 
 def read(folder, stations):

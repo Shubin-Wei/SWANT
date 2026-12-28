@@ -19,6 +19,7 @@ Results in OUTPUT/1_clean/data (the figures in OUTPUT/1_clean/figures):
                        A day written with the same settings and response files from the same raw files, read for
                        the same stations and channels, is reused.
   psd/, spectra.csv    power spectral density of the records (swant.psd)
+  station_noise.csv    hours, median noise level and daily scatter by station
 """
 
 import hashlib
@@ -477,6 +478,7 @@ def run(cfg):
         _write_availability(step.path("availability.csv"), hours, used, day_names)
         if used and os.path.isdir(folder):
             write_spectra(cfg, step, (recs, second) if love else (recs,))
+        psd.write_station_summary(step.path("station_noise.csv"), folder, psd.band(cfg), total, step.say)
         step.number("stations with data", len(used))
         step.number("days", len(day_names))
         step.number("hours of data (all stations)", round(sum(total.values()), 1))

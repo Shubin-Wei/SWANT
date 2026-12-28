@@ -72,3 +72,23 @@ def test_every_hour_at_rates_that_do_not_divide_a_segment(fs):
 
 def test_a_rate_too_low_for_the_segments_has_no_interval():
     assert psd.intervals(0.02).size == 0 and psd.hourly(np.ones(1728), 0.02).shape == (24, 0)
+
+
+def test_station_noise_summary(tmp_path):
+    for day, levels in (("2024-01-01", [0, 0, 0, 0, -20]), ("2024-01-02", [4, 4, 4, 4, -16])):
+        with h5py.File(tmp_path / (day + ".h5"), "w") as h:
+            h["stations"] = np.array(list("ABCDE"), "S")
+            h["frequency_hz"] = [0.1, 1.0, 2.0]
+            h["psd"] = np.broadcast_to(np.array(levels)[:, None, None], (5, 24, 3))
+    out = tmp_path / "summary.csv"
+    messages = []
+    psd.write_station_summary(out, tmp_path, (0.1, 1.0), dict.fromkeys("ABCDEF", 48), messages.append)
+    import csv
+
+    with out.open() as fh:
+        rows = {r["station"]: r for r in csv.DictReader(fh)}
+    assert rows["E"]["relative_db"] == "-20.00"
+    assert rows["E"]["day_mad_db"] == "2.97"
+    assert rows["E"]["psd_hours"] == "48"
+    assert rows["F"]["median_db"] == ""
+    assert any("E:" in line for line in messages)
