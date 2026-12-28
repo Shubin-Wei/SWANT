@@ -97,3 +97,24 @@ def test_the_curves_show_the_reference_within_the_velocities_of_the_data(tmp_pat
     F.curves(cfg, freqs, [(v, np.isfinite(v), ref)] * 2, str(tmp_path / "curves"))
     for lo, hi in limits:
         assert hi > 3.6 and (2.5 < lo < 2.8 if astray else 2.0 < lo < 2.4)
+
+
+@pytest.mark.skipif(not gmt.available(), reason="needs PyGMT")
+def test_imported_curves_use_the_same_axis_for_each_pair(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    (tmp_path / "dispersion.csv").write_text(
+        "sta1,sta2,frequency_hz,c_kms,u_kms\nA,B,0.4,3.1,\nA,B,0.5,3,\nA,C,2,2.5,\nA,C,3,2.4,\n"
+    )
+    segments, seen = F.segments, []
+
+    def capture(canvas, name, lines):
+        seen.extend(lines)
+        return segments(canvas, name, lines)
+
+    monkeypatch.setattr(F, "segments", capture)
+    cfg = {"dispersion": {"merge": False}, "data": {"wave": "rayleigh"}, "plots": {"dpi": 50, "relief": None}}
+    step = SimpleNamespace(path=lambda name: str(tmp_path / name), fig=lambda name: str(tmp_path / name), say=print)
+    F.imported_curves(cfg, step)
+    np.testing.assert_array_equal(seen[0][0], [0.4, 0.5])
+    np.testing.assert_array_equal(seen[1][0], [2, 3])
