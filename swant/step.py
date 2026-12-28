@@ -80,7 +80,6 @@ def step_inputs(cfg, folder):
         out["dispersion"] = None
         out["data"] = [*out["data"], "station_file", "wave", "exclude_stations"]
         if not cfg["dispersion"]["merge"]:
-            out["disp"] = ["exclude_pairs"]
             return out
     if folder == "3_disp" and (cfg["disp"]["reference"] == "model" or cfg["disp"]["higher_mode_model"]):
         out["inv"] = ["vp_vs_ratio"]

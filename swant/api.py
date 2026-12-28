@@ -188,6 +188,8 @@ def _result(source, folder, name):
     if not isinstance(source, dict) and str(source).endswith(os.path.splitext(name)[1]):
         return source
     cfg = _config(source)
+    if name == "reference.csv" and cfg["dispersion"]["file"] and not cfg["dispersion"]["merge"]:
+        raise ValueError("imported dispersion has no waveform reference curve; read dispersion.csv instead")
     path = need(cfg, folder, name)
     if note := other_versions(cfg, chain(cfg, folder)):
         warnings.warn(note, stacklevel=3)
