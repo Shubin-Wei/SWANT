@@ -86,6 +86,7 @@ def inversion_curve(tab, kind, need_pairs):
     """The average curve of one kind of velocity at the periods inverted: rows (period, median velocity, pairs)."""
     full = S.average_curve(np.round(tab["period_s"], 6), tab[P.KINDS[kind][0]], need_pairs)
     periods = {round(float(1.0 / f), 6) for f in P.inversion_freqs(1.0 / full[:, 0], P.INV_EVERY)}
+    periods.update(P.external_periods(tab, kind))
     return full[[round(float(t), 6) in periods for t in full[:, 0]]]
 
 
@@ -96,9 +97,13 @@ def too_few(problem, tab, avgs, need_pairs, inv):
         "%s. The inversion takes only about every %d-th measured frequency: 1, 1.5, 2, 3, 4, 5, 7.5 x 10^k Hz, and the "
         "lowest and the highest with enough pairs when they lie 15 %% or more outside these" % (problem, P.INV_EVERY)
     ]
+    if any(P.external_periods(tab, kind).size for kind in avgs):
+        text.append("Explicitly supplied periods are also retained when they have enough pairs")
     for kind, avg in avgs.items():
         f, n = np.unique(tab["frequency_hz"][np.isfinite(tab[P.KINDS[kind][0]])], return_counts=True)
-        grid = np.r_[grid_freqs(f[0], f[-1], P.INV_EVERY), 1 / avg[:, 0]]
+        if not f.size:
+            continue
+        grid = np.r_[grid_freqs(f[0], f[-1], P.INV_EVERY), 1 / avg[:, 0], 1 / P.external_periods(tab, kind)]
         on = np.isclose(f[:, None], grid, rtol=1e-4).any(axis=1)
         text.append(
             "%s velocity: %d of %d measured frequencies have %d pairs, %d of them are taken; pairs at the frequencies "
@@ -173,9 +178,14 @@ def run(cfg):
             if len(ps) < 2:
                 problem = "fewer than 2 %s-velocity periods of the inversion grid have %d pairs" % (kind, need_pairs)
                 raise too_few(problem, tab, avgs, need_pairs, inv)
+            rule = (
+                "supplied periods plus the native inversion grid"
+                if P.external_periods(tab, kind).size
+                else "every %d-th of the 1-2-5 grid of frequencies and both ends" % P.INV_EVERY
+            )
             step.say(
-                "%s velocity: %d periods, %s, every %d-th of the 1-2-5 grid of frequencies and both ends"
-                % (kind, len(ps), told_band(1 / ps[-1], 1 / ps[0], by_period(1 / np.array(ps))), P.INV_EVERY)
+                "%s velocity: %d periods, %s, %s"
+                % (kind, len(ps), told_band(1 / ps[-1], 1 / ps[0], by_period(1 / np.array(ps))), rule)
             )
         step.say(
             "%d pairs, %d travel times (inv.data = %s)" % (len(recs), sum(len(r["values"]) for r in recs), inv["data"])

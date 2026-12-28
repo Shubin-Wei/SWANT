@@ -1,0 +1,114 @@
+"""Existing station-pair dispersion and its inversion periods."""
+
+import csv
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from swant import config
+from swant import read_dispersion as R
+from swant.inversion import project as P
+from swant.inversion.run import inversion_curve, read_table
+from swant.step import StepError, need
+
+
+def configuration(tmp_path, text, **dispersion):
+    sta = tmp_path / "stations.csv"
+    sta.write_text("station,lon,lat\nA,0,0\nB,0,1\nC,1,0\n")
+    path = tmp_path / "input.csv"
+    path.write_text(text)
+    return config.from_dict(
+        dict(
+            output_dir=str(tmp_path / "out"),
+            data=dict(station_file=str(sta), velocity_range_kms=[1, 5]),
+            dispersion=dict(file=str(path), **dispersion),
+            cores=1,
+        )
+    )
+
+
+HEADER = "sta1,sta2,period_s,c_kms\n"
+
+
+@pytest.mark.parametrize(
+    "data, error",
+    [
+        ("A,B,5,3000\n", "line 2.*km/s"),
+        ("A,D,5,3\n", "line 2.*station D"),
+        ("A,B,5,3\nB,A,5,3.2\n", "line 3.*duplicate"),
+        ("A,B,0,3\n", "line 2.*positive"),
+    ],
+)
+def test_bad_rows(tmp_path, data, error):
+    cfg = configuration(tmp_path, HEADER + data)
+    with pytest.raises(ValueError, match=error):
+        R.read(cfg)
+
+
+def test_missing_columns(tmp_path):
+    cfg = configuration(tmp_path, "sta1,sta2,period_s\nA,B,3\n")
+    with pytest.raises(ValueError, match="need sta1"):
+        R.read(cfg)
+
+
+@pytest.mark.parametrize(
+    "periods",
+    [
+        [5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20, 22, 25, 28, 30, 35, 40],
+        [6, 8, 10, 12, 14, 16, 18, 20, 24, 28, 32, 36, 40, 50, 60, 70, 80, 100],
+    ],
+)
+def test_all_integer_periods(tmp_path, periods):
+    cfg = configuration(tmp_path, HEADER + "".join("A,B,%s,3\n" % t for t in periods))
+    imported, _ = R.read(cfg)
+    out = tmp_path / "out.csv"
+    R.write(out, imported)
+    tab = read_table(out)
+    np.testing.assert_array_equal(inversion_curve(tab, "phase", 1)[:, 0], periods)
+    assert P.records(tab)[1]["phase"] == periods
+
+
+def test_native_roundtrip(tmp_path):
+    cfg = configuration(tmp_path, ",".join(R.COLUMNS) + "\n")
+    path = Path(cfg["dispersion"]["file"])
+    with path.open("a") as fh:
+        writer = csv.writer(fh)
+        for f in (1, 1.1, 1.2, 1.3, 1.4, 1.5, 2):
+            writer.writerow(["XX.A", "XX.B", 0, 0, 0, 1, 110.5744, f, "%.6f" % (1 / f), 2, "", "", "", ""])
+    imported, coords = R.read(cfg)
+    assert set(coords) == {"XX.A", "XX.B", "C"}
+    out = tmp_path / "out.csv"
+    R.write(out, imported)
+    before, after = read_table(path), read_table(out)
+    assert before.dtype.names == after.dtype.names
+    np.testing.assert_array_equal(inversion_curve(before, "phase", 1), inversion_curve(after, "phase", 1))
+
+
+def test_import_step_tracks_input_file_and_group_only(tmp_path, monkeypatch):
+    from swant.disp_run import run
+    from swant.plotting import disp_figures
+
+    cfg = configuration(tmp_path, "sta1,sta2,frequency_hz,u_kms\nA,B,0.2,3\n")
+    monkeypatch.setattr(disp_figures, "make", lambda *_: None)
+    run(cfg)
+    result = need(cfg, "3_disp", "dispersion.csv")
+    tab = read_table(result)
+    assert P.records(tab, "group")[1] == {"group": [5]}
+    assert np.isnan(tab["c_kms"]).all()
+    Path(cfg["dispersion"]["file"]).write_text("sta1,sta2,frequency_hz,u_kms\nA,B,0.2,3.1\n")
+    with pytest.raises(StepError, match="dispersion.file.*contents"):
+        need(cfg, "3_disp", "dispersion.csv")
+
+
+def test_merges_at_exact_period_only(tmp_path):
+    a = configuration(tmp_path, HEADER + "A,B,5,3\nA,B,10,3.2\n")
+    x, _ = R.read(a)
+    Path(a["dispersion"]["file"]).write_text(HEADER + "B,A,5,3.2\nA,B,6,3.5\n")
+    y, _ = R.read(a)
+    messages = []
+    joined = R.merge(x, y, messages.append)
+    assert joined["A", "B", 5]["c_kms"] == 3.1
+    assert joined["A", "B", 6]["c_kms"] == 3.5
+    assert joined["A", "B", 10]["c_kms"] == 3.2
+    assert "1 pairs" in messages[0]

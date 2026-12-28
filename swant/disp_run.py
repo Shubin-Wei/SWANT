@@ -45,6 +45,7 @@ from . import (
     higher_mode,
     noise_direction,
     read_correlations,
+    read_dispersion,
     reference,
     reference_check,
     resources,
@@ -136,6 +137,11 @@ def settings(cfg):
 
 def run(cfg):
     C.check_disp(cfg)
+    imported, imported_coords = ({}, {})
+    if cfg["dispersion"]["file"]:
+        imported, imported_coords = read_dispersion.read(cfg)
+        if not cfg["dispersion"]["merge"]:
+            return read_dispersion.run(cfg, imported, imported_coords)
     stack = need(cfg, "2_cc", "stack.h5")
     with h5py.File(stack, "r") as h:  # the days of this stack
         day_files = [data_dir(cfg, "2_cc", "days", d) for d in h["days"][:].astype(str)]
@@ -156,7 +162,7 @@ def run(cfg):
             "%d sub-stacks: the jackknife needs at least 3; use shorter cc.substack_hours (and run "
             "swant cc again) or set disp.max_jackknife_rel to null" % nsub
         )
-    with Step(cfg, "3_disp", ["data", "disp", "cores"]) as step:
+    with Step(cfg, "3_disp", ["data", "disp", "dispersion", "cores"]) as step:
         n_cores, how = resources.cores(cfg["cores"])
         step.say("cores: %d (%s)" % (n_cores, how))
         if shown and shown != stated:
@@ -341,6 +347,8 @@ def run(cfg):
                 " a cycle; %d new, %d no longer accepted" % (both, moved, 100 * moved / max(1, both), new, gone)
             )
             step.number("phase velocities moved by more than half a cycle since the previous run", moved)
+        if imported:
+            read_dispersion.finish(cfg, step, imported, imported_coords)
         step.draw()
 
 

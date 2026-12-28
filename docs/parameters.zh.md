@@ -83,6 +83,16 @@
 
 频带、时延、段长和子叠加的建议值怎样得出，以及一个算例，见[初始化怎样给出建议值](init_rules.zh.md#频带时延段长和子叠加)。
 
+## dispersion（现成的台对频散）
+
+| 参数 | 默认 | 含义 |
+| --- | --- | --- |
+| `file` | `null` | CSV 或 DSurfTomo surfdata.dat 中已接受的速度；从 `swant disp` 开始 |
+| `merge` | `false` | `true`：也从互相关测量，共同台对、周期和速度类型的值取平均 |
+| `control_file` | `null` | 含周期表的 DSurfTomo.in；null：与数据文件同目录 |
+
+见[现成频散](gallery/existing_dispersion.zh.md)。满足路径数要求的外部周期全部保留，求解器总上限为 60；必要时缩窄 `inv.band_hz`。
+
 ## disp（第 3 步）
 
 | 键 | 默认 | 含义与依据 |

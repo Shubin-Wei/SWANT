@@ -48,3 +48,7 @@ Long waves sense deep layers, and fewer paths are long enough for them. Structur
 ## Group velocities
 
 A group velocity depends on the width of the filter: a wide one mixes the arrivals of neighbouring frequencies, a narrow one cannot separate close arrivals. Group velocities are therefore less accurate than phase velocities. Their travel times are computed along rays in the group-velocity map, a very close approximation of the exact path.
+
+### Imported curves
+
+Imported curves must already represent accepted fundamental-mode interstation dispersion. Without the original waveforms the cycle count, noise direction, higher-mode contamination, signal-to-noise ratio and jackknife errors cannot be verified. The log reports the expected velocity range, phase path lengths in wavelengths and point counts; these are diagnostics, since the original measurement method and grid may differ. Inspect spatial consistency with the period maps and inversion residuals. `swant sources`, direction or higher-mode correction and topography are unavailable for imported data.

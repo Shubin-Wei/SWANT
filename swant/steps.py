@@ -60,6 +60,7 @@ STEPS = {
         inputs={
             "data": ["velocity_range_kms", "array", "topography"],
             "disp": None,
+            "dispersion": ["file"],
         },  # array: a line has a reference per pair
     ),
     "sources": Info(

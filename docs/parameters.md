@@ -83,6 +83,16 @@ See the [manual](manual/3_correlation.md) for whitening and spectral-line detect
 
 How the band, lag, segment and sub-stack length are suggested, with a worked example: [How `swant init` chooses its suggestions](init_rules.md#band-lag-segment-and-sub-stack-length).
 
+## dispersion (existing station-pair dispersion)
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `file` | `null` | accepted velocities in CSV or DSurfTomo surfdata.dat; start with `swant disp` |
+| `merge` | `false` | `true`: measure from correlations as well, then average common pair/period/kind velocities |
+| `control_file` | `null` | DSurfTomo.in containing period vectors; null: beside the data file |
+
+See [Existing dispersion](gallery/existing_dispersion.md). Explicit external periods with sufficient pairs are kept up to the solver's 60-period total limit; narrow `inv.band_hz` when needed.
+
 ## disp (step 3)
 
 | Key | Default | Meaning and basis |

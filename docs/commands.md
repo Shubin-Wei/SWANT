@@ -113,3 +113,7 @@ swant figures -c my.yaml --steps inv    # only those of swant inv
 ```
 
 `plots.*` sets the depths of the slices, the colour range, the relief and the resolution of the figures. Models and measurements are plain tables and HDF5 files, described in [Files](files.md), and can be read with the [Python functions](api.md).
+
+### Existing dispersion
+
+Set `dispersion.file` and `data.station_file` in a configuration. Run `swant disp -c my.yaml` then `swant inv -c my.yaml`. Set `dispersion.merge: true` to also measure from the correlations; run the usual upstream steps first. See [Existing dispersion](gallery/existing_dispersion.md).

@@ -149,7 +149,10 @@ def run(step, config, **options):
 
     if step not in STEPS:
         raise ValueError("step must be one of %s: %r" % (", ".join(STEPS), step))
-    function(STEPS[step].run)(_config(config), **options)
+    cfg = _config(config)
+    if step == "sources" and cfg["dispersion"]["file"]:
+        raise ValueError("swant sources needs correlations and SWANT measurements; unavailable with dispersion.file")
+    function(STEPS[step].run)(cfg, **options)
 
 
 def redraw(config, steps=None):
