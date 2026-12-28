@@ -222,9 +222,10 @@ def _log_guides(guides, c_step, period, log):
 
 
 def local_windows(cfg):
-    """True when each pair of a line gets its own reference from local F-J spectra (disp.fj_window_wavelengths)."""
+    """True when each pair gets its own reference from local F-J spectra."""
     d = cfg["disp"]
-    return cfg["data"]["array"] == "line" and d["reference"] == "fj" and d["fj_window_wavelengths"] is not None
+    key = "fj_window_wavelengths" if cfg["data"]["array"] == "line" else "fj_areal_window_wavelengths"
+    return d["reference"] == "fj" and d[key] is not None
 
 
 def build(cfg, X, dist, freqs, log=print, coords=None, n_cores=1, fj_image=None, use=None, stretch=None):
@@ -307,7 +308,7 @@ def build(cfg, X, dist, freqs, log=print, coords=None, n_cores=1, fj_image=None,
         fj_guides=guides if (d["reference"] == "fj" and points) else None,
         source=source,
     )
-    if local_windows(cfg):
+    if local_windows(cfg) and cfg["data"]["array"] == "line":
         pair_c = local_reference.pair_curves(
             X, dist, coords, use, freqs, c, out["u"], c_scan, float(d["fj_window_wavelengths"]), log, stretch
         )
@@ -315,6 +316,34 @@ def build(cfg, X, dist, freqs, log=print, coords=None, n_cores=1, fj_image=None,
         c = np.median(pair_c, axis=0)
         out.update(c=c, u=group_velocity(freqs, c), source=source + ", local along the line")
         out.update(pair_c=pair_c, pair_u=pair_u)
+    if local_windows(cfg) and cfg["data"]["array"] == "areal":
+        from . import areal_reference
+
+        near = dist <= (np.inf if d["fj_max_distance_km"] is None else float(d["fj_max_distance_km"]))
+        local = areal_reference.curves(
+            X[near],
+            dist[near],
+            coords,
+            use[near],
+            freqs,
+            c,
+            out["u"],
+            c_scan,
+            float(d["fj_areal_window_wavelengths"]),
+            log,
+            None if stretch is None else stretch[near],
+        )
+        pair_c = 1.0 / along_paths(1.0 / local["c"], local["lon"], local["lat"], coords)
+        pair_u = np.array([group_velocity(freqs, row) for row in pair_c])
+        c = np.median(pair_c, axis=0)
+        out.update(
+            c=c,
+            u=group_velocity(freqs, c),
+            source=source + ", local areal subarrays",
+            pair_c=pair_c,
+            pair_u=pair_u,
+            local=local,
+        )
     if d["reference"] == "model" and is_3d(d["reference_file"]):
         out.update(pair_c=pair_c, pair_u=pair_u)
     return out

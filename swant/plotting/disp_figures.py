@@ -4,6 +4,7 @@ fj_reference.png      the array's F-J spectrum, each frequency divided by its la
                       (thin black line): the check that the reference follows the fundamental mode.  Blue, dashed: the
                       longest wavelength measured, that of which the longest path holds disp.min_wavelengths, as in
                       Cheng et al. (2021, fig. 6)
+fj_local_maps.png     references from moving circular subarrays, at several frequencies (areal arrays when enabled)
 dispersion.png        every accepted phase and group velocity curve (grey; CURVES of them at most, evenly over the
                       distances), the reference (red) and the median of all of them with their standard deviation, the
                       spread between the pairs (black)
@@ -23,9 +24,10 @@ from scipy.signal import butter, resample, sosfiltfilt
 
 from .. import disp_pairs, ftan
 from .. import dispersion as D
+from ..periods import told
 from ..signal import analytic_bank, branches, grid_step, sample_at_times
 from ..step import data_dir
-from . import colours, style
+from . import colours, maps, style
 from . import gmt as G
 from .axes import Panel, band_axis, legend, line, rows, segments, symbol
 
@@ -40,6 +42,8 @@ def read(step):
     ref = dict(c=table["c_ref_kms"], u=table["u_ref_kms"])
     with h5py.File(step.path("fj.h5"), "r") as h:
         ref.update(freqs=h["freqs"][:], fj_c=h["c"][:], fj_image=h["image"][:])
+        if "local" in h:
+            ref["local"] = {key: values[:] for key, values in h["local"].items()}
     with h5py.File(step.path("measurements.h5"), "r") as h:
         m = {k: h[k][()] for k in h}
     if m["c_ref"].ndim == 2:
@@ -55,6 +59,9 @@ def make(cfg, step):
     with step.figure("fj_reference"):
         longest = dist[with_data].max() / float(cfg["disp"]["min_wavelengths"])
         fj_reference(cfg, ref, longest, step.fig("fj_reference"), step.say)
+    if "local" in ref:
+        with step.figure("fj_local_maps"):
+            local_maps(cfg, ref, step.fig("fj_local_maps"), step.say)
     with step.figure("dispersion"):
         near = np.argsort(dist, kind="stable")
         curves(cfg, freqs, [(m[v][near], good[near], ref[v]) for v, good in (("c", ok), ("u", ok_u))],
@@ -93,6 +100,38 @@ def fj_reference(cfg, ref, longest, out, log=print):
                     **ax.at)  # fmt: skip
 
     return G.draw(cfg, make, out, log)
+
+
+def local_maps(cfg, ref, out, log=print):
+    """Phase-velocity reference at six frequencies spanning the defined band."""
+    local = ref["local"]
+    freq = ref["freqs"]
+    defined = np.flatnonzero(np.isfinite(local["c"]).all(axis=(0, 1)))
+    some = defined[np.unique(np.linspace(0, len(defined) - 1, min(6, len(defined))).round().astype(int))]
+    stations = {k: dict(lon=lon, lat=lat) for k, (lon, lat) in enumerate(local["stations"])}
+    layers = [(local["lon"], local["lat"], local["c"][:, :, k]) for k in some]
+    names = [told(freq[k], style.by_period(freq)) for k in some]
+    limits = [maps.velocity_range(layer[2]) for layer in layers]
+    # Open circles identify the nodes using the whole-array reference at that frequency.
+    x, y = np.meshgrid(local["lon"], local["lat"], indexing="ij")
+
+    def overlay(i, cv, frame):
+        fallback = ~local["picked"][:, :, some[i]]
+        if fallback.any():
+            cv.fig.plot(x=x[fallback], y=y[fallback], style="c0.10c", pen="0.6p,black", **frame.at)
+
+    return maps.panels(
+        cfg,
+        layers,
+        names,
+        stations,
+        out,
+        colours.velocity(cfg),
+        limits,
+        "Reference phase velocity (km/s)",
+        overlay=overlay,
+        log=log,
+    )
 
 
 def curves(cfg, freqs, kinds, out, log=print):

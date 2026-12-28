@@ -3,7 +3,8 @@
 Results in OUTPUT/3_disp/data (the figures in OUTPUT/3_disp/figures):
   reference.csv            the reference curve used, its group velocity and the F-J picks
   reference_input_NAME     a copy of disp.reference_file (model or curve) as this run read it
-  fj.h5                    the F-J spectrum (frequencies, velocities, max(I, 0))
+  fj.h5                    the F-J spectrum (frequencies, velocities, max(I, 0)); with areal subarrays,
+                           local/{lon,lat,c,picked,diameter,stations} (node curves, local or fallback, and windows)
   measurements.h5          every pair and frequency: phase velocity c, sigma (jackknife), reason; group velocity u,
                            u_sigma, reason_u; snr (reasons: bit masks, swant.dispersion.REASONS); side: the
                            branch measured per pair (0 symmetric component, 1 positive lags, -1 negative lags);
@@ -205,6 +206,9 @@ def run(cfg):
         md = cfg["disp"]["fj_max_distance_km"]
         with h5py.File(fj_path + ".tmp", "w") as h:
             h["freqs"], h["c"], h["image"], h["picks"] = freqs, ref["fj_c"], ref["fj_image"], ref["fj_picks"]
+            if "local" in ref:
+                for key, values in ref["local"].items():
+                    h["local/" + key] = values
             h.attrs["guides"] = json.dumps(ref["fj_guides"], default=float)
             h.attrs["fj_format"] = FJ_FORMAT
             h.attrs["fj_method"] = fj_method
