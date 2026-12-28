@@ -6,7 +6,7 @@ Love waves need the azimuths of the horizontal channels. `swant orient` compares
 
 ![Directions of the north channels of all stations on a circle](../figures/gallery/azimuths.svg)
 
-*One point for each of the 36 stations, in the direction its north channel really points relative to the azimuth given. All lie at the top: no station is turned. A turned station would be red, with its name.*
+*One point for each of the 36 stations, in the direction its north channel really points relative to the azimuth given. The horizontal records of `SY.Q015` were rotated 35° clockwise to illustrate the check; it is marked red with its name (`turn_deg = 34.8° ± 0.7°`, `turned`), while the other 35 stations cluster near the top.*
 
 ## Commands
 
