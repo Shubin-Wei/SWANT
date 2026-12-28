@@ -228,6 +228,7 @@ def test_the_iterations_end_after_an_update_that_brings_or_can_bring_too_little(
     assert " converged: the update lowered the objective by 0.01 %" in text
     last, text = run(f, 1e6)  # the parabola through this trial expects nothing of a shorter one: the model stays
     assert last["step"] == 0 and last["end"] == "converged after 0 updates"
+    assert last["last_update"] is None
     assert text.count("computing sensitivity matrix") == 2  # of the starting model and of the trial
     assert (folder / "residualFirst.dat").read_text() == (folder / "residualLast.dat").read_text()
 
@@ -305,7 +306,31 @@ def test_the_log_tells_how_the_iterations_ended(tmp_path, monkeypatch):
     screen = io.StringIO()
     timings = dsurf_main.run(folder, "DSurfTomo.in", kernels=fake_kernels(folder), screen=screen)
     assert timings[-1]["end"].startswith("NOT CONVERGED: all 1 iterations used, the last lowered the objective by")
+    iteration, change = timings[-1]["last_update"]
+    old = dsurf_input.read_project(folder).vs[:-1, 1:-1, 1:-1].ravel()
+    new = np.loadtxt(folder / "DSurfTomo.inMeasure.dat")[:, 3]
+    assert iteration == 1
+    np.testing.assert_allclose(change.ravel(), 100 * (new - old) / old, atol=0.0004)
     said = []
     p = Progress(said.append)
     p.write(screen.getvalue())
     assert "  end of the iterations: " + timings[-1]["end"] in said
+
+
+def test_last_line_update_reports_depth_and_actual_node_groups(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from swant.inversion import run
+    from swant.plotting import inv_figures
+
+    nodes = np.array([[0, 0, 0, 2], [0, 0.01, 0, 2], [0.01, 0, 0.1, 2], [0.01, 0.01, 0.1, 2]])
+    dws = np.array([1, 0, 0, 1])
+    stations = {i: {"lon": x, "lat": 0.0} for i, x in enumerate((0.0, 0.01))}
+    monkeypatch.setattr(run, "model_table", lambda *a: (nodes, dws))
+    monkeypatch.setattr(inv_figures, "surfdata_stations", lambda *a: stations)
+    monkeypatch.setattr(dsurf_input, "read_control", lambda *a: SimpleNamespace(dvxd=0.01, dvzd=0.01))
+    messages = []
+    run.last_line_update(tmp_path, SimpleNamespace(say=messages.append), (7, np.array([2, -4, 1, 3])))
+    assert "iteration 7" in messages[0]
+    assert messages[-2].split() == ["0", "2", "4", "4"]
+    assert messages[-1].split() == ["0.1", "1", "3", "1"]

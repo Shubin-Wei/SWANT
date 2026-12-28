@@ -304,6 +304,8 @@ def run(
     true_waves=False,
 ):
     """Run DSurfTomo's inversion in ``directory``; returns per-iteration seconds of each module.
+    The last entry's last_update is (iteration, relative velocity change in percent) of the last accepted update,
+    or None if no update was accepted.
 
     kernels: optional function (depths, vs) -> dsurf_kernels.Kernels used instead of dsurf_kernels.LazyKernels.
     vp_vs: Vp / Vs of the forward calculation (inv.vp_vs_ratio; 0: Brocher 2005 as DSurfTomo).
@@ -363,6 +365,7 @@ def run(
         )
         predict = partial(_predict, project, obst, workers, kernels)
         timings = []
+        last_update = None
         use = stages(c)
         for c.travel_times in use:
             seconds = {}
@@ -384,6 +387,8 @@ def run(
                     reg,
                     write_iterations,
                 )
+                if "relative_update" in seconds:
+                    last_update = (len(timings) + 1, seconds.pop("relative_update"))
                 timings.append(seconds)
                 seconds = following
                 if not go_on:
@@ -391,6 +396,7 @@ def run(
         updates = sum(t["step"] > 0 for t in timings)
         timings[-1]["without_mode"] = seconds.get("without_mode", timings[-1]["without_mode"])  # of the final model
         timings[-1]["end"] = ending(updates, c.maxiter, timings[-1]["promised"], timings[-1]["gained"])
+        timings[-1]["last_update"] = last_update
         out.say(" end of the iterations: " + timings[-1]["end"])
         out.write("end of the iterations: " + timings[-1]["end"])
         _final_residuals(out, directory, project, obst, maxvp, state, dws_file)
@@ -589,8 +595,11 @@ def _iteration(out, directory, inputfile, project, obst, maxvp, it, predict, sta
     if seconds["gained"] is None:  # a minimum within the accuracy of the forward: keep the model
         project.vs[:-1, 1:-1, 1:-1] = old
         following = {}
-    elif seconds["gained"] < CONVERGED:
-        out.say(" converged: the update lowered the objective by %.2g %%" % (100 * seconds["gained"]))
+    else:
+        # The actual accepted change, including the step length and velocity bounds.
+        seconds["relative_update"] = 100 * (inner.astype(np.float64) - old) / old
+        if seconds["gained"] < CONVERGED:
+            out.say(" converged: the update lowered the objective by %.2g %%" % (100 * seconds["gained"]))
     if write_iterations:
         _write_lines(
             directory / ("%sMeasure.dat.iter%03d" % (inputfile, it)), model_lines(c, project.depths, project.vs)

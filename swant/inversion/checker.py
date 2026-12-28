@@ -276,22 +276,26 @@ def model_rows(pdir, z, vs1d):
     return np.c_[syn[:, :3], 100 * (true[:, 3] / b - 1), 100 * (syn[:, 3] / b - 1), dws]
 
 
+def near_stations(xy, stations, grid):
+    """Nodes within half a horizontal grid spacing of a station."""
+    from scipy.spatial import cKDTree
+
+    coords = np.array([(s["lon"], s["lat"]) for s in stations.values()])
+    lat0 = 0.5 * (coords[:, 1].min() + coords[:, 1].max())
+    scale = P.KM_PER_DEG * np.array([np.cos(np.radians(lat0)), 1.0])
+    # Local spherical coordinates and the half-spacing criterion of the example inversion score.
+    origin = coords[0]
+    distance, _ = cKDTree((coords - origin) * scale).query((xy - origin) * scale)
+    spacing = min(grid["dvzd"] * scale[0], grid["dvxd"] * scale[1])
+    return distance <= 0.5 * spacing
+
+
 def counted(m, stations=None, grid=None):
     """The nodes of model_rows m the statistics count: those with data (DWS > 0), and for a line array (its stations and
     inversion grid given) within half a horizontal node spacing of a station."""
     covered = m[:, 5] > 0
     if stations is not None:
-        from scipy.spatial import cKDTree
-
-        coords = np.array([(s["lon"], s["lat"]) for s in stations.values()])
-        lat0 = 0.5 * (coords[:, 1].min() + coords[:, 1].max())
-        scale = P.KM_PER_DEG * np.array([np.cos(np.radians(lat0)), 1.0])
-        # Use the same local spherical coordinates and half-spacing criterion
-        # as the example inversion score, with the actual inversion grid.
-        origin = coords[0]
-        distance, _ = cKDTree((coords - origin) * scale).query((m[:, :2] - origin) * scale)
-        spacing = min(grid["dvzd"] * scale[0], grid["dvxd"] * scale[1])
-        covered &= distance <= 0.5 * spacing
+        covered &= near_stations(m[:, :2], stations, grid)
     return covered
 
 

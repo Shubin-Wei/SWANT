@@ -149,7 +149,7 @@ Both terms are kept in the calculation.
 - **1-D model.** The starting model (dashed) and the median of the final model (black) with the profiles of all places in colour.
 - **Residuals.** The histogram of the final model is narrower than that of the start and centred on zero. A shifted centre means a systematic error, for example a wrong reference.
 - **Vs maps and sections.** Look for structures larger than the resolution of [page 7](7_resolution.md). Stripes along single paths or spots around single stations are signs of bad data or too little smoothing.
-- **Log.** The last lines say how the iterations ended. `converged` means that further iterations would change the model very little.
+- **Log.** The last lines say how the iterations ended. `converged` means that the objective fell, or was expected to fall, by less than 0.1 %. If a line inversion ends with `NOT CONVERGED`, the log also gives the RMS relative velocity change of the last accepted update at each depth, near the stations (within half a horizontal grid spacing), at the other nodes and at nodes with no data sensitivity (DWS = 0 in the final model). A small last update can coexist with further changes, especially at depth. Use the resolution tests to decide what can be interpreted.
 
 How to run the step: [tutorial, inversion](../tutorial/inversion.md).
 

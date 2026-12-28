@@ -366,6 +366,8 @@ def solve(pdir, n_cores, step, vp_vs=0.0):
     )
     step.number("iterations", len(timings))
     step.number("end of the iterations", timings[-1]["end"])
+    if step.cfg["data"]["array"] == "line" and timings[-1]["end"].startswith("NOT CONVERGED"):
+        last_line_update(pdir, step, timings[-1]["last_update"])
     note_without_mode(step, timings[-1]["without_mode"])
     step.number("travel times downweighted in the last iteration", timings[-1]["downweighted"])
     step.number(
@@ -381,6 +383,33 @@ def solve(pdir, n_cores, step, vp_vs=0.0):
     from .dsurf_main import LSMR_NOT_CONVERGED
 
     step.number("iterations whose LSMR did not converge", sum(t["lsmr_istop"] in LSMR_NOT_CONVERGED for t in timings))
+
+
+def last_line_update(pdir, step, last_update):
+    """Describe the last accepted model change where a line array has stations and elsewhere, by depth."""
+    if last_update is None:
+        return
+    from ..plotting.inv_figures import surfdata_stations
+    from . import dsurf_input
+    from .checker import near_stations
+
+    iteration, change = last_update
+    nodes, dws = model_table(pdir, "DSurfTomo.inMeasure.dat")
+    c = dsurf_input.read_control(os.path.join(pdir, "DSurfTomo.in"))
+    near = near_stations(nodes[:, :2], surfdata_stations(pdir), dict(dvxd=c.dvxd, dvzd=c.dvzd))
+    change = change.ravel()
+    step.say(
+        "  last accepted update (iteration %d): RMS relative velocity change (%% of the previous model)" % iteration
+    )
+    step.say("  near the line: within half a horizontal grid spacing of a station in the inversion")
+    step.say("  depth (km)    near the line    other nodes    DWS = 0 (final model)")
+    for depth in np.unique(nodes[:, 2]):
+        at = nodes[:, 2] == depth
+        values = []
+        for mask in (near, ~near, dws == 0):
+            selected = change[at & mask]
+            values.append("%.3g" % np.sqrt(np.mean(selected**2)) if selected.size else "-")
+        step.say("  %10g %16s %14s %22s" % (depth, *values))
 
 
 def note_faster_than_half_space(step, c, half_space):
