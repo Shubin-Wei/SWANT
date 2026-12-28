@@ -204,7 +204,8 @@ def _align_windows_rcf(
 def iterative_symmetry(ccf_raw, i_idx, j_idx, dist_km, n_sta, fs, maxlag, bands, vel_range, n_cores=1):
     """Stage 1: coarse coherence-weighted waveform symmetry on the coarsest band + Huber IRLS.
     Stage 2: iterative fine waveform symmetry from coarse to fine bands, starting from the coarse estimates where these
-    tell the cycles of the fine band apart (median residual of the pairs below a quarter of its period), else from 0:
+    tell the cycles of the fine band apart (median station residual below an eighth of its period: d = 2 (dt_i - dt_j)
+    is searched within half a period), else from 0:
     then only errors below half that period can be told ("max_offset_s").
     """
     c_lo, c_hi = bands[0]
@@ -215,7 +216,7 @@ def iterative_symmetry(ccf_raw, i_idx, j_idx, dist_km, n_sta, fs, maxlag, bands,
     tau_c = coarse_inv["tau"]
     mr_c = coarse_inv["sta_med_res"]
     period = 2.0 / sum(bands[-1])
-    reliable = np.isfinite(mr_c).any() and np.nanmedian(mr_c) < 0.25 * period
+    reliable = np.isfinite(mr_c).any() and np.nanmedian(mr_c) < 0.125 * period
     use_coarse = np.isfinite(tau_c) & (mr_c < 0.5 * tc0) & (np.abs(tau_c) > 1.4826 * mr_c) & reliable
     tau_ap = np.where(use_coarse, tau_c, 0.0)
 
