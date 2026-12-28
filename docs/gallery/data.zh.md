@@ -22,6 +22,13 @@
 :link-type: doc
 :::
 
+:::{grid-item-card} 台站时钟误差
+:img-top: ../figures/gallery/clocks.svg
+:img-alt: 台站时钟误差
+:link: clocks.zh
+:link-type: doc
+:::
+
 :::{grid-item-card} 台阵附近的噪声源
 :img-top: ../figures/gallery/noise_sources.svg
 :img-alt: 台阵附近的噪声源
@@ -42,6 +49,7 @@
 
 existing_correlations.zh
 azimuths.zh
+clocks.zh
 noise_sources.zh
 reference_curve.zh
 ```

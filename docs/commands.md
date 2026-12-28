@@ -31,6 +31,7 @@ Each step of SWANT is one command: `swant COMMAND -c CONFIG`. `swant COMMAND --h
 | Command | What it does | Result folder |
 |---|---|---|
 | `swant orient` | compare the azimuths of horizontal channels ([how](gallery/azimuths.md)) | `5_orientation` |
+| `swant clock` | check station clock errors ([how](gallery/clocks.md)) | `5_clock` |
 | `swant sources` | look for noise sources near the array ([how](gallery/noise_sources.md)) | `5_sources` |
 | `swant figures` | draw the figures of finished steps again ([how](#export-and-redraw)) | – |
 | `swant export-sac` | write the stacked correlations as SAC files | chosen with `-o` |
