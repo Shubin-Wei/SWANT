@@ -2,9 +2,9 @@
 
 [中文](clocks.zh.md) | English
 
-A clock error shifts every cross-correlation involving that station: the causal arrival (positive lag) moves later and the acausal arrival moves earlier by the same amount. `swant clock` checks all stations relative to the array median after `swant cc` and changes no data.
+A clock error shifts every cross-correlation involving that station: the causal arrival (positive lag, energy travelling from station 1 to station 2) moves later and the acausal arrival moves earlier in reversed lag by the same amount. **Positive `offset_s` means timestamps are early (clock slow); add `offset_s` to the timestamps to correct them.** `swant clock` checks all stations relative to the array median after `swant cc` and changes no data.
 
-![Clock offsets by station and time window](../figures/gallery/clocks.png)
+![Clock offsets by station and time window](../figures/gallery/clocks.svg)
 
 *Synthetic 36-station array over 30 days with one constant offset, one linear drift and one mid-deployment step jump. Top: clock offsets across time windows, sorted by largest absolute offset. Bottom: time series for all stations (grey: unflagged; colour: flagged), with dashed lines at ± the quarter period of the upper correlation frequency.*
 
@@ -16,30 +16,34 @@ swant clock -c my.yaml                  # after swant cc
 
 The results are written to `output/5_clock/data/`:
 
-- `clocks.csv`: one row per station and time window (`offset_s`, `error_s`, temporal shift `var_s`, `var_error_s`, `n_pairs`).
+- `clocks.csv`: one row per station and time window (`offset_s`, `error_s`, temporal shift `var_s`, `var_error_s`, `n_pairs`; `+ = timestamps early`).
 - `stations.csv`: one row per station (`mean_offset_s`, `mean_error_s`, `max_abs_offset_s`, `drift_range_s`, dates, `check`).
-- `bands.csv`: the frequency bands, window length, two-sided SNR pass share, residual rms and quarter period used.
+- `bands.csv`: the frequency bands, window length, two-sided SNR pass share, residual rms, quarter period, beamforming contrast `beam_db`, and measurable upper bound `max_offset_s`.
 
 | `check` | Meaning |
 |---|---|
 | `offset` | static offset exceeds 3σ and the quarter period `1 / (4 fmax)` |
 | `drift/jump` | peak-to-peak temporal change across windows exceeds 3σ and the quarter period `1 / (4 fmax)` |
-| `too few pairs` | station is not connected to the main array by eligible pairs |
+| `uneven noise` | directional noise contrast ≥ 6 dB; static offsets are left `NaN` and only temporal `drift/jump` is checked |
+| `unmeasurable` | static offset exceeds the measurable bound `max_offset_s` or the station median fine-band symmetry residual exceeds half a period |
 
 ## Method
 
-When daily correlation files are present (`2_cc/data/days/*.h5`), `swant clock` runs two steps:
+When daily correlation files are present (`2_cc/data/days/*.h5`), `swant clock` runs three steps:
 
-1. **Temporal shifts against the full-stack reference correlation (RCF)** (Hable et al. 2018, Sec. 3.2–3.3): measures how each time window shifts relative to the full stack, keeps pairs with `CC >= 0.85 * CC_av`, and inverts with `CC²` weights. Because stationary uneven noise illumination affects the window and the RCF in the same way, it cancels out.
-2. **Causal–acausal time symmetry on the aligned stack** (Weemstra et al. 2021, Sec. 5–7; Naranjo et al. 2024, OCloC, Sec. 2.2–2.6): pairs at least 1.5 wavelengths apart with two-sided SNR ≥ 5 are inverted iteratively from coarse to fine bands with distance weights to estimate the static offset.
+1. **Temporal shifts against an iteratively aligned reference correlation (RCF)** (Hable et al. 2018, Sec. 3.2–3.3 & 4.3, Figs. 9–10): starting from the highest-count window, each window is aligned to the RCF using vectorized FFT waveform cross-correlation (SNR ≥ 1.0, `CC >= 0.85 * CC_av`, `CC²` weights with Huber IRLS) and re-stacked for up to 3 iterations. Because stationary uneven noise illumination affects each window and the RCF in the same way, it cancels out.
+2. **Directional-noise check** (`swant.beam.bands_power`; Ruigrok et al. 2017): checks peak-to-median beam contrast on the surface-wave slowness ring (or median causal/acausal amplitude ratio for linear arrays). When contrast ≥ 6 dB (4× power), static offsets are suppressed (`NaN`, `uneven noise`).
+3. **Causal–acausal time symmetry on the aligned stack** (Weemstra et al. 2021, Sec. 5–7; Naranjo et al. 2024, OCloC, Sec. 2.2–2.6): pairs at least 1.5 wavelengths apart with two-sided SNR ≥ 5 undergo a coarse coherence-weighted waveform symmetry scan on the coarsest band up to `delta_max = min(0.85 * maxlag - dist_km / v_slow, 3 * T_coarse)` with Huber IRLS (`k = 1.345`; Huber 1964), followed by iterative fine waveform symmetry from coarse to fine bands.
 
-Without daily files (for example correlations imported from external files), only step 2 is run on `stack.h5` and `clocks.csv` reports one window (`all`). One-sided correlations are rejected because they carry no causal–acausal symmetry.
+Without daily files (for example correlations imported from external files), only steps 2–3 run on `stack.h5` and `clocks.csv` reports one window (`all`). One-sided correlations are rejected because they carry no causal–acausal symmetry.
 
 ## Notes
 
 - A common shift of the whole array cannot be seen here; offsets are relative to the array median.
+- Sign convention: positive `offset_s` means station timestamps are early (clock slow); add `offset_s` to timestamps to correct them.
+- Shortest resolvable error duration: `window_days` (written to `bands.csv` and the log). Errors shorter than one window are averaged down in the window stack.
+- Measurable upper bound: `max_offset_s = median(min(0.85 * maxlag - dist_km / v_slow, 3 * T_coarse))`. Offsets beyond this bound cannot be separated reliably and are reported as `NaN` (`unmeasurable`).
 - In symmetric stacking of equal-amplitude branches, a shift τ multiplies the waveform by `cos(2πfτ)`: below the quarter period `1 / (4f)` only the amplitude drops, while beyond it the phase flips sign. When the two branches have unequal amplitudes, even smaller shifts bias the phase velocity.
-- When fewer than half of the distance-eligible pairs pass two-sided SNR ≥ 5, the noise field may be strongly one-sided and static offsets can be biased by noise directionality; the log warns and temporal `drift/jump` estimates are more reliable.
 - Both Rayleigh (`ZZ`) and Love (`TT`) two-sided correlations are supported.
 
 [Azimuths of horizontal channels](azimuths.md) · [Commands](../commands.md)

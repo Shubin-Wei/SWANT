@@ -23,7 +23,7 @@ Other kinds of input, and checks of the records and of the measurement. Click a 
 :::
 
 :::{grid-item-card} Clock errors
-:img-top: ../figures/gallery/clocks.png
+:img-top: ../figures/gallery/clocks.svg
 :img-alt: Clock errors
 :link: clocks
 :link-type: doc

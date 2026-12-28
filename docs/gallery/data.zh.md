@@ -23,7 +23,7 @@
 :::
 
 :::{grid-item-card} 台站时钟误差
-:img-top: ../figures/gallery/clocks.png
+:img-top: ../figures/gallery/clocks.svg
 :img-alt: 台站时钟误差
 :link: clocks.zh
 :link-type: doc
