@@ -14,9 +14,9 @@ swant checker -c yellowstone.yaml --size 150
 
 ![Input pattern and recovered checkerboard at several depths](../figures/tutorial/checker.svg)
 
-*First map: input pattern with cells of 150 km. The others: the pattern recovered at several depths.*
+*First map: input pattern with cells of 150 km. The others: the pattern recovered at several depths; the percentage is the share of the amplitude that comes back.*
 
-Where the pattern comes back, the paths are dense enough for structures of this size. Here 85 % of the amplitude comes back at the surface and 35 % at 75 km. Where it is weaker than the input, real structures come out weaker too. Run the test with the size of the structures of interest: the answer holds for that size only.
+Where the pattern comes back, the paths are dense enough for structures of this size. Here 84 % of the amplitude comes back at the surface and 35 % at 75 km. Where it is weaker than the input, real structures come out weaker too. Run the test with the size of the structures of interest: the answer holds for that size only.
 
 The test uses rays, so a second limit remains: structures narrower than about one wavelength come out too weak, whatever the test shows. The wavelength is about 20 km at 6.7 s and 190 km at 50 s.
 

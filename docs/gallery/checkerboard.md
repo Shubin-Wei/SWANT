@@ -6,7 +6,7 @@
 
 ![Input pattern and recovered checkerboard at several depths](../figures/gallery/checkerboard.svg)
 
-*First map: input pattern with cells 3 km wide. The others: the pattern recovered at several depths, 36 stations over 11 × 11 km.*
+*First map: input pattern with cells 3 km wide. The others: the pattern recovered at several depths, with the share of the amplitude that comes back; 36 stations over 11 × 11 km.*
 
 ## Commands
 
