@@ -15,9 +15,10 @@ The method combines two established approaches (both strictly read-only; no corr
      stationary uneven noise cancels out. The shortest resolvable error duration is window_days.
   2. Causal-acausal time symmetry on the aligned stack (Weemstra et al. 2021, Sec. 5-7, eqs. 5, 12-13, 16-17;
      Naranjo et al. 2024, OCloC, Sec. 2.2-2.6): pairs at least 1.5 wavelengths apart with two-sided SNR >= 5.0
-     undergo a coarse coherence-weighted waveform symmetry scan on the coarsest band across [-delta_max, +delta_max]
-     (delta_max = min(0.85 * maxlag - t2, 3 * T_coarse)) with Huber IRLS (k = 1.345; Huber 1964), followed by
-     iterative fine waveform symmetry from coarse to fine bands.
+     undergo a coarse waveform symmetry scan on the coarsest band with Huber IRLS (k = 1.345; Huber 1964), followed by
+     iterative fine waveform symmetry from coarse to fine bands. An offset beyond max_offset_s (3 periods of the
+     coarsest band within maxlag; half a period of the finest band where the coarse scan cannot tell its cycles apart),
+     or of a station whose pairs disagree by more than a quarter period, is refused ("unmeasurable").
   3. Directional-noise guard: before trusting static offsets, beamforming contrast on the surface-wave slowness
      ring (swant.beam.bands_power; Ruigrok et al. 2017) is checked. When peak-to-median contrast >= 6.0 dB (4x power;
      or median branch amplitude ratio >= 6.0 dB for linear arrays), static offsets are left NaN and flagged as
@@ -202,7 +203,9 @@ def _align_windows_rcf(
 
 def iterative_symmetry(ccf_raw, i_idx, j_idx, dist_km, n_sta, fs, maxlag, bands, vel_range, n_cores=1):
     """Stage 1: coarse coherence-weighted waveform symmetry on the coarsest band + Huber IRLS.
-    Stage 2: iterative fine waveform symmetry from coarse to fine bands starting from consistent coarse estimates.
+    Stage 2: iterative fine waveform symmetry from coarse to fine bands, starting from the coarse estimates where these
+    tell the cycles of the fine band apart (median residual of the pairs below a quarter of its period), else from 0:
+    then only errors below half that period can be told ("max_offset_s").
     """
     c_lo, c_hi = bands[0]
     tc0 = 1.0 / (0.5 * (c_lo + c_hi))
@@ -211,7 +214,9 @@ def iterative_symmetry(ccf_raw, i_idx, j_idx, dist_km, n_sta, fs, maxlag, bands,
     coarse_inv = invert_network_robust(i_idx, j_idx, coarse_m["d"], dist_km, n_sta, factor=2.0)
     tau_c = coarse_inv["tau"]
     mr_c = coarse_inv["sta_med_res"]
-    use_coarse = np.isfinite(tau_c) & np.isfinite(mr_c) & (mr_c < 0.5 * tc0) & (np.abs(tau_c) > 1.4826 * mr_c)
+    period = 2.0 / sum(bands[-1])
+    reliable = np.isfinite(mr_c).any() and np.nanmedian(mr_c) < 0.25 * period
+    use_coarse = np.isfinite(tau_c) & (mr_c < 0.5 * tc0) & (np.abs(tau_c) > 1.4826 * mr_c) & reliable
     tau_ap = np.where(use_coarse, tau_c, 0.0)
 
     last_m = None
@@ -227,8 +232,11 @@ def iterative_symmetry(ccf_raw, i_idx, j_idx, dist_km, n_sta, fs, maxlag, bands,
             last_inv = invert_network_robust(i_idx, j_idx, last_m["d"], dist_km, n_sta, factor=2.0)
             tau_ap = np.where(np.isfinite(last_inv["tau"]), last_inv["tau"], tau_ap)
 
-    last_inv["delta_max"] = coarse_m["delta_max"]
-    last_inv["coarse_ok"] = np.isfinite(tau_c)
+    bound = max_measurable_offset(dist_km, maxlag, c_lo, c_hi, vel_range) if reliable else 0.5 * period
+    last_inv["max_offset_s"] = bound
+    last_inv["within"] = np.isfinite(last_inv["tau"]) & (np.abs(last_inv["tau"]) <= bound)
+    if reliable:
+        last_inv["within"] &= np.isfinite(tau_c)
     return last_m, last_inv
 
 
@@ -278,10 +286,8 @@ def run(cfg):
 
         bands = choose_bands(stack_ccf, dist_km, fs, maxlag, fmin, fmax, vel_range)
         fine_band = bands[-1]
-        max_off_s = max_measurable_offset(dist_km, maxlag, bands[0][0], bands[0][1], vel_range)
         step.derive("bands_hz", [[float("%.3g" % a), float("%.3g" % b)] for a, b in bands], "two-sided SNR")
         step.derive("quarter_period_s", round(quarter_period_s, 4), "1 / (4 * fmax)")
-        step.derive("max_offset_s", round(max_off_s, 2), "min(0.85 * maxlag - dist_km / v_slow, 3 * T_coarse)")
 
         if len(day_files) >= 2:
             win_days = choose_window_days(day_files, dist_km, fs, maxlag, npair, nlag, fine_band, vel_range)
@@ -323,7 +329,8 @@ def run(cfg):
             mean_tau = np.full(n_sta, np.nan, dtype=np.float64)
             mean_err = np.full(n_sta, np.nan, dtype=np.float64)
             fine_med_res = None
-            coarse_ok = None
+            within = None
+            max_off_s = float("nan")
             n_used = np.zeros(n_sta, dtype=int)
             pass_share = float("nan")
             rms_res = float("nan")
@@ -340,7 +347,11 @@ def run(cfg):
             mean_tau = sym_inv["tau"]
             mean_err = sym_inv["sigma"]
             fine_med_res = sym_inv["sta_med_res"]
-            coarse_ok = sym_inv["coarse_ok"]
+            within = sym_inv["within"]
+            max_off_s = sym_inv["max_offset_s"]
+            step.derive(
+                "max_offset_s", round(max_off_s, 2), "3 periods of the coarse band within maxlag, or half of the fine"
+            )
             n_used = sym_inv["n_used"]
             pass_share = float(sym_m["pass_share"])
             rms_res = float(sym_inv["rms_res"])
@@ -362,8 +373,7 @@ def run(cfg):
             var_err,
             quarter_period_s,
             fine_med_res=fine_med_res,
-            coarse_ok=coarse_ok,
-            fine_half_period_s=1.0 / (fine_band[0] + fine_band[1]),
+            within=within,
             uneven_noise=uneven_noise,
         )
         # Mask static offsets for unmeasurable stations as well
@@ -430,11 +440,11 @@ def run(cfg):
                 )
 
         step.say(
-            "common array shift is unobservable; beam contrast %.1f dB, measurable bound %.1f s, "
+            "common array shift is unobservable; beam contrast %.1f dB, fixed offsets up to %s s can be told, "
             "shortest resolvable duration %d d, symmetry pass share %s, residual rms %s s, quarter period %.3f s"
             % (
                 beam_db,
-                max_off_s,
+                ("%.1f" % max_off_s) if np.isfinite(max_off_s) else "n/a",
                 win_days,
                 ("%.0f %%" % (100.0 * pass_share)) if np.isfinite(pass_share) else "n/a",
                 ("%.3f" % rms_res) if np.isfinite(rms_res) else "n/a",

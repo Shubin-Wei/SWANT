@@ -16,7 +16,8 @@ UPSAMPLE_FINE = 10
 MAX_BAND_SAMPLE = 400  # pairs inspected when selecting the frequency band
 WINDOW_CANDIDATES = (1, 3, 5, 10, 15, 30)  # days, smallest giving median eligible two-sided SNR >= SNR_SYM
 MAXLAG_FRAC = 0.85  # fraction of maxlag reserved for signal window + clock shift
-COARSE_PERIODS = 3.0  # coarse search bound in periods of the coarsest band (avoids long-lag coda/tail coincidences)
+COARSE_PERIODS = 3.0  # largest clock error looked for, in periods of the coarsest band; twice as far is searched, so
+# that a larger one is found out there and refused, not taken for the best fit within the bound
 
 
 def shift_ccf(ccf, fs, delta_s):
@@ -254,9 +255,9 @@ def _parallel_map(fn, items, n_cores):
 def measure_coarse_symmetry(ccf_filt, dist_km, fs, maxlag, f_lo, f_hi, vel_range, n_cores=1):
     """Coarse full-range clock-shift measurement using coherence-weighted waveform symmetry.
 
-    Runs on the coarsest band, scanning integer lags Delta within dmax_q = min(0.85 * maxlag - t2, 3 * T_coarse).
-    Maximizes num * cc (where num = sum(y_+ * y_-), cc = num / (||y_+|| ||y_-||)) over shifts where both shifted
-    windows have peak/noise_rms >= SNR_SYM and cc > 0.2. Returns d = 2 * Delta and median measurable bound delta_max.
+    Runs on the coarsest band, scanning integer lags Delta within min(0.85 * maxlag - t2, 2 * 3 * T_coarse).
+    Maximizes cc = sum(y_+ * y_-) / (||y_+|| ||y_-||) times the share of the energy of the correlation in the two
+    windows, over shifts where both shifted windows have peak/noise_rms >= SNR_SYM and cc > 0.2. Returns d = 2 * Delta.
     """
     npair, nlag = ccf_filt.shape
     center = (nlag - 1) // 2
@@ -264,7 +265,7 @@ def measure_coarse_symmetry(ccf_filt, dist_km, fs, maxlag, f_lo, f_hi, vel_range
     v_ref = 0.5 * (v_slow + v_fast)
     fc = 0.5 * (f_lo + f_hi)
     tc = 1.0 / fc
-    cap_s = COARSE_PERIODS * tc
+    cap_s = 2 * COARSE_PERIODS * tc
     elig = dist_km >= DIST_WL * (v_ref / fc)
 
     d = np.full(npair, np.nan, dtype=np.float64)
@@ -281,6 +282,7 @@ def measure_coarse_symmetry(ccf_filt, dist_km, fs, maxlag, f_lo, f_hi, vel_range
         if dmax_q <= 0.0:
             return q, np.nan, False, np.nan
         y = ccf_filt[q]
+        total = float(np.sum(y**2))
         noise_rms = float(1.4826 * np.median(np.abs(y)))
         if noise_rms <= 1e-30:
             noise_rms = float(np.sqrt(np.mean(y**2)))
@@ -313,10 +315,11 @@ def measure_coarse_symmetry(ccf_filt, dist_km, fs, maxlag, f_lo, f_hi, vel_range
             ok_m = (sp >= SNR_SYM) & (sn >= SNR_SYM)
             if not ok_m.any():
                 continue
-            num = np.sum(yp * yn, axis=1)
-            den = np.sqrt(np.sum(yp * yp, axis=1) * np.sum(yn * yn, axis=1)) + 1e-30
-            cc = num / den
-            val = np.where(ok_m & (cc > 0.2), num * cc, -1.0)
+            ep, en = np.sum(yp * yp, axis=1), np.sum(yn * yn, axis=1)
+            cc = np.sum(yp * yn, axis=1) / (np.sqrt(ep * en) + 1e-30)
+            # the share of the energy in the two windows: about the peak of the stronger side the correlation is
+            # symmetric too, but that peak is then in neither window
+            val = np.where(ok_m & (cc > 0.2), cc * (ep + en) / total, -1.0)
             k = int(np.argmax(val))
             if val[k] > best_sc:
                 best_sc = float(val[k])
@@ -332,10 +335,9 @@ def measure_coarse_symmetry(ccf_filt, dist_km, fs, maxlag, f_lo, f_hi, vel_range
             d[q] = dq
             ok[q] = True
 
-    delta_max = float(np.median(dmax_list)) if dmax_list else 0.0
     n_elig = len(dmax_list)
     pass_share = float(ok.sum() / n_elig) if n_elig > 0 else 0.0
-    return {"d": d, "ok": ok, "pass_share": pass_share, "n_elig": n_elig, "delta_max": delta_max}
+    return {"d": d, "ok": ok, "pass_share": pass_share, "n_elig": n_elig}
 
 
 def measure_symmetry(

@@ -170,8 +170,7 @@ def judge_stations(
     var_err,
     quarter_period_s,
     fine_med_res=None,
-    coarse_ok=None,
-    fine_half_period_s=None,
+    within=None,
     uneven_noise=False,
 ):
     """Return per-station check flag, max |offset|, drift range, and window indices of min/max."""
@@ -181,7 +180,6 @@ def judge_stations(
     drift = np.full(n_sta, np.nan)
     idx_min = np.zeros(n_sta, dtype=int)
     idx_max = np.zeros(n_sta, dtype=int)
-    half_tc = float(fine_half_period_s) if fine_half_period_s is not None else 2.0 * quarter_period_s
 
     for s in range(n_sta):
         has_drift = False
@@ -200,11 +198,11 @@ def judge_stations(
             check[s] = "drift/jump" if has_drift else "uneven noise"
             continue
 
-        if (coarse_ok is not None and not coarse_ok[s]) or not np.isfinite(mean_tau[s]):
+        if (within is not None and not within[s]) or not np.isfinite(mean_tau[s]):
             check[s] = "drift/jump" if has_drift else "unmeasurable"
             continue
 
-        if fine_med_res is not None and np.isfinite(fine_med_res[s]) and fine_med_res[s] > half_tc:
+        if fine_med_res is not None and np.isfinite(fine_med_res[s]) and fine_med_res[s] > quarter_period_s:
             check[s] = "drift/jump" if has_drift else "unmeasurable"
             continue
 

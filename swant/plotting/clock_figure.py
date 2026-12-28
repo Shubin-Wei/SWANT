@@ -2,8 +2,7 @@
 
 For multiple time windows:
   - Top panel: station x window colour grid of estimated clock offsets (s, + = early), sorted by max |offset| so
-    flagged stations appear at the top.  All stations are labelled when there are at most 30; otherwise flagged
-    stations plus the top 15.
+    flagged stations appear at the top.  All stations are named when there are at most 30, otherwise the flagged.
   - Bottom panel: offset vs day for every station (grey: unflagged; colour: flagged, up to 8 named), with
     dashed lines at +/- quarter_period_s (1 / (4 fmax)).
   When static offsets are all NaN (uneven noise), temporal shift vs stack (var_s) is plotted instead.
@@ -194,17 +193,15 @@ def _draw_multi(cfg, step, stations, mid_days, grid, errs, checks, quarter_s, vm
         fig.grdimage(da, cmap=cpt, nan_transparent=True, **at_top)
         fig.basemap(frame=["wSne", "xaf"], **at_top)
 
-        if n_sta <= MAX_ALL_LABELS:
-            label_idx = list(range(n_sta))
-        else:
-            top_set = set(range(max(0, n_sta - NAMED_TOP), n_sta))
-            label_idx = sorted(set(flagged) | top_set)
+        label_idx = list(range(n_sta)) if n_sta <= MAX_ALL_LABELS else flagged
         fsize = 6.0 if len(label_idx) <= 22 else 5.0
-        for k in label_idx:
+        gap = 1.3 * fsize * 2.54 / 72 * n_sta / h_top  # of the names, in rows
+        rows = _spread(np.array(label_idx, float), -0.5, n_sta - 0.5, gap)
+        for k, row in zip(label_idx, rows):
             col = colours.RED if k in flagged else colours.BLACK
             fig.text(
                 x=x0 - 0.012 * (x1 - x0),
-                y=float(k),
+                y=float(row),
                 text=stations[k],
                 font="%.1fp,%s,%s" % (fsize, G.FONT, col),
                 justify="MR",
