@@ -44,6 +44,22 @@ The resolution length is not the width that comes back in full. A single structu
 
 An anomaly is significant when it is wider than the resolution length and than about one wavelength of the waves that reach its depth, and clearly larger than the standard deviation at its place, for example twice as large. In this model the standard deviation is about 1 % down to 40 km. At 75 km its median is 2.7 % and it exceeds 3 % in places, mainly because Vs below the deepest node is not known.
 
+The table lists, for each depth node of this run, the inversion period with the largest sensitivity per kilometre of depth (`start_model.csv` and `start_fit.csv`), its wavelength, and the median horizontal resolution length (`resolution.csv`):
+
+| Depth (km) | Main period (s) | Wavelength (km) | Resolution length (km) |
+|---|---|---|---|
+| 0 | 6.7 | 20 | 45 |
+| 5 | 6.7 | 20 | 46 |
+| 10 | 6.7 | 20 | 46 |
+| 15 | 10.0 | 31 | 47 |
+| 20 | 13.3 | 43 | 49 |
+| 30 | 20.0 | 68 | 52 |
+| 40 | 25.0 | 88 | 57 |
+| 50 | 33.3 | 123 | 61 |
+| 75 | 50.0 | 191 | 70 |
+
+Above 20 km the resolution length (path spacing and smoothing) is the wider limit; below 30 km the wavelength is wider.
+
 ![Averaging kernels at several depths](../figures/tutorial/averaging_kernels.svg)
 
 *Averaging kernels of one place, one row for each depth: on a map (left) and in a section (right). They show where the value at the cross comes from.*
