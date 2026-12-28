@@ -333,7 +333,7 @@ def run(cfg):
             )["strength"]
         if p["tomographic_qc"]:
             step.say("phase travel-time quality control against smooth dispersion maps")
-            disp_qc.reject_phase_outliers(m, coords, dist_all, freqs, p["min_points"])
+            disp_qc.reject_phase_outliers(m, coords, dist_all, freqs, p["min_points"], step.say)
         with h5py.File(step.path("measurements.h5.tmp"), "w") as h:
             for k, v in m.items():
                 h[k] = v if k.startswith("reason") or k == "side" else v.astype(np.float32)

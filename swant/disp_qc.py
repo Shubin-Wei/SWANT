@@ -15,6 +15,10 @@ from scipy.spatial import cKDTree
 
 from .dispersion import REASONS, accepted, one_run
 from .geo import local_xy_km
+from .periods import by_period, told, told_band
+from .signal import runs_of
+
+MIN_PAIRS = 10  # at a frequency, to test it
 
 
 def ray_matrix(start, end, distances, spacing):
@@ -43,8 +47,33 @@ def ray_matrix(start, end, distances, spacing):
     return coo_matrix((values[nonzero], (rows[nonzero], col)), shape=(len(start), len(nodes))).tocsr()
 
 
-def reject_phase_outliers(m, coords, distances, freqs, min_points):
-    """Reject spatially inconsistent c, with a smooth map on a grid of at least one wavelength and two station spacings."""
+def coverage(freqs, pairs, nodes, rejected):
+    """The log line of the test: pairs with a velocity and nodes of the map (0: none made) at every frequency."""
+    period = by_period(freqs)
+
+    def where(at):
+        return ", ".join(
+            told(freqs[a], period) if b - a == 1 else told_band(freqs[a], freqs[b - 1], period) for a, b in runs_of(at)
+        )
+
+    few = (pairs > 0) & (nodes == 0)
+    no_spare = (nodes > 0) & (nodes >= pairs)
+    tested = (nodes > 0) & (nodes < pairs)
+    text = "  %d of %d frequencies with phase velocities tested, %d values rejected"
+    text %= tested.sum(), (pairs > 0).sum(), rejected
+    if tested.any():
+        k = np.flatnonzero(tested)[np.argmin((pairs - nodes)[tested])]
+        text += "; fewest pairs to spare: %d for %d map nodes at %s" % (pairs[k], nodes[k], told(freqs[k], period))
+    if few.any():
+        text += "; NOT tested, fewer than %d pairs: %d frequencies, %s" % (MIN_PAIRS, few.sum(), where(few))
+    if no_spare.any():
+        text += "; NOT tested, no more pairs than map nodes: %d frequencies, %s" % (no_spare.sum(), where(no_spare))
+    return text
+
+
+def reject_phase_outliers(m, coords, distances, freqs, min_points, say=lambda text: None):
+    """Reject spatially inconsistent c, with a smooth map on a grid of at least one wavelength and two station spacings.
+    say: told which frequencies could not be tested, and why."""
     ok = accepted(m["reason"], m["c"])
     have = ok.any(axis=1)
     if not have.any():
@@ -56,14 +85,16 @@ def reject_phase_outliers(m, coords, distances, freqs, min_points):
     sites = np.unique(np.r_[start, end], axis=0)
     spacing = np.median(cKDTree(sites).query(sites, k=2)[0][:, 1])
     bad = np.zeros_like(ok)
+    nodes = np.zeros(len(freqs), int)  # of the map; 0: too few pairs for one
     for k, f in enumerate(freqs):
         good = ok[:, k]
-        if good.sum() < 10:
+        if good.sum() < MIN_PAIRS:
             continue
         c = m["c"][good, k]
         ref = np.median(c)
         d = distances[good]
         A = ray_matrix(start[good[have]], end[good[have]], d, max(2 * spacing, ref / f))
+        nodes[k] = A.shape[1]
         if A.shape[1] >= len(c):
             continue  # no redundant paths with which to test the map
         target = d / c - d / ref
@@ -71,6 +102,7 @@ def reject_phase_outliers(m, coords, distances, freqs, min_points):
         residual = target - A @ slowness
         dev = np.abs(residual - np.median(residual))
         bad[good, k] = dev > 3 * 1.4826 * np.median(dev)  # three robust standard deviations
+    say(coverage(np.asarray(freqs), ok.sum(axis=0), nodes, int(bad.sum())))
     m["reason"][bad] |= REASONS["tomographic_residual"]
     for q in np.flatnonzero(bad.any(axis=1)):
         one_run(accepted(m["reason"][q], m["c"][q]), m["snr"][q], min_points, m["reason"][q])
