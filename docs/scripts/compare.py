@@ -64,7 +64,7 @@ def compare(cfg, rows, places, out, names=("True", "SWANT", "Difference")):
 
     def make(cv, relief):
         for r, row in enumerate(rows):
-            y = 1.0 + (len(rows) - 1 - r) * (m.height + 0.35)
+            y = 1.0 + (len(rows) - 1 - r) * (m.height + 0.75)
             ours = maps.image(*row.found, ring)
             theirs = ours.copy(
                 data=np.where(np.isfinite(ours), row.reference(*np.meshgrid(ours.lon, ours.lat)), np.nan)
@@ -83,7 +83,7 @@ def compare(cfg, rows, places, out, names=("True", "SWANT", "Difference")):
                 m.finish(fig, scale=r == c == 0, left=c == 0, bottom=r == len(rows) - 1, name=row.name)
                 if r == 0:
                     fig.text(
-                        position="TC", text=names[c], font="10p,%s" % G.BOLD, offset="0c/0.45c", no_clip=True, **m.at
+                        position="TC", text=names[c], font="10p,%s" % G.BOLD, offset="0c/0.92c", no_clip=True, **m.at
                     )
                 if c:
                     limits, label = (row.limits, row.label) if c == 1 else (row.difference, row.difference_label)

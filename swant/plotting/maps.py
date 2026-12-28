@@ -37,19 +37,27 @@ class Frame:
         n = len(self.lon)
         return (0.24 if n < 60 else 0.19 if n < 150 else 0.13) * min(1.0, 0.55 + self.width / 14)
 
-    def scale(self):
-        """The length (km) and corner of the scale bar: lower left, or lower right when stations are in the way, or a
-        shorter bar when they are in both corners."""
+    def scale(self, *, name=None):
+        """The length (km), corner and whether to place the scale bar outside the frame: lower left, or lower right when
+        stations are in the way, or above the top corner when stations occupy both bottom corners."""
         W, E, S, N = self.region
         x, y = (self.lon - W) / (E - W) * self.width, (self.lat - S) / (N - S) * self.height
+        km_per_cm = geo.km_per_degree(0.5 * (S + N))[0] * (E - W) / self.width
+        r = 0.5 * self.symbol()
         for part in (1 / 3, 1 / 5):  # of the width
             km = G.scale_km(W, E, S, N, part)
-            length = 1.3 + km / (geo.km_per_degree(0.5 * (S + N))[0] * (E - W)) * self.width
+            box_w = 0.55 + km / km_per_cm + 0.95 + r
+            box_h = 0.4 + 0.55 + r
             for corner in ("BL", "BR"):
                 near = x if corner == "BL" else self.width - x
-                if not np.any((near > 0) & (near < length) & (y > 0) & (y < 0.8)):
-                    return km, corner
-        return km, "BL"
+                if not np.any((near > 0) & (near < box_w) & (y > 0) & (y < box_h)):
+                    return km, corner, False
+        name_cm = 0.19 * len(name) if name else 0.0
+        for part in (1 / 5, 1 / 6, 1 / 8, 1 / 10):
+            km = G.scale_km(W, E, S, N, part)
+            if km / km_per_cm + 0.95 + name_cm < self.width - 0.25:
+                break
+        return km, ("TR" if name else "TL"), True
 
     def gap(self):
         """The distance (cm) to a map on the right at which the coordinates below their corners do not meet."""
@@ -66,7 +74,7 @@ class Frame:
             fig.grdimage(relief["shade"], cmap=relief["grey"], **self.at)
 
     def finish(self, fig, stations=True, scale=True, left=True, bottom=True, name=None):
-        """What lies on top: the stations, the frame with its coordinates, the scale bar, the name of the map inside
+        """What lies on top: the stations, the frame with its coordinates, the scale bar, the name of the map above
         its upper left corner."""
         import pygmt
         from pygmt.params import Position
@@ -78,18 +86,31 @@ class Frame:
             steps = ["xa%gf%g" % (self.dx, self.dx), "ya%gf%g" % (self.dy, self.dy)]
             fig.basemap(frame=[sides, *steps], **self.at)
         if scale:
-            km, corner = self.scale()
-            with pygmt.config(**G.MAP_FRAME):
+            km, corner, outside = self.scale(name=name)
+            if outside:
+                anchor = "BR" if corner == "TR" else "BL"
+                xoff = "0.55c" if corner == "TR" else "0c"
+                place = Position(corner, cstype="outside", anchor=anchor, offset=(xoff, "0.32c"))
+                style = G.MAP_FRAME | dict(
+                    MAP_SCALE_HEIGHT="2.6p",
+                    FONT_ANNOT_PRIMARY="7p,%s" % G.BOLD,
+                    FONT_LABEL="7.5p,%s" % G.FONT,
+                    MAP_LABEL_OFFSET="2p",
+                    MAP_ANNOT_OFFSET_PRIMARY="1.5p",
+                )
+            else:
                 place = Position(corner, cstype="inside", offset=("0.55c", "0.4c"))
+                style = G.MAP_FRAME
+            with pygmt.config(**style):
                 fig.scalebar(length="%gk" % km, position=place, fancy=True, label="km", label_alignment="right")
         if name:
             fig.text(
                 position="TL",
                 text=name,
                 font="9p,%s" % G.BOLD,
-                offset="0.15c/-0.15c",
-                fill="white@15",
-                clearance="0.08c",
+                justify="BL",
+                offset="0c/0.12c",
+                no_clip=True,
                 **self.at,
             )
 
@@ -243,7 +264,7 @@ def panels(cfg, layers, names, stations, out, table=None, limits=None, label=Non
     if ring is None and any(isinstance(lay, tuple) for lay in layers):
         ring = hull_ring(m.lon, m.lat)
     own = coloured and not one_bar
-    gx, gy = max(0.7 if own else 0.35, m.gap()), 2.5 if own else 0.35
+    gx, gy = max(0.7 if own else 0.35, m.gap()), 2.85 if own else 0.85
     x0, y0 = 1.8, 2.8
 
     def make(cv, relief):

@@ -215,3 +215,17 @@ def test_the_median_of_the_final_model_is_that_of_all_nodes_with_data(tmp_path, 
         assert (tmp_path / "vs_model_1d.png").exists()
         (tmp_path / "vs_model_1d.png").unlink()
         np.testing.assert_allclose(drawn[-1], [4, 3, 4] if deep == 0 else [2, 2, 2])
+
+
+def test_scale_bar_avoids_stations_in_bottom_corners():
+    # Empty corners -> inside bottom left
+    top = {f"S{i}": dict(lon=105.0 + 0.05 * i, lat=35.1) for i in range(4)}
+    top["C"] = dict(lon=105.075, lat=35.0)
+    assert maps.Frame(top, width=6.0).scale(name="0 km")[1:] == ("BL", False)
+    # Bottom left occupied -> inside bottom right
+    bl = dict(top, BL=dict(lon=105.0, lat=35.0))
+    assert maps.Frame(bl, width=6.0).scale(name="0 km")[1:] == ("BR", False)
+    # Both bottom corners occupied -> outside top right (or top left without panel title)
+    both = dict(bl, BR=dict(lon=105.15, lat=35.0))
+    assert maps.Frame(both, width=6.0).scale(name="0 km")[1:] == ("TR", True)
+    assert maps.Frame(both, width=6.0).scale(name=None)[1:] == ("TL", True)
