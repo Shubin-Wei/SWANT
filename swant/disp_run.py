@@ -361,6 +361,10 @@ def run(cfg):
         check = reference_check.compare(freqs, c_ref, u_ref, m["c"], ok, m["u"], ok_u)
         reference_check.write_csv(step.path("reference_check.csv"), check)
         reference_check.report(check, p["reference_error"], step.say)
+        length = dist_all[:, None] * m.get("stretch_c", 1)
+        reference_check.report_cycles(
+            freqs, reference_check.cycles_off(freqs, c_ref, m["c"], ok, length), sta1, sta2, step.say
+        )
         counts = D.reason_counts(m["reason"][cnt > 0])
         counts_u = D.reason_counts(m["reason_u"][cnt > 0])
         step.say("rejected phase velocities (a value can have several reasons): %s" % _reasons(counts))
