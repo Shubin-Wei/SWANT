@@ -56,7 +56,7 @@ output/<step>/figures/     figures, each as PNG and PDF
 output/<step>/params.yaml  settings, derived values and their rules
 output/<step>/log.txt      progress, warnings and summaries
 output/<step>/data/        results:
-  1_clean             days/*.h5, psd/*.h5, spectra.csv, stations_used.csv, availability.csv,
+  1_clean             days/*.h5, psd/*.h5, spectra.csv, station_noise.csv, stations_used.csv, availability.csv,
                       record_index.csv, input_files.csv
   2_cc                stack.h5, days/*.h5, spectrum.csv, spectral_lines.csv
   3_disp              dispersion.csv, measurements.h5, reference.csv, reference_check.csv,
@@ -78,6 +78,8 @@ With a model/file reference, `3_disp/data/reference_input_*` stores a copy of th
 ### `1_clean`
 
 `record_index.csv` lists the records found. Its columns `start` and `end` are Unix seconds; further columns give the same times as UTC strings. `availability.csv` gives the hours of valid data per station and day.
+
+`station_noise.csv` has one row per matched station: valid data hours, hours with a noise spectrum, the median of daily noise levels (dB over the correlation band), its difference from the array median, and the robust daily scatter (1.4826 times the median absolute deviation in dB, blank for fewer than two days). The log lists up to five stations more than three robust standard deviations from the array median. No stations are automatically excluded.
 
 ### `4_inv`
 

@@ -17,7 +17,7 @@ dependencies:
   - pygmt>=0.19        # Figure.scalebar
   - xarray>=2024.7    # the grids of the images
   - ghostscript
-  - pytest
+  - pytest>=8,<10
   - pip
   - pip:
       - -e .

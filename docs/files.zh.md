@@ -56,7 +56,7 @@ output/<步骤>/figures/     图，每张有 PNG 和 PDF 两份
 output/<步骤>/params.yaml  设置、推导值及依据
 output/<步骤>/log.txt      进度、警告、汇总
 output/<步骤>/data/        结果：
-  1_clean             days/*.h5, psd/*.h5, spectra.csv, stations_used.csv, availability.csv,
+  1_clean             days/*.h5, psd/*.h5, spectra.csv, station_noise.csv, stations_used.csv, availability.csv,
                       record_index.csv, input_files.csv
   2_cc                stack.h5, days/*.h5, spectrum.csv, spectral_lines.csv
   3_disp              dispersion.csv, measurements.h5, reference.csv, reference_check.csv,
@@ -78,6 +78,8 @@ output/<步骤>/data/        结果：
 ### `1_clean`
 
 `record_index.csv` 列出找到的全部记录，`start`、`end` 两列为 Unix 秒，另有对应的 UTC 字符串列。`availability.csv` 给出每台每天的有效小时数。
+
+`station_noise.csv` 每个匹配台站一行：有效数据小时数、可算噪声谱的小时数、每日相关频带内噪声水平的中位数（dB）、与全阵中位数的差、跨天的稳健标准差（1.4826 倍中位绝对差，dB，少于两天时留空）。日志最多列出五个偏离全阵中位数超过三倍稳健标准差的台站。不自动剔除台站。
 
 ### `4_inv`
 

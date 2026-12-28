@@ -46,10 +46,11 @@ def ray_matrix(start, end, distances, spacing):
 def reject_phase_outliers(m, coords, distances, freqs, min_points):
     """Reject spatially inconsistent c, with a smooth map on a grid of at least one wavelength and two station spacings."""
     ok = accepted(m["reason"], m["c"])
-    if not ok.any():
+    have = ok.any(axis=1)
+    if not have.any():
         return
-    lon = np.r_[coords["lon1"], coords["lon2"]]
-    lat = np.r_[coords["lat1"], coords["lat2"]]
+    lon = np.r_[coords["lon1"][have], coords["lon2"][have]]
+    lat = np.r_[coords["lat1"][have], coords["lat2"][have]]
     x, y = local_xy_km(lon, lat)
     start, end = np.split(np.c_[x, y], 2)
     sites = np.unique(np.r_[start, end], axis=0)
@@ -62,7 +63,7 @@ def reject_phase_outliers(m, coords, distances, freqs, min_points):
         c = m["c"][good, k]
         ref = np.median(c)
         d = distances[good]
-        A = ray_matrix(start[good], end[good], d, max(2 * spacing, ref / f))
+        A = ray_matrix(start[good[have]], end[good[have]], d, max(2 * spacing, ref / f))
         if A.shape[1] >= len(c):
             continue  # no redundant paths with which to test the map
         target = d / c - d / ref

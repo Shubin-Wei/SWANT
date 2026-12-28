@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,7 +7,8 @@ name = "swant"
 version = "4.2.0"
 description = "Surface-Wave Ambient Noise Tomography, from local dense arrays to regional networks (continuous records to 3-D Vs)"
 readme = "README.md"
-license = {text = "MIT"}
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [{name = "SWANT contributors"}]
 requires-python = ">=3.12,<3.14"  # the versions tested (CI, environment.yml); 3.14 starts process pools by forkserver
 keywords = ["ambient noise", "surface-wave tomography", "seismology", "dense array", "nodal array",
@@ -16,7 +17,6 @@ classifiers = [
     "Development Status :: 4 - Beta",
     "Environment :: Console",
     "Intended Audience :: Science/Research",
-    "License :: OSI Approved :: MIT License",
     "Operating System :: POSIX :: Linux",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.12",
@@ -29,7 +29,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8,<9", "pytest-cov>=4,<6", "ruff==0.14.0", "build>=1.2,<1.3"]
+dev = ["pytest>=8,<10", "pytest-cov>=4,<6", "ruff==0.14.0", "build>=1.2,<1.3"]
 
 [project.urls]
 Homepage = "https://github.com/Shubin-Wei/SWANT"

@@ -152,16 +152,22 @@ def relief(canvas, src, region):
     return dict(topo=topo, shade=shade, grey=canvas.cpt("shade", colours.SHADE, -1, 1))
 
 
+_failed_relief = set()  # remote sources unavailable in this process
+
+
 def draw(cfg, make, out, log=print, region=None):
     """make(canvas, relief or None) draws the figure, with the relief of region (W, E, S, N) if possible, else without
     it (and said so) -> out.png and out.pdf (vector)."""
     import pygmt
 
     src = relief_source(cfg["plots"]["relief"], region) if region else None
+    if src in _failed_relief:
+        src = None
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     for attempt in [src, None] if src else [None]:
         with tempfile.TemporaryDirectory(prefix="swant_gmt_") as tmp:
             canvas = Canvas(tmp)
+            ground = None
             try:
                 ground = attempt and relief(canvas, attempt, region)
                 with pygmt.config(**THEME, **OFFLINE):
@@ -172,6 +178,8 @@ def draw(cfg, make, out, log=print, region=None):
             except (pygmt.exceptions.GMTError, ValueError) as exc:  # ValueError: a tile that is no grid
                 if attempt is None:
                     raise
+                if ground is None and attempt.startswith(("@", "http://", "https://")):
+                    _failed_relief.add(attempt)
                 lines = [ln for ln in str(exc).splitlines() if ln.strip()] or ["?"]
                 why = next((ln for ln in lines if "ERROR" in ln), lines[-1]).strip()
                 log("  relief %s not available (%s): %s drawn without relief" % (attempt, why, os.path.basename(out)))

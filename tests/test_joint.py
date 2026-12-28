@@ -415,3 +415,13 @@ def test_shallowest_depth_uses_the_swant_inv_rule(tmp_path):
     assert np.isclose(lam_l, 1.8) and div_l == (6, 4)
     np.testing.assert_allclose(b_l, (0.3, 0.45))
     assert (max(b_r[0], b_l[0]), max(b_r[1], b_l[1])) == b_l
+
+
+def test_parallel_gamma_kernels_are_identical_to_serial():
+    from scipy.sparse import csr_matrix
+
+    rng = np.random.default_rng(8)
+    matrix = csr_matrix(rng.normal(size=(20, 12)))
+    serial = joint_resolution.gamma_kernels(matrix, 14, 3)
+    parallel = joint_resolution.gamma_kernels(matrix, 14, 3, cores=2)
+    np.testing.assert_array_equal(serial, parallel)
