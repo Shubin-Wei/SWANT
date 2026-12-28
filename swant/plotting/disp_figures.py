@@ -99,6 +99,12 @@ def imported_curves(cfg, step):
         ]
     freqs = np.unique(combined["frequency_hz"])
     kinds = [(v, title) for v, title in (("c_kms", "Phase"), ("u_kms", "Group")) if np.isfinite(combined[v]).any()]
+    period_axis = style.by_period(freqs)
+
+    def ordered(f, values):
+        x = 1 / f if period_axis else f
+        order = np.argsort(x)
+        return x[order], values[order]
 
     def make(cv, relief):
         fig = cv.fig
@@ -121,7 +127,7 @@ def imported_curves(cfg, step):
                 lines = []
                 for k in some:
                     a = np.array(pairs[keys[k]], dtype=tab.dtype)
-                    x, y = rows(a["frequency_hz"], a[v])
+                    x, y = ordered(a["frequency_hz"], a[v])
                     if len(x) == 1:
                         fig.plot(x=x, y=y, style="c0.06c", fill=colour, **ax.at)
                     else:
@@ -135,17 +141,18 @@ def imported_curves(cfg, step):
                     if np.isfinite(combined[v][combined["frequency_hz"] == f]).any()
                 ]
             )
-            x, y = rows(*med.T)
+            x, y = ordered(*med.T)
             fig.plot(x=x, y=y, style="c0.12c", fill="black", pen="0.5p,black", **ax.at)
             if len(x) > 1:
                 fig.plot(x=x, y=y, pen="1p,black", **ax.at)
-            ax.frame(fig, xlabel, title + " velocity (km/s)")
+            wave = "Love " if cfg["data"]["wave"] == "love" else ""
+            ax.frame(fig, xlabel, wave + title.lower() + " velocity (km/s)" if wave else title + " velocity (km/s)")
             legend(
                 ax,
                 fig,
-                [line("0.8p," + c, label) for _, c, label in sources]
+                [line("0.8p," + c, label) for tab, c, label in sources if np.isfinite(tab[v]).any()]
                 + [symbol("c", 0.15, "black", "0.5p,black", "Median")],
-                "TR",
+                "TL" if y[-1] > y[0] else "TR",
             )
 
     return G.draw(cfg, make, step.fig("dispersion"), step.say)
