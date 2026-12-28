@@ -2,8 +2,11 @@
 map for either sign when it changes with depth) and what came back of it at the slice depths; a line array: both as
 sections along the line.  The figures of swant checker --joint: joint_figures."""
 
+import os
+
 import numpy as np
 
+from ..inversion.joint_checker import PARAMETERS
 from ..inversion.project import VS, grid_model
 from . import colours, joint_figures, maps
 from .inv_figures import SLICES, inversion_stations, sheets, slice_depths, spread, tracks
@@ -18,6 +21,26 @@ def make(cfg, step):
     label = "@~D@~%s (%%)" % VS[cfg["data"]["wave"]]
     with step.figure("checker"):
         draw(cfg, step, "checker", m, [("", 3, 4)], label)
+
+
+def _recovery(step, name):
+    """Slopes from recovery.csv as [(text, depth_km, slope)], empty when the table is missing."""
+    path = step.path("recovery.csv")
+    if not os.path.exists(path):
+        return []
+    tab = np.genfromtxt(path, delimiter=",", names=True, dtype=None, encoding="utf-8", ndmin=1)
+    if "case" in tab.dtype.names:
+        case = name.removeprefix("pattern_")
+        tab = tab[tab["case"] == case]
+        return [(PARAMETERS[str(r["parameter"])], float(r["depth_km"]), float(r["slope"])) for r in tab]
+    return [("", float(r["depth_km"]), float(r["slope"])) for r in tab]
+
+
+def _slope(rows, text, depth):
+    for label, z, slope in rows:
+        if label == text and abs(z - depth) <= 1e-3 and np.isfinite(slope):
+            return slope
+    return None
 
 
 def draw(cfg, step, name, m, quantities, label, most=SLICES):
@@ -43,6 +66,7 @@ def draw(cfg, step, name, m, quantities, label, most=SLICES):
     depths = slice_depths(cfg, dep)
     if not cfg["plots"]["slice_depths_km"]:
         depths = spread(depths, room)
+    slopes = _recovery(step, name)
     for file, some in sheets(name, depths, room):
         layers, names = [], []
         for text, true, found in pairs:
@@ -51,6 +75,10 @@ def draw(cfg, step, name, m, quantities, label, most=SLICES):
                 for z in at:
                     layers.append((*model[:2], model[3][:, :, int(np.argmin(np.abs(dep - z)))]))
                     depth = "" if what and len(inputs) == 1 else "%g km" % z
+                    if not what:
+                        s = _slope(slopes, text, z)
+                        if s is not None:
+                            depth = "%s, %.0f %%" % (depth, 100 * s)
                     names.append(title(text, ", ".join(filter(None, (what, depth)))) if what or text else depth)
         ncol = len(layers) // len(pairs) if len(pairs) > 1 else 3
         maps.panels(cfg, layers, names, sta, step.fig(file), *look, ncol=ncol, one_bar=True, log=step.say)
