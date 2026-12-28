@@ -199,8 +199,10 @@ def _draw_multi(cfg, step, stations, mid_days, grid, errs, checks, quarter_s, vm
         rows = _spread(np.array(label_idx, float), -0.5, n_sta - 0.5, gap)
         for k, row in zip(label_idx, rows):
             col = colours.RED if k in flagged else colours.BLACK
+            left = [x0 - part * (x1 - x0) for part in (0.0, 0.01, 0.03, 0.04)]
+            fig.plot(x=left, y=[k, k, row, row], pen="0.3p,%s" % col, no_clip=True, **at_top)
             fig.text(
-                x=x0 - 0.012 * (x1 - x0),
+                x=x0 - 0.045 * (x1 - x0),
                 y=float(row),
                 text=stations[k],
                 font="%.1fp,%s,%s" % (fsize, G.FONT, col),
