@@ -196,3 +196,139 @@ def test_clock_mild_uneven_noise_no_false_flags(tmp_path):
     with open(tmp_path / "out" / "5_clock" / "data" / "stations.csv") as fh:
         rows = list(csv.DictReader(fh))
     assert all(r["check"] == "" for r in rows)
+
+
+def test_large_offsets_and_unmeasurable_bound(tmp_path):
+    """Large offsets (0.4, 1.6, -2.2, 5.0, 9.0 s) are recovered without cycle skipping;
+    an offset exceeding delta_max is reported as unmeasurable (NaN)."""
+    true_vals = {0: 0.4, 5: 1.6, 10: -2.2, 15: 5.0, 20: 9.0}
+    true_days = np.zeros((1, N_STA), dtype=np.float64)
+    for k, v in true_vals.items():
+        true_days[0, k] = v
+
+    names, cfg = _write_cc(tmp_path / "large", true_days=true_days, with_days=False)
+    api.run("clock", cfg)
+    with open(tmp_path / "large" / "out" / "5_clock" / "data" / "stations.csv") as fh:
+        rows = {r["station"]: r for r in csv.DictReader(fh)}
+    for k, v in true_vals.items():
+        assert float(rows[names[k]]["mean_offset_s"]) == pytest.approx(v, abs=0.1), (names[k], v, rows[names[k]])
+
+    # Exceed measurable bound (maxlag=80 s, dist/v_slow ~ 20..40 s -> delta_max ~ 45 s; shift 65 s)
+    true_over = np.zeros((1, N_STA), dtype=np.float64)
+    true_over[0, 3] = 65.0
+    names_o, cfg_o = _write_cc(tmp_path / "over", true_days=true_over, with_days=False)
+    api.run("clock", cfg_o)
+    with open(tmp_path / "over" / "out" / "5_clock" / "data" / "stations.csv") as fh:
+        rows_o = {r["station"]: r for r in csv.DictReader(fh)}
+    assert rows_o[names_o[3]]["check"] == "unmeasurable"
+    assert np.isnan(float(rows_o[names_o[3]]["mean_offset_s"]))
+
+
+def test_step_jump_stability(tmp_path):
+    """50/50 split +2.0 s step jump at day 10 of 20 stays clean without mixing pre/post RCF."""
+    n_days = 20
+    true_days = np.zeros((n_days, N_STA), dtype=np.float64)
+    true_days[10:, 12] = 2.0
+    names, cfg = _write_cc(tmp_path, true_days=true_days)
+    api.run("clock", cfg)
+    out = tmp_path / "out" / "5_clock" / "data"
+    with open(out / "stations.csv") as fh:
+        rows = {r["station"]: r for r in csv.DictReader(fh)}
+    assert rows[names[12]]["check"] == "drift/jump"
+    assert float(rows[names[12]]["drift_range_s"]) == pytest.approx(2.0, abs=0.15)
+    with open(out / "clocks.csv") as fh:
+        s_rows = [r for r in csv.DictReader(fh) if r["station"] == names[12]]
+    pre = np.array([float(r["var_s"]) for r in s_rows if float(r["mid_day"]) < 10.0])
+    post = np.array([float(r["var_s"]) for r in s_rows if float(r["mid_day"]) > 10.0])
+    if len(pre) >= 2:
+        assert np.std(pre) < 0.1
+    if len(post) >= 2:
+        assert np.std(post) < 0.1
+
+
+def test_strongly_directional_noise_no_false_offset(tmp_path):
+    """Strongly directional noise (narrow sector & box12) with zero clock error triggers uneven noise,
+    not false offset flags, and leaves static offsets NaN."""
+
+    def narrow_31x(az):
+        d = (az - 60.0 + 180.0) % 360.0 - 180.0
+        return 1.0 + 30.0 * np.exp(-0.5 * (d / 12.0) ** 2)
+
+    def box12(az):
+        d = (az - 60.0 + 180.0) % 360.0 - 180.0
+        return np.where(np.abs(d) <= 12.0, 1.0, 0.02)
+
+    for tag, fn in [("narrow", narrow_31x), ("box12", box12)]:
+        true_days = np.zeros((6, N_STA), dtype=np.float64)
+        _, cfg = _write_cc(tmp_path / tag, true_days=true_days, energy_fn=fn)
+        api.run("clock", cfg)
+        out = tmp_path / tag / "out" / "5_clock" / "data"
+        with open(out / "bands.csv") as fh:
+            b_rows = list(csv.DictReader(fh))
+        assert float(b_rows[-1]["beam_db"]) >= CLK.BEAM_DB
+        with open(out / "stations.csv") as fh:
+            s_rows = list(csv.DictReader(fh))
+        assert all(r["check"] != "offset" for r in s_rows)
+        assert all(np.isnan(float(r["mean_offset_s"])) for r in s_rows)
+
+
+def test_sign_convention_end_to_end_from_waveforms(tmp_path):
+    """End-to-end sign test from raw MiniSEED: shifting station starttime += 0.4 s (timestamps late)
+    must produce mean_offset_s ~= -0.4 s (positive offset_s = timestamps early)."""
+    import obspy
+
+    from swant import clean, correlate
+
+    fs_wf = 2.0
+    t0 = 1704067200.0
+    dur_s = 43200
+    n_samp = int(dur_s * fs_wf)
+    rng = np.random.default_rng(123)
+    # Build a 9-station 3x3 array with spacing 30 km
+    coords = []
+    for ix in range(3):
+        for iy in range(3):
+            coords.append(((ix - 1) * 30.0, (iy - 1) * 30.0))
+    names = ["S%d" % k for k in range(len(coords))]
+    kx, ky = geo.km_per_degree(35.0)
+
+    # Isotropic plane-wave ambient field over 36 azimuths in [0.08, 0.30] Hz
+    n_az = 36
+    thetas = np.radians(np.arange(n_az) * (360.0 / n_az))
+    sx = np.sin(thetas) / C_KMS
+    sy = np.cos(thetas) / C_KMS
+    freqs = np.fft.rfftfreq(n_samp, d=1.0 / fs_wf)
+    f_mask = (freqs >= 0.06) & (freqs <= 0.34)
+    f_use = freqs[f_mask]
+    # Random complex spectra per azimuth
+    src = (rng.standard_normal((n_az, len(f_use))) + 1j * rng.standard_normal((n_az, len(f_use)))) / np.sqrt(n_az)
+
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    rows = ["network,station,longitude,latitude,elevation"]
+    late_idx = 4
+    shift_s = 0.4  # timestamps are LATE by 0.4 s -> clock fast -> expected offset_s = -0.4 s
+    for k, (x, y) in enumerate(coords):
+        phase = np.exp(-2j * np.pi * (sx[:, None] * x + sy[:, None] * y) * f_use[None, :])
+        spec = np.zeros(len(freqs), dtype=np.complex128)
+        spec[f_mask] = np.sum(src * phase, axis=0)
+        data = np.fft.irfft(spec, n=n_samp).astype(np.float32)
+        tr = obspy.Trace(data, dict(network="XX", station=names[k], channel="LHZ", sampling_rate=fs_wf))
+        tr.stats.starttime = obspy.UTCDateTime(t0 + (shift_s if k == late_idx else 0.0))
+        tr.write(str(raw / ("%s.mseed" % names[k])), format="MSEED")
+        rows.append("XX,%s,%.6f,%.6f,0" % (names[k], 105.0 + x / kx, 35.0 + y / ky))
+    (tmp_path / "stations.csv").write_text("\n".join(rows) + "\n")
+
+    cfg = _config(
+        tmp_path,
+        data=dict(raw_dir="raw", station_file="stations.csv", velocity_range_kms=[2.4, 4.0]),
+        clean=dict(fs_hz=fs_wf),
+        cc=dict(fmin_hz=0.08, fmax_hz=0.30, maxlag_s=60.0, segment_s=300.0, substack_hours=1.0),
+    )
+    clean.run(cfg)
+    correlate.run(cfg)
+    api.run("clock", cfg)
+    with open(tmp_path / "out" / "5_clock" / "data" / "stations.csv") as fh:
+        s_rows = {r["station"]: r for r in csv.DictReader(fh)}
+    key = "XX." + names[late_idx]
+    assert float(s_rows[key]["mean_offset_s"]) == pytest.approx(-shift_s, abs=0.08)
