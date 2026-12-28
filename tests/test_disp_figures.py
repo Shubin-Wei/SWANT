@@ -97,3 +97,25 @@ def test_the_curves_show_the_reference_within_the_velocities_of_the_data(tmp_pat
     F.curves(cfg, freqs, [(v, np.isfinite(v), ref)] * 2, str(tmp_path / "curves"))
     for lo, hi in limits:
         assert hi > 3.6 and (2.5 < lo < 2.8 if astray else 2.0 < lo < 2.4)
+
+
+@pytest.mark.skipif(not gmt.available(), reason="needs PyGMT")
+def test_failed_remote_relief_is_tried_once(tmp_path, monkeypatch):
+    attempted, messages = [], []
+
+    def fail(canvas, src, region):
+        attempted.append(src)
+        raise ValueError("grid unavailable")
+
+    monkeypatch.setattr(gmt, "_failed_relief", set(), raising=False)
+    monkeypatch.setattr(gmt, "relief", fail)
+    region = (0, 1, 0, 1)
+
+    def make(canvas, ground):
+        assert ground is None
+        canvas.fig.basemap(region=region, projection="X2c", frame="af")
+
+    for k, src in enumerate(("@unavailable", "@unavailable", "missing.nc", "missing.nc", "@another")):
+        gmt.draw({"plots": {"relief": src, "dpi": 50}}, make, str(tmp_path / str(k)), messages.append, region)
+    assert attempted == ["@unavailable", "missing.nc", "missing.nc", "@another"]
+    assert len(messages) == 4
