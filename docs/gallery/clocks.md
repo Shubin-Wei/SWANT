@@ -25,24 +25,24 @@ The results are written to `output/5_clock/data/`:
 | `offset` | static offset exceeds 3σ and the quarter period `1 / (4 fmax)` |
 | `drift/jump` | peak-to-peak temporal change across windows exceeds 3σ and the quarter period `1 / (4 fmax)` |
 | `uneven noise` | directional noise contrast ≥ 6 dB; static offsets are left `NaN` and only temporal `drift/jump` is checked |
-| `unmeasurable` | static offset exceeds the measurable bound `max_offset_s` or the station median fine-band symmetry residual exceeds half a period |
+| `unmeasurable` | no usable pairs, an offset beyond `max_offset_s`, or pairs that disagree with each other by more than the quarter period; the offset is left `NaN` |
 
 ## Method
 
 When daily correlation files are present (`2_cc/data/days/*.h5`), `swant clock` runs three steps:
 
-1. **Temporal shifts against an iteratively aligned reference correlation (RCF)** (Hable et al. 2018, Sec. 3.2–3.3 & 4.3, Figs. 9–10): starting from the highest-count window, each window is aligned to the RCF using vectorized FFT waveform cross-correlation (SNR ≥ 1.0, `CC >= 0.85 * CC_av`, `CC²` weights with Huber IRLS) and re-stacked for up to 3 iterations. Because stationary uneven noise illumination affects each window and the RCF in the same way, it cancels out.
+1. **Temporal shifts against an iteratively aligned reference correlation (RCF)** (Hable et al. 2018, Sec. 3.2–3.3 & 4.3, Figs. 9–10): starting from the highest-count window, each window is aligned to the RCF by waveform cross-correlation (SNR ≥ 1.0, `CC >= 0.85 * CC_av`, `CC²` weights with Huber IRLS) and re-stacked for up to 3 iterations. Because stationary uneven noise illumination affects each window and the RCF in the same way, it cancels out.
 2. **Directional-noise check** (`swant.beam.bands_power`; Ruigrok et al. 2017): checks peak-to-median beam contrast on the surface-wave slowness ring (or median causal/acausal amplitude ratio for linear arrays). When contrast ≥ 6 dB (4× power), static offsets are suppressed (`NaN`, `uneven noise`).
-3. **Causal–acausal time symmetry on the aligned stack** (Weemstra et al. 2021, Sec. 5–7; Naranjo et al. 2024, OCloC, Sec. 2.2–2.6): pairs at least 1.5 wavelengths apart with two-sided SNR ≥ 5 undergo a coarse coherence-weighted waveform symmetry scan on the coarsest band up to `delta_max = min(0.85 * maxlag - dist_km / v_slow, 3 * T_coarse)` with Huber IRLS (`k = 1.345`; Huber 1964), followed by iterative fine waveform symmetry from coarse to fine bands.
+3. **Causal–acausal time symmetry on the aligned stack** (Weemstra et al. 2021, Sec. 5–7; Naranjo et al. 2024, OCloC, Sec. 2.2–2.6): pairs at least 1.5 wavelengths apart with two-sided SNR ≥ 5 are first compared over a wide range of shifts in the lowest band, to find the right cycle, and then finely from the low to the high band. Station offsets follow by robust least squares (Huber 1964).
 
 Without daily files (for example correlations imported from external files), only steps 2–3 run on `stack.h5` and `clocks.csv` reports one window (`all`). One-sided correlations are rejected because they carry no causal–acausal symmetry.
 
 ## Notes
 
 - A common shift of the whole array cannot be seen here; offsets are relative to the array median.
-- Sign convention: positive `offset_s` means station timestamps are early (clock slow); add `offset_s` to timestamps to correct them.
 - Shortest resolvable error duration: `window_days` (written to `bands.csv` and the log). Errors shorter than one window are averaged down in the window stack.
-- Measurable upper bound: `max_offset_s = median(min(0.85 * maxlag - dist_km / v_slow, 3 * T_coarse))`. Offsets beyond this bound cannot be separated reliably and are reported as `NaN` (`unmeasurable`).
+- Largest fixed offset: `max_offset_s` in `bands.csv` and the log. It is three periods of the lowest band (less when `cc.maxlag_s` is short). Where uneven noise hides the right cycle there, it is half a period of the band used, and a larger error may then appear as a smaller one.
+- Noise from one side can also shift the two arrivals. When many stations are `unmeasurable`, check the fixed offsets of the others against station logs before using them; `drift/jump` is hardly affected.
 - In symmetric stacking of equal-amplitude branches, a shift τ multiplies the waveform by `cos(2πfτ)`: below the quarter period `1 / (4f)` only the amplitude drops, while beyond it the phase flips sign. When the two branches have unequal amplitudes, even smaller shifts bias the phase velocity.
 - Both Rayleigh (`ZZ`) and Love (`TT`) two-sided correlations are supported.
 
