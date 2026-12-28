@@ -51,6 +51,13 @@ STEPS = {
         "plotting.orientation_figure:make",
         "(optional) azimuths of the horizontals",
     ),
+    "clock": Info(
+        "5_clock",
+        "cc",
+        "clock:run",
+        "plotting.clock_figure:make",
+        "(optional) station clock errors",
+    ),
     "disp": Info(
         "3_disp",
         "cc",
