@@ -1,15 +1,19 @@
-"""Network inversion, directional-noise check, and station flagging for swant clock."""
+"""Network inversion, noise-direction and local-source checks, and station flagging for swant clock."""
+
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 from scipy.sparse import csr_matrix
 from scipy.sparse.csgraph import connected_components
 
-from . import beam
-from .clock_measure import DIST_WL, branch_snrs
+from . import beam, fj, noise_sources
+from .clock_measure import DIST_WL, bandpass_ccf, branch_snrs
+from .plotting.maps import hull_ring, inside_polygon
 
 SIGMA_MULT = 3.0  # 3-sigma significance threshold (standard Gaussian / disp_qc.py)
 HUBER_K = 1.345  # 95 % asymptotic efficiency constant for Huber IRLS (Huber 1964)
 BEAM_DB = 6.0  # peak-to-median contrast on surface-wave slowness ring (4x power; matches source_figures.py FLOOR)
+LOCAL_SOURCE_RATIO = 2.0  # Bartlett local-to-plane-wave limit (matches noise_sources.Search.beside plane_fit < 0.5)
 
 
 def _active_stations(i_idx, j_idx, n_sta, min_pairs=2):
@@ -160,6 +164,106 @@ def check_noise_direction(stack_path, ccf_filt, dist_km, fs, maxlag, fine_band, 
     else:
         beam_db = 0.0
     return beam_db, bool(beam_db >= BEAM_DB)
+
+
+def estimate_phase_velocity(ccf, dist_km, fs, f_grid, vel_range):
+    """Estimate 1-D array-average phase velocity c(f_grid) via F-J ridge picking (Wang et al. 2019).
+
+    Drops lags later than dist / v_slow + 2 / f_min and keeps lag 0, where waves across the path arrive.
+    """
+    nlag = ccf.shape[1]
+    half = nlag // 2
+    lag = (np.arange(nlag) - half) / fs
+    f_arr = np.asarray(f_grid, dtype=np.float64)
+    v_slow, v_fast = float(vel_range[0]), float(vel_range[1])
+    t_cut = dist_km[:, None] / v_slow + 2.0 / float(f_arr[0])
+    ccf_w = ccf * (np.abs(lag[None, :]) <= t_cut)
+    c_scan = np.linspace(v_slow, v_fast, 120)
+    x_fj = fj.spectrum_at(ccf_w, lag, f_arr)
+    img = np.array([fj.fj_integral(x_fj[:, k], dist_km, 2.0 * np.pi * fk / c_scan) for k, fk in enumerate(f_arr)])
+    pick = fj.ridge(img, c_scan, f_arr, None, 2.0)
+    if np.isfinite(pick).sum() >= 2:
+        ok = np.isfinite(pick)
+        return np.interp(np.arange(len(f_arr)), np.flatnonzero(ok), pick[ok])
+    return np.array([c_scan[int(np.argmax(row))] for row in img], dtype=np.float64)
+
+
+def check_local_noise_source(ccf, lon, lat, i_idx, j_idx, dist_km, fs, fmin, fmax, fine_band, vel_range, n_cores=1):
+    """Detect noise sources inside or beside the array using Bartlett matched-field processing (swant.noise_sources).
+
+    Follows Corciulo et al. (2012), Sergeant et al. (2020), and Zhang et al. (2022). Returns (local_ratio, is_local),
+    where local_ratio = max(B_inside, B_beside) / max(B_plane_wave).
+    """
+    xy = beam.offsets_km(lon, lat)
+    xy = xy - xy.mean(axis=0)
+    aperture = float(np.hypot(*(xy.max(axis=0) - xy.min(axis=0))))
+    if aperture <= 0.0:
+        return 0.0, False
+
+    f_lo, f_hi = max(float(fmin), float(fine_band[0])), min(float(fmax), float(fine_band[1]))
+    if f_hi <= f_lo:
+        f_lo, f_hi = float(fine_band[0]), float(fine_band[1])
+    f_grid = np.linspace(f_lo, f_hi, 7)
+    c_est = estimate_phase_velocity(ccf, dist_km, fs, f_grid, vel_range)
+    wl = float(np.median(c_est / f_grid))
+    narrow, _ = noise_sources.extent(xy)
+    if narrow < wl:
+        return 0.0, False
+
+    k_vec = 2.0 * np.pi * f_grid / c_est
+    step = max(wl / 4.0, aperture / 40.0)
+    half_n = int(np.ceil(aperture / step))
+    axis = np.arange(-half_n, half_n + 1) * step
+    gx, gy = np.meshgrid(axis, axis)
+    points = np.stack([gx, gy], axis=-1).reshape(-1, 2)
+    azimuth = np.arange(0.0, 360.0, 2.0)
+
+    pt_paths = noise_sources.point_paths(xy, points)
+    pl_paths = noise_sources.plane_paths(xy, azimuth)
+    inside = inside_polygon(*points.T, hull_ring(*xy.T))
+
+    # Classify near-field exterior points using the same plane-wave fit < 0.5 rule as noise_sources.Search.beside
+    towards = np.degrees(np.arctan2(*points.T))
+    plane_fit = np.zeros(len(points), dtype=np.float64)
+    chunk = noise_sources.CHUNK
+    for first in range(0, len(points), chunk):
+        part = slice(first, first + chunk)
+        bent = pt_paths[part] - noise_sources.plane_paths(xy, towards[part])
+        for kk in k_vec:
+            plane_fit[part] += np.abs(np.exp(1j * kk * bent).mean(axis=1)) ** 2 / len(k_vec)
+    beside = (~inside) & (plane_fit < 0.5)
+
+    nlag = ccf.shape[1]
+    half_lag = nlag // 2
+    lag = (np.arange(nlag) - half_lag) / fs
+    ccf_f = bandpass_ccf(ccf, fs, fine_band[0], fine_band[1])
+    spec = ccf_f @ np.exp(-2j * np.pi * np.outer(lag, f_grid))
+    mat = noise_sources.as_matrix(spec, i_idx, j_idx, len(xy)).astype(np.complex64)
+    denom = float(np.abs(mat).sum()) + 1e-30
+    all_paths = np.r_[pt_paths, pl_paths]
+
+    def _eval_chunk(first):
+        sub = all_paths[first : first + chunk]
+        out = np.zeros(len(sub), dtype=np.float64)
+        for m_mat, kk in zip(mat, k_vec):
+            wave = np.exp(1j * (kk * sub).astype(np.float32))
+            v = wave.conj() @ m_mat
+            out += np.einsum("ij,ij->i", v.real, wave.real) - np.einsum("ij,ij->i", v.imag, wave.imag)
+        return out / denom
+
+    starts = list(range(0, len(all_paths), chunk))
+    if n_cores > 1 and len(starts) > 1:
+        with ThreadPoolExecutor(max_workers=n_cores) as pool:
+            b_all = np.concatenate(list(pool.map(_eval_chunk, starts)))
+    else:
+        b_all = np.concatenate([_eval_chunk(s) for s in starts])
+
+    b_pt, b_pl = b_all[: len(points)], b_all[len(points) :]
+    b_plane_max = float(np.max(b_pl)) if b_pl.size else 0.0
+    b_in_max = float(np.max(b_pt[inside])) if inside.any() else 0.0
+    b_be_max = float(np.max(b_pt[beside])) if beside.any() else 0.0
+    local_ratio = max(b_in_max, b_be_max) / max(b_plane_max, 1e-30)
+    return float(local_ratio), bool(local_ratio > LOCAL_SOURCE_RATIO)
 
 
 def judge_stations(

@@ -276,6 +276,60 @@ def test_strongly_directional_noise_no_false_offset(tmp_path):
         assert all(np.isnan(float(r["mean_offset_s"])) for r in s_rows)
 
 
+def test_local_source_inside_array_refused(tmp_path):
+    """A point source inside the array breaks the plane-wave assumption and must be refused as
+    unmeasurable (static offsets NaN, zero false offset flags)."""
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    names, lon, lat, i_idx, j_idx, dist_km, az_deg = _make_array()
+    kx, ky = geo.km_per_degree(35.0)
+    xy = np.c_[(lon - 105.0) * kx, (lat - 35.0) * ky]
+    r_src = np.hypot(xy[:, 0] - 5.0, xy[:, 1] - (-5.0))
+    n_half = int(round(MAXLAG * FS))
+    n_fft = 2 * n_half
+    freqs = np.fft.rfftfreq(n_fft, d=1.0 / FS)
+    use = (freqs >= 0.05) & (freqs <= 0.35)
+    f = freqs[use]
+    bw = 0.30
+    taper = 0.5 * (
+        1.0
+        - np.cos(
+            np.pi * np.minimum(np.clip((f - 0.05) / (0.15 * bw), 0.0, 1.0), np.clip((0.35 - f) / (0.15 * bw), 0.0, 1.0))
+        )
+    )
+    iso = np.zeros((len(dist_km), len(freqs)), dtype=np.complex128)
+    iso[:, use] = j0(2.0 * np.pi * np.outer(dist_km / C_KMS, f)) * taper[None, :]
+    dt_src = (r_src[j_idx] - r_src[i_idx])[:, None] / C_KMS
+    g = 1.0 / np.sqrt(np.maximum(r_src, 1.0))
+    g /= np.median(g)
+    pt = np.zeros_like(iso)
+    pt[:, use] = (g[i_idx] * g[j_idx])[:, None] * np.exp(-2j * np.pi * dt_src * f[None, :]) * taper[None, :]
+    x = np.fft.irfft((iso + 3.0 * pt) / 4.0, n=n_fft, axis=1)
+    ccf = np.concatenate([x[:, -n_half:], x[:, : n_half + 1]], axis=1)
+
+    cfg = _config(tmp_path)
+    cfg["data"].update(wave="rayleigh", velocity_range_kms=[2.4, 4.0])
+    cfg["clean"]["fs_hz"] = FS
+    cfg["cc"].update(fmin_hz=FMIN, fmax_hz=FMAX, maxlag_s=MAXLAG)
+    with Step(cfg, "1_clean", ["data", "clean"]):
+        pass
+    with Step(cfg, "2_cc", ["data", "cc"]) as step:
+        with h5py.File(step.path("stack.h5"), "w") as h:
+            h.attrs.update(fs=FS, maxlag=MAXLAG, fmin=FMIN, fmax=FMAX, one_sided=False)
+            h["ccf"] = ccf.astype(np.float32)
+            h["count"] = np.full(len(dist_km), 100, dtype=np.int64)
+            h["sta1"] = np.array([names[i] for i in i_idx], dtype="S8")
+            h["sta2"] = np.array([names[j] for j in j_idx], dtype="S8")
+            h["lon1"], h["lat1"] = lon[i_idx], lat[i_idx]
+            h["lon2"], h["lat2"] = lon[j_idx], lat[j_idx]
+            h["dist_km"] = dist_km
+            h["az_deg"] = az_deg
+    api.run("clock", cfg)
+    with open(tmp_path / "out" / "5_clock" / "data" / "stations.csv") as fh:
+        s_rows = list(csv.DictReader(fh))
+    assert all(r["check"] == "unmeasurable" for r in s_rows)
+    assert all(np.isnan(float(r["mean_offset_s"])) for r in s_rows)
+
+
 def test_sign_convention_end_to_end_from_waveforms(tmp_path):
     """End-to-end sign test from raw MiniSEED: shifting station starttime += 0.4 s (timestamps late)
     must produce mean_offset_s ~= -0.4 s (positive offset_s = timestamps early)."""

@@ -67,7 +67,9 @@ from .clock_measure import (
 from .clock_solve import (
     BEAM_DB,
     HUBER_K,
+    LOCAL_SOURCE_RATIO,
     SIGMA_MULT,
+    check_local_noise_source,
     check_noise_direction,
     invert_network,
     invert_network_robust,
@@ -275,6 +277,7 @@ def run(cfg):
 
     vel_range = (float(cfg["data"]["velocity_range_kms"][0]), float(cfg["data"]["velocity_range_kms"][1]))
     array_type = str(cfg["data"].get("array", "areal"))
+    wave = str(cfg["data"].get("wave", "rayleigh"))
     npair, nlag = stack_ccf.shape
     f_hi_data = min(fmax, 0.4 * fs)
     quarter_period_s = 1.0 / (4.0 * f_hi_data)
@@ -325,8 +328,28 @@ def run(cfg):
             stack_path, stack_filt, dist_km, fs, maxlag, fine_band, vel_range, array_type=array_type
         )
         step.derive("beam_db", round(beam_db, 2), "surface-wave slowness ring peak-to-median contrast (limit 6 dB)")
-
+        local_source = False
         if uneven_noise:
+            step.say(
+                "WARNING: directional noise contrast %.1f dB >= %.1f dB; static clock offsets are suppressed "
+                "(marked uneven noise), checking temporal drift/jump only" % (beam_db, BEAM_DB)
+            )
+        elif array_type != "line" and wave == "rayleigh":
+            ratio, local_source = check_local_noise_source(
+                aligned, lon, lat, i_idx, j_idx, dist_km, fs, fmin, fmax, fine_band, vel_range, n_cores=n_cores
+            )
+            step.derive(
+                "local_source_ratio",
+                round(ratio, 2),
+                "best source inside or beside the array over best plane wave (limit %.0f)" % LOCAL_SOURCE_RATIO,
+            )
+            if local_source:
+                step.say(
+                    "WARNING: noise source inside or beside the array (ratio %.1f > %.1f); static clock offsets are "
+                    "unmeasurable, checking temporal drift/jump only" % (ratio, LOCAL_SOURCE_RATIO)
+                )
+
+        if uneven_noise or local_source:
             mean_tau = np.full(n_sta, np.nan, dtype=np.float64)
             mean_err = np.full(n_sta, np.nan, dtype=np.float64)
             fine_med_res = None
@@ -337,10 +360,6 @@ def run(cfg):
             rms_res = float("nan")
             offset = np.full((n_win, n_sta), np.nan, dtype=np.float64)
             error = np.full((n_win, n_sta), np.nan, dtype=np.float64)
-            step.say(
-                "WARNING: directional noise contrast %.1f dB >= %.1f dB; static clock offsets are suppressed "
-                "(marked uneven noise), checking temporal drift/jump only" % (beam_db, BEAM_DB)
-            )
         else:
             sym_m, sym_inv = iterative_symmetry(
                 aligned, i_idx, j_idx, dist_km, n_sta, fs, maxlag, bands, vel_range, n_cores=n_cores
