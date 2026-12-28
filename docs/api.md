@@ -46,7 +46,7 @@ api.run("disp", cfg)
 api.run("inv", cfg)
 ```
 
-The steps are `clean`, `orient`, `cc`, `disp`, `sources`, `maps`, `inv`, `joint`, `checker`, `resolution`, `lcurve` and `starts`. They write the same files, figures and log as the command, and replace the results of an earlier run; the steps after it must then be run again. The options of the commands are arguments:
+The steps are `clean`, `orient`, `cc`, `clock`, `disp`, `sources`, `maps`, `inv`, `joint`, `checker`, `resolution`, `lcurve` and `starts`. They write the same files, figures and log as the command, and replace the results of an earlier run; the steps after it must then be run again. The options of the commands are arguments:
 
 ```python
 api.run("checker", cfg, size=5)  # also flip_depth=0.5 or [0.5, 2], joint=True

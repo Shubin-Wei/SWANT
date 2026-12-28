@@ -11,6 +11,11 @@ Results of an earlier version can still be used; a step names them in its log. S
 **Added**
 
 - `disp.fj_areal_window_wavelengths` (off by default): in an areal array each pair gets its own reference from F-J spectra of moving circular subarrays; `fj_local_maps.png` shows the reference velocities. It helps where the fundamental mode is the strongest ridge, not where a higher mode is as strong ([manual](manual/4_array_spectrum.md#moving-subarrays-for-an-areal-array)).
+- `swant disp` reads measured station-pair dispersion, as CSV or DSurfTomo data, alone or merged with its own measurements, such as two-station curves of earthquakes for longer periods (`dispersion.file`, [existing dispersion](gallery/existing_dispersion.md)).
+- `disp.exclude_pairs` leaves out single station pairs; only `swant disp` has to be run again.
+- `swant clock` checks the clocks of the stations from the correlations: fixed offsets, drifts and jumps ([clock errors](gallery/clocks.md)).
+- `swant clean` writes `station_noise.csv`, the noise level of every station beside that of the array, and names the most unusual stations.
+- Checkerboard figures give the recovered share at every depth; the [tutorial](tutorial/checks.md) has a table of depth, period, wavelength and resolution length.
 - How to test a suspected low-velocity layer ([starting models](gallery/starting_models.md#if-you-suspect-a-low-velocity-layer)).
 
 **Changed**
@@ -20,11 +25,15 @@ Results of an earlier version can still be used; a step names them in its log. S
 - Messages and logs tell bands with a middle below 1 Hz by period, with the frequency for the settings: `2-5 s (0.2-0.5 Hz)`; `spectrogram.png` then has an axis of periods. The other figures already did this. Settings stay in Hz.
 - `ccf_waveforms.png`, `ccf_image.png` and `ccf_time_*.png` show the band where the most pairs have a clear wave on both lag sides, instead of the middle one.
 - `swant joint` logs the shallowest depth that both waves constrain; Vsh/Vsv above it should not be interpreted.
+- The scale bar and the titles of maps lie outside the frame where they would cover stations.
+- The depth kernels of Vsh/Vsv in `swant joint` are computed in parallel, with the same results.
+- When relief cannot be downloaded, the remaining figures of the run no longer try again.
 - When the inversion of a line has not converged, `swant inv` lists the last change of the model at every depth, near the stations and elsewhere.
 
 **Corrected**
 
 - `dispersion.png` no longer cuts off the reference curve; a reference outside `data.velocity_range_kms` does not stretch the axis.
+- The spatial check of phase velocities uses only pairs with accepted values. Stations without any no longer change what is accepted elsewhere; **a few values per thousand or fewer change**.
 - `swant sources` without a source, and other tables without rows, no longer give a warning of NumPy.
 
 ## 4.2.0 (2026-12-26)

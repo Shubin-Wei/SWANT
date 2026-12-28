@@ -11,6 +11,11 @@
 **新增**
 
 - `disp.fj_areal_window_wavelengths`（默认关）：面阵中每个台对由移动圆形子阵的 F-J 谱得到自己的参考；`fj_local_maps.png` 画出参考速度。基阶是最强的脊时有用，高阶同样强时没有用（[手册](manual/4_array_spectrum.zh.md#面阵的移动子阵)）。
+- `swant disp` 可以读入现成的台对频散（CSV 或 DSurfTomo 数据），单独使用，或与自己测的合并，例如用地震双台法补上更长的周期（`dispersion.file`，[现成频散](gallery/existing_dispersion.zh.md)）。
+- `disp.exclude_pairs` 剔除个别台对，只需重跑 `swant disp`。
+- `swant clock` 由互相关检查各台的时钟：固定偏差、漂移和跳变（[台站时钟误差](gallery/clocks.zh.md)）。
+- `swant clean` 写出 `station_noise.csv`，列出每个台的噪声水平及与全阵的差，日志指出最突出的台。
+- 棋盘图标出每个深度恢复的比例；[教程](tutorial/checks.zh.md)给出深度、周期、波长和分辨长度的对照表。
 - 怀疑有低速层时怎样检验（[起始模型](gallery/starting_models.zh.md#怀疑有低速层时)）。
 
 **改变**
@@ -20,11 +25,15 @@
 - 频带中点低于 1 Hz 时，提示和日志先写周期、括号里保留设置要用的频率，如 `2-5 s (0.2-0.5 Hz)`；`spectrogram.png` 的纵轴也改为周期。其他图原来就是这样。设置仍以 Hz 填写。
 - `ccf_waveforms.png`、`ccf_image.png` 和 `ccf_time_*.png` 改为显示两侧都有清楚面波的台对最多的频带，不再固定取中间的频带。
 - `swant joint` 的日志写出两种波都能约束的最浅深度，比它浅的 Vsh/Vsv 不要解释。
+- 地图的比例尺和图名会盖住台站时，移到图框外。
+- `swant joint` 中 Vsh/Vsv 的深度核改为并行计算，结果不变。
+- 地形下载失败后，同一次运行的其他图不再重试。
 - 测线反演没有收敛时，`swant inv` 逐深度列出最后一次更新使模型改变了多少，分台站附近和其他地方。
 
 **改正**
 
 - `dispersion.png` 不再截掉参考曲线；超出 `data.velocity_range_kms` 的参考值不会撑大纵轴。
+- 相速度的空间一致性检查只用有合格值的台对，没有数据的台不再影响别处的取舍；**千分之几以内的值会变**。
 - `swant sources` 没有找到源时，以及读其他空表时，不再出现 NumPy 的警告。
 
 ## 4.2.0（2026-12-26）

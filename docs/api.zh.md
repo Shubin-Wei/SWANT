@@ -46,7 +46,7 @@ api.run("disp", cfg)
 api.run("inv", cfg)
 ```
 
-步骤有 `clean`、`orient`、`cc`、`disp`、`sources`、`maps`、`inv`、`joint`、`checker`、`resolution`、`lcurve` 和 `starts`。写出的文件、图和日志与命令相同，并覆盖上一次运行的结果；它后面的步骤随后也要重跑。命令的选项写成参数：
+步骤有 `clean`、`orient`、`cc`、`clock`、`disp`、`sources`、`maps`、`inv`、`joint`、`checker`、`resolution`、`lcurve` 和 `starts`。写出的文件、图和日志与命令相同，并覆盖上一次运行的结果；它后面的步骤随后也要重跑。命令的选项写成参数：
 
 ```python
 api.run("checker", cfg, size=5)  # also flip_depth=0.5 or [0.5, 2], joint=True
