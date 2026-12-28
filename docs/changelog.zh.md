@@ -8,12 +8,19 @@
 
 ## 未发布
 
+**新增**
+
+- `disp.fj_areal_window_wavelengths`（默认关）：面阵中每个台对由移动圆形子阵的 F-J 谱得到自己的参考；`fj_local_maps.png` 画出参考速度。基阶是最强的脊时有用，高阶同样强时没有用（[手册](manual/4_array_spectrum.zh.md#面阵的移动子阵)）。
+- 怀疑有低速层时怎样检验（[起始模型](gallery/starting_models.zh.md#怀疑有低速层时)）。
+
 **改变**
 
 - 正负时延两侧在许多台对上不一致的频率，`swant inv` 和 `swant maps` 用到时会重复 `swant disp` 的警告，便于去掉（`inv.band_hz`）。
 - `swant inv` 的汇总在走时个数旁给出待反演的 Vs 个数，以及数据能约束的最浅深度。
 - 频带中点低于 1 Hz 时，提示和日志先写周期、括号里保留设置要用的频率，如 `2-5 s (0.2-0.5 Hz)`；`spectrogram.png` 的纵轴也改为周期。其他图原来就是这样。设置仍以 Hz 填写。
 - `ccf_waveforms.png`、`ccf_image.png` 和 `ccf_time_*.png` 改为显示两侧都有清楚面波的台对最多的频带，不再固定取中间的频带。
+- `swant joint` 的日志写出两种波都能约束的最浅深度，比它浅的 Vsh/Vsv 不要解释。
+- 测线反演没有收敛时，`swant inv` 逐深度列出最后一次更新使模型改变了多少，分台站附近和其他地方。
 
 **改正**
 

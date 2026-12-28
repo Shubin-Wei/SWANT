@@ -8,12 +8,19 @@ Results of an earlier version can still be used; a step names them in its log. S
 
 ## Unreleased
 
+**Added**
+
+- `disp.fj_areal_window_wavelengths` (off by default): in an areal array each pair gets its own reference from F-J spectra of moving circular subarrays; `fj_local_maps.png` shows the reference velocities. It helps where the fundamental mode is the strongest ridge, not where a higher mode is as strong ([manual](manual/4_array_spectrum.md#moving-subarrays-for-an-areal-array)).
+- How to test a suspected low-velocity layer ([starting models](gallery/starting_models.md#if-you-suspect-a-low-velocity-layer)).
+
 **Changed**
 
 - `swant inv` and `swant maps` repeat the warning of `swant disp` when they use frequencies where the two lag sides differ for many pairs, so that these can be left out (`inv.band_hz`).
 - The summary of `swant inv` gives the number of Vs values inverted for, beside that of the travel times, and the shallowest depth the data constrain.
 - Messages and logs tell bands with a middle below 1 Hz by period, with the frequency for the settings: `2-5 s (0.2-0.5 Hz)`; `spectrogram.png` then has an axis of periods. The other figures already did this. Settings stay in Hz.
 - `ccf_waveforms.png`, `ccf_image.png` and `ccf_time_*.png` show the band where the most pairs have a clear wave on both lag sides, instead of the middle one.
+- `swant joint` logs the shallowest depth that both waves constrain; Vsh/Vsv above it should not be interpreted.
+- When the inversion of a line has not converged, `swant inv` lists the last change of the model at every depth, near the stations and elsewhere.
 
 **Corrected**
 
