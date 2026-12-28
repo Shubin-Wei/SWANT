@@ -42,6 +42,19 @@ def test_refined_source_field_is_complete_and_accurate():
     assert np.max(np.abs(errors)) < 5e-3
 
 
+def test_the_coarse_march_keeps_the_final_times_of_the_refined_grid():
+    """Recomputed with the coarse stencil, in an order that a rounding error changes, they made the times jump by 0.2 %
+    between two models that differ by nothing to speak of."""
+    velv, veln, gox, goz, dvx, dvz = uniform()
+    sx, sz = gox + F(13.37) * (dvx / F(8)), goz + F(20.81) * (dvz / F(8))
+    status, ttn, ttnr, nstsr, *_ = src.source_fields(F, sx, sz, velv, veln, gox, goz, dvx, dvz, EARTH, 8, 8, 8, 8)
+    assert status == 0
+    box = ttn[20 - 8 + 1 : 20 + 8 + 2, 13 - 8 + 1 : 13 + 8 + 2]  # the source lies in the cell of nodes 14 and 21
+    final = nstsr[1::8, 1::8] == 0
+    assert final.sum() > 100
+    np.testing.assert_array_equal(box[final], ttnr[1::8, 1::8][final])
+
+
 def test_near_source_rule_uses_mean_velocity():
     velv, veln, gox, goz, dvx, dvz = uniform(velocity=2.5)
     dnx, dnz = dvx / F(8), dvz / F(8)

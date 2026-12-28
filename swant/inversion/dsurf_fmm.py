@@ -5,7 +5,8 @@ Numba kernels mirroring DSurfTomo a651faf (MIT), CalSurfG.f90: ``travel``,
 first-order ``fouds1`` is not ported), the binary-tree heap ``addtree``,
 ``downtree``, ``updtree``, and ``bilinear``. Tie order, strict comparisons,
 the refined-grid exit test and the source-cell initialisation follow the
-Fortran line by line. ``F`` selects the real type (np.float32 = Fortran REAL).
+Fortran; the resumption on the coarse grid (urg 2) does not (SWANT). ``F``
+selects the real type (np.float32 = Fortran REAL).
 
 Arrays use Fortran 1-based indices with element 0 as padding: ttn, nsts and
 veln are (nnz + 1, nnx + 1); the heap arrays btx/btz hold grid indices from
@@ -276,8 +277,12 @@ def travel(
     """First-arrival field from source (scx, scz); urg 0 plain, 1 refined grid, 2 resume.
 
     With urg=1 the march stops when the root reaches an edge of the refined grid
-    that is not an edge of the model. As in the Fortran, the test compares vnr
-    and vnb (coarse node indices) with the node counts of the grid in use.
+    that is not an edge of the model: vnl or vnt other than 1, vnr or vnb other
+    than the node counts of the refined grid.
+    With urg=2 it resumes from the alive nodes: their neighbours are computed on
+    this grid (de Kool et al. 2006, GJI 167, 253-270, sect. 3.2), so that no time
+    of the refined grid is computed again with the coarse stencil (as the Fortran
+    does, in an order that a rounding error can change).
 
     need (SWANT, not in the Fortran): nodes whose final times are read afterwards (the corners of the receivers'
     cells).  Once all of them are alive, the march goes on only while the root is not later than their latest time
@@ -299,8 +304,13 @@ def travel(
     if urg == 2:
         for i in range(1, nnx + 1):
             for j in range(1, nnz + 1):
-                if nsts[j, i] > 0:
-                    ntr = addtree(j, i, ntr, ttn, nsts, btx, btz)
+                if nsts[j, i] == 0:
+                    for k in (i - 1, i + 1):
+                        if 1 <= k <= nnx and nsts[j, k] == -1:
+                            ntr = _visit(F, j, k, ntr, ttn, nsts, btx, btz, veln, nnx, nnz, gox, dnx, dnz, earth)
+                    for k in (j - 1, j + 1):
+                        if 1 <= k <= nnz and nsts[k, i] == -1:
+                            ntr = _visit(F, k, i, ntr, ttn, nsts, btx, btz, veln, nnx, nnz, gox, dnx, dnz, earth)
     else:
         nsts[:, :] = -1
         vss = np.empty((3, 3), dtype=F)

@@ -2,8 +2,8 @@
 
 Numba kernels mirroring DSurfTomo a651faf (MIT), CalSurfG.f90: the asgr=1
 block of the CalSurfG source loop (refined box of sgs coarse nodes around the
-source, bsplrefine, refined march, resampling onto the coarse grid, narrow-band
-completion, resumed coarse march) and ``srtimes`` (bilinear receiver time;
+source, bsplrefine, refined march, its final times onto the coarse grid, resumed
+coarse march) and ``srtimes`` (bilinear receiver time;
 near the source 2d/(vs+vr) with d the local flat-earth distance). Arrays use
 Fortran 1-based indices with element 0 as padding; ``F`` is the real type.
 """
@@ -65,31 +65,23 @@ def source_fields(F, x, z, velv, veln, gox, goz, dvx, dvz, earth, gdx, gdz, sgdl
     capacity = (nrnz + 1) * (nrnx + 1) + 1
     btx = np.zeros(max(capacity, (nnz + 1) * (nnx + 1) + 1), dtype=np.int64)
     btz = np.zeros_like(btx)
-    status = travel(F, x, z, 1, velr, ttnr, nstsr, btx, btz, gorx, gorz, drnx, drnz, earth, vnl, vnr, vnt, vnb)
+    # SWANT: the last column and row are edges of the model only where the box ends at them; the Fortran compares coarse
+    # with refined indices, stops the refined march at a model edge and leaves the coarse march nothing to resume from.
+    last_x = nrnx if vnr == nnx else 0
+    last_z = nrnz if vnb == nnz else 0
+    status = travel(F, x, z, 1, velr, ttnr, nstsr, btx, btz, gorx, gorz, drnx, drnz, earth, vnl, last_x, vnt, last_z)
     if status != 0:
         return status, empty, empty, empty_i, gox, goz, dnx, dnz
-    # Resample alive and close refined nodes onto the coarse grid.
+    # SWANT: only the final (alive) times go to the coarse grid; travel computes the band around them.
     ttn = np.zeros((nnz + 1, nnx + 1), dtype=F)
     nsts = np.full((nnz + 1, nnx + 1), -1, dtype=np.int64)
     for k in range(1, nrnz + 1, sgdl):
         idm1 = vnt + (k - 1) // sgdl
         for l in range(1, nrnx + 1, sgdl):
             idm2 = vnl + (l - 1) // sgdl
-            nsts[idm1, idm2] = nstsr[k, l]
-            if nsts[idm1, idm2] >= 0:
+            if nstsr[k, l] == 0:
+                nsts[idm1, idm2] = 0
                 ttn[idm1, idm2] = ttnr[k, l]
-    # Alive nodes next to far nodes become close again.
-    for k in range(1, nnx + 1):
-        for l in range(1, nnz + 1):
-            if nsts[l, k] == 0:
-                if l - 1 >= 1 and nsts[l - 1, k] == -1:
-                    nsts[l, k] = 1
-                if l + 1 <= nnz and nsts[l + 1, k] == -1:
-                    nsts[l, k] = 1
-                if k - 1 >= 1 and nsts[l, k - 1] == -1:
-                    nsts[l, k] = 1
-                if k + 1 <= nnx and nsts[l, k + 1] == -1:
-                    nsts[l, k] = 1
     if rx is None:
         status = travel(F, x, z, 2, veln, ttn, nsts, btx, btz, gox, goz, dnx, dnz, earth, vnl, vnr, vnt, vnb)
     else:
