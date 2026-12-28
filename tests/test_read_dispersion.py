@@ -69,6 +69,17 @@ def test_all_integer_periods(tmp_path, periods):
     assert P.records(tab)[1]["phase"] == periods
 
 
+@pytest.mark.parametrize("periods", [[6], [6, 6.1, 6.2]])
+def test_periods_between_native_grid_points(tmp_path, periods):
+    cfg = configuration(tmp_path, HEADER + "".join("A,B,%s,3\n" % t for t in periods))
+    imported, _ = R.read(cfg)
+    out = tmp_path / "out.csv"
+    R.write(out, imported)
+    tab = read_table(out)
+    np.testing.assert_array_equal(inversion_curve(tab, "phase", 1)[:, 0], periods)
+    assert P.records(tab)[1]["phase"] == periods
+
+
 def test_native_roundtrip(tmp_path):
     cfg = configuration(tmp_path, ",".join(R.COLUMNS) + "\n")
     path = Path(cfg["dispersion"]["file"])
@@ -83,6 +94,16 @@ def test_native_roundtrip(tmp_path):
     before, after = read_table(path), read_table(out)
     assert before.dtype.names == after.dtype.names
     np.testing.assert_array_equal(inversion_curve(before, "phase", 1), inversion_curve(after, "phase", 1))
+
+
+def test_native_high_frequencies_are_recognized_from_frequency_column(tmp_path):
+    cfg = configuration(tmp_path, ",".join(R.COLUMNS) + "\n")
+    with Path(cfg["dispersion"]["file"]).open("a") as fh:
+        writer = csv.writer(fh)
+        for f in (200, 220, 240, 300):
+            writer.writerow(["A", "B", 0, 0, 0, 1, 110.5744, f, "%.6f" % (1 / f), 2, "", "", "", ""])
+    imported, _ = R.read(cfg)
+    assert all(not r["external_c"] for r in imported.values())
 
 
 def test_import_step_tracks_input_file_and_group_only(tmp_path, monkeypatch):
@@ -154,3 +175,39 @@ def test_pair_selection_preserves_stack_rows_and_cache(tmp_path):
         h["freqs"], h["c"], h["image"] = f, c, np.ones((2, 2))
     assert _reusable_fj(fj, stack, f, c, None) is None
     assert _reusable_fj(fj, stack, f, c, None, exclude_pairs={("A", "B")}) is not None
+
+
+def test_native_geometry_roundtrip_after_clean_rounding(tmp_path):
+    from swant import geo
+
+    cfg = configuration(tmp_path, ",".join(R.COLUMNS) + "\n")
+    Path(cfg["data"]["station_file"]).write_text("station,lon,lat\nA,0.12345651,0\nB,1.23456789,1\n")
+    lon1, lon2 = (float("%.7f" % x) for x in (0.12345651, 1.23456789))
+    dist = geo.geodesic_km(lon1, 0, lon2, 1)[0]
+    path = Path(cfg["dispersion"]["file"])
+    with path.open("a") as fh:
+        csv.writer(fh).writerow(["A", "B", "%.6f" % lon1, 0, "%.6f" % lon2, 1, "%.4f" % dist, 1, 1, 3, "", "", "", ""])
+    imported, _ = R.read(cfg)
+    out = tmp_path / "out.csv"
+    R.write(out, imported)
+    before, after = read_table(path), read_table(out)
+    for col in R.COLUMNS[2:9]:
+        np.testing.assert_array_equal(before[col], after[col])
+
+
+def test_dsurftomo_love_phase_and_group(tmp_path):
+    cfg = configuration(tmp_path, HEADER)
+    cfg["data"]["wave"] = "love"
+    data = tmp_path / "surfdata.dat"
+    cfg["dispersion"]["file"] = str(data)
+    (tmp_path / "DSurfTomo.in").write_text(
+        "c\nc\nc\nsurfdata.dat\n4 4 2\n1 0\n1 1\n3\n0.15 0.03\n3\n1 5\n1\n0.1\n0\n0\n2\n6 8\n1\n6\n0\n0\n3\n"
+    )
+    data.write_text("# 0 0 1 1 0\n1 0 3.1\n# 0 0 1 1 1\n1 0 2.9\n")
+    imported, _ = R.read(cfg)
+    row = imported["A", "B", 6]
+    assert row["c_kms"] == 3.1
+    assert row["u_kms"] == 2.9
+    data.write_text("# 0 0 1 1 0\n30 30 3.1\n")
+    with pytest.raises(ValueError, match="line 2: no station matches"):
+        R.read(cfg)

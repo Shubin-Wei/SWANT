@@ -153,11 +153,12 @@ def settings(cfg):
 def run(cfg):
     C.check_disp(cfg)
     imported, imported_coords = ({}, {})
+    if cfg["dispersion"]["file"] and not cfg["dispersion"]["merge"]:
+        imported, imported_coords = read_dispersion.read(cfg)
+        return read_dispersion.run(cfg, imported, imported_coords)
+    stack = need(cfg, "2_cc", "stack.h5")
     if cfg["dispersion"]["file"]:
         imported, imported_coords = read_dispersion.read(cfg)
-        if not cfg["dispersion"]["merge"]:
-            return read_dispersion.run(cfg, imported, imported_coords)
-    stack = need(cfg, "2_cc", "stack.h5")
     with h5py.File(stack, "r") as h:  # the days of this stack
         day_files = [data_dir(cfg, "2_cc", "days", d) for d in h["days"][:].astype(str)]
         stated, shown = h.attrs.get("convention"), h.attrs.get("data_convention")
@@ -193,7 +194,14 @@ def run(cfg):
             sta1, sta2 = [x.decode() for x in h["sta1"][:]], [x.decode() for x in h["sta2"][:]]
             coords = {k: h[k][:] for k in ("lon1", "lat1", "lon2", "lat2")}
             dist_all = h["dist_km"][:]
-        exclude_pairs = stations.excluded_pairs(cfg, set(sta1) | set(sta2) | set(imported_coords))
+        known = set(sta1) | set(sta2) | set(imported_coords)
+        if cfg["disp"]["exclude_pairs"]:
+            folder = "2_cc" if cfg["correlations"]["folder"] else "1_clean"
+            known.update(stations.read_csv(data_dir(cfg, folder, "stations_used.csv")))
+            known.update(cfg["data"]["exclude_stations"])
+            listed = set(stations.read_table(cfg["data"]["station_file"]))
+            known.update(name for name in listed if "." in name or not any(n.split(".")[-1] == name for n in known))
+        exclude_pairs = stations.excluded_pairs(cfg, known)
         measurement_stack = stack
         if exclude_pairs:
             omitted = np.array([tuple(sorted(pair)) in exclude_pairs for pair in zip(sta1, sta2)])
@@ -379,7 +387,7 @@ def run(cfg):
                 " a cycle; %d new, %d no longer accepted" % (both, moved, 100 * moved / max(1, both), new, gone)
             )
             step.number("phase velocities moved by more than half a cycle since the previous run", moved)
-        if imported:
+        if cfg["dispersion"]["file"]:
             read_dispersion.finish(cfg, step, imported, imported_coords)
         step.draw()
 

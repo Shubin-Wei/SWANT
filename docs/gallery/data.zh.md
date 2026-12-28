@@ -15,6 +15,11 @@
 :link-type: doc
 :::
 
+:::{grid-item-card} 现成频散
+:link: existing_dispersion.zh
+:link-type: doc
+:::
+
 :::{grid-item-card} 水平通道的方位角
 :img-top: ../figures/gallery/azimuths.svg
 :img-alt: 水平通道的方位角
@@ -41,6 +46,7 @@
 :hidden:
 
 existing_correlations.zh
+existing_dispersion.zh
 azimuths.zh
 noise_sources.zh
 reference_curve.zh

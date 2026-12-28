@@ -415,8 +415,11 @@ def check_disp(cfg):
     d = cfg["disp"]
     if cfg["dispersion"]["file"]:
         require(cfg, "data.station_file")
-        if os.path.commonpath([cfg["output_dir"], cfg["dispersion"]["file"]]) == cfg["output_dir"]:
-            raise ConfigError("keep dispersion.file outside output_dir, so that swant disp cannot overwrite it")
+        output = os.path.realpath(cfg["output_dir"])
+        for key in ("file", "control_file"):
+            path = cfg["dispersion"][key]
+            if path and os.path.commonpath([output, os.path.realpath(path)]) == output:
+                raise ConfigError("keep dispersion.%s outside output_dir, so SWANT cannot overwrite it" % key)
         if cfg["data"]["topography"]:
             raise ConfigError(
                 "dispersion.file cannot be used with data.topography: the distance convention of imported velocities must be known"

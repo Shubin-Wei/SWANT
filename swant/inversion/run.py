@@ -85,8 +85,14 @@ def measurements(step, inv, disp):
 def inversion_curve(tab, kind, need_pairs):
     """The average curve of one kind of velocity at the periods inverted: rows (period, median velocity, pairs)."""
     full = S.average_curve(np.round(tab["period_s"], 6), tab[P.KINDS[kind][0]], need_pairs)
-    periods = {round(float(1.0 / f), 6) for f in P.inversion_freqs(1.0 / full[:, 0], P.INV_EVERY)}
-    periods.update(P.external_periods(tab, kind))
+    external = P.external_periods(tab, kind)
+    flag = "external_c" if kind == "phase" else "external_u"
+    native = full[:, 0]
+    if flag in tab.dtype.names:
+        native_periods = np.round(tab["period_s"][(tab[flag] != 1) & np.isfinite(tab[P.KINDS[kind][0]])], 6)
+        native = native[np.isin(native, native_periods)]
+    periods = {round(float(1.0 / f), 6) for f in P.inversion_freqs(1.0 / native, P.INV_EVERY)}
+    periods.update(external)
     return full[[round(float(t), 6) in periods for t in full[:, 0]]]
 
 

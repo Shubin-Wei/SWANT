@@ -36,7 +36,7 @@ with open("curves.txt") as src, open("dispersion_input.csv", "w") as out:
 ## Notes
 
 - Keep the input file outside the output folder. A standard SWANT CSV on its native measurement grid uses the original period selection on read-back; a simple input CSV or DSurfTomo file retains its supplied periods, subject to the existing minimum number of pairs and 60-period limit.
-- To combine longer-period measurements with noise, run the usual upstream steps and set `dispersion.merge: true`. Common station pairs at the same period and of the same velocity kind are averaged; the log gives their signed differences (median, standard deviation and number). Other periods are preserved. No interpolation or extrapolation is used. The figure shows each source in a different colour and the median of the combined observations.
+- To combine longer-period measurements with noise, run the usual upstream steps and set `dispersion.merge: true`. Common station pairs at the same period and of the same velocity kind are averaged; the log gives their signed differences (median, standard deviation and number). Other periods are preserved. No interpolation or extrapolation is used. The figure `3_disp/figures/dispersion.png` shows each source in a different colour and the median of the combined observations.
 - The two sources should have compatible distance conventions, wave types, units and mode identifications. Quality control of the supplied measurements remains the responsibility of their source. See [Limits](../limits.md#imported-curves).
 
 [Parameters](../parameters.md#dispersion-existing-station-pair-dispersion) · [Files](../files.md#existing-station-pair-dispersion)

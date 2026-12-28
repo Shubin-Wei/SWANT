@@ -9,11 +9,11 @@ from pathlib import Path
 import numpy as np
 
 from . import config as C
-from . import geo, stations
+from . import disp_qc, geo, stations
+from .dispersion import REASONS, runs_of
 from .inversion import project as P
 from .inversion.dsurf_input import read_control
 from .read_correlations import match
-from .signal import on_grid
 from .step import Step
 
 COLUMNS = "sta1 sta2 lon1 lat1 lon2 lat2 dist_km frequency_hz period_s c_kms sigma_kms u_kms u_sigma_kms snr".split()
@@ -119,6 +119,22 @@ def station_name(name, coords):
     raise ValueError("station %s is not in data.station_file" % name)
 
 
+def pair_geometry(a, b, coords, row, native):
+    """Geodesic distance from the station table, allowing SWANT's documented CSV rounding on native read-back."""
+    xy = tuple(coords[name][k] for name in (a, b) for k in ("lon", "lat"))
+    if native:
+        # Clean writes positions to seven decimals, dispersion to six. Correlations read from SAC use the table itself.
+        filed = tuple(number(row, k) for k in ("lon1", "lat1", "lon2", "lat2"))
+        if station_name(row["sta1"].strip(), coords) != a:
+            filed = filed[2:] + filed[:2]
+        for cand in (tuple(float("%.7f" % x) for x in xy), xy):
+            if filed == tuple(float("%.6f" % x) for x in cand):
+                d = geo.geodesic_km(*cand)[0]
+                if number(row, "dist_km") == float("%.4f" % d):
+                    return (*cand, d)
+    return (*xy, geo.geodesic_km(*xy)[0])
+
+
 def read(cfg):
     paths = input_paths(cfg)
     path = paths[0]
@@ -169,12 +185,10 @@ def read(cfg):
             if entry is not None and len(paths) == 1:
                 raise ValueError("duplicate pair %s/%s at %g s" % (a, b, t))
             if (a, b) not in locations:
-                s1, s2 = coords[a], coords[b]
-                xy = tuple(s[k] for s in (s1, s2) for k in ("lon", "lat"))
-                dist = geo.geodesic_km(*xy)[0]
-                if dist <= 0:
+                geometry = pair_geometry(a, b, coords, row, native)
+                if geometry[-1] <= 0:
                     raise ValueError("station pair has zero distance")
-                locations[a, b] = (*xy, dist)
+                locations[a, b] = geometry
             if entry is None:
                 entry = dict(zip(COLUMNS[:9], (a, b, *locations[a, b], f, t)))
                 entry.update({k: None for k in COLUMNS[9:]})
@@ -205,17 +219,18 @@ def read(cfg):
             entry["snr"] = number(row, "snr")
         except (ValueError, TypeError) as exc:
             raise ValueError("%s line %d: %s" % (path, n, exc)) from exc
-    if result and not any(k in row for k in FLAGS):
-        reselect |= not on_grid(np.array([1 / t for t in {key[2] for key in result}]), 1).all()
+    if result and not reselect and not any(k in row for k in FLAGS):
+        reselect = not P.on_grid_or_empty(np.unique([r["frequency_hz"] for r in result.values()]), 1).all()
     if reselect:
         for entry in result.values():
             for (v, _), flag in zip(VELOCITIES, FLAGS):
                 entry[flag] = int(entry[v] is not None)
+            entry["frequency_hz"] = 1 / entry["period_s"]
     excluded_pairs = stations.excluded_pairs(cfg, coords)
     result = {
         key: row for key, row in result.items() if not omitted.intersection(key[:2]) and key[:2] not in excluded_pairs
     }
-    if not result:
+    if not result and not cfg["dispersion"]["merge"]:
         raise ValueError("%s: no dispersion left after station or pair selection" % path)
     return result, coords
 
@@ -248,7 +263,18 @@ def measured_rows(path):
 def merge(measured, imported, say):
     """Average the two velocities once at a common (unordered pair, period, kind); keep other observations."""
     differences = defaultdict(list)
+    geometry = {key[:2]: {col: r[col] for col in COLUMNS[2:7]} for key, r in measured.items()}
+    coords = {r["sta%d" % i]: (r["lon%d" % i], r["lat%d" % i]) for r in measured.values() for i in (1, 2)}
+    frequencies = {key[2]: row["frequency_hz"] for key, row in measured.items()}
     for key, row in imported.items():
+        row = row.copy()
+        row["frequency_hz"] = frequencies.get(key[2], 1 / key[2])
+        if key[:2] in geometry:
+            row.update(geometry[key[:2]])
+        else:
+            for i in (1, 2):
+                if row["sta%d" % i] in coords:
+                    row["lon%d" % i], row["lat%d" % i] = coords[row["sta%d" % i]]
         if key not in measured:
             measured[key] = row.copy()
             continue
@@ -282,9 +308,11 @@ def quality(cfg, rows, say):
         if not values:
             say("imported: no %s velocities" % kind)
             continue
-        pairs = defaultdict(int)
+        periods = sorted({r["period_s"] for r in values})
+        by = defaultdict(set)
         for r in values:
-            pairs[r["sta1"], r["sta2"]] += 1
+            by[r["sta1"], r["sta2"]].add(r["period_s"])
+        pairs = {key: len(ps) for key, ps in by.items()}
         say(
             "imported %s: %d values, %d pairs, %d periods, %d outside data.velocity_range_kms; %d without reported uncertainty"
             % (
@@ -300,18 +328,49 @@ def quality(cfg, rows, say):
             short = sum(r["dist_km"] < d["min_wavelengths"] * r["period_s"] * r[v] for r in values)
             say("  %d phase values on paths shorter than disp.min_wavelengths (diagnostic only)" % short)
         else:
-            say("  group minimum wavelength check needs a phase reference curve")
+            with_phase = [r for r in values if r["c_kms"] is not None]
+            short = sum(r["dist_km"] < d["group_min_wavelengths"] * r["period_s"] * r["c_kms"] for r in with_phase)
+            say(
+                "  %d of %d group values with phase velocity on paths shorter than disp.group_min_wavelengths "
+                "(observed phase used instead of a reference); %d without phase velocity"
+                % (short, len(with_phase), len(values) - len(with_phase))
+            )
+        longest = [max((b - a for a, b in runs_of(np.isin(periods, list(ps)))), default=0) for ps in by.values()]
         say(
-            "  %d pairs with fewer than disp.min_points values; continuity on the original measurement grid is unknown"
-            % sum(n < d["min_points"] for n in pairs.values())
+            "  %d pairs with fewer than disp.min_points values; %d with no run of that length on the supplied periods; "
+            "continuity on the original measurement grid is unknown"
+            % (sum(n < d["min_points"] for n in pairs.values()), sum(n < d["min_points"] for n in longest))
         )
+        reported_snr = [r["snr"] for r in values if r["snr"] is not None]
+        say(
+            "  %d of %d reported SNR values below disp.snr_min; %d without reported SNR"
+            % (sum(s < d["snr_min"] for s in reported_snr), len(reported_snr), len(values) - len(reported_snr))
+        )
+        if kind == "phase" and d["tomographic_qc"]:
+            by_period = defaultdict(list)
+            for r in values:
+                by_period[r["period_s"]].append(r)
+            bad = 0
+            for t, observations in by_period.items():
+                geometry = {k: np.array([r[k] for r in observations]) for k in COLUMNS[2:6]}
+                dist = np.array([r["dist_km"] for r in observations])
+                c = np.array([r[v] for r in observations])[:, None]
+                m = dict(c=c, reason=np.zeros(c.shape, np.int32), snr=np.ones(c.shape))
+                disp_qc.reject_phase_outliers(m, geometry, dist, [1 / t], 1)
+                bad += int(np.count_nonzero(m["reason"] & REASONS["tomographic_residual"]))
+            say(
+                "  %d phase values flagged by the existing spatial residual test (diagnostic only; "
+                "skips periods with insufficient redundant paths)" % bad
+            )
+        elif kind == "group":
+            say("  spatial residual test is for phase velocities")
     say("Imported velocities are assumed quality controlled; range, short paths and counts above are diagnostics.")
     say(
-        "SNR and errors, when supplied, are kept; waveform SNR, jackknife, reference, phase-cycle and tomography QC "
+        "SNR and errors, when supplied, are kept; waveform SNR, jackknife, reference and phase-cycle QC "
         "of the original measurements cannot be repeated. Whole-cycle errors cannot be ruled out."
     )
     say(
-        "Spatial consistency can be examined from the period maps and inversion residuals; no extra rejection is applied."
+        "Spatial consistency can also be examined from period maps and inversion residuals; no extra rejection is applied."
     )
 
 
