@@ -18,6 +18,8 @@ reports the mean and range per depth, and model.csv and figures/checker.png show
 With --waves the phase travel times of the true model are those of waves (waves.py), whatever the inversion uses: with
 rays in both, cells about a wavelength wide seem better recovered than those of the ground.
 
+With --recover, --only or --without in the place of --size the true model is that of swant inv: recovery_test.
+
 Results in OUTPUT/5_checker_<size>km[_flip<depths>km][_waves]/data (the figures in its figures/):
   model.csv      lon, lat, depth, true and recovered dVs (% of the starting model), DWS (0: no data), at the nodes
                  of the inversion (for a line array, the unshifted pattern)
@@ -29,6 +31,7 @@ Results in OUTPUT/5_checker_<size>km[_flip<depths>km][_waves]/data (the figures 
 
 import os
 import shutil
+from typing import NamedTuple
 
 import numpy as np
 
@@ -95,11 +98,126 @@ def noise_file(cfg, src, dst):
     return sd
 
 
-def run(cfg, size, flip_depth=None, joint=False, waves=False):
-    """joint: the test of swant joint (joint_checker); waves: phase travel times of waves through the checkerboard."""
-    from .. import config as C
-    from . import joint_checker
+class Synthetic(NamedTuple):
+    """The DSurfTomo project of a synthetic test: the paths, periods, starting model and settings of swant inv."""
 
+    folder: str
+    cores: int
+    project: dsurf_input.Project  # of swant inv
+    grid: dict
+    depths: np.ndarray
+    start: np.ndarray  # Vs of the starting model at the depths
+    stations: dict
+    line: tuple | None  # of a line array (maps.section_lines)
+
+    @property
+    def near(self):
+        """The arguments of counted and recovery: those of a line array count only the nodes near a station."""
+        return dict(stations=self.stations if self.line else None, grid=self.grid)
+
+
+def prepare(step, cfg, src):
+    """The Synthetic project of the inversion in src, in the results of the step."""
+    n_cores, how = resources.cores(cfg["cores"])
+    step.say("cores: %d (%s)" % (n_cores, how))
+    pdir = step.path(PROJECT)
+    if os.path.isdir(pdir):
+        shutil.rmtree(pdir)
+    os.makedirs(pdir)
+    P.copy_data(src, pdir)
+    pr = dsurf_input.read_project(src)
+    c = pr.control
+    g = dict(nx=c.nx, ny=c.ny, goxd=float(c.goxd), gozd=float(c.gozd), dvxd=float(c.dvxd), dvzd=float(c.dvzd))
+    from ..plotting.inv_figures import surfdata_stations
+    from ..plotting.maps import section_lines
+
+    stations = surfdata_stations(src)
+    line = section_lines(stations, line=True)[0] if cfg["data"]["array"] == "line" else None
+    inv = dict(
+        cfg["inv"],
+        vs_min=float(c.minvel),
+        vs_max=float(c.maxvel),
+        weight=float(c.weight),
+        damping=float(c.damp),
+        iterations=c.maxiter,
+        outlier_mad=float(c.threshold),
+        travel_times=c.travel_times,
+    )
+    P.write_control(
+        os.path.join(pdir, "DSurfTomo.in"),
+        g,
+        c.nz,
+        c.nsrc,
+        inv,
+        dict(phase=list(c.periods_rc), group=list(c.periods_rg)),
+        synthetic=1,
+        wave=c.wave,
+    )
+    z, start = np.asarray(pr.depths, float), np.asarray(pr.vs[:, 0, 0], float)
+    return Synthetic(pdir, n_cores, pr, g, z, start, stations, line)
+
+
+def noise_text(cfg, sd):
+    return "noise per period %.3g-%.3g ms (checker.noise = %s)" % (
+        1e3 * np.nanmin(sd),
+        1e3 * np.nanmax(sd),
+        cfg["checker"]["noise"],
+    )
+
+
+def invert(step, cfg, test, waves):
+    """Travel times of the true model MOD.true with noise, and their inversion -> model_rows."""
+    from . import dsurf_main
+    from .run import Progress
+
+    dsurf_main.run(
+        test.folder,
+        "DSurfTomo.in",
+        test.cores,
+        dws_file="dws.txt",
+        screen=Progress(step.say),
+        write_iterations=False,
+        vp_vs=P.vp_vs(cfg),
+        true_waves=waves,
+    )
+    return model_rows(test.folder, test.depths, test.start)
+
+
+def write_rows(step, m):
+    np.savetxt(
+        step.path("model.csv"),
+        m,
+        fmt=("%.6f", "%.6f", "%.4f", "%.3f", "%.3f", "%.6g"),
+        delimiter=",",
+        header="lon,lat,depth_km,true_dvs_percent,dvs_percent,dws",
+        comments="",
+    )
+
+
+def write_recovery(step, rec):
+    np.savetxt(
+        step.path("recovery.csv"),
+        rec,
+        fmt=("%.4f", "%d", "%.3f", "%.3f"),
+        delimiter=",",
+        header="depth_km,nodes_with_data,correlation,slope",
+        comments="",
+    )
+
+
+def run(cfg, size=None, flip_depth=None, joint=False, waves=False, recover=False, only=None, without=None):
+    """joint: the test of swant joint (joint_checker); waves: phase travel times of waves through the true model;
+    recover, only, without: the model of swant inv in the place of a checkerboard (recovery_test)."""
+    from .. import config as C
+    from . import joint_checker, recovery_test
+
+    if sum((size is not None, recover, only is not None, without is not None)) != 1:
+        raise C.ConfigError("swant checker: give one of --size, --recover, --only and --without")
+    if size is None:
+        if joint or flip_depth is not None:
+            raise C.ConfigError("swant checker: --joint and --flip-depth go with --size only")
+        recovery_test.run(cfg, only, without, waves)
+        return
     if joint and waves:
         raise C.ConfigError("swant checker: --joint has no --waves")
     if joint:
@@ -111,89 +229,24 @@ def run(cfg, size, flip_depth=None, joint=False, waves=False):
     # before the step, which would remove the figures of its last run
     check_size(size, dsurf_input.read_control(os.path.join(src, "DSurfTomo.in")).dvxd)
     with Step(cfg, folder(size, flip_depth, waves=waves), ["data", "inv", "checker", "cores"]) as step:
-        n_cores, how = resources.cores(cfg["cores"])
-        step.say("cores: %d (%s)" % (n_cores, how))
-        pdir = step.path(PROJECT)
-        if os.path.isdir(pdir):
-            shutil.rmtree(pdir)
-        os.makedirs(pdir)
-        P.copy_data(src, pdir)
-        pr = dsurf_input.read_project(src)
-        c = pr.control
-        g = dict(nx=c.nx, ny=c.ny, goxd=float(c.goxd), gozd=float(c.gozd), dvxd=float(c.dvxd), dvzd=float(c.dvzd))
-        z = np.asarray(pr.depths, float)
-        vs1d = np.asarray(pr.vs[:, 0, 0], float)
+        test = prepare(step, cfg, src)
+        z, is_line = test.depths, test.line is not None
         amp = float(cfg["checker"]["amplitude"])
-        from ..plotting.inv_figures import surfdata_stations
-        from ..plotting.maps import section_lines
-
-        is_line = cfg["data"]["array"] == "line"
-        stations = surfdata_stations(src)
-        lines = section_lines(stations, line=is_line)
-        inv = dict(
-            cfg["inv"],
-            vs_min=float(c.minvel),
-            vs_max=float(c.maxvel),
-            weight=float(c.weight),
-            damping=float(c.damp),
-            iterations=c.maxiter,
-            outlier_mad=float(c.threshold),
-            travel_times=c.travel_times,
-        )
-        P.write_control(
-            os.path.join(pdir, "DSurfTomo.in"),
-            g,
-            c.nz,
-            c.nsrc,
-            inv,
-            dict(phase=list(c.periods_rc), group=list(c.periods_rg)),
-            synthetic=1,
-            wave=c.wave,
-        )
         flips = flip_depths(step, z, flip_depth)
-        sd = noise_file(cfg, src, pdir)
-        step.say(
-            "checkerboard: cells %g km, +-%g %%%s; noise per period %.3g-%.3g ms (checker.noise = %s)"
-            % (
-                size,
-                100 * amp,
-                flip_text(flips),
-                1e3 * np.nanmin(sd),
-                1e3 * np.nanmax(sd),
-                cfg["checker"]["noise"],
-            )
-        )
-        from . import dsurf_main
-        from .run import Progress
-
+        sd = noise_file(cfg, src, test.folder)
+        step.say("checkerboard: cells %g km, +-%g %%%s; %s" % (size, 100 * amp, flip_text(flips), noise_text(cfg, sd)))
         shifts = LINE_SHIFTS if is_line else (0.0,)
         recs = []
         for idx, shift in enumerate(shifts):
-            pattern, sign = true_pattern(g, z, float(size), amp, lines[0] if is_line else None, flips, shift)
-            P.write_model(os.path.join(pdir, "MOD.true"), z, vs1d, g, header=False, pattern=pattern, depth_sign=sign)
+            pattern, sign = true_pattern(test.grid, z, float(size), amp, test.line, flips, shift)
+            true = os.path.join(test.folder, "MOD.true")
+            P.write_model(true, z, test.start, test.grid, header=False, pattern=pattern, depth_sign=sign)
             if is_line:
                 step.say("phase %d/%d (shift %g cell)" % (idx + 1, len(shifts), shift))
-            dsurf_main.run(
-                pdir,
-                "DSurfTomo.in",
-                n_cores,
-                dws_file="dws.txt",
-                screen=Progress(step.say),
-                write_iterations=False,
-                vp_vs=P.vp_vs(cfg),
-                true_waves=waves,
-            )
-            m = model_rows(pdir, z, vs1d)
-            recs.append(recovery(m, stations=stations if is_line else None, grid=g))
+            m = invert(step, cfg, test, waves)
+            recs.append(recovery(m, **test.near))
             if idx == 0:
-                np.savetxt(
-                    step.path("model.csv"),
-                    m,
-                    fmt=("%.6f", "%.6f", "%.4f", "%.3f", "%.3f", "%.6g"),
-                    delimiter=",",
-                    header="lon,lat,depth_km,true_dvs_percent,dvs_percent,dws",
-                    comments="",
-                )
+                write_rows(step, m)
         if is_line:
             rec, r_rng, sl_rng = average_recovery(recs)
             step.say(
@@ -202,14 +255,7 @@ def run(cfg, size, flip_depth=None, joint=False, waves=False):
             )
         else:
             rec = recs[0]
-        np.savetxt(
-            step.path("recovery.csv"),
-            rec,
-            fmt=("%.4f", "%d", "%.3f", "%.3f"),
-            delimiter=",",
-            header="depth_km,nodes_with_data,correlation,slope",
-            comments="",
-        )
+        write_recovery(step, rec)
         if is_line:
             for i, row in enumerate(rec):
                 step.say(
@@ -217,17 +263,21 @@ def run(cfg, size, flip_depth=None, joint=False, waves=False):
                     % (row[0], row[1], row[2], r_rng[i, 0], r_rng[i, 1], row[3], sl_rng[i, 0], sl_rng[i, 1])
                 )
         else:
-            for row in rec:
-                step.say("  depth %.3f km: %d nodes with data, correlation %.2f, slope %.2f" % tuple(row))
+            say_recovery(step, rec)
         step.number("median slope over the depths", round(float(np.nanmedian(rec[:, 3])), 3))
-        own = waves or c.travel_times == "waves"
+        own = waves or test.project.control.travel_times == "waves"
         step.say(
             "NOTE: the checkerboard shows how the paths and the regularization resolve a pattern of this size; wrong "
             "cycle counts and higher modes do not show in it%s (docs/gallery/checkerboard.md)"
             % ("" if own else ", nor that cells about a wavelength wide are weaker for waves than for rays: --waves")
         )
-        shutil.rmtree(pdir)
+        shutil.rmtree(test.folder)
         step.draw()
+
+
+def say_recovery(step, rec):
+    for row in rec:
+        step.say("  depth %.3f km: %d nodes with data, correlation %.2f, slope %.2f" % tuple(row))
 
 
 def check_size(size, dvxd):
@@ -306,7 +356,7 @@ def recovery(m, stations=None, grid=None):
     for zk in np.unique(np.round(m[:, 2], 4)):
         k = (np.abs(m[:, 2] - zk) < 1e-4) & covered
         x, y = m[k, 3], m[k, 4]
-        if k.sum() < 3 or np.std(x) == 0:
+        if k.sum() < 3 or np.ptp(x) == 0:
             rows.append((zk, int(k.sum()), np.nan, np.nan))
             continue
         rows.append((zk, int(k.sum()), float(np.corrcoef(x, y)[0, 1]), float(np.dot(x, y) / np.dot(x, x))))

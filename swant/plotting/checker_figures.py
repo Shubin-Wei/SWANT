@@ -1,6 +1,7 @@
 """Figure of swant checker (5_checker_*/figures/checker), from data/model.csv.  An areal array: the input checkerboard (one
 map for either sign when it changes with depth) and what came back of it at the slice depths; a line array: both as
-sections along the line.  The figures of swant checker --joint: joint_figures."""
+sections along the line.  The figures of swant checker --joint: joint_figures, of --recover, --only and
+--without: recovery_figures."""
 
 import os
 
@@ -8,7 +9,7 @@ import numpy as np
 
 from ..inversion.joint_checker import PARAMETERS
 from ..inversion.project import VS, grid_model
-from . import colours, joint_figures, maps
+from . import colours, joint_figures, maps, recovery_figures
 from .inv_figures import SLICES, inversion_stations, sheets, slice_depths, spread, tracks
 from .sections import Section, sections
 
@@ -16,6 +17,9 @@ from .sections import Section, sections
 def make(cfg, step):
     if step.folder.startswith("5_checker_joint"):
         joint_figures.checker(cfg, step)
+        return
+    if step.folder.startswith(recovery_figures.KINDS):
+        recovery_figures.make(cfg, step)
         return
     m = np.loadtxt(step.path("model.csv"), delimiter=",", skiprows=1, ndmin=2)
     label = "@~D@~%s (%%)" % VS[cfg["data"]["wave"]]

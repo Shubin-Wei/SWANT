@@ -50,11 +50,19 @@ def test_a_step_is_the_one_of_the_command(chain, monkeypatch):
     api.run("checker", api.load_config(path), size=4, joint=True)
     assert calls == [(4, None)] * 2
     monkeypatch.setattr(
-        checker, "run", lambda cfg, size, flip_depth, joint=False, waves=False: calls.append((size, flip_depth, waves))
+        checker,
+        "run",
+        lambda cfg, size=None, flip_depth=None, joint=False, waves=False, recover=False, only=None, without=None: (
+            calls.append((size, flip_depth, waves, recover, only, without))
+        ),
     )
     cli.main(["checker", "-c", str(path), "--size", "4", "--flip-depth", "0.7", "--waves"])
     api.run("checker", path, size=4, flip_depth=0.7, waves=True)
-    assert calls[2:] == [(4, [0.7], True), (4, 0.7, True)]
+    cli.main(["checker", "-c", str(path), "--only", "-117.5", "-117", "35", "36", "0", "1", "--waves"])
+    api.run("checker", path, recover=True)
+    assert calls[2:4] == [(4, [0.7], True, False, None, None), (4, 0.7, True, False, None, None)]
+    box = [-117.5, -117, 35, 36, 0, 1]
+    assert calls[4:] == [(None, None, True, False, box, None), (None, None, False, True, None, None)]
     with pytest.raises(ValueError, match="step must be one of clean, cc"):
         api.run("invert", path)
     with pytest.raises(TypeError, match="size"):

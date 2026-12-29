@@ -11,7 +11,7 @@ from .steps import STEPS, of
 
 
 def finished(cfg, name):
-    """The folders of a step with finished results; a checkerboard has one for each size."""
+    """The folders of a step with finished results; swant checker has one for each true model."""
     folders = [f for f in sorted(os.listdir(cfg["output_dir"])) if f.startswith(STEPS[name].folder)]
     return [f for f in folders if _record(cfg, f).get("status") == "finished"]
 

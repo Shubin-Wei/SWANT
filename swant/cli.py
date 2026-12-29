@@ -12,8 +12,8 @@ from .steps import STEPS
 
 
 def required(info):
-    """The options a command cannot do without, for the list of commands."""
-    return ["%s %s" % (flag, a["metavar"]) for flag, a in info.options if a.get("required")]
+    """The options a command cannot do without, for the list of commands: of those that exclude each other the first."""
+    return ["%s %s" % (flag, a["metavar"]) for flag, a in info.options if flag in info.one_of[:1]]
 
 
 EPILOG = """steps (inspect each step's log and figures; see docs/tutorial/download.md):
@@ -23,7 +23,8 @@ EPILOG = """steps (inspect each step's log and figures; see docs/tutorial/downlo
 %s
   swant figures -c CONFIG             draw the figures of the finished steps again
 Set inv.weight after lcurve and rerun inv before resolution and checker.
-Choose a checkerboard cell size (checker --size) at least twice the inversion grid spacing.
+Choose a checkerboard cell size (checker --size) at least twice the inversion grid spacing;
+checker --recover, --only or --without a box tests the model of swant inv itself, or one anomaly of it.
 swant joint takes the configuration of the Rayleigh waves; its checkerboard test: swant checker --joint.
 """ % "\n".join(
     "  %-34s  %-36s -> OUT/%s" % (" ".join(["swant", name, "-c CONFIG", *required(info)]), info.text, info.folder)
@@ -125,8 +126,9 @@ def main(argv=None):
     for name, info in STEPS.items():
         s = sub.add_parser(name, help=info.text, description=info.text if name == "maps" else None)
         s.add_argument("-c", "--config", required=True, help=CONFIG_HELP.get(name, CONFIG_HELP[None]))
+        one = s.add_mutually_exclusive_group(required=True) if info.one_of else None
         for flag, arguments in info.options:
-            s.add_argument(flag, **arguments)
+            (one if flag in info.one_of else s).add_argument(flag, **arguments)
         s.add_argument("--cores", type=int, default=None, help="override cores from the configuration")
     f = sub.add_parser("figures", help="draw the figures of finished steps again, e.g. after a change of plots.*")
     f.add_argument("-c", "--config", required=True, help=CONFIG_HELP[None])

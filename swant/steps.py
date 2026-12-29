@@ -11,15 +11,17 @@ from typing import NamedTuple
 
 
 class Info(NamedTuple):
-    folder: str  # in output_dir; the checkerboards add their size
+    folder: str  # in output_dir; swant checker adds the size or the kind of its true model
     after: str | None  # the step whose results it uses
     run: str  # module:function, called with the configuration and the options
     figures: str  # module:function, called with the configuration and the Step
     text: str
     options: tuple = ()  # of the command: (flag, arguments of argparse); in Python the name with "_"
+    one_of: tuple = ()  # the flags of which the command needs exactly one
     inputs: dict | None = None  # {section: keys, None: all}: settings that make the results out of date when changed
 
 
+BOX = ("WEST", "EAST", "SOUTH", "NORTH", "TOP", "BOTTOM")
 STEPS = {
     "clean": Info(
         "1_clean",
@@ -144,15 +146,14 @@ STEPS = {
         "inv",
         "inversion.checker:run",
         "plotting.checker_figures:make",
-        "checkerboard resolution test",
+        "checkerboard or recovery test",
         (
             (
                 "--size",
                 dict(
                     type=float,
-                    required=True,
                     metavar="KM",
-                    help="cell size (km), at least twice the inversion grid spacing",
+                    help="checkerboard: cell size (km), at least twice the inversion grid spacing",
                 ),
             ),
             (
@@ -175,9 +176,34 @@ STEPS = {
             ),
             (
                 "--waves",
-                dict(action="store_true", help="phase travel times of waves, not rays, through the checkerboard"),
+                dict(action="store_true", help="phase travel times of waves, not rays, through the true model"),
+            ),
+            (
+                "--recover",
+                dict(action="store_true", help="recovery test: the true model is the final model of swant inv"),
+            ),
+            (
+                "--only",
+                dict(
+                    type=float,
+                    nargs=6,
+                    metavar=BOX,
+                    help="recovery test: of the model of swant inv only the anomaly in this box (degrees, km), the "
+                    "starting model elsewhere: how much of it comes back",
+                ),
+            ),
+            (
+                "--without",
+                dict(
+                    type=float,
+                    nargs=6,
+                    metavar=BOX,
+                    help="recovery test: the model of swant inv with the starting model in this box: does an anomaly "
+                    "appear where there is none",
+                ),
             ),
         ),
+        one_of=("--size", "--recover", "--only", "--without"),
     ),
     "joint": Info(
         "5_joint",
