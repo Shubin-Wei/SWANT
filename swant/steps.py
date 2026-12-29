@@ -82,7 +82,7 @@ STEPS = {
         "disp",
         "inversion.period_maps:run",
         "plotting.maps_figures:make",
-        "(optional) velocity maps per period",
+        "(optional) velocity maps per period with random errors (excluding smoothing bias)",
         (("--weight", dict(type=float, help="smoothing weight (default: inv.weight)")),),
     ),
     "inv": Info(

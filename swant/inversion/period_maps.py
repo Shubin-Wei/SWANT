@@ -19,7 +19,7 @@ the Gaussian that fits it (Levshin et al. 2005; Lin et al. 2008), as swant resol
 Results in OUTPUT/5_maps/data (the figures in its figures/), velocity: phase or group:
   maps.csv      velocity, period, lon, lat, v (km/s), dv (% of the reference v0), horizontal resolution and distance
                 of the centre of its kernel from the node (km; under the array only), DWS (sum of the derivatives of
-                the data; 0: no data)
+                the data; 0: no data), sigma_kms (random data error in km/s, excluding smoothing bias)
   fit.csv       per velocity and period: travel times, reference v0, rms residual of v0 and of the map, variance
                 reduction, relative rms residual, median horizontal resolution and median wavelength (km)
   stations.csv  lon, lat of the stations used
@@ -32,14 +32,14 @@ from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 from scipy.linalg import cho_factor, cho_solve
-from scipy.sparse import diags, kron
+from scipy.sparse import csr_matrix, diags, kron
 from threadpoolctl import threadpool_limits
 
 from .. import geo, resources
 from ..disp_pairs import sides_differ_at
 from ..step import Step, need
 from ..steps import STEPS
-from . import dsurf_input, dsurf_main
+from . import dsurf_input, dsurf_main, model_errors
 from . import project as P
 from .dsurf_kernels import Kernels
 from .resolution import final_system, horizontal_centre, horizontal_resolution
@@ -98,14 +98,52 @@ def velocities(pdir):
     return np.repeat(lon, lat.size), np.tile(lat, lon.size), v0, v, dws
 
 
-def resolution_matrix(pdir, workers):
-    """R of the values at the nodes with respect to the coefficients of the true map, at the final map."""
-    project, _, data, prior, _ = final_system(pdir, workers, kernels=map_kernels)
+def resolution_matrix(pdir, workers, nodes=None):
+    """R of the values at the nodes with respect to the coefficients of the true map, at the final map.
+    With nodes, also return random standard deviations at those nodes (km/s), NaN elsewhere.
+    The residuals are propagated through the same final linear system and spline as the map itself.
+    Smoothing bias is excluded.
+    """
+    project, _, data, prior, (times, weight) = final_system(pdir, workers, kernels=map_kernels)
     normal = (data.T.astype(np.float64) @ data).toarray()
     prior = prior.astype(np.float64)
+    spline = spline_values(project.control.ny - 2, project.control.nx - 2)
     with threadpool_limits(workers, "blas"):
-        resolution = cho_solve(cho_factor(normal + (prior.T @ prior).toarray()), normal)
-    return spline_values(project.control.ny - 2, project.control.nx - 2) @ resolution
+        factor = cho_factor(normal + (prior.T @ prior).toarray())
+        resolution = spline @ cho_solve(factor, normal)
+        if nodes is None:
+            return resolution
+        observed = project.measurements.observed.astype(float)
+        residual = weight / np.linalg.norm(weight.astype(float)) * (observed - times) / observed
+        stations = model_errors.row_stations(project.measurements)
+        sigma = np.full(spline.shape[0], np.nan)
+        sigma[nodes] = np.sqrt(clustered_variance(factor, data, spline[nodes], residual, stations))
+    return resolution, sigma
+
+
+def clustered_variance(factor, data, spline, residual, stations):
+    """The station-clustered variance of the spline values, as in model_errors.random_variance.
+
+    Summing the weighted data rows in each cluster before solving gives the same effects by linearity:
+    S H^-1 (sum_i G_i' r_i). Solve for blocks of clusters to bound the dense workspace.
+    """
+    m = np.arange(len(stations))
+    pair = np.unique(np.sort(stations, axis=1), axis=0, return_inverse=True)[1].ravel()
+    of_pair = csr_matrix((np.ones(m.size), (pair, m)))
+    of_station = csr_matrix((np.ones(2 * m.size), (stations.T.ravel(), np.r_[m, m])))
+    weighted = data.multiply(residual[:, None]).tocsr()
+
+    def squares(groups):
+        rhs = (groups @ weighted).tocsr()
+        variance = np.zeros(spline.shape[0])
+        for first in range(0, rhs.shape[0], 512):
+            block = rhs[first : first + 512].toarray().T
+            effects = spline @ cho_solve(factor, block, overwrite_b=True, check_finite=False)
+            variance += np.einsum("ij,ij->i", effects, effects)
+        return variance
+
+    pairs, station = (squares(groups) for groups in (of_pair, of_station))
+    return np.maximum(station - pairs, pairs)
 
 
 def resolutions(matrix, xy, nodes, spacing, workers):
@@ -183,7 +221,8 @@ def one_map(step, records, kind, period, v0, grid, stations, line, workers):
     spacing = grid["dvxd"] * P.KM_PER_DEG
     nodes = under_array(lon, lat, stations, line, spacing)
     xy = np.c_[geo.local_xy_km(lon, lat)]
-    resolution = resolutions(resolution_matrix(pdir, workers), xy, nodes, spacing, workers)
+    matrix, sigma = resolution_matrix(pdir, workers, nodes[dws[nodes] > 0])
+    resolution = resolutions(matrix, xy, nodes, spacing, workers)
     n, _, start, final, reduction, relative = residual_table(pdir)[0][0][2:8]
     clear(pdir)
     width = float(np.nanmedian(resolution[:, 0]))
@@ -192,16 +231,16 @@ def one_map(step, records, kind, period, v0, grid, stations, line, workers):
         "resolution %.3g km (median), wavelength %.3g km; %s"
         % (kind, period, 1 / period, n, v0, start, final, relative, width, v0 * period, updates[-1]["end"])
     )
-    table = np.c_[np.full(v.size, period), lon, lat, v, 100 * (v / v0 - 1), resolution, dws]
+    table = np.c_[np.full(v.size, period), lon, lat, v, 100 * (v / v0 - 1), resolution, dws, sigma]
     return (kind, table), (kind, period, n, v0, start, final, reduction, relative, width, v0 * period)
 
 
 def write(step, tables, fits, stations):
     with open(step.path("maps.csv"), "w") as fh:
-        fh.write("velocity,period_s,lon,lat,v_kms,dv_percent,resolution_km,centre_offset_km,dws\n")
+        fh.write("velocity,period_s,lon,lat,v_kms,dv_percent,resolution_km,centre_offset_km,dws,sigma_kms\n")
         for kind, table in tables:
             for row in table:
-                fh.write("%s,%.6f,%.6f,%.6f,%.5f,%.3f,%.4g,%.4g,%.6g\n" % (kind, *row))
+                fh.write("%s,%.6f,%.6f,%.6f,%.5f,%.3f,%.4g,%.4g,%.6g,%.6g\n" % (kind, *row))
     with open(step.path("fit.csv"), "w") as fh:
         fh.write(
             "velocity,period_s,travel_times,v_reference_kms,rms_start_s,rms_final_s,var_reduction_pct,"

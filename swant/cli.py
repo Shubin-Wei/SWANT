@@ -123,7 +123,7 @@ def main(argv=None):
         "--cores", type=int, default=None, help="cores for reading the record headers and later steps (default: auto)"
     )
     for name, info in STEPS.items():
-        s = sub.add_parser(name, help=info.text)
+        s = sub.add_parser(name, help=info.text, description=info.text if name == "maps" else None)
         s.add_argument("-c", "--config", required=True, help=CONFIG_HELP.get(name, CONFIG_HELP[None]))
         for flag, arguments in info.options:
             s.add_argument(flag, **arguments)
