@@ -32,6 +32,7 @@ PATH_KEYS = [
     ("disp", "higher_mode_model"),
     ("inv", "start_model_file"),
     ("joint", "love_config"),
+    ("cc", "horizontal_config"),
 ]
 
 
@@ -572,6 +573,26 @@ def check_inv(cfg):
     for key in ("sections", "contours"):
         if not isinstance(cfg["plots"][key], bool):
             raise ConfigError("plots.%s must be true or false" % key)
+
+
+def check_horizontal(cfg):
+    """Configuration of the cleaned horizontal records used for ZR and RZ, or None."""
+    path = cfg["cc"]["horizontal_config"]
+    if path is None:
+        return None
+    if cfg["data"]["wave"] != "rayleigh" or cfg["correlations"]["folder"]:
+        raise ConfigError("cc.horizontal_config needs Rayleigh-wave correlations computed from records")
+    love = load(path)
+    if love["data"]["wave"] != "love" or love["correlations"]["folder"]:
+        raise ConfigError("cc.horizontal_config: %s must be a Love-wave configuration using cleaned records" % path)
+    require(love, "output_dir")
+    if cfg["clean"]["fs_hz"] != love["clean"]["fs_hz"]:
+        raise ConfigError("cc.horizontal_config: clean.fs_hz must be the same in both configurations (%s)" % path)
+    if bool(cfg["data"]["response"]) != bool(love["data"]["response"]):
+        raise ConfigError(
+            "cc.horizontal_config: data.response must be given in both configurations or neither (%s)" % path
+        )
+    return love
 
 
 def check_joint(cfg):

@@ -234,7 +234,7 @@ class Step:
     love: the configuration of the Love waves, whose results a joint step uses too.
     """
 
-    def __init__(self, cfg, folder, sections, love=None):
+    def __init__(self, cfg, folder, sections, love=None, love_folder="4_inv"):
         self.cfg = cfg
         self.dir = os.path.join(cfg["output_dir"], folder)
         self.figures = os.path.join(self.dir, "figures")
@@ -251,10 +251,12 @@ class Step:
         before = chain(cfg, steps.STEPS[after].folder) if after else []
         if folder == "3_disp" and cfg.get("dispersion", {}).get("file") and not cfg["dispersion"]["merge"]:
             before = []
-        self.uses = [(cfg, before)] + ([(love, chain(love, "4_inv"))] if love else [])
+        self.uses = [(cfg, before)] + ([(love, chain(love, love_folder))] if love else [])
         self.upstream = {f: _finished(cfg, f) for f in before}
         if love:
             self.upstream["love"] = {f: _finished(love, f) for f in self.uses[1][1]}
+        if love and love_folder == "1_clean":
+            self.upstream["horizontal_selection"] = horizontal_selection(love)
         self.folder = folder
         self.files = input_files(cfg, folder)
 
@@ -439,6 +441,27 @@ def _plain(x):
     return x
 
 
+def horizontal_selection(love):
+    """Selection of the horizontal records, including narrowing the cleaned result."""
+    return _plain([love["output_dir"], *(love["data"][k] for k in ("start_date", "end_date", "exclude_stations"))])
+
+
+def need_horizontal(cfg, rec):
+    from .config import check_horizontal
+
+    love = check_horizontal(cfg)
+    if love is None:
+        return
+    try:
+        need(love, "1_clean", "stations_used.csv")
+    except StepError as exc:
+        raise StepError("cc.horizontal_config (%s): %s; then run `swant cc` again" % (love["_file"], exc)) from exc
+    if rec.get("upstream", {}).get("love", {}).get("1_clean") != _finished(love, "1_clean") or rec.get(
+        "upstream", {}
+    ).get("horizontal_selection") != horizontal_selection(love):
+        raise StepError("horizontal cleaned data or selection changed (%s): run `swant cc` again" % love["_file"])
+
+
 def need(cfg, folder, *parts):
     """A result of an earlier step (OUTPUT/folder/data/parts), when that step and every step before it finished,
     each after the one before it, with the settings of the present configuration; otherwise a message which step to
@@ -475,6 +498,8 @@ def need(cfg, folder, *parts):
                 changed.append("%d of the files it read (their size or time, e.g. %s)" % (len(files), files[0]))
         if changed:
             raise StepError("%s changed since `swant %s` ran: %s again" % (", ".join(changed), CHAIN[f], run))
+        if f == "2_cc" and cfg["cc"].get("horizontal_config"):
+            need_horizontal(cfg, rec)
         if started is not None and rec["finished"] > started:
             raise StepError("`swant %s` ran after the steps that use its results: run them again" % CHAIN[f])
         started = rec["started"]

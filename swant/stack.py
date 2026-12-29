@@ -23,7 +23,7 @@ def table(path, header, columns):
     np.savetxt(path, np.c_[tuple(columns)], fmt="%.6g", delimiter=",", header=header, comments="")
 
 
-def write(cfg, step, ccf, rr, cnt, weights, pairs, days, attrs):
+def write(cfg, step, ccf, rr, cnt, weights, pairs, days, attrs, cross=None):
     """Report the spectral lines of the correlations ccf [pair, lag], apply cc.notch_hz to them and to rr (the
     radial-radial ones of Love waves, or None) and write stack.h5, spectrum.csv (the median amplitude spectrum of the
     pairs and its background) and spectral_lines.csv.  cnt [pair]: segments (0: no data); weights: those of the robust
@@ -58,6 +58,11 @@ def write(cfg, step, ccf, rr, cnt, weights, pairs, days, attrs):
             h["ccf_rr"] = rr
         if cfg["data"]["wave"] == "love":
             h.attrs["wave"] = "love"
+        if cross is not None:
+            zr, rz, count_cross = cross
+            h["ccf_zr"] = apply_notches(zr, fs, notches) if notches else zr
+            h["ccf_rz"] = apply_notches(rz, fs, notches) if notches else rz
+            h["count_cross"] = count_cross
         h["count"] = cnt
         if weights is not None:
             h["weights"] = weights  # [sub-stack of the days in order, pair]: count x weight of the robust stack

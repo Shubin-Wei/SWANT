@@ -59,6 +59,8 @@ cc:
   max_distance_km: null         # maximum pair distance (km); null: all
   notch_hz: null                # zero-phase notches on the stack: [[frequency_Hz, half_width_Hz], ...]
 
+  horizontal_config: null       # Love-wave config of the same array: also compute ZR and RZ from its cleaned N/E
+
   # ADVANCED — segment quality and stacking
   overlap: 0.5                  # fraction of consecutive segments overlapping
   max_over_std: 20.0            # reject detrended peak > this x station-day median nonzero segment RMS; 0: off

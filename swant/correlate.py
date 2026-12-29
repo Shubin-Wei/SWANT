@@ -89,7 +89,7 @@ def station_windows(x, ok, starts, n, max_over_std):
     return gapfree, good
 
 
-def day_ccf(X, OK, iu, ju, opt, nsub, threads=1, turn=None):
+def day_ccf(X, OK, iu, ju, opt, nsub, threads=1, turn=None, components=None):
     """Cross-coherence of the pairs (iu, ju) of one day.
 
     X [nsta, 86400 fs] float32 data, OK the valid mask.  -> (ccf [nsub, npair, 2L+1] float32, count [nsub, npair],
@@ -110,12 +110,13 @@ def day_ccf(X, OK, iu, ju, opt, nsub, threads=1, turn=None):
     win[:tl], win[-tl:] = w, w[::-1]
     X = X[:, None] if turn is None else X  # [station, component, sample]
     ns, nc, npair = X.shape[0], X.shape[1], iu.size
-    ci, cj = np.divmod(np.arange(nc * nc), nc)  # the component pairs, in the order of horizontals.COMPONENTS
+    ci, cj = np.divmod(np.arange(nc * nc), nc) if components is None else np.asarray(components).T
+    nout = 1 if turn is None else turn.shape[0]
     iuc, juc = ((nc * p + c[:, None]).ravel() for p, c in ((iu, ci), (ju, cj)))
     starts = segment_starts(X.shape[2], n, opt["overlap"])
     sub_len = X.shape[2] / nsub
     sub_of = np.minimum(nsub - 1, ((starts + n // 2) // sub_len).astype(int))
-    ccf = np.zeros((nsub, npair, nc * (2 * L + 1)), np.float32)
+    ccf = np.zeros((nsub, npair, nout * (2 * L + 1)), np.float32)
     count = np.zeros((nsub, npair), np.int32)
 
     def quality(i):
@@ -167,7 +168,7 @@ def day_ccf(X, OK, iu, ju, opt, nsub, threads=1, turn=None):
                 active = c0 + np.flatnonzero(cnt[c0 : c0 + PAIR_CHUNK])
                 if not active.size:
                     continue
-                for c in range(nc):
+                for c in range(nout):
                     full = np.zeros((active.size, n // 2 + 1), np.complex128)
                     full[:, b0:b1] = _component(acc, active, npair, turn, c) / cnt[active, None]
                     x = np.fft.irfft(full, n=n, axis=1)
@@ -319,7 +320,7 @@ def rejected_by_station(day_files):
     return {s: 1.0 - used[s] / gapfree[s] for s in gapfree if gapfree[s]}
 
 
-def stack_days(day_files, npair, nlag, method="linear", threads=1):
+def stack_days(day_files, npair, nlag, method="linear", threads=1, keys=None):
     """Stack of the sub-stacks of the days -> (ccf [pair, lag] float32, count [pair], weights [sub-stack, pair] or
     None, sub-stacks down-weighted, sub-stacks with data).
 
@@ -343,7 +344,7 @@ def stack_days(day_files, npair, nlag, method="linear", threads=1):
                         block = slice(start, start + PAIR_CHUNK)
                         idx = gp[block]
                         c = counts[s, block]
-                        tot[idx] += c.astype(np.float64)[:, None] * _traces(h, s, block)
+                        tot[idx] += c.astype(np.float64)[:, None] * _traces(h, s, block, keys)
                         cnt[idx] += c
         tot /= np.maximum(cnt, 1)[:, None]
         return tot.astype(np.float32), cnt, None, 0, 0
@@ -365,7 +366,7 @@ def stack_days(day_files, npair, nlag, method="linear", threads=1):
             cols = np.flatnonzero((gp >= c0) & (gp < c1))
             if cols.size:
                 with h5py.File(f, "r") as h:
-                    sub[s0 : s0 + ns, gp[cols] - c0] = _traces(h, slice(None), cols)
+                    sub[s0 : s0 + ns, gp[cols] - c0] = _traces(h, slice(None), cols, keys)
                     sub_cnt[s0 : s0 + ns, gp[cols] - c0] = h["count"][:, cols]
         cnt[c0:c1] = sub_cnt.sum(axis=0)
         d, a = K.huber_stack_chunk(sub, sub_cnt, tot[c0:c1], weights[:, c0:c1], threads=threads)
@@ -373,8 +374,10 @@ def stack_days(day_files, npair, nlag, method="linear", threads=1):
     return tot.astype(np.float32), cnt, weights, down, active
 
 
-def _traces(h, s, rows):
+def _traces(h, s, rows, keys=None):
     """Sub-stacks s of the pairs rows of a day file: the lags of ccf, followed for Love waves by those of ccf_rr."""
+    if keys is not None:
+        return np.concatenate([h[key][s, rows] for key in keys], axis=-1)
     if "ccf_rr" not in h:
         return h["ccf"][s, rows]
     return np.concatenate([h["ccf"][s, rows], h["ccf_rr"][s, rows]], axis=-1)
@@ -436,6 +439,9 @@ def cleaned(cfg):
 
 
 def run(cfg):
+    from . import cross_terms
+
+    love = C.check_horizontal(cfg)
     if cfg["correlations"]["folder"]:
         return read_correlations.run(cfg)
     C.check_cc(cfg)
@@ -462,7 +468,8 @@ def run(cfg):
         lon, lat = (np.array([coords[n][k] for n in names]) for k in ("lon", "lat"))
         turn = horizontals.rotation(lon[iu], lat[iu], lon[ju], lat[ju])
     ncomp = 1 if turn is None else 2
-    with Step(cfg, "2_cc", ["data", "cc", "cores"]) as step:
+    horizontal = cross_terms.cleaned(love, fs, cfg) if love else None
+    with Step(cfg, "2_cc", ["data", "cc", "cores"], love=love, love_folder="1_clean") as step:
         n_cores, how = resources.cores(cfg["cores"])
         step.say("cores: %d (%s)" % (n_cores, how))
         step.derive("fs_hz", fs, "sampling rate of the cleaned days (1_clean/data/days)")
@@ -493,6 +500,8 @@ def run(cfg):
             + ncomp**2 * iu.size * nband * 16  # the pair sums of a time bin (complex128)
             + ncomp * SEGMENT_BLOCK * len(names) * nband * 8  # the spectra of a block of segments (complex64)
         )
+        if horizontal:
+            day_bytes += cross_terms.day_bytes(len(names), iu.size, nlag, nband, opt)
         nproc = resources.parallel(len(sources), n_cores, day_bytes * 1.5)
         threads = max(1, n_cores // nproc)
         step.say("days in parallel: %d, threads each: %d (about %.1f GB per day)" % (nproc, threads, day_bytes / 1e9))
@@ -545,7 +554,12 @@ def run(cfg):
             )
         pairs = stack.pair_table(names, coords, iu, ju, dist, az)
         days = [os.path.basename(f) for f in files]
-        stack.write(cfg, step, ccf, rr, cnt, weights, pairs, days, opt | {"stack_method": method})
+        cross = (
+            cross_terms.run(step, sources, horizontal, shared, names, coords, nlag, method, nproc, threads, n_cores)
+            if horizontal
+            else None
+        )
+        stack.write(cfg, step, ccf, rr, cnt, weights, pairs, days, opt | {"stack_method": method}, cross=cross)
         with_data = int((cnt > 0).sum())
         step.number("stations", len(names))
         step.number("pairs", int(iu.size))
