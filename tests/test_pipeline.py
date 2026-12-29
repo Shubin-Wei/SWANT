@@ -388,6 +388,65 @@ def test_sac_files_start_at_the_lag_of_their_first_sample(tmp_path):
     assert tr.stats.sac.b == -2.0 and tr.data.argmax() == 8
 
 
+@pytest.mark.parametrize("notches,wave", [([], "rayleigh"), ([[1.0, 0.1]], "love")])
+def test_daily_sac_export(tmp_path, notches, wave, capsys):
+    import json
+
+    from obspy import UTCDateTime
+    from obspy.io.sac import SACTrace
+
+    cfg = _config(tmp_path, data=dict(wave=wave), cc=dict(stack_method="linear", substack_hours=12, notch_hz=notches))
+    _finish(cfg, "1_clean", "2_cc")
+    cc = tmp_path / "out" / "2_cc" / "data"
+    (cc / "days").mkdir()
+    files = [cc / "days" / day for day in ("2024-01-01.h5", "2024-01-02.h5")]
+    rng = np.random.default_rng(12)
+    for f, pairs, counts in zip(files, [[0], [0, 1]], [[[2], [0]], [[3, 5], [7, 6]]]):
+        with h5py.File(f, "w") as h:
+            h["ccf"] = rng.standard_normal((2, len(pairs), 101)).astype(np.float32)
+            h["pair"], h["count"] = pairs, counts
+            h.attrs["substack_hours"] = 12
+            if wave == "love":
+                h["ccf_rr"] = np.zeros_like(h["ccf"][:])
+    x, cnt, *_ = correlate.stack_days(files, 2, 101, keys=["ccf"])
+    fs = 4.0
+    x = spectral_lines.apply_notches(x, fs, notches)
+    with h5py.File(cc / "stack.h5", "w") as h:
+        h["ccf"], h["count"] = x, cnt
+        h["sta1"], h["sta2"] = [b"XX.A", b"XX.A"], [b"XX.B", b"XX.C"]
+        h["days"] = np.array([f.name for f in files], "S")
+        for k in ("lon1", "lat1", "lon2", "lat2", "dist_km", "az_deg"):
+            h[k] = [1.0, 2.0]
+        h.attrs.update(fs=fs, wave=wave, notches_hz=json.dumps(notches))
+    out = tmp_path / "daily"
+    from swant import cli
+
+    assert cli.main(["export-sac", "-c", str(tmp_path / "config.yaml"), "-o", str(out),
+                     "--daily", "--stations", "XX.A", "XX.B"]) == 0  # fmt: skip
+    assert "3 SAC files (about" in capsys.readouterr().out
+    sacs = sorted(out.rglob("*.sac"))
+    assert len(sacs) == 3 and {p.parent.name for p in sacs} == {"XX.A_XX.B"}
+    traces = [SACTrace.read(str(p)) for p in sacs]
+    assert [t.reftime for t in traces] == [
+        UTCDateTime("2024-01-01"),
+        UTCDateTime("2024-01-02"),
+        UTCDateTime("2024-01-02T12:00"),
+    ]
+    assert [t.user0 for t in traces] == [2, 3, 7]
+    for t in traces:
+        assert t.b == -12.5 and t.e == 12.5 and t.delta == 0.25
+        assert t.kevnm == "XX.A" and t.kstnm == "B" and t.dist == 1
+        assert t.kcmpnm == ("TT" if wave == "love" else None)
+    np.testing.assert_allclose(np.average([t.data for t in traces], axis=0, weights=[2, 3, 7]), x[0], atol=2e-7)
+    with pytest.raises(FileExistsError, match="new folder"):
+        export.run(cfg, out, daily=True)
+    with h5py.File(cc / "stack.h5", "r+") as h:
+        del h["days"]
+        h["days"] = np.array([], "S")
+    with pytest.raises(StepError, match="no daily sub-stacks"):
+        export.run(cfg, tmp_path / "external", daily=True)
+
+
 @pytest.fixture(scope="module")
 def correlations(tmp_path_factory):
     """Exact correlations of 9 stations (3 sub-stacks with a little noise) in place of swant cc, the steps before it

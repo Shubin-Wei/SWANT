@@ -135,9 +135,11 @@ def main(argv=None):
     f.add_argument(
         "--steps", nargs="+", choices=STEPS, help="only those of these steps (default: of all finished ones)"
     )
-    e = sub.add_parser("export-sac", help="write the stacked correlations as SAC files")
+    e = sub.add_parser("export-sac", help="write correlations as SAC files")
     e.add_argument("-c", "--config", required=True, help=CONFIG_HELP[None])
     e.add_argument("-o", "--out", required=True, help="folder for the SAC files")
+    e.add_argument("--daily", action="store_true", help="write each daily sub-stack instead of the stack")
+    e.add_argument("--stations", nargs="+", help="only pairs between these stations (full station names)")
     sub.add_parser("check", help="check that the programs SWANT needs are installed")
     a = p.parse_args(argv)
     if a.cmd is None:
@@ -209,7 +211,7 @@ def _run(a):
     if a.cmd == "export-sac":
         from . import export
 
-        export.run(cfg, a.out)
+        export.run(cfg, a.out, daily=a.daily, stations=a.stations)
     elif a.cmd == "figures":
         from . import redraw
 
