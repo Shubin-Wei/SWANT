@@ -153,9 +153,18 @@ def _normc4(aa):
 
 
 @njit(cache=True, nogil=True)
-def _sregn96_flat(n, zd, za, zb, zrho, vtp, rtp, rhof, rho2f, bb2f, t, c, dcda, dcdb, dcdr):
+def _sregn96_flat(
+    n, zd, za, zb, zrho, vtp, rtp, rhof, rho2f, bb2f, t, c, dcda, dcdb, dcdr, dcg=None, bc_equal_gc=False, moduli=None
+):
     """Analytical phase-velocity partials (dc/da, dc/db, dc/drho) with respect to the spherical
-    sublayer parameters (flat-earth c, matching dsurf_disp96.surfdisp96)."""
+    sublayer parameters (flat-earth c, matching dsurf_disp96.surfdisp96).
+
+    When ``dcg`` is given, also computes the azimuthal anisotropy layer kernel K_G (dimensionless
+    ratio Gc/L, Gs/L) with respect to dc = K_G (Gc/L cos 2psi + Gs/L sin 2psi):
+      - ``bc_equal_gc=False``: Bc/A = Gc/L, Bs/A = Gs/L, H = 0 (Liu et al. 2019, eq. 11-14)
+      - ``bc_equal_gc=True``:  Bc = Gc, Bs = Gs, H = 0 (Hao et al. 2026, eq. B16)
+    When ``moduli`` (n, 7) is given, stores (L, A, C, F, dc/dA, dc/dL, dc/dN) divided by us0.
+    """
     omega = 2.0 * _PI_F / t
     wvno = omega / c
     wvno2 = wvno * wvno
@@ -534,6 +543,32 @@ def _sregn96_flat(n, zd, za, zb, zrho, vtp, rtp, rhof, rho2f, bb2f, t, c, dcda, 
         dcda[m] = facah + facav
         dcdb[m] = facbv
         dcdr[m] = 0.5 * (ah * (facah + facav) + bv * facbv) / zr - 0.5 * c * c * (urur + uzuz)
+        if dcg is not None:
+            l_term = 0.5 * tl * (uzuz + 2.0 * uzdur / wvno + durdur / wvno2)
+            a_term = 0.5 * ta * urur
+            if bc_equal_gc:
+                dcg[m] = l_term + 0.5 * tl * urur
+            else:
+                dcg[m] = l_term + a_term
+        if moduli is not None:
+            # Elastic-modulus energy terms (sum = c^2 / (2 U)) and partials w.r.t. A, L, N (depthkernelTI.f90).
+            l_term = 0.5 * tl * (uzuz + 2.0 * uzdur / wvno + durdur / wvno2)
+            a_term = 0.5 * ta * urur
+            c_term = 0.5 * ta * duzduz / wvno2
+            f_term = -tf * urduz / wvno
+            # tregn96 partials: dcdah = facah + facav (w.r.t. vp), dcdbv = facbv (w.r.t. vs), dcdn = 2 * (tl/...)
+            # In isotropic reference (eta = 1, A = C, L = N, F = A - 2L):
+            #   dc/dA = 0.5 * urur / us0 + 0.5 * duzduz / (wvno2 * us0) = (a_term + c_term) / (ta * us0)
+            #   dc/dL = 0.5 * (uzuz + 2 uzdur/k + durdur/k^2) / us0 = l_term / (tl * us0)
+            #   dc/dF = -(urduz / k) / us0 = f_term / (tf * us0)
+            #   tregn96 dcdn (w.r.t. N at fixed A, C, L, F=-2L): -2 * dc/dF = 2 * urduz / (k * us0)
+            moduli[m, 0] = l_term
+            moduli[m, 1] = a_term
+            moduli[m, 2] = c_term
+            moduli[m, 3] = f_term
+            moduli[m, 4] = facah  # tregn96 dcdah (dc/da_h) * us0
+            moduli[m, 5] = facbv  # tregn96 dcdbv (dc/db_v) * us0
+            moduli[m, 6] = f_term  # tregn96 dcdn (dc/deta) * us0 at eta = 1
 
     ugr = (wvno * sumi1 + sumi2) / (omega * sumi0)
     us0 = ugr * sumi0
@@ -541,6 +576,11 @@ def _sregn96_flat(n, zd, za, zb, zrho, vtp, rtp, rhof, rho2f, bb2f, t, c, dcda, 
         dcda[m] = (dcda[m] / us0) * vtp[m]
         dcdb[m] = (dcdb[m] / us0) * vtp[m]
         dcdr[m] = (dcdr[m] / us0) * rtp[m]
+        if dcg is not None:
+            dcg[m] = dcg[m] / us0
+        if moduli is not None:
+            for col in range(7):
+                moduli[m, col] = moduli[m, col] / us0
 
 
 @njit(cache=True, nogil=True)
@@ -766,3 +806,47 @@ def kernels_from_roots(
                     return False
                 sen_vs[k, i] = val
     return True
+
+
+@njit(cache=True, nogil=True)
+def azimuthal_kernels_from_roots(dep, vsz, minthk, t, nodes, sen_g, c_phase, vp_vs=0.0, bc_equal_gc=False):
+    """Rayleigh-wave azimuthal anisotropy node kernels K_G (dimensionless Gc/L, Gs/L) from the
+    flat-earth phase velocities ``c_phase`` returned by ``dsurf_disp96.column_roots``.
+
+    Where ``_channel_decay`` exceeds ``CHANNEL_DECAY`` or a derivative is non-finite, the row of
+    ``sen_g`` is set to 0 and counted in ``skipped``.
+
+    Returns ``skipped`` (number of periods set to 0).
+    """
+    vpz, rhoz = D.materials(vsz, vp_vs)
+    rmax, rthk, rvp, rvs, rrho = D.refine(minthk, dep, vpz, vsz, rhoz)
+    zd, za, zb, zrho, vtp, rtp, rhof, rho2f, bb2f = _prepare_flat_model(rmax, rthk, rvp, rvs, rrho, False, None)
+    dcda = np.empty(rmax, F8)
+    dcdb = np.empty(rmax, F8)
+    dcdr = np.empty(rmax, F8)
+    dcg = np.empty(rmax, F8)
+    gg = np.empty(nodes, F8)
+    skipped = 0
+    for k in range(t.size):
+        if _channel_decay(zd, zb, rmax, t[k], c_phase[k]) > CHANNEL_DECAY:
+            for i in range(nodes):
+                sen_g[k, i] = 0.0
+            skipped += 1
+            continue
+        _sregn96_flat(
+            rmax, zd, za, zb, zrho, vtp, rtp, rhof, rho2f, bb2f, t[k], c_phase[k], dcda, dcdb, dcdr, dcg, bc_equal_gc
+        )
+        _param_convert(dep, minthk, rmax, dcg, gg, nodes)
+        finite = True
+        for i in range(nodes):
+            if not math.isfinite(gg[i]):
+                finite = False
+                break
+        if not finite:
+            for i in range(nodes):
+                sen_g[k, i] = 0.0
+            skipped += 1
+        else:
+            for i in range(nodes):
+                sen_g[k, i] = gg[i]
+    return skipped

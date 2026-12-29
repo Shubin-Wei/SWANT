@@ -55,6 +55,9 @@ class ForwardResult:
     seconds: dict = field(default_factory=dict)
     jacobian_gamma: object = None  # the same with respect to Vsh / Vsv, if the kernels have it
     without_mode: int = 0  # columns without a Love mode at some period (dsurf_kernels.Kernels)
+    jacobian_cos: object = None  # d time / d(Gc/L), if azimuthal kernels were requested
+    jacobian_sin: object = None  # d time / d(Gs/L), if azimuthal kernels were requested
+    azim_skipped: int = 0  # interior (column, period) pairs where K_G was set to 0
 
 
 def depth_kernels(depths, vs, periods, minthk, workers=1, interior_only=True):
@@ -74,7 +77,9 @@ def grid_constants(control, real):
 
 
 @njit(cache=True)
-def _source(F, sx, sz, rx, rz, velv, veln, gox, goz, dvx, dvz, earth, dicing, derivatives, times, fdm, metric):
+def _source(
+    F, sx, sz, rx, rz, velv, veln, gox, goz, dvx, dvz, earth, dicing, derivatives, times, fdm, metric, fdmc, fdms
+):
     """Times and derivatives of one source's receivers -> status.  metric: the topography at the nodes of veln, or None."""
     gdx, gdz, sgdl, sgs = dicing
     dnx = dvx / F(gdx)
@@ -95,32 +100,62 @@ def _source(F, sx, sz, rx, rz, velv, veln, gox, goz, dvx, dvz, earth, dicing, de
         st, t = srtimes(F, sx, sz, rx[r], rz[r], ttn, w, gox, goz, dnx, dnz, earth)
         times[r] = t
         if st == 0 and derivatives:
-            st = rpaths(
-                F,
-                sx,
-                sz,
-                rx[r],
-                rz[r],
-                fdm[r],
-                ttn,
-                veln,
-                gox,
-                goz,
-                dnx,
-                dnz,
-                dvx,
-                dvz,
-                gdx,
-                gdz,
-                earth,
-                ttnr,
-                nstsr,
-                goxr,
-                gozr,
-                dnxr,
-                dnzr,
-                metric,
-            )
+            if fdmc is not None:
+                st = rpaths(
+                    F,
+                    sx,
+                    sz,
+                    rx[r],
+                    rz[r],
+                    fdm[r],
+                    ttn,
+                    veln,
+                    gox,
+                    goz,
+                    dnx,
+                    dnz,
+                    dvx,
+                    dvz,
+                    gdx,
+                    gdz,
+                    earth,
+                    ttnr,
+                    nstsr,
+                    goxr,
+                    gozr,
+                    dnxr,
+                    dnzr,
+                    metric,
+                    fdmc[r],
+                    fdms[r],
+                )
+            else:
+                st = rpaths(
+                    F,
+                    sx,
+                    sz,
+                    rx[r],
+                    rz[r],
+                    fdm[r],
+                    ttn,
+                    veln,
+                    gox,
+                    goz,
+                    dnx,
+                    dnz,
+                    dvx,
+                    dvz,
+                    gdx,
+                    gdz,
+                    earth,
+                    ttnr,
+                    nstsr,
+                    goxr,
+                    gozr,
+                    dnxr,
+                    dnzr,
+                    metric,
+                )
         if st != 0:
             status = st
     return status
@@ -149,6 +184,8 @@ def _fields(
     fdm,
     status,
     metric=None,
+    fdmc=None,
+    fdms=None,
 ):
     """All sources in parallel; dicing = (gdx, gdz, sgdl, sgs). Each source owns its fields and heap.
     metric: the topography at the nodes of veln, per map (dsurf_terrain)."""
@@ -157,10 +194,11 @@ def _fields(
         r = slice(first[s], first[s] + count[s])
         d = r if derivatives else slice(0, 0)
         grid = gox, goz, dvx, dvz, earth, dicing, derivatives
-        if metric is None:
-            st = _source(F, sx[s], sz[s], rx[r], rz[r], velv[k], veln[k], *grid, times[r], fdm[d], None)
+        mc = metric[k] if metric is not None else None
+        if fdmc is not None:
+            st = _source(F, sx[s], sz[s], rx[r], rz[r], velv[k], veln[k], *grid, times[r], fdm[d], mc, fdmc[d], fdms[d])
         else:
-            st = _source(F, sx[s], sz[s], rx[r], rz[r], velv[k], veln[k], *grid, times[r], fdm[d], metric[k])
+            st = _source(F, sx[s], sz[s], rx[r], rz[r], velv[k], veln[k], *grid, times[r], fdm[d], mc, None, None)
         if st != 0:
             status[s] = st
 
@@ -270,7 +308,10 @@ def forward(project, real=np.float32, workers=1, kernels=None, derivatives=True,
     sx, sz, svel = m.scx[k, s].astype(real), m.scz[k, s].astype(real), np.searchsorted(used, velocity_index)
     rx, rz, file_rows = m.receiver_arrays(kk, ss, rr)
     rx, rz = rx.astype(real), rz.astype(real)
-    row_bytes = (nvz + 2) * (nvx + 2) * np.dtype(real).itemsize
+    azim = getattr(kernels, "azim", None) is not None
+    if azim and c.travel_times == "waves":
+        raise ValueError("azimuthal anisotropy is supported for ray travel times, not waves")
+    row_bytes = (3 if azim else 1) * (nvz + 2) * (nvx + 2) * np.dtype(real).itemsize
     blocks = source_blocks(count, row_bytes) if derivatives else [(0, len(first))]
     # SWANT: phase times of waves (waves.py), a block per period; the group blocks follow the phase blocks
     wave_blocks = {}
@@ -279,7 +320,7 @@ def forward(project, real=np.float32, workers=1, kernels=None, derivatives=True,
         wave_blocks = {(s0, s1): c.periods_rc[p] for p, (s0, s1) in enumerate(zip(ends[:-1], ends[1:])) if s1 > s0}
         of_group = [(s0 + ends[-1], s1 + ends[-1]) for s0, s1 in source_blocks(count[ends[-1] :], row_bytes)]
         blocks = [*wave_blocks, *(of_group if ends[-1] < len(first) else [])]
-    pieces, pieces_gamma = [], []
+    pieces, pieces_gamma, pieces_cos, pieces_sin = [], [], [], []
     seconds["fields_and_rays"] = seconds["rows"] = 0.0
     previous = numba.get_num_threads()
     numba.set_num_threads(min(workers, numba.config.NUMBA_NUM_THREADS))
@@ -305,10 +346,15 @@ def forward(project, real=np.float32, workers=1, kernels=None, derivatives=True,
         )
         for s0, s1 in blocks:
             r0, r1 = first[s0], first[s1 - 1] + count[s1 - 1]
+            fdmc = fdms = None
             if (s0, s1) in wave_blocks:
                 times[r0:r1], fdm = next(of_waves)
             else:
-                fdm = np.zeros((r1 - r0 if derivatives else 1, nvz + 2, nvx + 2), real)
+                n_fdm = r1 - r0 if derivatives else 1
+                fdm = np.zeros((n_fdm, nvz + 2, nvx + 2), real)
+                if azim and derivatives:
+                    fdmc = np.zeros((n_fdm, nvz + 2, nvx + 2), real)
+                    fdms = np.zeros((n_fdm, nvz + 2, nvx + 2), real)
                 _fields(
                     real,
                     sx[s0:s1],
@@ -331,6 +377,8 @@ def forward(project, real=np.float32, workers=1, kernels=None, derivatives=True,
                     fdm,
                     status[s0:s1],
                     metric,
+                    fdmc,
+                    fdms,
                 )
             seconds["fields_and_rays"] += time.perf_counter() - start
             bad = np.flatnonzero(status)
@@ -349,13 +397,29 @@ def forward(project, real=np.float32, workers=1, kernels=None, derivatives=True,
                 pieces.append(assemble(fdm, kk[r0:r1], kernels.vs, real))
                 if kernels.gamma is not None:
                     pieces_gamma.append(assemble(fdm, kk[r0:r1], kernels.gamma, real))
+                if azim:
+                    ftol = cutoffs(fdm)
+                    pieces_cos.append(assemble(fdmc, kk[r0:r1], kernels.azim, real, ftol=ftol))
+                    pieces_sin.append(assemble(fdms, kk[r0:r1], kernels.azim, real, ftol=ftol))
                 seconds["rows"] += time.perf_counter() - start
-            del fdm
+            del fdm, fdmc, fdms
             start = time.perf_counter()
         ncols = nvz * nvx * (len(project.depths) - 1)
-        jacobian, jacobian_gamma = (
-            None if not p else p[0] if len(p) == 1 else _stack_rows(p, ncols) for p in (pieces, pieces_gamma)
+        jacobian, jacobian_gamma, jacobian_cos, jacobian_sin = (
+            None if not p else p[0] if len(p) == 1 else _stack_rows(p, ncols)
+            for p in (pieces, pieces_gamma, pieces_cos, pieces_sin)
         )
     finally:
         numba.set_num_threads(previous)
-    return ForwardResult(times, jacobian, rows, file_rows, seconds, jacobian_gamma, kernels.without_mode)
+    return ForwardResult(
+        times,
+        jacobian,
+        rows,
+        file_rows,
+        seconds,
+        jacobian_gamma,
+        kernels.without_mode,
+        jacobian_cos,
+        jacobian_sin,
+        getattr(kernels, "azim_skipped", 0),
+    )

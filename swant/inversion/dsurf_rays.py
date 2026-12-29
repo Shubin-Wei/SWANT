@@ -102,10 +102,14 @@ def rpaths(
     dnxr,
     dnzr,
     metric=None,
+    fdmc=None,
+    fdms=None,
 ):
     """Accumulate d(time)/d(velocity vertex) of one receiver into fdm (zeroed here). Returns status.
 
-    metric (SWANT): the topography at the coarse nodes (dsurf_terrain), which turns the ray and lengthens its steps."""
+    metric (SWANT): the topography at the coarse nodes (dsurf_terrain), which turns the ray and lengthens its steps.
+    fdmc, fdms (SWANT): optional arrays accumulating the same weights times cos(2 psi) and sin(2 psi), where psi is
+    the azimuth of each segment clockwise from north (x = colatitude, z = longitude)."""
     nnz = veln.shape[0] - 1
     nnx = veln.shape[1] - 1
     isx = int((scx - goxr) / dnxr) + 1
@@ -119,6 +123,9 @@ def rpaths(
         dpl = rd1
     dpl = F(0.5) * dpl
     fdm[:, :] = F(0.0)
+    if fdmc is not None:
+        fdmc[:, :] = F(0.0)
+        fdms[:, :] = F(0.0)
     ipx = int((rcx - gox) / dnx) + 1
     ipz = int((rcz - goz) / dnz) + 1
     if ipx < 1 or ipx >= nnx or ipz < 1 or ipz >= nnz:
@@ -214,6 +221,8 @@ def rpaths(
             wi,
             vio,
             wio,
+            fdmc,
+            fdms,
         )
         rgx = nx_
         rgz = nz_
@@ -256,6 +265,8 @@ def rpaths(
             wi,
             vio,
             wio,
+            fdmc,
+            fdms,
         )
     return 0 if sw == 1 else NOT_REACHED
 
@@ -290,8 +301,19 @@ def _segment(
     wi,
     vio,
     wio,
+    fdmc=None,
+    fdms=None,
 ):
     """Trapezoidal 1/v^2 B-spline weights of one straight step of length dpl, split at B-spline cell faces."""
+    c2 = F(0.0)
+    s2 = F(0.0)
+    if fdmc is not None:
+        dn = rx0 - rx1  # northward (-delta x, x = colatitude)
+        de = (rz1 - rz0) * math.sin(F(0.5) * (rx0 + rx1))  # eastward (delta z * sin x)
+        r2 = dn * dn + de * de
+        if r2 > F(0.0):
+            c2 = (dn * dn - de * de) / r2
+            s2 = F(2.0) * dn * de / r2
     ivx = (ipx - 1) // gdx + 1
     ivz = (ipz - 1) // gdz + 1
     ivxo = (ipxo - 1) // gdx + 1
@@ -362,5 +384,8 @@ def _segment(
                 rd2 = vio[m - 1] * wio[l - 1] / (velo * velo)
                 rd1 = -(rd1 + rd2) * dinc / F(2.0)
                 fdm[ivzt - 2 + l, ivxt - 2 + m] = rd1 + fdm[ivzt - 2 + l, ivxt - 2 + m]
+                if fdmc is not None:
+                    fdmc[ivzt - 2 + l, ivxt - 2 + m] = rd1 * c2 + fdmc[ivzt - 2 + l, ivxt - 2 + m]
+                    fdms[ivzt - 2 + l, ivxt - 2 + m] = rd1 * s2 + fdms[ivzt - 2 + l, ivxt - 2 + m]
         pgx = rigx
         pgz = rigz

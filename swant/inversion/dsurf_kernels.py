@@ -39,12 +39,33 @@ F4 = np.float32
 class Kernels:
     """Phase velocity (periods, ny, nx) and node partials with respect to Vs along the Brocher relation (periods, ny,
     nx, nz) in double; gamma: the partials with respect to Vsh / Vsv, if the model has it; without_mode: how many interior
-    columns have no Love mode at some period."""
+    columns have no Love mode at some period; azim: azimuthal anisotropy node kernels K_G (periods, ny, nx, nz) in
+    double, if requested; azim_skipped: interior (column, period) pairs where K_G was set to 0 because
+    _channel_decay exceeded CHANNEL_DECAY or the derivative was non-finite."""
 
     phase: np.ndarray
     vs: np.ndarray
     gamma: np.ndarray = None
     without_mode: int = 0
+    azim: np.ndarray = None
+    azim_skipped: int = 0
+
+
+def _azim_mode(azim, wave, nrc, n_periods, gamma):
+    """Validate and normalize ``azim`` -> None (off) or bool (bc_equal_gc)."""
+    if not azim:
+        return None
+    if wave != "rayleigh":
+        raise ValueError("azimuthal anisotropy is supported for Rayleigh waves only")
+    if nrc < n_periods:
+        raise ValueError("azimuthal anisotropy is supported for phase velocities only")
+    if gamma is not None:
+        raise ValueError("azimuthal and radial anisotropy cannot be enabled together")
+    if azim in (True, "ratio"):
+        return False
+    if azim == "equal":
+        return True
+    raise ValueError("azim must be False, True, 'ratio', or 'equal'")
 
 
 def _inputs(depths, vs, periods, minthk, workers):
@@ -139,15 +160,28 @@ def _map(job, n, workers):
         return [first] + list(pool.map(job, range(1, n)))
 
 
-def depth_kernels(depths, vs, periods, minthk, workers=1, interior_only=True, nrc=None, vp_vs=0.0, wave="rayleigh"):
+def _azim_kernel(z, col, mt, t, nodes, sg, roots, vp_vs, bc_equal_gc):
+    """Compute azimuthal anisotropy kernels K_G for one column using its phase-velocity roots -> skipped count."""
+    from .dsurf_sregn import azimuthal_kernels_from_roots
+
+    vs, _ = _split(z, col)
+    _, _, r = roots[0]
+    return int(azimuthal_kernels_from_roots(z, vs, mt, t, nodes, sg, r[1], vp_vs, bc_equal_gc))
+
+
+def depth_kernels(
+    depths, vs, periods, minthk, workers=1, interior_only=True, nrc=None, vp_vs=0.0, wave="rayleigh", azim=False
+):
     """Velocities and node partials of every column of a (nz, ny, nx) REAL model, as CalSurfG reads them.
 
     nrc: the first nrc periods are phase velocities, the others group velocities (default: all phase).
     vp_vs: Vp / Vs (inv.vp_vs_ratio; 0: Brocher 2005, dsurf_disp96.materials).
     interior_only=False computes partials for every column and node (depthkernel's full loop, for comparisons).
+    azim: False (default), True/'ratio' (Bc/A = Gc/L), or 'equal' (Bc = Gc).
     """
     z, vs, t, mt = _inputs(depths, vs, periods, minthk, workers)
     nrc = t.size if nrc is None else int(nrc)
+    bc_equal_gc = _azim_mode(azim, wave, nrc, t.size, None)
     nz, ny, nx = vs.shape
     columns = vs.reshape(nz, -1).T
     interior = np.zeros((ny, nx), bool)
@@ -163,19 +197,36 @@ def depth_kernels(depths, vs, periods, minthk, workers=1, interior_only=True, nr
         col = np.ascontiguousarray(columns[first_of[i]])
         if unique[i, -1]:
             s = np.zeros((len(t), nz))
-            return _checked(_kernel(z, col, mt, t, nrc, nodes, s, vp_vs=vp_vs, wave=wave), t), s
-        return _checked(_velocity(z, col, _roots(z, col, mt, t, nrc, vp_vs, wave), t.size, wave), t), None
+            roots = _roots(z, col, mt, t, nrc, vp_vs, wave)
+            c = _checked(_kernel(z, col, mt, t, nrc, nodes, s, roots=roots, vp_vs=vp_vs, wave=wave), t)
+            if bc_equal_gc is not None:
+                sg = np.zeros((len(t), nz))
+                sk = _azim_kernel(z, col, mt, t, nodes, sg, roots, vp_vs, bc_equal_gc)
+                return c, s, sg, sk
+            return c, s, None, 0
+        return _checked(_velocity(z, col, _roots(z, col, mt, t, nrc, vp_vs, wave), t.size, wave), t), None, None, 0
 
     results = _map(job, len(unique), workers)
     phase = np.empty((len(unique), len(t)))
     partials = np.zeros((len(unique), len(t), nz))
-    for i, (c, p) in enumerate(results):
+    azim_partials = None if bc_equal_gc is None else np.zeros((len(unique), len(t), nz))
+    skipped_unique = np.zeros(len(unique), np.int64)
+    for i, (c, p, sg, sk) in enumerate(results):
         phase[i] = c
         if p is not None:
             partials[i] = p
+        if sg is not None:
+            azim_partials[i] = sg
+            skipped_unique[i] = sk
     phase = phase[inverse].T.reshape(len(t), ny, nx)
     partials = partials[inverse].reshape(ny, nx, len(t), nz).transpose(2, 0, 1, 3)
-    return Kernels(phase, np.ascontiguousarray(partials))
+    if azim_partials is None:
+        return Kernels(phase, np.ascontiguousarray(partials))
+    azim_partials = azim_partials[inverse].reshape(ny, nx, len(t), nz).transpose(2, 0, 1, 3)
+    skipped_total = int(skipped_unique[inverse].sum())
+    return Kernels(
+        phase, np.ascontiguousarray(partials), azim=np.ascontiguousarray(azim_partials), azim_skipped=skipped_total
+    )
 
 
 class LazyKernels(Kernels):
@@ -189,10 +240,13 @@ class LazyKernels(Kernels):
     roots of the phase velocities (searched once per column).  seconds: the time spent on partials.  gamma: Vsh / Vsv
     of the nodes (module text)."""
 
-    def __init__(self, depths, vs, periods, minthk, workers=1, nrc=None, vp_vs=0.0, wave="rayleigh", gamma=None):
+    def __init__(
+        self, depths, vs, periods, minthk, workers=1, nrc=None, vp_vs=0.0, wave="rayleigh", gamma=None, azim=False
+    ):
         self._z, self._vs, self._t, self._mt = _inputs(depths, vs, periods, minthk, workers)
         self._workers = workers
         self._nrc = self._t.size if nrc is None else int(nrc)
+        self._bc_equal_gc = _azim_mode(azim, wave, self._nrc, self._t.size, gamma)
         nz, ny, nx = self._vs.shape
         self._vp_vs, self._wave = vp_vs, wave
         phase, self._roots = _phase_and_roots(depths, vs, periods, minthk, workers, self._nrc, vp_vs, wave, gamma)
@@ -201,7 +255,8 @@ class LazyKernels(Kernels):
         inner = self._columns[:, 1:-1, 1:-1].reshape(len(self._columns), -1).T
         self.without_mode = sum(c.tobytes() in lost for c in inner) if lost else 0
         shape = (len(self._t), ny, nx, nz)
-        super().__init__(phase, np.zeros(shape), None if gamma is None else np.zeros(shape))
+        azim_arr = None if self._bc_equal_gc is None else np.zeros(shape)
+        super().__init__(phase, np.zeros(shape), None if gamma is None else np.zeros(shape), azim=azim_arr)
         self.done = np.zeros((ny, nx), bool)
         self._cache = {}
         self.seconds = 0.0
@@ -227,13 +282,22 @@ class LazyKernels(Kernels):
             _checked(
                 _kernel(self._z, col, self._mt, self._t, self._nrc, nz - 1, s, roots, self._vp_vs, self._wave), self._t
             )
-            return s
+            if self._bc_equal_gc is None:
+                return s
+            sg = np.zeros((len(self._t), nz))
+            sk = _azim_kernel(self._z, col, self._mt, self._t, nz - 1, sg, roots, self._vp_vs, self._bc_equal_gc)
+            return s, sg, sk
 
         if todo:
             for key, s in zip(todo, _map(job, len(todo), self._workers)):
                 self._cache[key] = s
         for j, i, key in zip(jj, ii, keys):
-            if self.gamma is None:
+            if self._bc_equal_gc is not None:
+                s, sg, sk = self._cache[key]
+                self.vs[:, j, i, :] = s
+                self.azim[:, j, i, :] = sg
+                self.azim_skipped += sk
+            elif self.gamma is None:
                 self.vs[:, j, i, :] = self._cache[key]
             else:
                 self.vs[:, j, i, :], self.gamma[:, j, i, :] = self._cache[key]

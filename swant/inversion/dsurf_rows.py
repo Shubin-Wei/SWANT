@@ -76,11 +76,12 @@ def _fill(F, fdm, knum, sen_vs, ftol, nparam, indptr, indices, data):
                     at += 1
 
 
-def assemble(fdm, knum, sen_vs, real=np.float32):
+def assemble(fdm, knum, sen_vs, real=np.float32, ftol=None):
     """CSR rows of all data.
 
     fdm (rows, nvz+2, nvx+2) REAL; knum (rows,) 0-based kernel period index; sen_vs (periods, ny, nx, nz) double
-    node kernels (derivatives along the Brocher relation, dsurf_kernels).
+    node kernels (derivatives along the Brocher relation, dsurf_kernels); ftol (rows,) optional per-row cutoff
+    (default: cutoffs(fdm)).
     """
     real = np.dtype(real).type
     nz = sen_vs.shape[3]
@@ -90,7 +91,7 @@ def assemble(fdm, knum, sen_vs, real=np.float32):
         np.ascontiguousarray(knum, np.int64),
         np.ascontiguousarray(sen_vs, np.float64),
     )
-    ftol = cutoffs(args[0])
+    ftol = cutoffs(args[0]) if ftol is None else np.ascontiguousarray(ftol, real)
     counts = _count(real, *args, ftol, nparam)
     indptr = np.zeros(len(counts) + 1, dtype=np.int64)
     np.cumsum(counts, out=indptr[1:])
