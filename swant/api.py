@@ -354,7 +354,7 @@ def read_maps(source, velocity="phase"):
         Named tuple of ``lon`` [nlon], ``lat`` [nlat] and ``period`` [nperiod] (s), all increasing, and ``values``, a
         dict of arrays [nlon, nlat, nperiod] by the names of the columns of the file: v_kms, dv_percent (change from
         the median velocity of the pairs at that period), resolution_km and centre_offset_km (NaN outside the array),
-        dws (sum of the derivatives of the data; 0: no data).
+        dws (sum of the derivatives of the data; 0: no data), and sigma_kms when present (random error, excluding smoothing bias).
 
     Examples
     --------

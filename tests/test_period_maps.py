@@ -68,3 +68,23 @@ def test_the_nodes_of_a_line_are_those_beside_a_station():
     lon, lat = (a.ravel() for a in np.meshgrid(117.0 + np.arange(5) / KX, 40.0 + np.arange(5) / KY, indexing="ij"))
     line = np.array([[117.0, 40.0], [117.0 + 4 / KX, 40.0]])
     assert period_maps.under_array(lon, lat, line, True, 1.01).tolist() == [0, 1, 5, 15, 20, 21]
+
+
+def test_map_errors_propagate_through_spline(gradient):
+    from swant.inversion import model_errors, resolution
+
+    pdir, stations, _ = gradient
+    lon, lat = period_maps.velocities(pdir)[:2]
+    nodes = period_maps.under_array(lon, lat, stations, False, 1.0)[::10]
+    matrix, sigma = period_maps.resolution_matrix(pdir, 2, nodes)
+    project, _, data, prior, (times, weight) = resolution.final_system(pdir, 2, kernels=period_maps.map_kernels)
+    c = project.control
+    shape = (1, c.ny - 2, c.nx - 2)
+    spline = period_maps.spline_values(*shape[1:])
+    _, _, gain = resolution.solve(data, prior, np.arange(data.shape[1]), shape, 2)
+    observed = project.measurements.observed.astype(float)
+    r = weight / np.linalg.norm(weight.astype(float)) * (observed - times) / observed
+    want = model_errors.random_variance((spline[nodes] @ gain) * r, model_errors.row_stations(project.measurements))
+    np.testing.assert_allclose(sigma[nodes] ** 2, want, rtol=1e-6)
+    assert np.isnan(np.delete(sigma, nodes)).all()
+    np.testing.assert_array_equal(matrix, period_maps.resolution_matrix(pdir, 2))
