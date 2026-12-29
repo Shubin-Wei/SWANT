@@ -194,11 +194,21 @@ def _fields(
         r = slice(first[s], first[s] + count[s])
         d = r if derivatives else slice(0, 0)
         grid = gox, goz, dvx, dvz, earth, dicing, derivatives
-        mc = metric[k] if metric is not None else None
-        if fdmc is not None:
-            st = _source(F, sx[s], sz[s], rx[r], rz[r], velv[k], veln[k], *grid, times[r], fdm[d], mc, fdmc[d], fdms[d])
+        if metric is None:
+            if fdmc is None:
+                st = _source(F, sx[s], sz[s], rx[r], rz[r], velv[k], veln[k], *grid, times[r], fdm[d], None, None, None)
+            else:
+                st = _source(
+                    F, sx[s], sz[s], rx[r], rz[r], velv[k], veln[k], *grid, times[r], fdm[d], None, fdmc[d], fdms[d]
+                )
+        elif fdmc is None:
+            st = _source(
+                F, sx[s], sz[s], rx[r], rz[r], velv[k], veln[k], *grid, times[r], fdm[d], metric[k], None, None
+            )
         else:
-            st = _source(F, sx[s], sz[s], rx[r], rz[r], velv[k], veln[k], *grid, times[r], fdm[d], mc, None, None)
+            st = _source(
+                F, sx[s], sz[s], rx[r], rz[r], velv[k], veln[k], *grid, times[r], fdm[d], metric[k], fdmc[d], fdms[d]
+            )
         if st != 0:
             status[s] = st
 
