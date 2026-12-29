@@ -32,7 +32,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 from scipy.linalg import cho_factor, cho_solve
-from scipy.sparse import diags, kron
+from scipy.sparse import csr_matrix, diags, kron
 from threadpoolctl import threadpool_limits
 
 from .. import geo, resources
@@ -117,13 +117,33 @@ def resolution_matrix(pdir, workers, nodes=None):
         residual = weight / np.linalg.norm(weight.astype(float)) * (observed - times) / observed
         stations = model_errors.row_stations(project.measurements)
         sigma = np.full(spline.shape[0], np.nan)
-        # H^-1 G' as in resolution.solve, but in model space (a single map).
-        # Apply the spline before squaring the residual effects.
-        for first in range(0, len(nodes), 64):
-            part = nodes[first : first + 64]
-            gain = (data @ cho_solve(factor, spline[part].toarray().T)).T
-            sigma[part] = np.sqrt(model_errors.random_variance(gain * residual, stations))
+        sigma[nodes] = np.sqrt(clustered_variance(factor, data, spline[nodes], residual, stations))
     return resolution, sigma
+
+
+def clustered_variance(factor, data, spline, residual, stations):
+    """The station-clustered variance of the spline values, as in model_errors.random_variance.
+
+    Summing the weighted data rows in each cluster before solving gives the same effects by linearity:
+    S H^-1 (sum_i G_i' r_i). Solve for blocks of clusters to bound the dense workspace.
+    """
+    m = np.arange(len(stations))
+    pair = np.unique(np.sort(stations, axis=1), axis=0, return_inverse=True)[1].ravel()
+    of_pair = csr_matrix((np.ones(m.size), (pair, m)))
+    of_station = csr_matrix((np.ones(2 * m.size), (stations.T.ravel(), np.r_[m, m])))
+    weighted = data.multiply(residual[:, None]).tocsr()
+
+    def squares(groups):
+        rhs = (groups @ weighted).tocsr()
+        variance = np.zeros(spline.shape[0])
+        for first in range(0, rhs.shape[0], 512):
+            block = rhs[first : first + 512].toarray().T
+            effects = spline @ cho_solve(factor, block, overwrite_b=True, check_finite=False)
+            variance += np.einsum("ij,ij->i", effects, effects)
+        return variance
+
+    pairs, station = (squares(groups) for groups in (of_pair, of_station))
+    return np.maximum(station - pairs, pairs)
 
 
 def resolutions(matrix, xy, nodes, spacing, workers):

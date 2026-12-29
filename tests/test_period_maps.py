@@ -88,3 +88,23 @@ def test_map_errors_propagate_through_spline(gradient):
     np.testing.assert_allclose(sigma[nodes] ** 2, want, rtol=1e-6)
     assert np.isnan(np.delete(sigma, nodes)).all()
     np.testing.assert_array_equal(matrix, period_maps.resolution_matrix(pdir, 2))
+
+
+def test_clustered_variance_equals_ungrouped_gain():
+    from scipy.linalg import cho_factor, cho_solve
+    from scipy.sparse import csr_matrix
+
+    from swant.inversion import model_errors
+
+    rng = np.random.default_rng(71)
+    data = csr_matrix(rng.normal(size=(8, 20)).astype(np.float32))
+    normal = (data.T.astype(float) @ data).toarray() + np.eye(20)
+    factor = cho_factor(normal)
+    spline = period_maps.spline_values(4, 5)[[1, 6, 12, 19]]
+    residual = rng.normal(size=8)
+    # Repeated and reversed pairs exercise the pair subtraction as well as the station sums.
+    stations = np.array([[0, 1], [2, 0], [1, 0], [1, 2], [2, 3], [0, 2], [3, 1], [2, 1]])
+    effects = (data @ cho_solve(factor, spline.toarray().T)).T * residual
+    want = model_errors.random_variance(effects, stations)
+    got = period_maps.clustered_variance(factor, data, spline, residual, stations)
+    np.testing.assert_allclose(got, want, rtol=1e-13)
