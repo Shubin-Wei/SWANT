@@ -75,6 +75,7 @@
 | `substack_hours` | 24 | 子叠加长度（h），为 24 的整数因子。默认刀切质控每台对需至少三有效组，init 可建议更短组长 |
 | `max_distance_km` | `null` | 只计算这一距离以内的台对。每天只读取入选台对涉及的台站，没有入选台对的日期跳过 |
 | `notch_hz` | `null` | 从叠加互相关中零相位陷波去掉的窄带干扰，`[[f_Hz, 半宽_Hz], ...]`；`null`：不陷波。`swant cc` 在日志里列出窄谱线的中心频率和半宽，把要去掉的抄进来。 |
+| `horizontal_config` | `null` | 只限瑞雷波：同一台阵 Love 波的配置文件；相对路径从本文件所在的文件夹算起。给出后，`swant cc` 用其中清洗好的北、东分量加算 ZR、RZ 互相关。两份配置的 `clean.fs_hz` 须相同，`data.response` 须都给或都不给 |
 | `overlap` | 0.5 | 段的重叠（Welch 平均；Seats et al. 2012） |
 | `max_over_std` | 20 | 去趋势后的最大绝对振幅超过该台站日去趋势后非零残差段 RMS 中位数这么多倍的段不用（NoisePy，Jiang & Denolle 2020）。0 关闭峰值筛选。始终剔除缺数段和去趋势后残差全零的段。日志按台站给出无缺数段中没用上的比例 |
 | `stack_method` | `robust` | 子叠加的叠加方式：`robust`（每个子叠加一个权重，为 Huber 权重的平方，Huber 1981；Pavlis & Vernon 2010：受干扰的一天或一小时权重降低，波形不变；无降权时与 `linear` 相同）或 `linear`（全部段的平均，Bensen et al. 2007）。见[手册](manual/3_correlation.zh.md) |
@@ -107,6 +108,7 @@
 | `fj_window_wavelengths` | 4 | 仅测线：窗口长为这么多个波长、沿测线移动，由窗内 F-J 谱得到每个台对自己的参考；不小于 1，`null` 为全台阵一条曲线。见 [手册](manual/4_array_spectrum.zh.md) |
 | `fj_areal_window_wavelengths` | null | 仅面阵：移动圆形 F-J 子阵直径的波长数，不足 10 台则扩大；不小于 1（例如 4），`null` 为全阵一条曲线。见[手册](manual/4_array_spectrum.zh.md) |
 | `fj_smoothness` | 10 | 自动拾取时每个相邻速度差平方的惩罚系数（速度用 km/s）。0 恢复逐频率最大值。`fj_points` 优先 |
+| `fj_correlations` | `null` | `null`：平常的 F-J 谱；`ZR-RZ`：用 (ZR−RZ)/2 取面阵的参考曲线，逆进时谱为正（Hu et al. 2020）。只限瑞雷波，须设 `reference: fj` 和 `fj_areal_window_wavelengths`，并给出 `cc.horizontal_config`。基阶顺进的地方（硬基底上的软盖层）不能用 |
 | `fj_method` | `mfj` | F-J 变换核函数：`mfj`（改进 F-J，采用第一类零阶汉克尔函数 H₀⁽¹⁾，Xi et al. 2021，抑制交错假脊）或 `fj`（经典 J₀ 变换，Wang et al. 2019） |
 | `alpha_mode` | `wavelength` | 高斯滤波器宽度 α：`wavelength`（先按路径波长数的平方根缩放，隔离后按波长数线性缩放，范围 5–50）或 `distance`（EGFAnalysisTimeFreq 台距插值表） |
 | `phase_match_isolate` | `true` | 两遍法 AFTAN 相位匹配时域隔离：在测量 U 和 c 前先做一次相位均衡与时域加窗，隔离基阶面波（Levshin & Ritzwoller 2001） |
