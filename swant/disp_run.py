@@ -93,7 +93,7 @@ def measurement_band(cfg, step):
 FJ_FORMAT = 3
 
 
-def _reusable_fj(path, stack_path, freqs, c_scan, max_dist, fj_method="fj", exclude_pairs=()):
+def _reusable_fj(path, stack_path, freqs, c_scan, max_dist, fj_method="fj", exclude_pairs=(), kind="ZZ"):
     if not os.path.exists(path):
         return None
     st = os.stat(stack_path)
@@ -104,6 +104,7 @@ def _reusable_fj(path, stack_path, freqs, c_scan, max_dist, fj_method="fj", excl
                 h.attrs.get("fj_format") == FJ_FORMAT
                 and "topography" not in h.attrs
                 and h.attrs.get("fj_method", "fj") == fj_method
+                and h.attrs.get("fj_correlations", None if kind == "ZR-RZ" else kind) == kind
                 and h.attrs.get("exclude_pairs", "[]") == json.dumps(sorted(exclude_pairs))
                 and h.attrs.get("stack_size") == st.st_size
                 and h.attrs.get("stack_mtime") == st.st_mtime_ns
@@ -164,6 +165,19 @@ def run(cfg):
         stated, shown = h.attrs.get("convention"), h.attrs.get("data_convention")
         parts = [k for k in ("ccf", "ccf_rr") if k in h]
         one_sided = h.attrs.get("one_sided", False)
+        cross = cfg["disp"]["fj_correlations"] == "ZR-RZ"
+        if cross:
+            if not all(key in h for key in ("ccf_zr", "ccf_rz", "count_cross")):
+                raise C.ConfigError(
+                    "disp.fj_correlations: ZR-RZ needs ccf_zr, ccf_rz and count_cross in stack.h5; set cc.horizontal_config and run `swant cc`"
+                )
+            parts = ["ccf_zr", "ccf_rz"]
+            kind = "ZR-RZ"
+            cross_count = h["count_cross"][:]
+        elif cfg["data"]["wave"] == "love":
+            kind = "TT-RR" if "ccf_rr" in h else "TT"
+        else:
+            kind = "ZZ"
     if one_sided and cfg["disp"]["direction_correction"]:
         raise C.ConfigError(
             "disp.direction_correction needs two-sided correlations. The files of correlations.folder are one-sided: "
@@ -210,12 +224,25 @@ def run(cfg):
                 % (len(exclude_pairs), np.count_nonzero(omitted & (cnt > 0)))
             )
             cnt[omitted] = 0
+            if cross:
+                cross_count[omitted] = 0
             if not cnt.any():
                 raise C.ConfigError("no pairs with correlations left after disp.exclude_pairs")
             tmp = cleanup.enter_context(tempfile.TemporaryDirectory(dir=step.data))
             measurement_stack = selected_stack(stack, os.path.join(tmp, "stack.h5"), cnt)
         use = np.where(cnt > 0)[0]
         dist = dist_all[use]
+        ref_use = np.flatnonzero(cross_count > 0) if cross else use
+        ref_dist = dist_all[ref_use]
+        if cross:
+            if not ref_use.size:
+                raise C.ConfigError("disp.fj_correlations: ZR-RZ has no pairs with count_cross > 0")
+            nref = np.count_nonzero(ref_dist <= (cfg["disp"]["fj_max_distance_km"] or np.inf))
+            step.say("ZR-RZ reference: %d pairs with cross-component data within disp.fj_max_distance_km" % nref)
+            step.say("ZR-RZ follows retrograde Rayleigh-wave motion.")
+            step.say(
+                "WARNING: the fundamental mode can be prograde over a soft cover; do not use this reference there. Inspect figures/fj_reference.png."
+            )
         for f in glob.glob(step.path("reference_input_*")) + glob.glob(step.path("higher_mode_input_*")):  # earlier run
             os.remove(f)
         if cfg["disp"]["reference"] != "fj":  # kept with the results: swant inv rewrites its vs_model.csv
@@ -228,7 +255,7 @@ def run(cfg):
         fj_method = cfg["disp"]["fj_method"]
         c_scan = reference.scan_velocities(cfg["data"]["velocity_range_kms"])
         cached_fj = _reusable_fj(
-            fj_path, stack, freqs, c_scan, cfg["disp"]["fj_max_distance_km"], fj_method, exclude_pairs
+            fj_path, stack, freqs, c_scan, cfg["disp"]["fj_max_distance_km"], fj_method, exclude_pairs, kind=kind
         )
         ground = topography.read(cfg["data"]["topography"]) if cfg["data"]["topography"] else None
         if ground and not ground.holds(*(np.r_[coords[k + "1"], coords[k + "2"]] for k in ("lon", "lat"))):
@@ -236,14 +263,30 @@ def run(cfg):
         need_spectra = cached_fj is None or reference.local_windows(cfg) or ground
         X = None
         if need_spectra:
-            X = [fj.stack_spectra(stack, use, freqs, analytic=(fj_method == "mfj"), key=key) for key in parts]
-            X = np.stack(X, axis=-1) if cfg["data"]["wave"] == "love" else X[0]
-        ref = reference.build(cfg, X, dist, freqs, step.say, coords, n_cores, fj_image=cached_fj, use=use)
+            X = [fj.stack_spectra(stack, ref_use, freqs, analytic=(fj_method == "mfj"), key=key) for key in parts]
+            if cross:
+                X = 0.5 * (X[0] - X[1])
+            else:
+                X = np.stack(X, axis=-1) if cfg["data"]["wave"] == "love" else X[0]
+        ref = reference.build(
+            cfg, X, ref_dist, freqs, step.say, coords, n_cores, fj_image=cached_fj, use=ref_use, kind=kind
+        )
         if ground:
             step.say("topography: smoothing the ground to the wavelength of every frequency")
             stretch_c, stretch_u = topography.stretches(ground, coords, freqs, ref["c"])
             if cfg["disp"]["reference"] == "fj":  # that one, with the distances on the map, gave the wavelengths
-                ref = reference.build(cfg, X, dist, freqs, step.say, coords, n_cores, use=use, stretch=stretch_c[use])
+                ref = reference.build(
+                    cfg,
+                    X,
+                    ref_dist,
+                    freqs,
+                    step.say,
+                    coords,
+                    n_cores,
+                    use=ref_use,
+                    stretch=stretch_c[ref_use],
+                    kind=kind,
+                )
             topography.report(step, freqs, stretch_c[use], ground.lengthening(ground.metric(0.0), coords)[use])
         reference.write_csv(step.path("reference.csv"), ref)
         st = os.stat(stack)
@@ -256,6 +299,7 @@ def run(cfg):
             h.attrs["guides"] = json.dumps(ref["fj_guides"], default=float)
             h.attrs["fj_format"] = FJ_FORMAT
             h.attrs["fj_method"] = fj_method
+            h.attrs["fj_correlations"] = kind
             if exclude_pairs:
                 h.attrs["exclude_pairs"] = json.dumps(sorted(exclude_pairs))
             h.attrs["stack_size"] = st.st_size

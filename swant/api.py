@@ -479,7 +479,7 @@ def fj_spectrum(ccf, fs, distance, freqs, velocities, method="mfj", ccf_rr=None)
         return fj.spectrum_at(x, np.arange(-half, half + 1) / fs, freqs)
 
     X = spectra(ccf) if ccf_rr is None else np.stack([spectra(ccf), spectra(ccf_rr)], axis=-1)
-    return fj.image(X, np.asarray(distance, float), freqs, velocities)
+    return fj.image(X, np.asarray(distance, float), freqs, velocities, kind="ZZ" if ccf_rr is None else "TT-RR")
 
 
 def phase_velocity(depth, vs, periods, wave="rayleigh", vp_vs=None):

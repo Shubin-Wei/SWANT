@@ -965,6 +965,11 @@ def test_fj_cache_invalidates_on_fj_method_change(tmp_path):
         h.attrs["fj_max_distance_km"] = -1.0
     assert disp_run._reusable_fj(fj_path, stack, freqs, c_scan, None, "mfj") is not None
     assert disp_run._reusable_fj(fj_path, stack, freqs, c_scan, None, "fj") is None
+    assert disp_run._reusable_fj(fj_path, stack, freqs, c_scan, None, "mfj", kind="ZR-RZ") is None
+    with h5py.File(fj_path, "r+") as h:
+        h.attrs["fj_correlations"] = "ZR-RZ"
+    assert disp_run._reusable_fj(fj_path, stack, freqs, c_scan, None, "mfj") is None
+    assert disp_run._reusable_fj(fj_path, stack, freqs, c_scan, None, "mfj", kind="ZR-RZ") is not None
 
 
 @pytest.mark.parametrize("isolate", [False, True])

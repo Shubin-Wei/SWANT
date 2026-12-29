@@ -95,12 +95,19 @@ def _held(neumann):
 LOVE = (_derivative(j0, j1), _held(_derivative(y0, y1))), (_over_x(j1), _held(_over_x(y1)))
 
 
-def components(X):
-    """Spectra [pair] of vertical correlations, or [pair, 2] of TT and RR, [pair, 1] of TT alone (the Rayleigh waves in
-    it stay) -> [(spectra [pair], J, Y), ...]."""
-    if X.ndim == 1:
+def components(X, kind):
+    """Spectra of a single frequency -> (spectra [pair], J, Y) for each term.
+    ZR-RZ holds the antisymmetric mixed-component spectrum (ZR - RZ) / 2 (Hu et al. 2020, eqs. 13–16).
+    """
+    if kind == "ZZ":
         return [(X, j0, y0)]
-    return [(X[:, c], *LOVE[c]) for c in range(X.shape[1])]
+    if kind == "ZR-RZ":
+        return [(X, j1, _held(y1))]
+    if kind == "TT":
+        return [(X[:, 0], *LOVE[0])]
+    if kind == "TT-RR":
+        return [(X[:, c], *LOVE[c]) for c in range(2)]
+    raise ValueError("unknown F-J correlations: %s" % kind)
 
 
 def apart(r):
@@ -159,7 +166,7 @@ def stack_spectra(path, rows, freqs, block=2000, analytic=False, key="ccf"):
     return X
 
 
-def image(X, dist, freqs, c, log=None):
+def image(X, dist, freqs, c, log=None, kind="ZZ"):
     """max(I(f, c), 0) [nfreq, nc] of the spectra X [npair, nfreq] (or [npair, nfreq, 2], TT and RR, for Love waves;
     stack_spectra, spectrum_at, or causal_spectra_at for Modified F-J when X is complex) of the pairs at distances dist
     (km): the positive main lobes, as Wang et al. (2019), Xi et al. (2021) and CC-FJpy (Li et al. 2021).
@@ -173,7 +180,7 @@ def image(X, dist, freqs, c, log=None):
             mfj_integral(np.real(x), np.imag(x), dist, k, bessel, neumann)
             if is_mfj
             else fj_integral(x, dist, k, bessel)
-            for x, bessel, neumann in components(X[:, i])
+            for x, bessel, neumann in components(X[:, i], kind)
         )
         out[i] = np.maximum(val, 0.0)
         if log and (((i + 1) % every == 0 and monotonic() - last >= 1) or i + 1 == len(freqs)):

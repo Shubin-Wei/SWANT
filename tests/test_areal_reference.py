@@ -2,7 +2,7 @@
 
 import numpy as np
 import pytest
-from scipy.special import j0, jv, y0, yv
+from scipy.special import j0, j1, jv, y0, y1, yv
 
 from swant import areal_reference, fj, reference
 from swant.config import ConfigError, check_disp, defaults
@@ -17,7 +17,7 @@ def geometry(n=16):
     return coords, np.linalg.norm(xy[i] - xy[j], axis=1), i, j
 
 
-@pytest.mark.parametrize("wave", ["rayleigh", "love", "modified", "modified_love"])
+@pytest.mark.parametrize("wave", ["rayleigh", "love", "modified", "modified_love", "cross", "modified_cross"])
 def test_window_integrals_use_ground_distances_and_both_horizontal_components(wave):
     coords, dist, i, j = geometry()
     freqs = np.array([0.9, 1.2, 1.6])
@@ -30,14 +30,21 @@ def test_window_integrals_use_ground_distances_and_both_horizontal_components(wa
         X = np.stack(((j0(kr) - jv(2, kr)) / 2, (j0(kr) + jv(2, kr)) / 2), axis=-1)
         if wave == "modified_love":
             X = X + 1j * np.stack(((y0(kr) - yv(2, kr)) / 2, (y0(kr) + yv(2, kr)) / 2), axis=-1)
+    elif wave in ("cross", "modified_cross"):
+        X = j1(kr)
+        if wave == "modified_cross":
+            X = X + 1j * y1(np.maximum(kr, 1))
     elif wave == "modified":
         X = j0(kr) + 1j * y0(kr)
     else:
         X = j0(kr)
+    kind = "TT-RR" if wave in ("love", "modified_love") else "ZZ"
+    if wave in ("cross", "modified_cross"):
+        kind = "ZR-RZ"
     use = np.arange(len(dist))
     _, _, _, first, second, minimum, reach = areal_reference.grids(coords, use)
     img, diameter = areal_reference.node_spectra(
-        X, dist, freqs, c_scan, c / freqs, minimum, reach, first, second, 4.0, stretch
+        X, dist, freqs, c_scan, c / freqs, minimum, reach, first, second, 4.0, stretch, kind=kind
     )
     # Independently compute the F-J integral on the pairs inside each circular window.
     for n in range(len(reach)):
@@ -46,7 +53,7 @@ def test_window_integrals_use_ground_distances_and_both_horizontal_components(wa
             if np.unique(np.r_[i[rows], j[rows]]).size < 10 or r[rows, k].max() < c / f:
                 assert not img[n, k].any()
                 continue
-            whole = fj.image(X[rows][:, [k]], r[rows, k], freqs[[k]], c_scan)[0]
+            whole = fj.image(X[rows][:, [k]], r[rows, k], freqs[[k]], c_scan, kind=kind)[0]
             np.testing.assert_allclose(img[n, k], whole / whole.max(), atol=2e-5)
 
 

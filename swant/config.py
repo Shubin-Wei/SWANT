@@ -414,6 +414,15 @@ def check_disp(cfg):
     check_velocity_range(cfg)
     _check_array(cfg)
     d = cfg["disp"]
+    if d["fj_correlations"] not in (None, "ZR-RZ"):
+        raise ConfigError("disp.fj_correlations must be null or ZR-RZ")
+    if d["fj_correlations"] == "ZR-RZ":
+        if d["reference"] != "fj" or cfg["data"]["array"] != "areal" or d["fj_areal_window_wavelengths"] is None:
+            raise ConfigError(
+                "disp.fj_correlations: ZR-RZ needs disp.reference: fj, data.array: areal and disp.fj_areal_window_wavelengths"
+            )
+        if cfg["data"]["wave"] != "rayleigh":
+            raise ConfigError("disp.fj_correlations: ZR-RZ is for Rayleigh waves")
     if cfg["dispersion"]["file"]:
         require(cfg, "data.station_file")
         output = os.path.realpath(cfg["output_dir"])

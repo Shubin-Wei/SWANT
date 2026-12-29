@@ -32,7 +32,7 @@ def grids(coords, use):
     return lon, lat, stations, first, second, minimum, reach
 
 
-def node_spectra(X, dist, freqs, c_scan, wavelengths, minimum, reach, first, second, width, stretch):
+def node_spectra(X, dist, freqs, c_scan, wavelengths, minimum, reach, first, second, width, stretch, kind="ZZ"):
     """Local spectra and actual window diameters [node, frequency]."""
     diameter = np.maximum(width * wavelengths[None, :], 2 * minimum[:, None])
     images = np.zeros((len(reach), len(freqs), len(c_scan)))
@@ -45,7 +45,7 @@ def node_spectra(X, dist, freqs, c_scan, wavelengths, minimum, reach, first, sec
         pairs = use[:, have]
         kr = np.outer(r, 2 * np.pi * f / c_scan)
         kernel = 0.0
-        for x, bessel, neumann in fj.components(X[have, k]):
+        for x, bessel, neumann in fj.components(X[have, k], kind):
             kernel = kernel + (x.real * r)[:, None] * bessel(kr)
             if np.iscomplexobj(X):
                 kernel += (x.imag * r)[:, None] * neumann(kr)
@@ -59,7 +59,7 @@ def node_spectra(X, dist, freqs, c_scan, wavelengths, minimum, reach, first, sec
     return images, diameter
 
 
-def curves(X, dist, coords, use, freqs, c_ref, u_ref, c_scan, width, log=print, stretch=None):
+def curves(X, dist, coords, use, freqs, c_ref, u_ref, c_scan, width, log=print, stretch=None, kind="ZZ"):
     """Bilinear-grid local phase velocities; fall back on the array curve where no ridge was obtained."""
     lon, lat, stations, first, second, minimum, reach = grids(coords, use)
     defined = np.flatnonzero(np.isfinite(c_ref) & np.isfinite(u_ref))
@@ -77,6 +77,7 @@ def curves(X, dist, coords, use, freqs, c_ref, u_ref, c_scan, width, log=print, 
         second,
         width,
         None if stretch is None else stretch[:, defined],
+        kind=kind,
     )
     local = local_reference.node_curves(img, c_scan, f, curve[0])
     # No spectrum at a frequency: do not interpret a smoothed/interpolated pick there as a local observation.

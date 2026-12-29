@@ -42,6 +42,7 @@ def read(step):
     ref = dict(c=table["c_ref_kms"], u=table["u_ref_kms"])
     with h5py.File(step.path("fj.h5"), "r") as h:
         ref.update(freqs=h["freqs"][:], fj_c=h["c"][:], fj_image=h["image"][:])
+        ref["fj_correlations"] = h.attrs.get("fj_correlations")
         if "local" in h:
             ref["local"] = {key: values[:] for key, values in h["local"].items()}
     with h5py.File(step.path("measurements.h5"), "r") as h:
@@ -175,7 +176,7 @@ def fj_reference(cfg, ref, longest, out, log=print):
             fig.plot(x=edge, y=longest * f, pen="1.2p,#1414ff,6_4", **ax.at)
         fig.plot(x=x, y=rows(ref["freqs"], ref["c"])[1], pen="0.7p,black", **ax.at)
         ax.frame(fig, xlabel, "%s velocity (km/s)" % ("Love phase" if love else "Phase"))
-        ax.title(fig, "TT" if love else "ZZ")
+        ax.title(fig, "ZR-RZ" if ref.get("fj_correlations") == "ZR-RZ" else ("TT" if love else "ZZ"))
         cv.colorbar(5, 8, 9, cmap=cpt, position="JMR+o0.35c/0c+w5c/0.28c", frame=["xa0.2+lNormalised amplitude"],
                     **ax.at)  # fmt: skip
 

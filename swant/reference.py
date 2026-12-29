@@ -228,7 +228,7 @@ def local_windows(cfg):
     return d["reference"] == "fj" and d[key] is not None
 
 
-def build(cfg, X, dist, freqs, log=print, coords=None, n_cores=1, fj_image=None, use=None, stretch=None):
+def build(cfg, X, dist, freqs, log=print, coords=None, n_cores=1, fj_image=None, use=None, stretch=None, kind="ZZ"):
     """-> dict(freqs, c, u, fj_image, fj_c, fj_picks, fj_ridge, fj_points, fj_guides, source); with a 3-D model, or the
     local spectra of a line (swant.local_reference; X and the indices use of the pairs with data are needed), also
     pair_c, pair_u [pairs of the stack, nf] (c, u: their medians over the pairs).  X: the spectra of the pairs with
@@ -253,17 +253,19 @@ def build(cfg, X, dist, freqs, log=print, coords=None, n_cores=1, fj_image=None,
         fj_label = "Modified F-J spectrum" if np.iscomplexobj(X) else "F-J spectrum"
         if love:
             both = " of the Love waves (TT and RR)"
-            fj_label += both if X.shape[-1] == 2 else " of TT alone, for the figure (Rayleigh waves not taken out)"
+            fj_label += both if kind == "TT-RR" else " of TT alone, for the figure (Rayleigh waves not taken out)"
+        if kind == "ZR-RZ":
+            fj_label += " (ZR-RZ)"
         log(
             "%s: %d pairs (up to %g km: disp.fj_max_distance_km), %d frequencies, velocities %.3g-%.3g km/s"
             % (fj_label, near.sum(), dist[near].max(), len(freqs), c_scan[0], c_scan[-1])
         )
         if stretch is None:
-            img = fj.image(X[near], dist[near], freqs, c_scan, log)
+            img = fj.image(X[near], dist[near], freqs, c_scan, log, kind=kind)
         else:
             ground = dist[near, None] * stretch[near]
             img = np.concatenate(
-                [fj.image(X[near][:, [k]], ground[:, k], freqs[[k]], c_scan) for k in range(len(freqs))]
+                [fj.image(X[near][:, [k]], ground[:, k], freqs[[k]], c_scan, kind=kind) for k in range(len(freqs))]
             )
     band = d["fj_band_hz"]
     points = d["fj_points"]
@@ -282,6 +284,8 @@ def build(cfg, X, dist, freqs, log=print, coords=None, n_cores=1, fj_image=None,
             how = "F-J continuous ridge (smoothness %g)" % smoothness
         else:
             how = "F-J maxima"
+        if kind == "ZR-RZ":
+            how += " (ZR-RZ)"
         source = how + (" in " + told_band(*band, by_period(freqs)) if band else "")
     elif d["reference"] == "model" and is_3d(d["reference_file"]):
         pair_c, pair_u = pair_curves(d["reference_file"], coords, freqs, n_cores, log, vp_vs, love)
@@ -307,10 +311,11 @@ def build(cfg, X, dist, freqs, log=print, coords=None, n_cores=1, fj_image=None,
         fj_points=points if d["reference"] == "fj" else None,
         fj_guides=guides if (d["reference"] == "fj" and points) else None,
         source=source,
+        fj_correlations=kind,
     )
     if local_windows(cfg) and cfg["data"]["array"] == "line":
         pair_c = local_reference.pair_curves(
-            X, dist, coords, use, freqs, c, out["u"], c_scan, float(d["fj_window_wavelengths"]), log, stretch
+            X, dist, coords, use, freqs, c, out["u"], c_scan, float(d["fj_window_wavelengths"]), log, stretch, kind=kind
         )
         pair_u = np.array([group_velocity(freqs, row) for row in pair_c])
         c = np.median(pair_c, axis=0)
@@ -332,6 +337,7 @@ def build(cfg, X, dist, freqs, log=print, coords=None, n_cores=1, fj_image=None,
             float(d["fj_areal_window_wavelengths"]),
             log,
             None if stretch is None else stretch[near],
+            kind=kind,
         )
         pair_c = 1.0 / along_paths(1.0 / local["c"], local["lon"], local["lat"], coords)
         pair_u = np.array([group_velocity(freqs, row) for row in pair_c])

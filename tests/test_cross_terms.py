@@ -133,3 +133,88 @@ def test_cross_stack_independent_of_zz_and_horizontal_clean_freshness(tmp_path, 
         for key, value in baseline.items():
             np.testing.assert_array_equal(h[key][:], value)
         assert "ccf_zr" not in h
+
+
+@pytest.mark.parametrize(
+    "section,key,value",
+    [
+        ("disp", "reference", "file"),
+        ("data", "array", "line"),
+        ("disp", "fj_areal_window_wavelengths", None),
+        ("data", "wave", "love"),
+        ("disp", "fj_correlations", "RR"),
+    ],
+)
+def test_cross_reference_settings(section, key, value, tmp_path):
+    cfg = config.defaults()
+    cfg["output_dir"] = str(tmp_path)
+    cfg["data"]["velocity_range_kms"] = [0.5, 3.0]
+    cfg["disp"].update(fj_correlations="ZR-RZ", fj_areal_window_wavelengths=4.0)
+    cfg[section][key] = value
+    with pytest.raises(config.ConfigError, match="disp.fj_correlations"):
+        config.check_disp(cfg)
+
+
+def test_cross_reference_uses_cross_count_but_measurement_uses_zz_count(tmp_path, monkeypatch):
+    cfg = config.complete(
+        dict(
+            output_dir="out",
+            cores=1,
+            data=dict(velocity_range_kms=[0.5, 3.0]),
+            cc=dict(fmin_hz=0.2, fmax_hz=2.0),
+            disp=dict(fj_correlations="ZR-RZ", fj_areal_window_wavelengths=4.0),
+        ),
+        str(tmp_path / "config.yaml"),
+    )
+    path = str(tmp_path / "stack.h5")
+    with h5py.File(path, "w") as h:
+        h["days"] = np.array([], "S")
+        h["count"] = [1, 2, 3]
+        h["ccf"] = np.ones((3, 101))
+        h["sta1"], h["sta2"] = np.array(["A", "A", "B"], "S"), np.array(["B", "C", "C"], "S")
+        h["lon1"], h["lon2"], h["lat1"], h["lat2"] = [0, 0, 1], [1, 2, 2], [0, 0, 0], [0, 0, 0]
+        h["dist_km"] = [1, 2, 1]
+        h.attrs["fs"] = 10
+    monkeypatch.setattr(disp_run, "need", lambda *_: path)
+    with pytest.raises(config.ConfigError, match="ccf_zr"):
+        disp_run.run(cfg)
+    with h5py.File(path, "r+") as h:
+        h["count_cross"] = [1, 0, 2]
+        h["ccf_zr"] = np.ones((3, 101))
+        h["ccf_rz"] = np.zeros((3, 101))
+    monkeypatch.setattr(disp_run.disp_figures, "fj_reference", lambda *_: None)
+
+    def build(cfg, X, dist, freqs, *args, use, kind, **kwargs):
+        assert kind == "ZR-RZ"
+        np.testing.assert_array_equal(use, [0, 2])
+        np.testing.assert_array_equal(dist, [1, 1])
+        assert X.shape == (2, len(freqs))
+        v = np.ones_like(freqs)
+        return dict(
+            freqs=freqs,
+            c=v,
+            u=v,
+            source="cross reference",
+            fj_c=v,
+            fj_image=np.ones((len(v), len(v))),
+            fj_picks=v,
+            fj_guides=None,
+            pair_c=np.ones((3, len(v))),
+            pair_u=np.ones((3, len(v))),
+        )
+
+    monkeypatch.setattr(disp_run.reference, "build", build)
+
+    class Measured(Exception):
+        pass
+
+    def measure(stack, day_files, freqs, c, u, *args):
+        assert c.shape == (3, len(freqs))
+        with h5py.File(stack) as h:
+            np.testing.assert_array_equal(h["count"][:], [1, 2, 3])
+            np.testing.assert_array_equal(h["ccf"][:], np.ones((3, 101)))
+        raise Measured
+
+    monkeypatch.setattr(disp_run.disp_pairs, "measure_all", measure)
+    with pytest.raises(Measured):
+        disp_run.run(cfg)

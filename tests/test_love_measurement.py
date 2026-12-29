@@ -143,20 +143,22 @@ def horizontal_spectra(love=1.0, rayleigh=1.0):
 def test_fj_spectrum_of_tt_and_rr_holds_the_love_waves_only():
     X = horizontal_spectra()
     at = lambda img, c: img[:, np.argmin(np.abs(C - c))]  # noqa: E731
-    img = fj.image(X, R_KM, F, C)
+    img = fj.image(X, R_KM, F, C, kind="TT-RR")
     np.testing.assert_allclose(C[img.argmax(axis=1)], C_LOVE, atol=0.02)
     assert np.all(at(img, C_RAYLEIGH) < 0.1 * img.max(axis=1))
-    np.testing.assert_allclose(fj.image(horizontal_spectra(rayleigh=0.0), R_KM, F, C), img, atol=0.1 * img.max())
+    np.testing.assert_allclose(
+        fj.image(horizontal_spectra(rayleigh=0.0), R_KM, F, C, kind="TT-RR"), img, atol=0.1 * img.max()
+    )
     # no Love waves: what is left is small beside the Love waves of the same power
-    assert fj.image(horizontal_spectra(love=0.0), R_KM, F, C).max() < 0.15 * img.max()
+    assert fj.image(horizontal_spectra(love=0.0), R_KM, F, C, kind="TT-RR").max() < 0.15 * img.max()
 
 
 def test_a_line_takes_the_same_combination():
     X = horizontal_spectra()
     first = np.zeros(R_KM.size)
-    img = local_reference.node_spectra(X, R_KM, first, R_KM, [6.0], F, C_LOVE / F, C, 1e3)[0]
+    img = local_reference.node_spectra(X, R_KM, first, R_KM, [6.0], F, C_LOVE / F, C, 1e3, kind="TT-RR")[0]
     np.testing.assert_allclose(C[img.argmax(axis=1)], C_LOVE, atol=0.02)
-    whole = fj.image(X, R_KM, F, C)
+    whole = fj.image(X, R_KM, F, C, kind="TT-RR")
     np.testing.assert_allclose(img, whole / whole.max(axis=1, keepdims=True), atol=1e-6)
 
 
@@ -168,8 +170,8 @@ def test_two_stations_side_by_side_do_not_hide_the_love_waves(near):
     X = np.r_[horizontal_spectra()[:1], horizontal_spectra()]
     X = X + 0.5 * X.std() * (rng.standard_normal(X.shape) + 1j * rng.standard_normal(X.shape))
     r = np.r_[near, R_KM]
-    whole = fj.image(X, r, F, C)
-    local = local_reference.node_spectra(X, r, np.zeros(r.size), r, [6.0], F, C_LOVE / F, C, 1e3)[0]
+    whole = fj.image(X, r, F, C, kind="TT-RR")
+    local = local_reference.node_spectra(X, r, np.zeros(r.size), r, [6.0], F, C_LOVE / F, C, 1e3, kind="TT-RR")[0]
     for img in (whole, local):
         np.testing.assert_allclose(C[img.argmax(axis=1)], C_LOVE, atol=0.03)
 

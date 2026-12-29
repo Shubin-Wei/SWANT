@@ -49,7 +49,7 @@ def _weights(dist):
     return (0.5 * (np.r_[step, 0.0] + np.r_[0.0, step]) / count)[inv]
 
 
-def node_spectra(X, dist, first, second, nodes, freqs, wavelengths, c_scan, n_wavelengths, stretch=None):
+def node_spectra(X, dist, first, second, nodes, freqs, wavelengths, c_scan, n_wavelengths, stretch=None, kind="ZZ"):
     """Modified or classic F-J spectra (X complex or real) of the windows centred on the nodes, moved inwards at the
     ends of the line -> [node, frequency, velocity], each row scaled to its largest value.  stretch [pair, frequency]:
     the distances on the ground over dist (swant.topography)."""
@@ -68,7 +68,7 @@ def node_spectra(X, dist, first, second, nodes, freqs, wavelengths, c_scan, n_wa
         r = dist if ground is None else ground[:, k]
         kr = np.outer(r[:n], 2 * np.pi * f / c_scan)
         kernel = 0.0
-        for x, bessel, neumann in fj.components(X[:n, k]):  # one, or TT and RR of Love waves
+        for x, bessel, neumann in fj.components(X[:n, k], kind):  # one, or TT and RR of Love waves
             kernel = kernel + (x.real * r[:n])[:, None] * bessel(kr)
             if np.iscomplexobj(X):
                 kernel += (x.imag * r[:n])[:, None] * neumann(kr)
@@ -107,7 +107,7 @@ def path_average(first, second, nodes, curves):
     return out
 
 
-def pair_curves(X, dist, coords, use, freqs, c_ref, u_ref, c_scan, n_wavelengths, log=print, stretch=None):
+def pair_curves(X, dist, coords, use, freqs, c_ref, u_ref, c_scan, n_wavelengths, log=print, stretch=None, kind="ZZ"):
     """Reference phase velocity [pair of the stack, frequency] of a line.  X, dist: spectra (fj.stack_spectra) and
     distances of the pairs `use` (those with data); c_ref, u_ref: the array's curve, NaN where it is not defined, and
     so is the result; a node without a ridge takes the array's curve.  stretch: see node_spectra."""
@@ -120,7 +120,7 @@ def pair_curves(X, dist, coords, use, freqs, c_ref, u_ref, c_scan, n_wavelengths
     curve = hold_group_velocity(f, c_ref[defined], u_ref[defined])
     images = node_spectra(
         X[:, defined], dist, first[use], second[use], nodes, f, curve / f, c_scan, n_wavelengths,
-        None if stretch is None else stretch[:, defined],
+        None if stretch is None else stretch[:, defined], kind=kind,
     )  # fmt: skip
     curves = node_curves(images, c_scan, f, curve[0])
     log(
