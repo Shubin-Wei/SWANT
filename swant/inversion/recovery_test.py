@@ -10,8 +10,9 @@ noise and inversion are those of the checkerboard (checker).
 
 What each can show (Rawlinson & Spakman 2016, section 2.5, viii, and section 3.6): a model that came out of the inversion
 is made of what the data and the regularization let through, so --recover gives almost the same model back whether or not
-it is true.  An anomaly taken out (--without) that comes back in full is an artefact of the resolution; the paper
-recommends this kind of test.  The box should hold all of the anomaly, or what is left around it comes back inside.
+it is true.  An anomaly taken out (--without) that comes back is made by the rest of the model, an artefact of the
+resolution; the paper recommends this kind of test.  The box should be as wide as the anomaly, or what is left at its
+sides comes back inside, but must leave out the neighbour it may be smeared from: with both in it neither comes back.
 --only is the opposite case, as a spike test with the shape of the anomaly.
 
 Results in OUTPUT/5_checker_recover, 5_checker_only_BOX or 5_checker_without_BOX, with _waves at the end for --waves:
@@ -41,9 +42,10 @@ NOTES = {
     " --without a box asks more",
     "only": "an anomaly that comes back is one the paths can show; it was already smoothed by the inversion, a sharper or"
     " stronger one in the ground may look the same, and a good recovery does not show that it is there",
-    "without": "an anomaly that comes back in full where the true model has none is made by the paths and the"
-    " regularization; one that does not come back is not made by them, which does not show that it is there. The box should hold"
-    " the whole anomaly: what is left of it around the box comes back inside",
+    "without": "what comes back in the box is made by the rest of the model, through the paths and the regularization; what"
+    " does not is not made by the rest, which does not show that it is there. To ask whether an anomaly is smeared from"
+    " a neighbour, leave the neighbour out of the box: with both in it neither comes back. The box should be as wide as the"
+    " anomaly: what is left of it at the sides comes back inside",
 }
 
 
