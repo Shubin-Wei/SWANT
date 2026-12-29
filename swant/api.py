@@ -123,8 +123,10 @@ def run(step, config, **options):
     **options
         Those of the command:
 
-        - checker: ``size`` (km, required), ``flip_depth`` (km, one or several), ``joint`` (True: the test of
-          ``swant joint``), ``waves`` (True: travel times of waves through the checkerboard)
+        - checker: one of ``size`` (km, a checkerboard), ``recover`` (True: the model of ``swant inv``), ``only`` and
+          ``without`` (a box: west, east, south, north in degrees, top, bottom in km); ``waves`` (True: travel times of
+          waves through the true model); with ``size`` also ``flip_depth`` (km, one or several) and ``joint`` (True:
+          the test of ``swant joint``)
         - resolution: ``nodes`` (model nodes evaluated at most, default 500), ``errors`` (True: the standard deviation of
           Vs too)
         - lcurve: ``weights`` (at least three smoothing weights)

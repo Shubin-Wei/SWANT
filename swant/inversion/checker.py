@@ -18,6 +18,8 @@ reports the mean and range per depth, and model.csv and figures/checker.png show
 With --waves the phase travel times of the true model are those of waves (waves.py), whatever the inversion uses: with
 rays in both, cells about a wavelength wide seem better recovered than those of the ground.
 
+With --recover, --only or --without in the place of --size the true model is that of swant inv: recovery_test.
+
 Results in OUTPUT/5_checker_<size>km[_flip<depths>km][_waves]/data (the figures in its figures/):
   model.csv      lon, lat, depth, true and recovered dVs (% of the starting model), DWS (0: no data), at the nodes
                  of the inversion (for a line array, the unshifted pattern)
@@ -203,11 +205,19 @@ def write_recovery(step, rec):
     )
 
 
-def run(cfg, size, flip_depth=None, joint=False, waves=False):
-    """joint: the test of swant joint (joint_checker); waves: phase travel times of waves through the checkerboard."""
+def run(cfg, size=None, flip_depth=None, joint=False, waves=False, recover=False, only=None, without=None):
+    """joint: the test of swant joint (joint_checker); waves: phase travel times of waves through the true model;
+    recover, only, without: the model of swant inv in the place of a checkerboard (recovery_test)."""
     from .. import config as C
-    from . import joint_checker
+    from . import joint_checker, recovery_test
 
+    if sum((size is not None, recover, only is not None, without is not None)) != 1:
+        raise C.ConfigError("swant checker: give one of --size, --recover, --only and --without")
+    if size is None:
+        if joint or flip_depth is not None:
+            raise C.ConfigError("swant checker: --joint and --flip-depth go with --size only")
+        recovery_test.run(cfg, only, without, waves)
+        return
     if joint and waves:
         raise C.ConfigError("swant checker: --joint has no --waves")
     if joint:
@@ -346,7 +356,7 @@ def recovery(m, stations=None, grid=None):
     for zk in np.unique(np.round(m[:, 2], 4)):
         k = (np.abs(m[:, 2] - zk) < 1e-4) & covered
         x, y = m[k, 3], m[k, 4]
-        if k.sum() < 3 or np.std(x) == 0:
+        if k.sum() < 3 or np.ptp(x) == 0:
             rows.append((zk, int(k.sum()), np.nan, np.nan))
             continue
         rows.append((zk, int(k.sum()), float(np.corrcoef(x, y)[0, 1]), float(np.dot(x, y) / np.dot(x, x))))

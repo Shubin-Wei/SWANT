@@ -196,7 +196,7 @@ def finished_inversions(tmp_path, cfg, iterations=2):
         with Step(c, "4_inv", ["data", "inv"]) as step:
             project = step.dir + "/data/dsurftomo"
             folder.rename(project)
-            dsurf_main.run(project, "DSurfTomo.in", screen=io.StringIO())
+            dsurf_main.run(project, "DSurfTomo.in", dws_file="dws.txt", screen=io.StringIO())
             with open(step.path("start_fit.csv"), "w") as fh:
                 fh.write("velocity,period_s,v_average_kms\nphase,0.2,2.0\nphase,0.7,2.4\n")
 

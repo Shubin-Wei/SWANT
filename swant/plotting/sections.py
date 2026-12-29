@@ -31,6 +31,7 @@ class Section:
     label: str
     name: str = ""
     shown: object = (-np.inf, np.inf)  # distances (km) between which it is drawn, or a row of them for each depth
+    box: tuple | None = None  # outlined: distances (km) of its ends, depths of its top and bottom
 
 
 def along(model, a, b, zmax):
@@ -217,6 +218,10 @@ def picture(cv, r, cpt, L, w, tall, zmax, contours, bottom, axis=None):
             fh.writelines("%g a %s\n" % pair for pair in axis[1].items())
         depth = "yc%s+l%s" % (numbers, axis[0])
     fig.basemap(frame=["WSen" if bottom else "Wsen", x + ("+lDistance (km)" if bottom else ""), depth], **here)
+    if r.box is not None:
+        x0, x1, top, bottom_km = r.box
+        for pen in ("2.6p,white", "1.2p,black"):
+            fig.plot(x=[x0, x1, x1, x0, x0], y=[top, top, bottom_km, bottom_km, top], pen=pen, **here)
     if r.name:
         fig.text(position="BL", text=r.name, font="9p,%s" % G.BOLD, offset="0.15c/0.15c", fill="white@15",
                  clearance="0.08c", **here)  # fmt: skip
