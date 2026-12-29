@@ -500,8 +500,6 @@ def run(cfg):
             + ncomp**2 * iu.size * nband * 16  # the pair sums of a time bin (complex128)
             + ncomp * SEGMENT_BLOCK * len(names) * nband * 8  # the spectra of a block of segments (complex64)
         )
-        if horizontal:
-            day_bytes += cross_terms.day_bytes(len(names), iu.size, nlag, nband, opt)
         nproc = resources.parallel(len(sources), n_cores, day_bytes * 1.5)
         threads = max(1, n_cores // nproc)
         step.say("days in parallel: %d, threads each: %d (about %.1f GB per day)" % (nproc, threads, day_bytes / 1e9))
@@ -555,7 +553,7 @@ def run(cfg):
         pairs = stack.pair_table(names, coords, iu, ju, dist, az)
         days = [os.path.basename(f) for f in files]
         cross = (
-            cross_terms.run(step, sources, horizontal, shared, names, coords, nlag, method, nproc, threads, n_cores)
+            cross_terms.run(step, sources, horizontal, shared, names, coords, nlag, nband, method, n_cores)
             if horizontal
             else None
         )

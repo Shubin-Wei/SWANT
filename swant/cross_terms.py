@@ -100,7 +100,7 @@ def _one_day(src, horizontal):
     return name, "%d stations, %d pairs, %.0f s" % (len(have), gp.size, time.time() - start), 0
 
 
-def run(step, sources, horizontal, shared, names, coords, nlag, method, nproc, threads, cores):
+def run(step, sources, horizontal, shared, names, coords, nlag, nband, method, cores):
     files, horizontal_names = horizontal
     out_dir = step.path("days_cross")
     os.makedirs(out_dir, exist_ok=True)
@@ -113,6 +113,10 @@ def run(step, sources, horizontal, shared, names, coords, nlag, method, nproc, t
         turn=rotation(lon[iu], lat[iu], lon[ju], lat[ju]),
     )
     step.say("ZR and RZ: %d common days; three-component whitening and shared sub-stack weights" % len(common))
+    size = day_bytes(len(names), iu.size, nlag, nband, shared["opt"])
+    nproc = resources.parallel(len(common), cores, size * 1.5)  # the days of ZZ are finished: their memory is free
+    threads = max(1, cores // nproc)
+    step.say("days in parallel: %d, threads each: %d (about %.1f GB per day)" % (nproc, threads, size / 1e9))
     with resources.processes(nproc, initializer=C._init, initargs=(shared, threads)) as ex:
         jobs = [ex.submit(_one_day, s, files[os.path.basename(s)]) for s in common]
         for k, f in enumerate(as_completed(jobs)):
