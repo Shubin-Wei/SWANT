@@ -239,6 +239,36 @@ def test_files_that_cannot_be_used_are_refused(tmp_path, table):
             read_correlations.load(config.load(path), str(folder), sorted(table), table, print)
 
 
+def test_lag_origin_in_external_sac(tmp_path, table):
+    a, b = table["S00"], table["S01"]
+    at = dict(evlo=a["lon"], evla=a["lat"], stlo=b["lon"], stla=b["lat"])
+    y = np.arange(2 * LAG + 1, dtype=np.float32)
+    # ANCC-CIEI: unused origin outside the trace, no reference-time type,
+    # but b and e symmetric with lag zero at the centre.
+    folder = tmp_path / "symmetric"
+    folder.mkdir()
+    sac = SACTrace(data=y, delta=1 / FS, b=-LAG / FS, o=9.76871e10, **at)
+    sac.iztype = None
+    sac.write(str(folder / "0.sac"))
+    cfg = config.load(settings(tmp_path, table, str(folder))[0])
+    said = []
+    found = read_correlations.load(cfg, str(folder), sorted(table), table, said.append)[2]
+    np.testing.assert_array_equal(found[0, 1][0], y)
+    assert "o outside the trace" in " ".join(said)
+    # Honor an actual origin offset within the trace and reject an unusable origin
+    # when the trace's own lag limits do not establish the centre.
+    shifted = tmp_path / "shifted"
+    one(shifted, y, **at, b=-35.0, o=5.0)
+    found = read_correlations.load(cfg, str(shifted), sorted(table), table, print)[2]
+    np.testing.assert_array_equal(found[0, 1][0], y)
+    bad = tmp_path / "bad"
+    bad.mkdir()
+    sac.b = -35.0
+    sac.write(str(bad / "0.sac"))
+    with pytest.raises(DataError, match="no sample at lag 0"):
+        read_correlations.load(cfg, str(bad), sorted(table), table, print)
+
+
 def test_positions_across_the_date_line_and_beside_an_excluded_station():
     """The table counts longitudes beyond 180 there, the files do not.  A file of an excluded station is that station's,
     not of the one nearest to it."""

@@ -2,7 +2,7 @@
 
 Input: SAC files, one per station pair, at any depth below the folder, the way the published sets and programs write
 them (EarthScope's ANCC product, NoisePy's write_sac, swant export-sac): the positions of the two stations in evla,
-evlo and stla, stlo, and b the lag of the first sample (counted from the origin o when that is set).  The stations of a file
+evlo and stla, stlo, and b the lag of the first sample (counted from the origin o when that is set and usable).  The stations of a file
 are found by these positions in data.station_file, whose names and coordinates are used from then on; the names in the
 headers are not (NoisePy writes none).
   two-sided  b < 0: both branches are kept; positive lags travel from evla to stla (correlations.positive_lag)
@@ -67,8 +67,13 @@ def read_files(folder):
             raise DataError("%s: evla, evlo, stla, stlo (the positions of the two stations) are not set" % path)
         if not np.isfinite(t.data).all():
             raise DataError("%s: not every sample is a finite number" % path)
-        fs, lag0 = float("%.6g" % (1 / t.delta)), float(t.b) - float(t.o or 0.0)
-        out.append(dict(file=path, fs=fs, lag0=lag0, y=t.data, place=place, dist=t.dist))
+        fs = float("%.6g" % (1 / t.delta))
+        origin = float(t.o or 0.0)
+        # The ANCC-CIEI sample has a spurious o outside the trace. Its manual defines
+        # b and e as the symmetric lag limits, with the reference time at lag zero.
+        ignore_origin = t.iztype is None and not t.b <= origin <= t.e and abs(t.b + t.e) * fs < 0.01
+        lag0 = float(t.b) if ignore_origin else float(t.b) - origin
+        out.append(dict(file=path, fs=fs, lag0=lag0, y=t.data, place=place, dist=t.dist, ignored_origin=ignore_origin))
     if not out:
         raise DataError("no SAC file below %s" % folder)
     return out, other
@@ -126,6 +131,8 @@ def load(cfg, folder, names, coords, say, excluded=()):
             ", %d files that are not SAC, e.g. %s" % (len(other), other[0]) if other else "",
         )
     )
+    if ignored := sum(r["ignored_origin"] for r in files):
+        say("  WARNING: %d SAC files have o outside the trace and symmetric b/e; using b as the first lag" % ignored)
     if maxlag is not None:
         if round(float(maxlag) * fs) > L:
             raise C.ConfigError("cc.maxlag_s %g s: the files hold lags to %g s" % (float(maxlag), L / fs))
