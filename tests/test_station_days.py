@@ -265,3 +265,17 @@ def test_substacks_and_notches_and_love_wave(tmp_path, love):
     assert res["station_summary"][0][0] == "E"
     assert abs(res["station_summary"][0][1]) < 0.25
     assert res["station_summary"][1][1] > 0.7
+
+
+def test_chunked_compute_matches_single_chunk(tmp_path, monkeypatch):
+    stack_path, day_files = _make_synthetic_cc(tmp_path, n_days=4, nsub=2, notches=[(1.5, 0.05)], seed=7)
+    vel = [1.2, 3.0]
+    monkeypatch.setattr(station_days, "PAIR_CHUNK", 1000)
+    ref = station_days.compute(stack_path, day_files, vel, n_cores=2)
+    monkeypatch.setattr(station_days, "PAIR_CHUNK", 3)
+    got = station_days.compute(stack_path, day_files, vel, n_cores=2)
+    assert got["band"] == ref["band"]
+    assert got["n_elig_pairs"] == ref["n_elig_pairs"]
+    assert got["rows"] == ref["rows"]
+    assert got["station_summary"] == ref["station_summary"]
+    assert got["overall"] == ref["overall"]
