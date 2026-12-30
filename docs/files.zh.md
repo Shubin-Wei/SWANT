@@ -66,6 +66,7 @@ output/<步骤>/data/        结果：
   5_clock             clocks.csv, stations.csv, bands.csv
   5_sources           bands.csv, sources.csv, affected_paths.csv, maps.h5
   5_maps              maps.csv, fit.csv, stations.csv
+  5_twostep           vs_model.csv, start_model.csv, start_fit.csv, point_residuals.csv, stations.csv
   5_lcurve            lcurve.csv
   5_starts            starts.csv, fits.csv
   5_resolution        resolution.csv, depth_kernels.csv, centre_kernels.h5

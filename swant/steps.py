@@ -87,6 +87,13 @@ STEPS = {
         "(optional) velocity maps per period with random errors (excluding smoothing bias)",
         (("--weight", dict(type=float, help="smoothing weight (default: inv.weight)")),),
     ),
+    "twostep": Info(
+        "5_twostep",
+        "disp",
+        "inversion.twostep:run",
+        "plotting.twostep_figures:make",
+        "(optional) 3-D Vs by 1-D inversion at each node of swant maps",
+    ),
     "inv": Info(
         "4_inv",
         "disp",

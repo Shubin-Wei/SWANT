@@ -26,6 +26,10 @@ def check(cfg, folder):
     need(cfg, before)
     if _record(cfg, folder)["upstream"].get(before) != _finished(cfg, before):
         raise StepError("`swant %s` ran after `swant %s`: run `swant %s` again" % (info.after, of(folder), of(folder)))
+    if "5_maps" in _record(cfg, folder)["upstream"] and _record(cfg, folder)["upstream"]["5_maps"] != _finished(
+        cfg, "5_maps"
+    ):
+        raise StepError("`swant maps` ran after `swant %s`: run `swant %s` again" % (of(folder), of(folder)))
     if "love" in _record(cfg, folder)["upstream"]:  # swant joint and its checkerboard
         from .inversion import joint_run
 
