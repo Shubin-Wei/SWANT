@@ -26,6 +26,20 @@ def test_kernels_and_trace_are_those_of_the_inverse():
     assert trace == pytest.approx(np.trace(inverse @ g.T @ g), rel=1e-9)
 
 
+def test_model_space_matches_data_space_when_data_outnumber_parameters():
+    g, p, data, prior = _system(n=40, m=100, seed=5)
+    nodes = np.array([0, 7, 19, 39])
+    inverse = np.linalg.inv(g.T @ g + p.T @ p)
+    kernels, trace, gain = R.solve(data, prior, nodes, (1, 8, 5), 2)
+    np.testing.assert_allclose(kernels, (inverse @ g.T @ g)[nodes], atol=1e-10)
+    np.testing.assert_allclose(gain, (inverse @ g.T)[nodes], atol=1e-10)
+    assert trace == pytest.approx(np.trace(inverse @ g.T @ g), rel=1e-10)
+    k2, t2, g2 = R.solve(data, prior, nodes, (1, 8, 5), 2, need_gain=False)
+    assert g2 is None
+    np.testing.assert_allclose(k2, kernels, atol=0, rtol=0)
+    assert t2 == trace
+
+
 def test_a_noise_free_estimate_is_the_truth_averaged_with_the_kernels():
     g, p, data, prior = _system()
     truth = np.random.default_rng(2).normal(size=60)

@@ -72,12 +72,80 @@ def _product(indptr, indices, data, x):
     return y
 
 
-def solve(data, prior, nodes, shape, workers=1, say=lambda text: None):
+@njit(cache=True)
+def _add_csr(matrix, indptr, indices, data):
+    """Add sparse CSR matrix entries into dense matrix in-place."""
+    for r in range(indptr.size - 1):
+        for p in range(indptr[r], indptr[r + 1]):
+            matrix[r, indices[p]] += data[p]
+
+
+@njit(cache=True, parallel=True)
+def _trace_prior_inv(indptr, indices, data, l_inv):
+    """Exact || prior @ L^{-T} ||_F^2 = trace(H^{-1} prior^T prior) without forming an extra n x n matrix."""
+    n = l_inv.shape[0]
+    m = indptr.size - 1
+    row_sums = np.zeros(m, np.float64)
+    for r in prange(m):
+        p0, p1 = indptr[r], indptr[r + 1]
+        if p0 < p1:
+            first = indices[p0]
+            for p in range(p0 + 1, p1):
+                if indices[p] < first:
+                    first = indices[p]
+            row_sum = 0.0
+            for j in range(first, n):
+                acc = 0.0
+                for p in range(p0, p1):
+                    c = indices[p]
+                    if c <= j:
+                        acc += data[p] * l_inv[j, c]
+                row_sum += acc * acc
+            row_sums[r] = row_sum
+    return row_sums.sum()
+
+
+def _solve_model_space(data, prior, nodes, used, workers=1, say=lambda text: None, need_gain=True):
+    """Model-space Cholesky solution when n < m: exact R, trace(R) and optional gain without an m x m matrix."""
+    n = data.shape[1]
+    if 8 * n * n > 0.8 * (resources.available_memory() or np.inf):
+        raise MemoryError("swant resolution: %d parameters need %.0f GB of memory" % (n, 8e-9 * n * n))
+    prior = prior.astype(np.float64)
+    normal = np.zeros((n, n), dtype=np.float64, order="F")
+    chunk = 20000
+    m = data.shape[0]
+    for first in range(0, m, chunk):
+        part = data[first : first + chunk].astype(np.float64)
+        gram = (part.T @ part).tocsr()
+        _add_csr(normal, gram.indptr, gram.indices, gram.data)
+        say("  normal matrix: %d / %d" % (min(first + chunk, m), m))
+    prior_t_prior = (prior.T @ prior).tocsr()
+    _add_csr(normal, prior_t_prior.indptr, prior_t_prior.indices, prior_t_prior.data)
+    with threadpool_limits(workers, "blas"):
+        lower = cholesky(normal, lower=True, overwrite_a=True, check_finite=False)
+        eye = np.zeros((n, len(nodes)), dtype=np.float64)
+        eye[nodes, np.arange(len(nodes))] = 1.0
+        z = cho_solve((lower, True), eye, check_finite=False)
+        kernels = eye.T - (prior_t_prior @ z).T
+        if need_gain:
+            of_all = np.zeros((len(nodes), len(used)), dtype=np.float64)
+            of_all[:, used] = (data.astype(np.float64) @ z).T
+        else:
+            of_all = None
+        inverse, _ = dtrtri(lower, lower=1, overwrite_c=1)
+    trace_p = _trace_prior_inv(prior.indptr, prior.indices, prior.data, inverse)
+    return kernels, float(n) - float(trace_p), of_all
+
+
+def solve(data, prior, nodes, shape, workers=1, say=lambda text: None, need_gain=True):
     """Data rows G and regularization rows (P = prior' prior), both csr, of the parameters [depth, y, x] of shape ->
-    (rows i of R [k, n] for the parameters i = nodes, trace of R, the same rows of H^-1 G' [k, data])."""
+    (rows i of R [k, n] for the parameters i = nodes, trace of R, the same rows of H^-1 G' [k, data] or None when
+    need_gain is False)."""
     used = np.diff(data.indptr) > 0  # a row without derivatives resolves nothing
     data = data[used]
-    m = data.shape[0]
+    m, n = data.shape
+    if n < m:
+        return _solve_model_space(data, prior, nodes, used, workers=workers, say=say, need_gain=need_gain)
     if 8 * m * m > 0.8 * (resources.available_memory() or np.inf):
         raise MemoryError("swant resolution: %d data need %.0f GB of memory" % (m, 8e-9 * m * m))
     prior = prior.astype(np.float64)
@@ -95,8 +163,10 @@ def solve(data, prior, nodes, shape, workers=1, say=lambda text: None):
         lower = cholesky(system, lower=True, overwrite_a=True, check_finite=False)
         gain = cho_solve((lower, True), w.T, check_finite=False)
         inverse, _ = dtrtri(lower, lower=1, overwrite_c=1)
-    of_all = np.zeros((len(nodes), len(used)))
-    of_all[:, used] = gain.T
+    of_all = None
+    if need_gain:
+        of_all = np.zeros((len(nodes), len(used)))
+        of_all[:, used] = gain.T
     return (data.T @ gain).T, m - float(np.sum(inverse**2)), of_all
 
 
@@ -260,7 +330,7 @@ def run(cfg, nodes=NODES, errors=False):
         xy = np.c_[np.repeat(lon, nx) * kx, np.tile(lat, ny) * ky]
         depths = np.asarray(project.depths, float)
         edges = np.r_[0.0, 0.5 * (depths[:-1] + depths[1:])]
-        kernels, resolved, gain = solve(data, prior, chosen, (nz, ny, nx), n_cores, step.say)
+        kernels, resolved, gain = solve(data, prior, chosen, (nz, ny, nx), n_cores, step.say, need_gain=errors)
         step.number("parameters", m0.size)
         step.number("parameters resolved by the data (trace of R)", round(resolved, 1))
         centre = nearest_column(chosen, xy, stations, ky, kx)
