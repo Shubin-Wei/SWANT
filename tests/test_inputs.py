@@ -1246,7 +1246,30 @@ def test_round_frequencies_and_depths():
     assert np.allclose(grid_freqs(0.12, 0.3), np.r_[np.arange(12, 20), np.arange(20, 31, 2)] / 100)
     assert np.allclose(grid_step(np.array([1.0, 1.9, 2.0, 9.5, 10.0])), [0.1, 0.1, 0.2, 0.5, 1.0])
     z = depth_nodes(np.array([[0.08, 0.8], [1.5, 0.9]]))  # wavelengths 0.064 and 1.35 km
-    assert list(z) == [0, 0.02, 0.04, 0.06, 0.08, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.75]
+    assert list(z) == [0, 0.02, 0.04, 0.06, 0.08, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.75, 1, 1.5]
+
+
+def test_the_model_ends_where_the_longest_wave_senses_nothing():
+    """The half-space is not inverted: 1 % of its Vs changes the longest wave by less than 0.05 %, and by more than 0.3 %
+    at half the wavelength; a deeper one leaves the starting model above it as it is."""
+    from swant.inversion.start_model import depth_nodes, invert1d, phase_velocity
+
+    t = np.array([0.1, 0.133333, 0.2, 0.333333, 0.5, 0.666667])
+    truth = np.r_[np.arange(0, 1, 0.05), np.arange(1, 4, 0.2)]
+    c = phase_velocity(truth, 0.8 + 2.6 * (1 - np.exp(-truth / 0.35)), t)
+    z = depth_nodes(np.c_[t, c])
+    longest = (c * t).max()
+    assert z[-2] <= longest < z[-1]
+
+    def sensitivity(nodes):
+        vs = np.interp(nodes, truth, 0.8 + 2.6 * (1 - np.exp(-truth / 0.35)))
+        faster = np.r_[vs[:-1], 1.01 * vs[-1]]
+        return 100 * (phase_velocity(nodes, faster, t[-1:]) / phase_velocity(nodes, vs, t[-1:]) - 1)[0]
+
+    assert sensitivity(z) < 0.05 and sensitivity(np.r_[z[z < longest / 2], longest / 2]) > 0.3
+    models = [invert1d(t, c, nodes, log=lambda s: None)[0] for nodes in (z, np.r_[z, 2 * z[-1]])]
+    seen = z < longest / 2
+    np.testing.assert_allclose(models[1][:-1][seen], models[0][seen], rtol=0.003)
 
 
 def test_the_1d_starting_model_of_group_velocities_increases_with_depth():

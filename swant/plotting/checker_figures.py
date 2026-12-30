@@ -10,7 +10,7 @@ import numpy as np
 from ..inversion.joint_checker import PARAMETERS
 from ..inversion.project import VS, grid_model
 from . import colours, joint_figures, maps, recovery_figures
-from .inv_figures import SLICES, inversion_stations, sheets, slice_depths, spread, tracks
+from .inv_figures import SLICES, drawn, inversion_stations, sheets, slice_depths, spread, tracks
 from .sections import Section, sections
 
 
@@ -52,6 +52,7 @@ def draw(cfg, step, name, m, quantities, label, most=None):
     the depths of the figure slices of swant inv, or for several quantities a row of at most so many maps for each; more
     depths (plots.slice_depths_km) in further figures."""
     sta = inversion_stations(cfg)
+    m = m[drawn(cfg, m[:, 2])]
     pairs = [(text, *(grid_model(np.c_[m[:, :3], m[:, k]]) for k in columns)) for text, *columns in quantities]
     top = 5 * float(np.ceil(np.abs(m[:, [columns[0] for _, *columns in quantities]]).max() / 5 - 0.01))
     look = colours.CHANGE, (-top, top), label

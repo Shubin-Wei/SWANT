@@ -112,14 +112,15 @@ def coverage_bias(period, velocity, pairs, avg):
 
 def depth_nodes(avg):
     """Depth nodes from 0 in steps of max(a quarter of the shortest wavelength, a quarter of the depth), to the first
-    node past half the longest wavelength (the last node: the fixed half-space).
+    node past the longest wavelength (the last node: the fixed half-space).
 
     The shortest wavelength limits the thinnest layer the data can resolve and the vertical resolution of surface
-    waves decreases with depth; half the longest wavelength is the usual estimate of the investigation depth
-    (Foti et al. 2018, sect. 4.2.3).  Love waves sense less deep: 90 % of the sensitivity of the phase velocity lies
-    above 0.3-0.6 wavelengths (Rayleigh 0.6-0.7), so their deepest nodes rest more on the smoothing.  The half-space
-    stays at half the longest wavelength for them too: a Love wave exists only while it is slower than the Vs of the
-    half-space, which a shallower and slower one would not ensure.
+    waves decreases with depth.  The model goes on below the investigation depth, usually half the longest wavelength
+    (Foti et al. 2018, sect. 4.2.3), because the half-space is not inverted: the sensitivity there has to be near 0,
+    or what the waves say about it is put into the nodes above (Koch et al. 2020, GJI).  Of the sensitivity of the
+    longest wave, a half-space at half its wavelength holds 31-37 % (Rayleigh phase velocity; group velocity 25-45 %),
+    at the wavelength 1-4 % (7-14 %); Love waves sense less deep.  The figures end at half the longest wavelength
+    (plotting.inv_figures.drawn).
 
     Round depths: the first step is a quarter of the shortest wavelength rounded to 1, 2 or 5 x 10^k, the nodes below
     five such steps are a quarter deeper rounded to 1, 1.5, 2, 3, 4, 5, 7.5 x 10^k (geo.ROUND, the round numbers of the
@@ -127,9 +128,9 @@ def depth_nodes(avg):
     from ..geo import ROUND, nice_number
 
     lam = avg[:, 0] * avg[:, 1]
-    dz0, half = nice_number(float(lam.min()) / 4, "nearest", (1.0, 2.0, 5.0)), float(lam.max()) / 2
+    dz0, longest = nice_number(float(lam.min()) / 4, "nearest", (1.0, 2.0, 5.0)), float(lam.max())
     z = [0.0]
-    while z[-1] <= half + 1e-9:
+    while z[-1] <= longest + 1e-9:
         if z[-1] < 4 * dz0 - 1e-9:
             nxt = round(z[-1] + dz0, 6)
         else:
@@ -177,7 +178,7 @@ def invert1d(T, d, z, log=print, group=False, vp_vs=0.0, wave="rayleigh"):
     velocities, or group velocities where group is True).
 
     Each step minimises |G dm - r|^2 + |S R (m + dm)|^2 + DAMP^2 |dm|^2: R is the gradient of ln Vs over the
-    depth normalised by the model depth, and S = SMOOTH / (1 + (R m / s)^2)^(1/4) makes the penalty a pseudo-Huber
+    depth normalised by half the longest wavelength (by the model depth, a deeper half-space would smooth more), and S = SMOOTH / (1 + (R m / s)^2)^(1/4) makes the penalty a pseudo-Huber
     one (quadratic for small gradients, linear for large ones; Charbonnier et al. 1997), so a velocity step stays
     between two nodes instead of being spread out; s, the gradient where it turns linear, is the range of ln v of
     the data.  The model itself is smoothed ("jumping", Shaw & Orcutt 1985; Constable et al. 1987), so the result
@@ -201,7 +202,7 @@ def invert1d(T, d, z, log=print, group=False, vp_vs=0.0, wave="rayleigh"):
     if wave == "love":
         vs[-1] = max(vs[-1], love_half_space(lam, d, group, z[-1]))
         lowest[-1] = np.log(vs[-1])
-    width = np.diff(z) / (z[-1] - z[0])
+    width = np.diff(z) / (lam.max() / 2)
     R = np.diff(np.eye(nz), axis=0) / np.sqrt(width[:, None])  # gradient over the normalised depth
     transition = np.ptp(np.log(d))
     data_scale = 1.0 / (d * np.sqrt(len(T)))

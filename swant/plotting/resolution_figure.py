@@ -15,7 +15,7 @@ from scipy.ndimage import gaussian_filter, gaussian_filter1d
 from .. import geo
 from ..inversion.project import VS
 from . import colours, kernels_figure, maps
-from .inv_figures import inversion_stations, sheets, slice_depths
+from .inv_figures import drawn, inversion_stations, sheets, slice_depths
 from .sections import Section, sections
 
 NODES = 160  # across the surfaces interpolated between the evaluated nodes
@@ -37,7 +37,7 @@ def make(cfg, step):
         ("sd_percent", "errors", colours.ERROR, "Standard deviation of %s (%%)" % VS[cfg["data"]["wave"]]),
     ):
         if column in table.dtype.names:
-            known = table[np.isfinite(table[column])]
+            known = table[np.isfinite(table[column]) & drawn(cfg, table["depth_km"])]
             low = 0.0 if name == "errors" else np.percentile(known[column], 2)
             look = table_of_colours, maps.rounded_range(low, np.percentile(known[column], 98)), label
             (along_line if line else areal)(cfg, step, name, known, column, nodes, look, stations)

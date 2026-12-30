@@ -9,7 +9,7 @@ import numpy as np
 from ..inversion.project import VS, grid_model
 from ..inversion.recovery_test import BOX_COLUMNS
 from . import colours, maps
-from .inv_figures import inversion_stations, sheets, slice_depths, tracks
+from .inv_figures import drawn, inversion_stations, sheets, slice_depths, tracks
 from .sections import Section, sections
 
 ROW = 3  # depths side by side
@@ -19,8 +19,9 @@ NAMES = ("True model", "Recovered")
 
 def make(cfg, step):
     m = np.loadtxt(step.path("model.csv"), delimiter=",", skiprows=1, ndmin=2)
-    models = [grid_model(np.c_[m[:, :3], m[:, k]]) for k in (3, 4)]
     box = read_box(step.path("box.csv"))
+    m = m[drawn(cfg, m[:, 2]) | (m[:, 2] <= (box[5] if box is not None else 0))]
+    models = [grid_model(np.c_[m[:, :3], m[:, k]]) for k in (3, 4)]
     sta = inversion_stations(cfg)
     look = colours.CHANGE, change_range(models, box)
     label = "@~D@~%s (%%)" % VS[cfg["data"]["wave"]]

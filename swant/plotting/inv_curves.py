@@ -35,11 +35,12 @@ def _layers(z, v):
     return np.repeat(0.5 * (v[1:] + v[:-1]), 2), np.repeat(z, 2)[1:-1]
 
 
-def start_model(step, dpi, vs_name="Vs"):
-    """vs_model_1d."""
+def start_model(step, dpi, vs_name, drawn):
+    """vs_model_1d; drawn: which depths."""
     z, start = np.loadtxt(step.path("start_model.csv"), delimiter=",", skiprows=1, unpack=True)
     q = np.loadtxt(step.path("vs_model.csv"), delimiter=",", skiprows=1)
     q = q[(q[:, 5] > 0) & (q[:, 2] < z[-1])]  # nodes with data, above the fixed half-space
+    q = q[drawn(q[:, 2])]
     depth = np.unique(q[:, 2])
     _, place = np.unique(q[:, :2], axis=0, return_inverse=True)
     v = np.full((place.max() + 1, depth.size), np.nan)
@@ -53,7 +54,7 @@ def start_model(step, dpi, vs_name="Vs"):
     order = np.argsort(-away)  # the near ones on top
     order = order[np.unique(np.linspace(0, order.size - 1, min(order.size, PROFILES)).astype(int))]
     lines = [_layers(depth[ok], v[k, ok]) for k in order for ok in [np.isfinite(v[k])]]
-    dashed, black = _layers(z[z < z[-1]], start[z < z[-1]]), _layers(depth, median)
+    dashed, black = _layers(z[z <= depth[-1] + 1e-6], start[z <= depth[-1] + 1e-6]), _layers(depth, median)
     lo, hi = np.percentile(np.concatenate([v for v, _ in lines]), (0.3, 99.7))
     lo, hi = min(lo, dashed[0].min()), max(hi, dashed[0].max())
     pad = 0.05 * (hi - lo) or 0.01 * hi

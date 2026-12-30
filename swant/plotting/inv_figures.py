@@ -15,7 +15,7 @@ import numpy as np
 
 from .. import geo
 from ..inversion.project import VS, grid_model
-from ..inversion.run import PROJECT
+from ..inversion.run import PROJECT, read_table
 from ..step import data_dir
 from ..steps import STEPS
 from . import colours, inv_curves, maps, style
@@ -33,6 +33,18 @@ def slice_depths(cfg, dep):
     if want:
         return [float(dep[np.argmin(np.abs(dep - z))]) for z in want]
     return spread(dep, SLICES)
+
+
+def drawn(cfg, depth):
+    """Which of the depths the figures show: down to half the longest wavelength of the inversion, the usual estimate of
+    the investigation depth (Foti et al. 2018); the model goes on to where the waves sense nothing
+    (start_model.depth_nodes).  At least two nodes, and as deep as plots.slice_depths_km."""
+    curve = read_table(os.path.join(data_dir(cfg, STEPS["inv"].folder), "start_fit.csv"), ("velocity",))
+    phase = curve["velocity"] == "phase"
+    curve = curve[phase] if phase.any() else curve
+    half = float((curve["period_s"] * curve["v_average_kms"]).max()) / 2
+    nodes = np.unique(depth)
+    return depth <= max(half, *nodes[:2], *(cfg["plots"]["slice_depths_km"] or ())) + 1e-6
 
 
 def spread(values, most):
@@ -66,11 +78,16 @@ def make(cfg, step):
     dpi = int(cfg["plots"]["dpi"])
     name = VS[cfg["data"]["wave"]]
     with step.figure("vs_model_1d"):
-        inv_curves.start_model(step, dpi, name)
+        inv_curves.start_model(step, dpi, name, lambda z: drawn(cfg, z))
     with step.figure("residuals"):
         inv_curves.residuals(pdir, step.fig("residuals"), dpi)
     a = np.loadtxt(step.path("vs_model.csv"), delimiter=",", skiprows=1)
     a = a[a[:, 2] < a[:, 2].max()]  # the fixed half-space (the last depth) is not drawn
+    a = a[drawn(cfg, a[:, 2])]
+    step.say(
+        "  figures down to %g km, about half the longest wavelength; the deeper nodes, which the data hardly constrain,"
+        " are in vs_model.csv" % a[:, 2].max()
+    )
     sta = surfdata_stations(pdir)
     is_line = cfg["data"]["array"] == "line"
     model = grid_model(a[:, :4])

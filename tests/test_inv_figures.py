@@ -39,6 +39,24 @@ def _write_line_project(tmp_path):
     return pdir, model, sta
 
 
+def with_curve(folder, wavelength):
+    """The default settings with an inversion in the folder whose longest phase wavelength (km) is this."""
+    data = folder / "4_inv" / "data"
+    data.mkdir(parents=True)
+    rows = "0.5,phase,9,2,2\n1,phase,9,%g,2\n4,group,9,%g,2\n" % (wavelength, wavelength)
+    (data / "start_fit.csv").write_text("period_s,velocity,pairs,v_average_kms,v_start_model_kms\n" + rows)
+    return dict(config.defaults(), output_dir=str(folder))
+
+
+def test_figures_end_at_half_the_longest_wavelength(tmp_path):
+    cfg = with_curve(tmp_path, 3.0)
+    z = np.array([0, 0.5, 1, 1.5, 2, 3, 0.5])
+    assert z[inv_figures.drawn(cfg, z)].tolist() == [0, 0.5, 1, 1.5, 0.5]
+    assert inv_figures.drawn(cfg, z * 10).tolist() == [True, True, False, False, False, False, True]  # two nodes
+    cfg["plots"]["slice_depths_km"] = [1, 2]
+    assert z[inv_figures.drawn(cfg, z)].max() == 2
+
+
 def test_clip_section_line_trims_endpoints_to_grid_bounds():
     lon = np.array([10.0, 10.2])
     lat = np.array([20.0, 20.4])
@@ -91,7 +109,7 @@ def test_inv_figures_make_logs_figure_name_and_exception_type(tmp_path, monkeypa
         def fig(self, name):
             return str(tmp_path / name)
 
-    cfg = config.defaults()
+    cfg = with_curve(tmp_path, 3.0)
     cfg["data"]["array"] = "line"
     cfg["plots"]["dpi"] = 50
     cfg["plots"]["relief"] = None
@@ -232,7 +250,7 @@ def test_the_median_of_the_final_model_is_that_of_all_nodes_with_data(tmp_path, 
         head = dict(delimiter=",", comments="")
         np.savetxt(tmp_path / "vs_model.csv", rows, header="lon,lat,depth_km,vs_kms,dvs_percent,dws", **head)
         np.savetxt(tmp_path / "start_model.csv", np.c_[z, columns[0]], header="depth_km,vs_kms", **head)
-        inv_curves.start_model(Step, 50)
+        inv_curves.start_model(Step, 50, "Vs", lambda z: z < 9)
         assert (tmp_path / "vs_model_1d.png").exists()
         (tmp_path / "vs_model_1d.png").unlink()
         np.testing.assert_allclose(drawn[-1], [4, 3, 4] if deep == 0 else [2, 2, 2])
@@ -267,7 +285,7 @@ def test_a_checkerboard_shows_the_depths_or_tells_which(tmp_path, monkeypatch, n
     z, y, x = np.meshgrid(np.arange(nodes), [35.0, 35.1], [105.0, 105.1], indexing="ij")
     v = np.where((x > 105) == (y > 35), 10.0, -10.0)
     m = np.c_[x.ravel(), y.ravel(), z.ravel(), v.ravel(), v.ravel()]
-    checker_figures.draw(config.defaults(), Step(), "checker", m, [("", 3, 4)], "dVs (%)", most)
+    checker_figures.draw(with_curve(tmp_path, 20.0), Step(), "checker", m, [("", 3, 4)], "dVs (%)", most)
     ((names, ncol),) = seen
     assert names[0] == "Input" and len(names) == 1 + drawn and names[-1] == "%d km" % (nodes - 1)
     assert ncol == (4 if len(names) > 6 else 3)

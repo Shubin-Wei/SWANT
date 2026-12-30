@@ -31,7 +31,7 @@ def make(cfg, step):
     one, two = (
         np.genfromtxt(step.path(name), delimiter=",", names=True) for name in ("vs_model.csv", "anisotropic_model.csv")
     )
-    one, two = (a[a["depth_km"] < a["depth_km"].max()] for a in (one, two))  # not the fixed half-space
+    one, two = (a[(a["depth_km"] < a["depth_km"].max()) & F.drawn(cfg, a["depth_km"])] for a in (one, two))
     grid = lambda a, column: grid_model(np.c_[a["lon"], a["lat"], a["depth_km"], a[column]])
     vs, vsv, anisotropy = grid(one, "vs_kms"), grid(two, "vsv_kms"), grid(two, "anisotropy_percent")
     is_line = cfg["data"]["array"] == "line"

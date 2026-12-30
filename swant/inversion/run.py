@@ -252,7 +252,7 @@ def run(cfg):
                     "inv.depths_km",
                     [round(float(v), 3) for v in S.depth_nodes(avgs[lam_kind])],
                     "from 0 in steps of max(shortest wavelength / 4, depth / 4) to the first node past "
-                    "half the longest wavelength (the last node: fixed half-space), at round depths (first step "
+                    "the longest wavelength (the last node: fixed half-space), at round depths (first step "
                     "1, 2 or 5 x 10^k km, then 1, 1.5, 2, 3, 4, 5, 7.5 x 10^k km); wavelengths from the %s velocities"
                     % lam_kind,
                 )

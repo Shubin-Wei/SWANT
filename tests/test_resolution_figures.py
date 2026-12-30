@@ -52,6 +52,7 @@ def drawn(monkeypatch):
     """The figures asked for: {name: the layers of the maps, or the rows of the sections}."""
     out = {}
     monkeypatch.setattr(kernels_figure, "draw", lambda *a: None)
+    monkeypatch.setattr(resolution_figure, "drawn", lambda cfg, depth: depth < 9)
     monkeypatch.setattr(
         maps, "panels", lambda cfg, layers, names, sta, to, *a, **k: out.update({to.split("/")[-1]: layers})
     )
