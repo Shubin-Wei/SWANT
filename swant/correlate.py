@@ -439,7 +439,7 @@ def cleaned(cfg):
 
 
 def run(cfg):
-    from . import cross_terms
+    from . import cross_terms, station_days
 
     love = C.check_horizontal(cfg)
     if cfg["correlations"]["folder"]:
@@ -558,6 +558,7 @@ def run(cfg):
             else None
         )
         stack.write(cfg, step, ccf, rr, cnt, weights, pairs, days, opt | {"stack_method": method}, cross=cross)
+        station_days.run(cfg, step, files, n_cores)
         with_data = int((cnt > 0).sum())
         step.number("stations", len(names))
         step.number("pairs", int(iu.size))
