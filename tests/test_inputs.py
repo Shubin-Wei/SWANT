@@ -642,6 +642,18 @@ def test_a_cleaned_day_is_read_again_when_its_stations_channels_or_responses_cha
     assert clean.settings(cfg)["response_sha1"] != first
 
 
+def test_init_sampling_rate_of_a_line():
+    """A line: up to where its F-J spectrum is spatially aliased, v_fast / (2 x spacing) (Wang et al. 2019, eq. 14)."""
+    table = {"S%02d" % k: dict(lon=100 + 0.001 * k, lat=0.0) for k in range(60)}  # every 0.1113 km
+    sug, geom = init.suggest(table, [500.0], (0.5, 3.0), array="line")
+    assert geom["median_spacing_km"] == pytest.approx(0.1113, abs=1e-4)
+    # 3 km/s / (2 x 0.1113 km) x 1.372 = 18.5 Hz: 0.4 x 50 Hz holds it, 0.4 x 25 Hz does not
+    assert sug["clean.fs_hz"][0] == 50 and "aliased" in sug["clean.fs_hz"][1]
+    areal = init.suggest(table, [500.0], (0.5, 3.0))[0]
+    assert areal["clean.fs_hz"][0] == 250  # 74 Hz
+    assert {k for k in sug if sug[k] != areal[k]} == {"clean.fs_hz", "cc.fmax_hz"}
+
+
 def test_init_suggestions_and_written_file(tmp_path):
     rng = np.random.default_rng(3)
     table = {"S%d" % k: dict(lon=100 + 0.05 * a, lat=30 + 0.05 * b) for k, (a, b) in enumerate(rng.random((30, 2)))}

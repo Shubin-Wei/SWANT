@@ -11,7 +11,8 @@ changed:
         frequency at which also neighbouring stations (the median spacing d) are min_wavelengths apart at v_fast:
         f = 2 v_fast / d, x (1 + sqrt(ln 2 / alpha)) as for fmin.  Above it no further path joins the measurements,
         while the cleaned days grow with fs (stations x days x 86400 x fs x 4 bytes); the highest such rate when none
-        reaches it;
+        reaches it.  A line: f = v_fast / (2 d), above which its F-J spectrum, the default reference of swant disp, is
+        spatially aliased (Wang et al. 2019, eq. 14; reference.line_alias_frequency), a quarter of the other;
   fmax  Nyquist sampling theorem: 0.4 fs (the anti-alias low-pass is at 0.8 x Nyquist); where the measurements
         actually end is set by the data (signal-to-noise ratio, quality control of swant disp);
   maxlag  r_max / (0.6 v_slow) + 4 / fmin: the group velocity of strongly dispersive layers can be well below the
@@ -52,8 +53,8 @@ def _down3(x):
     return float("%.3g" % (math.floor(x / step + 1e-9) * step))
 
 
-def suggest(table, rates, vrange, min_wavelengths=2.0):
-    """-> {key: (value, rule)}."""
+def suggest(table, rates, vrange, min_wavelengths=2.0, array="areal"):
+    """-> {key: (value, rule)}, the geometry."""
     names = sorted(table)
     lon = np.array([table[n]["lon"] for n in names])
     lat = np.array([table[n]["lat"] for n in names])
@@ -81,14 +82,24 @@ def suggest(table, rates, vrange, min_wavelengths=2.0):
             "decimates): leave the records of one rate out of the raw folder, or resample them first"
             % sorted(set(rates))
         )
-    f_hi = min_wavelengths * v1 / dnn * (1 + HALF)
+    if array == "line":
+        f_hi = v1 / (2 * dnn) * (1 + HALF)
+        limit = (
+            "the F-J spectrum of a line is spatially aliased above v_fast / (2 x median spacing %.3f km) (Wang et al. "
+            "2019, eq. 14), x (1 + %.3f) = %.4g Hz" % (dnn, HALF, f_hi)
+        )
+    else:
+        f_hi = min_wavelengths * v1 / dnn * (1 + HALF)
+        limit = (
+            "neighbouring stations are %g wavelengths apart at %g x v_fast / median spacing %.3f km x (1 + %.3f) = "
+            "%.4g Hz" % (min_wavelengths, min_wavelengths, dnn, HALF, f_hi)
+        )
     fs = float(round(min((f for f in cand if 0.4 * f >= f_hi), default=max(cand)))) if cand else float(lo)
     out["clean.fs_hz"] = (
         fs,
-        "neighbouring stations are %g wavelengths apart at %g x v_fast / median spacing %.3f km x (1 + %.3f) = %.4g Hz: "
-        "the lowest whole rate reachable from the raw rates %s by integer decimation with 0.4 x it at or above that, or "
-        "the highest if none; raise it for shallower targets (depth about v / 3f) if the correlations are coherent there"
-        % (min_wavelengths, min_wavelengths, dnn, HALF, f_hi, sorted(set(rates))),
+        "%s: the lowest whole rate reachable from the raw rates %s by integer decimation with 0.4 x it at or above "
+        "that, or the highest if none; raise it for shallower targets (depth about v / 3f) if the correlations are "
+        "coherent there" % (limit, sorted(set(rates))),
     )
     fmax = _down3(0.4 * fs)
     out["cc.fmax_hz"] = (
@@ -406,7 +417,7 @@ def run(
     regional = not given and longest_pair_km({n: table[n] for n in recs}) > REGIONAL_KM
     if not given:
         vrange = default_velocity(love, regional)
-    sug, geom = suggest({n: table[n] for n in recs}, rates, vrange)
+    sug, geom = suggest({n: table[n] for n in recs}, rates, vrange, array=array)
     if not given:
         sug["data.velocity_range_kms"] = (
             list(vrange),
