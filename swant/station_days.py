@@ -26,6 +26,7 @@ MAX_BAND_SAMPLE = 400
 BAND_SNR = 10.0  # Bensen et al. (2007): SNR >= 10 for selecting a reliable surface-wave band
 LOW_DAYS_SHOWN = 10
 LOW_STATIONS_SHOWN = 5
+LOW_DAYS_ARRAY_SHOWN = 5
 
 
 def choose_band(stack_ccf, dist_km, cnt, fs, maxlag, fmin, fmax, vel_range):
@@ -331,7 +332,13 @@ def run(cfg, step, day_files, n_cores=1):
     lowest_days = sorted(finite_rows, key=lambda r: r[2])[:LOW_DAYS_SHOWN]
     if lowest_days:
         items = ", ".join(f"{s} ({day}: {sim:.3f}, n={n})" for s, day, sim, n in lowest_days)
-        step.say(f"lowest station-days: {items}")
+        step.say(f"lowest station-days ({len(lowest_days)} of {len(finite_rows)}, all in station_days.csv): {items}")
+    by_day = {}
+    for _, day, sim, _ in finite_rows:
+        by_day.setdefault(day, []).append(sim)
+    lowest = sorted((float(np.median(v)), day, len(v)) for day, v in by_day.items())[:LOW_DAYS_ARRAY_SHOWN]
+    items = ", ".join(f"{day} (median {med:.3f}, {n} stations)" for med, day, n in lowest)
+    step.say(f"lowest days of the whole array (different noise, or few stations in place): {items}")
     lowest_stas = res["station_summary"][:LOW_STATIONS_SHOWN]
     if lowest_stas:
         items = ", ".join(f"{s} (median {med:.3f}, min {mn:.3f}, {nd} d)" for s, med, mn, nd in lowest_stas)

@@ -164,7 +164,9 @@ def test_swapped_stations_have_lowest_similarity(tmp_path):
     assert len(bad) == 4
     assert max(bad) < min(good) - 0.3
     log = "\n".join(step.messages)
-    assert "lowest station-days:" in log
+    n = sum(np.isfinite(r[2]) for r in res["rows"])
+    assert "lowest station-days (10 of %d, all in station_days.csv):" % n in log
+    assert "lowest days of the whole array" in log
     assert "for inspection only" in log
 
 
