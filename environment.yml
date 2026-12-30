@@ -1,5 +1,5 @@
-# The environment of SWANT (Linux): conda env create -f environment.yml && conda activate swant
-# The lower bounds are those of pyproject.toml.
+# The environment of SWANT (Linux, macOS, WSL 2): conda env create -f environment.yml && conda activate swant
+# The lower bounds are those of pyproject.toml. On macOS use conda-forge with OpenBLAS (rather than Accelerate).
 # It installs SWANT itself from this checkout (pip -e .); then check the installation with: swant check
 name: swant
 channels:

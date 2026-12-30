@@ -1706,3 +1706,25 @@ def test_a_day_cut_into_many_overlapping_records_merges_in_one_pass():
     assert time.time() - start < 5
     assert [(round(p.stats.starttime.timestamp - t0, 3), p.stats.npts) for p in pieces] == [(0, 2020), (101.1, 397980)]
     assert np.array_equal(pieces[1].data, x[2022:400002])
+
+
+def test_mac_available_memory_limits_processes(monkeypatch):
+    from types import SimpleNamespace
+
+    from swant import resources
+
+    monkeypatch.setattr(resources, "sys", SimpleNamespace(platform="darwin"))
+
+    def no_proc(*args):
+        raise FileNotFoundError("/proc/meminfo")
+
+    monkeypatch.setattr(resources, "open", no_proc, raising=False)
+    stats = """Mach Virtual Memory Statistics: (page size of 16384 bytes)
+Pages free:                               32768.
+Pages active:                            100000.
+Pages inactive:                           65536.
+Pages speculative:                        32768.
+"""
+    monkeypatch.setattr(resources.subprocess, "check_output", lambda *args, **kwargs: stats)
+    assert resources.available_memory() == 2 * 1024**3
+    assert resources.parallel(8, 8, 512 * 1024**2) == 2

@@ -597,6 +597,8 @@ def test_a_disp_worker_does_not_hold_every_day_file_open(tmp_path):
         with h5py.File(files[-1], "w") as h:
             h["pair"], h["ccf"], h["count"] = np.array([0]), np.ones((1, 1, 3), np.float32), np.ones((1, 1), np.int32)
     h5py.File(str(tmp_path / "stack.h5"), "w").close()
+    if not os.path.isdir("/proc/self/fd"):
+        pytest.skip("requires /proc/self/fd to count open file descriptors")
     before = len(os.listdir("/proc/self/fd"))
     disp_pairs._init(dict(stack=str(tmp_path / "stack.h5"), day_files=files, nlag=3))
     disp_pairs._substacks(np.array([0]))

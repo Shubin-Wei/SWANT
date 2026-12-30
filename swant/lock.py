@@ -24,12 +24,21 @@ def acquire(fh, exclusive):
 
 def holders(path):
     """The processes that hold a lock on path, as "swant disp -c my.yaml (PID 123)", "" for none on this computer
-    (/proc/locks lists its locks by process and inode)."""
+    (/proc/locks lists its locks by process and inode). Without /proc, probe the lock; the holder PID is unknown."""
     if not os.path.exists(path):
         return ""
     inode, out = str(os.stat(path).st_ino), []
-    with open("/proc/locks") as fh:
-        locks = [line.split() for line in fh]
+    try:
+        with open("/proc/locks") as fh:
+            locks = [line.split() for line in fh]
+    except OSError:
+        # macOS has flock but no /proc. Test for either a shared or exclusive
+        # holder with a separate open file, releasing the probe when it closes.
+        try:
+            with open(path) as fh:
+                return "" if acquire(fh, exclusive=True) else "another process (holder PID unavailable)"
+        except OSError:
+            return ""
     for q in locks:
         if q[1] == "FLOCK" and q[5].split(":")[-1] == inode:
             try:

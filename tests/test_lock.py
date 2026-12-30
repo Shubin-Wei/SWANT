@@ -17,6 +17,10 @@ from swant.step import Step, StepError, need
 SECTIONS = ["data", "correlations", "clean", "cc", "disp", "inv"]
 
 
+def _holder(pid):
+    return r".*\(PID %d\)" % pid if sys.platform == "linux" else r".*holder PID unavailable"
+
+
 def _config(tmp_path, name="out", **sections):
     path = tmp_path / (name + ".yaml")
     path.write_text(yaml.safe_dump(dict(output_dir=name, **sections)))
@@ -36,7 +40,7 @@ def test_a_step_holds_its_folder_alone_and_those_it_reads_with_others(tmp_path):
     with Step(cfg, "5_checker_2km", SECTIONS):
         figure.touch()
         log = (tmp_path / "out" / "5_checker_2km" / "log.txt").read_text()
-        with pytest.raises(StepError, match=r"5_checker_2km is in use by another run: .*\(PID %d\)" % os.getpid()):
+        with pytest.raises(StepError, match="5_checker_2km is in use by another run: " + _holder(os.getpid())):
             _finish(cfg, "5_checker_2km")
         assert figure.exists()  # the refused run touches nothing
         assert (tmp_path / "out" / "5_checker_2km" / "log.txt").read_text() == log
@@ -58,7 +62,7 @@ def test_figures_are_drawn_again_by_one_run_at_a_time_and_not_beside_the_step(tm
 
     def make(cfg, step):
         for other in (lambda: redraw.run(cfg, ["clean"]), lambda: _finish(cfg, "1_clean")):
-            with pytest.raises(StepError, match=r"1_clean is in use by another run: .*\(PID %d\)" % os.getpid()):
+            with pytest.raises(StepError, match="1_clean is in use by another run: " + _holder(os.getpid())):
                 other()
         open(step.fig("stations.png"), "w").close()
         drawn.append(step.folder)
@@ -96,10 +100,35 @@ def test_a_file_system_without_locks_is_named_and_the_step_runs(tmp_path, monkey
     assert "no locks on this file system (Function not implemented)" in log and "done in" in log
 
 
+def test_without_proc_lock_still_refuses_another_run(tmp_path, monkeypatch):
+    from swant import lock
+
+    def no_proc(path, *args, **kwargs):
+        if os.fspath(path).startswith("/proc/"):
+            raise FileNotFoundError(path)
+        return open(path, *args, **kwargs)
+
+    monkeypatch.setattr(lock, "open", no_proc, raising=False)
+    cfg = _config(tmp_path)
+    _finish(cfg, "1_clean")
+    path = tmp_path / "out" / "1_clean" / "log.txt"
+    with Step(cfg, "1_clean", SECTIONS):
+        assert lock.holders(path) == "another process (holder PID unavailable)"
+        with pytest.raises(StepError, match="1_clean is in use by another run: .*holder PID unavailable"):
+            _finish(cfg, "1_clean")
+        with pytest.raises(StepError, match="still running: .*holder PID unavailable"):
+            need(cfg, "1_clean")
+    assert lock.holders(path) == ""
+
+
 RUN = """
 import os, sys, time
 from swant import config, resources
 from swant.step import Step
+if sys.argv[2] == "True":
+    from types import SimpleNamespace
+    resources.sys = SimpleNamespace(platform="darwin")
+    resources.ctypes = SimpleNamespace()  # no prctl
 def work(k):
     print(os.getpid(), flush=True)
     time.sleep(600)
@@ -109,15 +138,26 @@ with Step(config.load(sys.argv[1]), "2_cc", ["data"]):
 """
 
 
-def test_after_kill_9_the_workers_are_gone_and_the_step_runs_again(tmp_path):
+@pytest.mark.parametrize(
+    "simulate_mac",
+    [
+        False,
+        pytest.param(
+            True, marks=pytest.mark.skipif(sys.platform != "linux", reason="macOS runs the watchdog directly")
+        ),
+    ],
+)
+def test_after_kill_9_the_workers_are_gone_and_the_step_runs_again(tmp_path, simulate_mac):
     cfg = _config(tmp_path)
-    run = subprocess.Popen([sys.executable, "-c", RUN, cfg["_file"]], stdout=subprocess.PIPE, text=True)
+    run = subprocess.Popen(
+        [sys.executable, "-c", RUN, cfg["_file"], str(simulate_mac)], stdout=subprocess.PIPE, text=True
+    )
     workers = []
     while len(workers) < 2:
         line = run.stdout.readline()
         assert line, "the run ended by itself"
         workers += [int(line)] if re.fullmatch(r"\d+\n", line) else []
-    with pytest.raises(StepError, match=r"2_cc is in use by another run: .*\(PID %d\)" % run.pid):
+    with pytest.raises(StepError, match="2_cc is in use by another run: " + _holder(run.pid)):
         _finish(cfg, "2_cc")
     run.send_signal(signal.SIGKILL)
     run.wait()
@@ -130,6 +170,9 @@ def test_after_kill_9_the_workers_are_gone_and_the_step_runs_again(tmp_path):
 
 def _alive(pid):
     """Whether process pid runs; a zombie, not yet collected by its new parent, does not and holds nothing."""
+    if sys.platform == "darwin":
+        state = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
+        return bool(state) and not state.startswith("Z")
     try:
         with open("/proc/%d/stat" % pid) as fh:
             return fh.read().rsplit(")", 1)[1].split()[0] != "Z"

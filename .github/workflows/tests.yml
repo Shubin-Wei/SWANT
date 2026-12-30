@@ -1,7 +1,7 @@
 # Lint, unit tests on the supported Python versions, with the lowest versions of the dependencies and in the conda
 # environment, the quick example against its true model, an installed wheel and the tests of the unpacked sdist, on every
-# push and pull request.  GMT, which draws the figures, comes from conda-forge and is in the job conda only: in the others
-# the results come without figures and the tests that draw skip.
+# push and pull request. GMT, which draws the figures, comes from conda-forge in the conda and macos jobs;
+# in the others the results come without figures and the tests that draw skip.
 name: tests
 on: [push, pull_request]
 jobs:
@@ -70,6 +70,47 @@ jobs:
           python -c "from swant.plotting import gmt; assert gmt.available(), 'PyGMT or GMT missing'"
       - name: unit tests
         run: python -m pytest tests -q
+
+  macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    env:
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+      GMT_DATA_UPDATE_INTERVAL: "off"
+      # Use the OpenBLAS variant of the conda-forge BLAS dependency.
+      CONDA_PINNED_PACKAGES: "libblas=*=*_openblas"
+    defaults:
+      run:
+        shell: bash -el {0}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: conda-incubator/setup-miniconda@v3
+        with:
+          environment-file: environment.yml
+          activate-environment: swant
+          miniforge-version: latest
+      - name: swant check, GMT present
+        run: |
+          swant check
+          python -c "from swant.plotting import gmt; assert gmt.available(), 'PyGMT or GMT missing'"
+          python -c "from swant.resources import available_memory; assert available_memory() is not None"
+          python -m threadpoolctl -i numpy scipy.linalg
+      - name: unit tests
+        run: python -m pytest tests -q
+      - name: run the example
+        run: |
+          set -o pipefail
+          bash examples/quick/run.sh "$RUNNER_TEMP/quick" "$(sysctl -n hw.logicalcpu)" | tee "$RUNNER_TEMP/quick.txt"
+      - name: correlation with the true model at the six depths down to 1 km
+        run: |
+          awk '/^recovered against true/ {table = 1; next}
+               table && $1 <= 1 {n++; if ($2 < 0.66 || $2 > 0.88) bad = 1}
+               END {exit bad || n != 6}' "$RUNNER_TEMP/quick.txt"
 
   quick:  # the example of docs/installation.md, from records to a model; without GMT, so without figures
     runs-on: ubuntu-22.04
