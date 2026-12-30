@@ -199,13 +199,25 @@ def source_blocks(count, row_bytes, limit=None):
 
 def _stack_rows(pieces, ncols):
     """CSR blocks of consecutive rows -> one CSR with the same data, column indices and row order."""
-    data = np.concatenate([p.data for p in pieces])
-    indices = np.concatenate([p.indices for p in pieces])
-    indptr = [np.zeros(1, np.int64)]
-    for p in pieces:
-        indptr.append(p.indptr[1:].astype(np.int64) + indptr[-1][-1])
-    indptr = np.concatenate(indptr)
-    return csr_matrix((data, indices, indptr), shape=(len(indptr) - 1, ncols))
+    nnz = sum(p.nnz for p in pieces)
+    nrows = sum(p.shape[0] for p in pieces)
+    data = np.empty(nnz, dtype=pieces[0].data.dtype)
+    indices = np.empty(nnz, dtype=np.int32)
+    indptr = np.empty(nrows + 1, dtype=np.int64)
+    indptr[0] = 0
+    at = 0
+    row_at = 0
+    for i in range(len(pieces)):
+        p = pieces[i]
+        pieces[i] = None  # free each block as soon as it is copied
+        n = p.nnz
+        m = p.shape[0]
+        data[at : at + n] = p.data
+        indices[at : at + n] = p.indices
+        indptr[row_at + 1 : row_at + 1 + m] = p.indptr[1:].astype(np.int64) + at
+        at += n
+        row_at += m
+    return csr_matrix((data, indices, indptr), shape=(nrows, ncols))
 
 
 def _sources(measurements):

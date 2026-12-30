@@ -94,10 +94,11 @@ from pathlib import Path
 
 import numba
 import numpy as np
+from numba import njit, prange
 
 from ..resources import one_blas_thread
 from . import dsurf_format as fmt
-from . import dsurf_input, dsurf_kernels, dsurf_system
+from . import dsurf_input, dsurf_kernels, dsurf_system, least_squares
 from .dsurf_forward import SYNTHETIC_DICING, forward
 from .least_squares import solve
 from .model_regularization import Regularization, smoothing_scale
@@ -363,7 +364,7 @@ def run(
             depths=depths,
             h_scale=h_scale,
         )
-        predict = partial(_predict, project, obst, workers, kernels)
+        predict = partial(_predict_csr, project, obst, workers, kernels)
         timings = []
         last_update = None
         use = stages(c)
@@ -458,9 +459,30 @@ def ending(updates, limit, promised, gained):
     return "NOT CONVERGED: all %d iterations used, the last lowered the objective by %.2g %%" % (limit, 100 * gained)
 
 
-def _predict(project, obst, workers, kernels, seconds):
-    """Travel times of the present model, the residuals kept by the rejection and the weighted sensitivities ->
-    (dsyn, weight, residuals with the rejected ones 0, rows, cols, values)."""
+@njit(cache=True, parallel=True)
+def _scale_csr(indptr, g_data, weight, obs_scale, out):
+    """Row-scale CSR Jacobian values into float32 without expanding row indices."""
+    for r in prange(indptr.size - 1):
+        fac = np.float64(weight[r]) / obs_scale[r]
+        for k in range(indptr[r], indptr[r + 1]):
+            out[k] = np.float32(np.float64(g_data[k]) * fac)
+
+
+@njit(cache=True)
+def _downhill_csr(indptr, cols, values, scale, rhs, r_rows, r_cols, r_values, out):
+    """Compute A' rhs in float64 directly from data CSR and regularization COO."""
+    for r in range(indptr.size - 1):
+        yr = np.float64(rhs[r])
+        if yr != 0.0:
+            for k in range(indptr[r], indptr[r + 1]):
+                out[cols[k]] += np.float64(values[k] * scale) * yr
+    for k in range(r_values.size):
+        out[r_cols[k]] += np.float64(r_values[k]) * np.float64(rhs[r_rows[k]])
+
+
+def _predict_csr(project, obst, workers, kernels, seconds):
+    """Travel times of the present model, kept residuals and weighted CSR sensitivities ->
+    (dsyn, weight, residuals with the rejected ones 0, indptr [int64], indices [int32], values [float32])."""
     c, m = project.control, project.measurements
     start = time.perf_counter()
     k = kernels(project.depths, project.vs)
@@ -476,9 +498,20 @@ def _predict(project, obst, workers, kernels, seconds):
     rel_res = ((obst - dsyn) / obs_scale).astype(F)
     weight, cbst = dsurf_system.huber_weights(rel_res, c.threshold, per, kinds=per > len(c.periods_rc))  # k: threshold
     g = result.jacobian
-    rows = np.repeat(np.arange(g.shape[0]), np.diff(g.indptr))
-    values = (g.data.astype(np.float64) * (weight[rows].astype(np.float64) / obs_scale[rows])).astype(F)
-    return dsyn, weight, cbst, rows, g.indices.astype(np.int64), values
+    indptr = np.ascontiguousarray(g.indptr, np.int64)
+    indices = np.ascontiguousarray(g.indices, np.int32)
+    values = np.empty(g.data.size, F)
+    _scale_csr(indptr, np.ascontiguousarray(g.data), np.ascontiguousarray(weight), np.ascontiguousarray(obs_scale), values)
+    del result, g
+    return dsyn, weight, cbst, indptr, indices, values
+
+
+def _predict(project, obst, workers, kernels, seconds):
+    """Travel times of the present model, the residuals kept by the rejection and the weighted sensitivities ->
+    (dsyn, weight, residuals with the rejected ones 0, rows, cols, values)."""
+    dsyn, weight, cbst, indptr, indices, values = _predict_csr(project, obst, workers, kernels, seconds)
+    rows = np.repeat(np.arange(indptr.size - 1), np.diff(indptr))
+    return dsyn, weight, cbst, rows, indices.astype(np.int64), values
 
 
 def _residual_numbers(cbst, weight):
@@ -531,7 +564,7 @@ def _iteration(out, directory, inputfile, project, obst, maxvp, it, predict, sta
     decrement; Boyd & Vandenberghe 2004, sect. 9.5.1) for the full step, then the minimum of shorter()."""
     c, m = project.control, project.measurements
     dall = len(obst)
-    dsyn, weight, cbst, rows, cols, values = state
+    dsyn, weight, cbst, indptr, cols, values = state
     start = time.perf_counter()
     largest, average = dsurf_system.dws(cols, values, maxvp)
     out.write(fmt.list_record("Maximum and Average DWS values:", largest, average))
@@ -545,11 +578,21 @@ def _iteration(out, directory, inputfile, project, obst, maxvp, it, predict, sta
     seconds["assembly"] = time.perf_counter() - start
     out.say(" solving the linear system (LSMR)...")  # SWANT: a stage line between the rays and the result
     start = time.perf_counter()
-    a_rows, a_cols, a_values = np.r_[rows, r_rows], np.r_[cols, r_cols], np.r_[values * scale, r_values]
-    held = _held(old.ravel(), np.bincount(a_cols, a_values.astype(np.float64) * rhs[a_rows], maxvp), c)
+    downhill = np.zeros(maxvp, np.float64)
+    _downhill_csr(indptr, cols, values, scale, rhs, r_rows, r_cols, r_values, downhill)
+    held = _held(old.ravel(), downhill, c)
     seconds["held"] = int(held.sum())
-    free = ~held[a_cols] if held.any() else slice(None)
-    solution = solve(a_rows[free], a_cols[free], a_values[free], dall + reg.row_count(), maxvp, rhs)
+    if solve is least_squares.solve:
+        solution = least_squares.solve_csr(
+            indptr, cols, values, scale, r_rows, r_cols, r_values, dall, reg.row_count(), maxvp, rhs, held
+        )
+    else:
+        rows = np.repeat(np.arange(indptr.size - 1), np.diff(indptr))
+        a_rows, a_cols, a_values = np.r_[rows, r_rows], np.r_[cols.astype(np.int64), r_cols], np.r_[values * scale, r_values]
+        free = ~held[a_cols] if held.any() else slice(None)
+        solution = solve(a_rows[free], a_cols[free], a_values[free], dall + reg.row_count(), maxvp, rhs)
+        del rows, a_rows, a_cols, a_values
+    del r_rows, r_cols, r_values, rhs
     seconds["lsmr"] = time.perf_counter() - start
     seconds["lsmr_iterations"] = solution.itn
     seconds["lsmr_istop"] = int(solution.istop)
@@ -573,7 +616,7 @@ def _iteration(out, directory, inputfile, project, obst, maxvp, it, predict, sta
     for _ in range(MAX_SHORTER + 1):
         inner = np.minimum(np.maximum(old + step * F(length), F(c.minvel)), F(c.maxvel))
         change = (inner - old).ravel().astype(np.float64)
-        slope = -2.0 * float(rhs[a_rows].astype(np.float64) @ (a_values * change[a_cols]))  # gradient x change
+        slope = -2.0 * float(downhill @ change)  # gradient x change
         if slope >= 0:  # cut at the bounds of Vs: it cannot lower the objective
             length *= 0.5
             continue
