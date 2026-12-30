@@ -216,6 +216,20 @@ def run(cfg):
         if "phase" in periods:
             sides_differ_at(os.path.join(os.path.dirname(disp), "measurements.h5"), periods["phase"], step.say)
         step.say("average curves: median over the pairs, periods with >= %d pairs" % need_pairs)
+        pairs = np.column_stack((tab["sta1"], tab["sta2"]))
+        biases = []
+        for kind, avg in avgs.items():
+            bias = S.coverage_bias(np.round(tab["period_s"], 6), tab[P.KINDS[kind][0]], pairs, avg)
+            if bias is not None:
+                biases.append((kind, *bias))
+        if biases:
+            kind, short, long, difference, common = max(biases, key=lambda b: abs(b[3]))
+            step.say(
+                "average curves: largest change of the longer-period median from changing pair coverage: "
+                "%s velocity at %.6g and %.6g s, %+.2f %% (%d common pairs)" % (kind, short, long, difference, common)
+            )
+        else:
+            step.say("average curves: no common pairs between adjacent inversion periods")
         lam_kind = "phase" if "phase" in avgs and len(avgs["phase"]) else "group"
         lam_min = float((avgs[lam_kind][:, 0] * avgs[lam_kind][:, 1]).min())
         hi, lo = (2, 3) if wave == "rayleigh" else (4, 6)  # Love: half of the sensitivity lies above 0.14-0.23 lambda
