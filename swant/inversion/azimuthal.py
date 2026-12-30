@@ -15,6 +15,15 @@ Two models are found: first the isotropic Vs model, then Vsv, Gc/L and Gs/L toge
 with the same Regularization instance (reference value 1) for both Gc/L and Gs/L so the result is invariant to
 coordinate rotation.  Strength A = 0.5 sqrt((Gc/L)^2 + (Gs/L)^2) is half the peak-to-peak variation, and fast
 direction phi = 0.5 atan2(Gs, Gc) is measured clockwise from north in [0, 180) degrees.
+
+Step control follows three standard results:
+- DAzimSurfTomo (Liu et al. 2019, Main_Jt.f90): caps dVs at 0.5 km/s without scaling (Gc/L, Gs/L) by the same factor,
+  since rays and K_G depend only on Vsv.
+- Projected Gauss-Newton (Bertsekas 1982, SIAM J. Control Optim. 20, 221-246; dsurf_main._held): excludes outward-
+  pushing Vsv bound nodes from the linear solve.
+- Variable projection (Golub & Pereyra 1973, SIAM J. Numer. Anal. 10, 413-432): for fixed Vsv and Huber weights the
+  objective is quadratic in (Gc/L, Gs/L). Whenever the Vsv step is shortened or rejected, the linear (Gc/L, Gs/L)
+  subproblem is solved exactly at the resulting Vsv without re-tracing rays.
 """
 
 from dataclasses import dataclass, replace
@@ -33,13 +42,15 @@ INNER = (slice(None, -1), slice(1, -1), slice(1, -1))  # the inverted nodes of a
 
 @dataclass
 class Prediction:
-    """Predicted travel times, isotropic travel times, Huber weights, row-weighted derivative matrices, and count of
-    interior (column, period) pairs where K_G was skipped due to low-velocity channel decay."""
+    """Predicted travel times, isotropic travel times, Huber weights, row-weighted derivative matrices, unweighted
+    derivative matrices (for fixed-Vsv azimuthal updates), and count of interior (column, period) pairs where K_G was
+    skipped due to low-velocity channel decay."""
 
     times: np.ndarray
     iso_times: np.ndarray
     weights: np.ndarray
     matrices: list
+    raw_matrices: tuple
     azim_skipped: int
 
 
@@ -201,7 +212,28 @@ class AzimuthalInversion:
         matrices = [
             csr_matrix((g.data * np.repeat(w / scale, np.diff(g.indptr)), g.indices, g.indptr), g.shape) for g in mats
         ]
-        return Prediction(times, iso_times, w, matrices, f.azim_skipped)
+        return Prediction(times, iso_times, w, matrices, mats, f.azim_skipped)
+
+    def _state_from_times(self, state, times):
+        """Rebuild Huber weights and row-weighted matrices for new ``times`` without re-tracing rays."""
+        scale = np.maximum(self.observed.astype(np.float64), 1e-6)
+        relative = ((self.observed - times.astype(np.float32)) / scale).astype(np.float32)
+        w = dsurf_system.huber_weights(relative, self.control.threshold, self.project.measurements.row_periods())[
+            0
+        ].astype(np.float64)
+        matrices = [
+            csr_matrix((g.data * np.repeat(w / scale, np.diff(g.indptr)), g.indices, g.indptr), g.shape)
+            for g in state.raw_matrices
+        ]
+        return Prediction(times, state.iso_times, w, matrices, state.raw_matrices, state.azim_skipped)
+
+    def _times_from_state(self, state, gc, gs):
+        _, cos_mat, sin_mat = state.raw_matrices
+        return (
+            state.iso_times
+            + cos_mat @ np.asarray(gc, float)[INNER].ravel()
+            + sin_mat @ np.asarray(gs, float)[INNER].ravel()
+        )
 
     def mean_square(self, state, weights):
         return float(np.sum((weights * (self.observed - state.times) / self.observed) ** 2) / np.sum(weights**2))
@@ -230,25 +262,64 @@ class AzimuthalInversion:
             rhs.append(b)
         return bmat(blocks, format="csr"), np.concatenate(rhs)
 
-    def updated(self, vsv, gc, gs, update):
+    def updated(self, vsv, gc, gs, update, factor_v=1.0, length=1.0):
         c = self.control
         vsv2 = vsv.copy()
-        vsv2[INNER] = np.clip(vsv[INNER] + update[0], c.minvel, c.maxvel)
+        vsv2[INNER] = np.clip(vsv[INNER] + (factor_v * length) * update[0], c.minvel, c.maxvel)
         if gc is None:
             return vsv2, None, None
         gc2 = gc.copy()
         gs2 = gs.copy()
-        gc2[INNER] = gc[INNER] + update[1]
-        gs2[INNER] = gs[INNER] + update[2]
+        gc2[INNER] = gc[INNER] + length * update[1]
+        gs2[INNER] = gs[INNER] + length * update[2]
         return vsv2, gc2, gs2
 
-    def step_factor(self, update, vsv, gc, gs):
+    def step_factor(self, update, vsv):
+        """Scale factor for dVs only (DAzimSurfTomo caps dVs without scaling Gc/L, Gs/L)."""
         c = self.control
-        factor = dsurf_main.limited(update[0], np.clip(vsv[INNER] + update[0], c.minvel, c.maxvel) != vsv[INNER])
-        if gc is not None:
-            dv_az = 0.5 * vsv[INNER] * np.hypot(update[1], update[2])
-            factor = min(factor, dsurf_main.limited(dv_az, np.ones(self.shape, dtype=bool)))
-        return factor
+        return dsurf_main.limited(update[0], np.clip(vsv[INNER] + update[0], c.minvel, c.maxvel) != vsv[INNER])
+
+    def _solve_system(self, matrix, rhs, held=None):
+        """Solve min ||matrix x - rhs|| with optional boolean ``held`` column mask."""
+        if held is not None and np.any(held):
+            keep = ~np.asarray(held, bool)
+            work = matrix.tocsc()[:, keep].tocsr()
+            rows = np.repeat(np.arange(work.shape[0]), np.diff(work.indptr))
+            sub = solve(rows, work.indices, work.data, *work.shape, rhs)
+            x = np.zeros(matrix.shape[1], dtype=np.float64)
+            x[keep] = sub.x
+            return x, sub.istop
+        rows = np.repeat(np.arange(matrix.shape[0]), np.diff(matrix.indptr))
+        solution = solve(rows, matrix.indices, matrix.data, *matrix.shape, rhs)
+        return solution.x, solution.istop
+
+    def _solve_aniso_fixed_vsv(self, state, weights, gc, gs, smooth_g):
+        """Exact linear solve for (Gc/L, Gs/L) at fixed Vsv and fixed Huber weights."""
+        scale = np.maximum(self.observed.astype(np.float64), 1e-6)
+        rep = np.repeat(weights / scale, np.diff(state.raw_matrices[1].indptr))
+        _, cos_mat, sin_mat = state.raw_matrices
+        rep_s = np.repeat(weights / scale, np.diff(sin_mat.indptr))
+        w_cos = csr_matrix((cos_mat.data * rep, cos_mat.indices, cos_mat.indptr), cos_mat.shape)
+        w_sin = csr_matrix((sin_mat.data * rep_s, sin_mat.indices, sin_mat.indptr), sin_mat.shape)
+        f = 1.0 / np.sqrt(np.sum(weights**2))
+        blocks = [[f * w_cos, f * w_sin]]
+        rhs = [f * weights * (self.observed - state.times) / self.observed]
+        for idx, m in enumerate((1.0 + gc[INNER], 1.0 + gs[INNER])):
+            r_rows, r_cols, r_vals, b = smooth_g.rows(m, 0)
+            row_blocks = [None, None]
+            row_blocks[idx] = csr_matrix((r_vals.astype(float), (r_rows, r_cols)), (smooth_g.row_count(), self.size))
+            blocks.append(row_blocks)
+            rhs.append(b)
+        mat = bmat(blocks, format="csr")
+        x, istop = self._solve_system(mat, np.concatenate(rhs))
+        if istop in dsurf_main.LSMR_NOT_CONVERGED:
+            self.say("  fixed-Vsv LSMR stopped before converging: %s" % dsurf_main.LSMR_NOT_CONVERGED[istop])
+        dgc, dgs = (q.reshape(self.shape) for q in np.split(x, 2))
+        gc2, gs2 = gc.copy(), gs.copy()
+        gc2[INNER] = gc[INNER] + dgc
+        gs2[INNER] = gs[INNER] + dgs
+        times2 = self._times_from_state(state, gc2, gs2)
+        return gc2, gs2, times2
 
     @one_blas_thread
     def invert(self, vsv, gc=None, gs=None, smooth_g=None):
@@ -262,20 +333,22 @@ class AzimuthalInversion:
             weights = state.weights
             matrix, rhs = self.system(state, vsv, gc, gs, smooth_g)
             say("  iteration %d: solving the linear system (LSMR)" % it)
-            rows = np.repeat(np.arange(matrix.shape[0]), np.diff(matrix.indptr))
-            solution = solve(rows, matrix.indices, matrix.data, *matrix.shape, rhs)
-            if solution.istop in dsurf_main.LSMR_NOT_CONVERGED:
-                say("  LSMR stopped before converging: %s" % dsurf_main.LSMR_NOT_CONVERGED[solution.istop])
-            update = [q.reshape(self.shape) for q in np.split(solution.x, solution.x.size // n)]
-            factor = self.step_factor(update, vsv, gc, gs)
+            downhill = np.asarray(matrix.T @ rhs, dtype=np.float64)
+            held = np.zeros(matrix.shape[1], dtype=bool)
+            held[:n] = dsurf_main._held(vsv[INNER].ravel().astype(np.float32), downhill[:n], c)
+            x, istop = self._solve_system(matrix, rhs, held=held)
+            if istop in dsurf_main.LSMR_NOT_CONVERGED:
+                say("  LSMR stopped before converging: %s" % dsurf_main.LSMR_NOT_CONVERGED[istop])
+            update = [q.reshape(self.shape) for q in np.split(x, x.size // n)]
+            factor_v = self.step_factor(update, vsv)
             before = self.objective(state, weights, vsv, gc, gs, smooth_g)
-            length, gained, promised = 1.0, None, None
+            length, gained, promised, after = 1.0, None, None, before
             for _ in range(dsurf_main.MAX_SHORTER + 1):
-                vsv2, gc2, gs2 = self.updated(vsv, gc, gs, [q * (factor * length) for q in update])
+                vsv2, gc2, gs2 = self.updated(vsv, gc, gs, update, factor_v=factor_v, length=length)
                 change = (vsv2 - vsv)[INNER].ravel()
                 if aniso:
                     change = np.r_[change, (gc2 - gc)[INNER].ravel(), (gs2 - gs)[INNER].ravel()]
-                slope = -2.0 * float(rhs @ (matrix @ change.astype(float)))
+                slope = -2.0 * float(downhill @ change.astype(float))
                 if slope >= 0:
                     length *= 0.5
                     continue
@@ -300,6 +373,20 @@ class AzimuthalInversion:
                     promised = expected / before
                     say("  converged: a shorter update would lower the objective by %.2g %%" % (100 * promised))
                     break
+            if aniso and (gained is None or factor_v * length < 1.0):
+                if gained is not None:
+                    v_cur, g_cur, s_cur, ref_obj = vsv2, (gc2, gs2), new, after
+                else:
+                    v_cur, g_cur, s_cur, ref_obj = vsv, (gc, gs), state, before
+                gc_opt, gs_opt, times_opt = self._solve_aniso_fixed_vsv(s_cur, weights, g_cur[0], g_cur[1], smooth_g)
+                temp_state = Prediction(
+                    times_opt, s_cur.iso_times, weights, s_cur.matrices, s_cur.raw_matrices, s_cur.azim_skipped
+                )
+                after_opt = self.objective(temp_state, weights, v_cur, gc_opt, gs_opt, smooth_g)
+                if after_opt < ref_obj:
+                    vsv2, gc2, gs2 = v_cur, gc_opt, gs_opt
+                    new = self._state_from_times(s_cur, times_opt)
+                    gained = 1.0 - after_opt / before
             if gained is None:
                 self.end = dsurf_main.ending(it - 1, c.maxiter, promised, None)
                 return vsv, gc, gs, state, it - 1
