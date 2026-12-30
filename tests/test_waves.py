@@ -110,8 +110,7 @@ def project(travel_times):
     control.travel_times = travel_times
     points = [station(0, -5), station(0, 5), station(4, 1), station(-4, 0)]
     x, z = np.array(points).T
-    receivers = {(k, s, r): (*points[s + 1 + r], 0) for k in range(2) for s in range(3) for r in range(3 - s)}
-    receivers = {key: (a, b, n) for n, (key, (a, b, _)) in enumerate(receivers.items())}
+    block, source, receiver = np.array([(k, s, s + 1 + r) for k in range(2) for s in range(3) for r in range(3 - s)]).T
     observed = np.zeros(12, np.float32)
     m = dsurf_input.Measurements(
         np.tile(x, (2, 1)),
@@ -119,7 +118,11 @@ def project(travel_times):
         np.ones((2, 4), int),
         np.tile([3, 2, 1, 0], (2, 1)),
         np.array([3, 3]),
-        receivers,
+        np.array([[0, 3, 5, 0], [6, 9, 11, 0]]),
+        block,
+        source,
+        x[receiver],
+        z[receiver],
         observed,
         observed,
     )

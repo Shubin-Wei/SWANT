@@ -123,8 +123,8 @@ def test_the_inversions_use_one_blas_thread_and_restore_the_others(tmp_path, mon
         return lambda *a, **k: (seen.append((name, threads())), function(*a, **k))[1]
 
     (rayleigh, love), _ = folders(tmp_path, iterations=1)
-    for name, module in (("inv", dsurf_main), ("joint", joint)):
-        monkeypatch.setattr(module, "solve", noted(name, module.solve))
+    for name, module, solve in (("inv", dsurf_main, "solve_csr"), ("joint", joint, "solve")):
+        monkeypatch.setattr(module, solve, noted(name, getattr(module, solve)))
     monkeypatch.setattr(np.linalg, "lstsq", noted("start", np.linalg.lstsq))
     with threadpool_limits(2, "blas"):
         dsurf_main.run(rayleigh, "DSurfTomo.in", screen=io.StringIO())

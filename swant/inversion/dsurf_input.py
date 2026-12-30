@@ -164,51 +164,6 @@ def delsph(flat1, flon1, flat2, flon2):
     return 6371.0 * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
 
 
-class _ReceiverMap:
-    """Compact array-backed mapping (k, s, r) -> (colatitude, longitude, file_row) for Measurements.receivers."""
-
-    def __init__(self, rcx, rcz, file_row, nrc1, nsrc1):
-        self._rcx = rcx
-        self._rcz = rcz
-        self._row = file_row
-        self._nrc1 = nrc1
-        self._nsrc1 = nsrc1
-        self._starts = np.zeros_like(nrc1)
-        pos = 0
-        for k in range(nsrc1.size):
-            for s in range(nsrc1[k]):
-                self._starts[k, s] = pos
-                pos += int(nrc1[k, s])
-        self._total = pos
-
-    def __len__(self):
-        return self._total
-
-    def _index(self, key):
-        k, s, r = key
-        if 0 <= k < self._nsrc1.size and 0 <= s < self._nsrc1[k] and 0 <= r < self._nrc1[k, s]:
-            return int(self._starts[k, s] + r)
-        return -1
-
-    def __contains__(self, key):
-        return self._index(key) >= 0
-
-    def __getitem__(self, key):
-        idx = self._index(key)
-        if idx < 0:
-            raise KeyError(key)
-        return (float(self._rcx[idx]), float(self._rcz[idx]), int(self._row[idx]))
-
-    def items(self):
-        for k in range(self._nsrc1.size):
-            for s in range(self._nsrc1[k]):
-                base = int(self._starts[k, s])
-                cnt = int(self._nrc1[k, s])
-                for r in range(cnt):
-                    idx = base + r
-                    yield (k, s, r), (float(self._rcx[idx]), float(self._rcz[idx]), int(self._row[idx]))
-
-
 @dataclass
 class Measurements:
     """main.f90 arrays (0-based here) plus the order in which CalSurfG visits rows."""
@@ -218,19 +173,19 @@ class Measurements:
     period: np.ndarray  # (kmax, nsrc) period index of each source line (1-based)
     nrc1: np.ndarray  # (kmax, nsrc) receivers per source
     nsrc1: np.ndarray  # (kmax,) sources per period block
-    # (knum - 1, source, receiver) -> (colatitude, longitude in rad float64, index of the surfdata.dat row that set
-    # it): compact array-backed map (or dict for callers constructing Measurements directly)
-    receivers: object
+    # main.f90's rcx, rcz arrays (kmax, nsrc, nrc) grow with the square of the stations: here by row of the file
+    first: np.ndarray  # (kmax, nsrc) row of the first receiver of each source; a later block of the period overwrites
+    block: np.ndarray  # (rows in file,) period block knum - 1
+    source: np.ndarray  # (rows in file,) source within the block
+    rcx: np.ndarray  # (rows in file,) receiver colatitude, rad float64
+    rcz: np.ndarray  # (rows in file,) receiver longitude, rad float64
     observed: np.ndarray  # (rows in file,) float32 delsph distance / velocity, file order
     distance: np.ndarray  # (rows in file,) float32 km (computed in double)
 
     def receiver_arrays(self, kk, ss, rr):
         """-> (colatitude, longitude, file row) of the entries (kk, ss, rr) (0-based knum)."""
-        if isinstance(self.receivers, _ReceiverMap):
-            idx = self.receivers._starts[kk, ss] + rr
-            return self.receivers._rcx[idx], self.receivers._rcz[idx], self.receivers._row[idx]
-        a = np.array([self.receivers[key] for key in zip(kk.tolist(), ss.tolist(), rr.tolist())]).reshape(-1, 3)
-        return a[:, 0], a[:, 1], a[:, 2].astype(np.int64)
+        row = self.first[kk, ss] + rr
+        return self.rcx[row], self.rcz[row], row
 
     def calsurfg_rows(self):
         """(knum, source, receiver) of every predicted row, in CalSurfG order (1-based knum)."""
@@ -257,17 +212,7 @@ class Measurements:
     def row_periods(self):
         """Period index (1-based) of each residual cbst(i) = obst(i) - dsyn(i): CalSurfG order for the rows it
         predicts (SWANT's files: the same as the file order), file order for any rows beyond."""
-        out = np.zeros(len(self.observed), np.int64)
-        if isinstance(self.receivers, _ReceiverMap):
-            for k in range(self.nsrc1.size):
-                for s in range(self.nsrc1[k]):
-                    b = int(self.receivers._starts[k, s])
-                    n = int(self.nrc1[k, s])
-                    if n:
-                        out[self.receivers._row[b : b + n]] = k + 1
-        else:
-            for (k, _, _), (_, _, row) in self.receivers.items():
-                out[int(row)] = k + 1
+        out = self.block + 1
         visited = self.calsurfg_rows()[:, 0]
         out[: len(visited)] = visited[: len(out)]
         return out
@@ -281,9 +226,8 @@ def read_measurements(path, control):
     period = np.zeros((kmax, ns), np.int64)
     nrc1 = np.zeros((kmax, ns), np.int64)
     nsrc1 = np.zeros(kmax, np.int64)
-    receivers = None
-    seen_knums = set()
-    flat_x, flat_z, flat_row = [], [], []
+    first = np.zeros((kmax, ns), np.int64)
+    block, of_source, rcx, rcz = [], [], [], []
     observed, distance = [], []
     krc, krg = len(control.periods_rc), len(control.periods_rg)
     expected = 1 if control.wave == "love" else 2
@@ -310,19 +254,6 @@ def read_measurements(path, control):
                     raise ValueError("line %d: period index %d outside 1..%d" % (number, p, n_of))
                 knum = p if kind == 0 else krc + p  # main.f90: the group blocks follow the phase blocks
                 if knum != knumo:
-                    if knum in seen_knums and receivers is None:
-                        # Repeated period block (overwrite edge case): materialize fallback dict.
-                        receivers = {}
-                        pos = 0
-                        for kk in range(kmax):
-                            for ss in range(nsrc1[kk]):
-                                for rr in range(nrc1[kk, ss]):
-                                    receivers[(kk, ss, rr)] = (flat_x[pos], flat_z[pos], flat_row[pos])
-                                    pos += 1
-                        flat_x.clear()
-                        flat_z.clear()
-                        flat_row.clear()
-                    seen_knums.add(knum)
                     istep = 0
                 istep += 1
                 istep1 = 0
@@ -342,13 +273,12 @@ def read_measurements(path, control):
                 if istep1 > nrc:
                     raise ValueError("line %d: more receivers than nsrc=%d" % (number, nrc))
                 x, z = colatitude_radians(lat), longitude_radians(lon)
-                row_idx = len(observed)
-                if receivers is None:
-                    flat_x.append(x)
-                    flat_z.append(z)
-                    flat_row.append(row_idx)
-                else:
-                    receivers[(knum - 1, istep - 1, istep1 - 1)] = (x, z, row_idx)  # a later line overwrites
+                if istep1 == 1:
+                    first[knum - 1, istep - 1] = len(observed)
+                block.append(knum - 1)
+                of_source.append(istep - 1)
+                rcx.append(x)
+                rcz.append(z)
                 d = delsph(source[0], source[1], x, z)
                 distance.append(d)
                 observed.append(d / velocity)
@@ -356,15 +286,20 @@ def read_measurements(path, control):
             else:
                 # main.f90 reads a blank line as a receiver record and stops with a read error.
                 raise ValueError("line %d: blank line in measurement file" % number)
-    if receivers is None:
-        receivers = _ReceiverMap(
-            np.asarray(flat_x, np.float64),
-            np.asarray(flat_z, np.float64),
-            np.asarray(flat_row, np.int64),
-            nrc1,
-            nsrc1,
-        )
-    return Measurements(scx, scz, period, nrc1, nsrc1, receivers, np.array(observed, F32), np.array(distance, F32))
+    return Measurements(
+        scx,
+        scz,
+        period,
+        nrc1,
+        nsrc1,
+        first,
+        np.array(block, np.int64),
+        np.array(of_source, np.int64),
+        np.array(rcx, np.float64),
+        np.array(rcz, np.float64),
+        np.array(observed, F32),
+        np.array(distance, F32),
+    )
 
 
 def _velocities(r, nx, ny, nz):

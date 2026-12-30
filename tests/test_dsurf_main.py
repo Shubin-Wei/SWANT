@@ -173,7 +173,7 @@ def test_skip_iteration_model_files(tmp_path):
 
 def test_an_lsmr_that_stops_at_its_iteration_limit_is_reported(tmp_path, monkeypatch):
     folder = project(tmp_path, iterations=1)
-    monkeypatch.setattr(dsurf_main, "solve", lambda *a: least_squares.solve(*a, maxiter=1))
+    monkeypatch.setattr(dsurf_main, "solve_csr", lambda *a: least_squares.solve_csr(*a, maxiter=1))
     screen = io.StringIO()
     timings = dsurf_main.run(folder, "DSurfTomo.in", kernels=fake_kernels(folder), screen=screen)
     assert timings[0]["lsmr_istop"] == 7 and "LSMR stopped before converging after 1 iterations" in screen.getvalue()
@@ -189,11 +189,12 @@ def test_nodes_held_at_a_bound_take_no_part_in_the_solve(tmp_path, monkeypatch):
 
     left = []
 
-    def solve(rows, cols, values, m, n, b):
-        left.append(n - len(np.unique(cols)))
-        return least_squares.solve(rows, cols, values, m, n, b)
+    def solve(*a):
+        solution = least_squares.solve_csr(*a)
+        left.append(int(np.sum(solution.x == 0)))
+        return solution
 
-    monkeypatch.setattr(dsurf_main, "solve", solve)
+    monkeypatch.setattr(dsurf_main, "solve_csr", solve)
     (tmp_path / "bounds").mkdir()
     folder = project(tmp_path / "bounds", iterations=3)
     text = (folder / "DSurfTomo.in").read_text().replace("1.0 5.0  ", "2.0 2.4  ")
@@ -209,16 +210,16 @@ def test_an_update_that_overshoots_is_shortened(tmp_path, monkeypatch):
 
     def scaled(factor):
         def solve(*a):
-            result = least_squares.solve(*a)
+            result = least_squares.solve_csr(*a)
             return least_squares.Solution(result.x * factor, result.istop, result.itn)
 
         return solve
 
     folder = project(tmp_path, iterations=1)
     k = fake_kernels(folder)
-    monkeypatch.setattr(dsurf_main, "solve", scaled(8))
+    monkeypatch.setattr(dsurf_main, "solve_csr", scaled(8))
     assert 0 < dsurf_main.run(folder, "DSurfTomo.in", kernels=k, screen=io.StringIO())[0]["step"] < 1
-    monkeypatch.setattr(dsurf_main, "solve", scaled(-1))
+    monkeypatch.setattr(dsurf_main, "solve_csr", scaled(-1))
     screen = io.StringIO()
     assert dsurf_main.run(folder, "DSurfTomo.in", kernels=k, screen=screen)[0]["step"] == 0
     assert screen.getvalue().count("computing sensitivity matrix") == 1

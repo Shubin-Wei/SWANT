@@ -55,11 +55,21 @@ def test_measurements_follow_main_grouping_and_overwrite(tmp_path):
     assert m.nsrc1.tolist() == [1, 1, 0]
     assert m.nrc1[0, :2].tolist() == [1, 1]  # the first source and its receiver count were overwritten
     assert m.calsurfg_rows().tolist() == [[1, 0, 0], [2, 0, 0]]
-    # The overwritten slot points at the last file row; its stale second receiver stays unused.
-    assert m.receivers[(0, 0, 0)][2] == 4 and m.receivers[(0, 0, 1)][2] == 1
+    # The overwritten slot points at the last file row.
     assert m.receiver_arrays(np.array([0]), np.array([0]), np.array([0]))[2].tolist() == [4]
-    assert len(m.receivers) == 4  # entries only for the receivers read, not (periods x sources x receivers)
+    assert len(m.rcx) == 5  # entries only for the receivers read, not (periods x sources x receivers)
     assert len(m.observed) == 5 and m.observed.dtype == np.float32 and m.scx.dtype == np.float64
+
+
+def test_period_blocks_may_come_in_any_order(tmp_path):
+    (tmp_path / "DSurfTomo.in").write_text(CONTROL)
+    (tmp_path / "surfdata.dat").write_text(
+        "# 30.0 100.0 2 2 0\n30.0 100.03 2.2\n# 30.0 100.0 1 2 0\n30.0 100.01 2.0\n30.0 100.02 2.0\n"
+    )
+    m = di.read_measurements(tmp_path / "surfdata.dat", di.read_control(tmp_path / "DSurfTomo.in"))
+    k, s, r = m.calsurfg_rows().T
+    _, lon, row = m.receiver_arrays(k - 1, s, r)
+    assert row.tolist() == [1, 2, 0] and np.degrees(lon) == pytest.approx([100.01, 100.02, 100.03])
 
 
 def test_positions_and_haversine_in_double_precision():

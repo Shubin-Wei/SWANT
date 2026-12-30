@@ -98,9 +98,9 @@ from numba import njit, prange
 
 from ..resources import one_blas_thread
 from . import dsurf_format as fmt
-from . import dsurf_input, dsurf_kernels, dsurf_system, least_squares
+from . import dsurf_input, dsurf_kernels, dsurf_system
 from .dsurf_forward import SYNTHETIC_DICING, forward
-from .least_squares import solve
+from .least_squares import solve_csr
 from .model_regularization import Regularization, smoothing_scale
 
 F = np.float32
@@ -364,7 +364,7 @@ def run(
             depths=depths,
             h_scale=h_scale,
         )
-        predict = partial(_predict_csr, project, obst, workers, kernels)
+        predict = partial(_predict, project, obst, workers, kernels)
         timings = []
         last_update = None
         use = stages(c)
@@ -480,7 +480,7 @@ def _downhill_csr(indptr, cols, values, scale, rhs, r_rows, r_cols, r_values, ou
         out[r_cols[k]] += np.float64(r_values[k]) * np.float64(rhs[r_rows[k]])
 
 
-def _predict_csr(project, obst, workers, kernels, seconds):
+def _predict(project, obst, workers, kernels, seconds):
     """Travel times of the present model, kept residuals and weighted CSR sensitivities ->
     (dsyn, weight, residuals with the rejected ones 0, indptr [int64], indices [int32], values [float32])."""
     c, m = project.control, project.measurements
@@ -506,14 +506,6 @@ def _predict_csr(project, obst, workers, kernels, seconds):
     )
     del result, g
     return dsyn, weight, cbst, indptr, indices, values
-
-
-def _predict(project, obst, workers, kernels, seconds):
-    """Travel times of the present model, the residuals kept by the rejection and the weighted sensitivities ->
-    (dsyn, weight, residuals with the rejected ones 0, rows, cols, values)."""
-    dsyn, weight, cbst, indptr, indices, values = _predict_csr(project, obst, workers, kernels, seconds)
-    rows = np.repeat(np.arange(indptr.size - 1), np.diff(indptr))
-    return dsyn, weight, cbst, rows, indices.astype(np.int64), values
 
 
 def _residual_numbers(cbst, weight):
@@ -584,20 +576,7 @@ def _iteration(out, directory, inputfile, project, obst, maxvp, it, predict, sta
     _downhill_csr(indptr, cols, values, scale, rhs, r_rows, r_cols, r_values, downhill)
     held = _held(old.ravel(), downhill, c)
     seconds["held"] = int(held.sum())
-    if solve is least_squares.solve:
-        solution = least_squares.solve_csr(
-            indptr, cols, values, scale, r_rows, r_cols, r_values, dall, reg.row_count(), maxvp, rhs, held
-        )
-    else:
-        rows = np.repeat(np.arange(indptr.size - 1), np.diff(indptr))
-        a_rows, a_cols, a_values = (
-            np.r_[rows, r_rows],
-            np.r_[cols.astype(np.int64), r_cols],
-            np.r_[values * scale, r_values],
-        )
-        free = ~held[a_cols] if held.any() else slice(None)
-        solution = solve(a_rows[free], a_cols[free], a_values[free], dall + reg.row_count(), maxvp, rhs)
-        del rows, a_rows, a_cols, a_values
+    solution = solve_csr(indptr, cols, values, scale, r_rows, r_cols, r_values, dall, reg.row_count(), maxvp, rhs, held)
     del r_rows, r_cols, r_values, rhs
     seconds["lsmr"] = time.perf_counter() - start
     seconds["lsmr_iterations"] = solution.itn

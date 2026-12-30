@@ -14,7 +14,6 @@ station-days and lowest whole-deployment stations for inspection only.
 import json
 import math
 import os
-from contextlib import ExitStack
 
 import h5py
 import numpy as np
@@ -24,8 +23,7 @@ from scipy.signal import butter, sosfreqz
 from .clock_measure import DIST_WL, bandpass_ccf, branch_snrs
 
 MAX_BAND_SAMPLE = 400
-PAIR_CHUNK = 4096
-MAX_OPEN_DAYS = 128
+PAIR_CHUNK = 4096  # pairs held in memory at a time
 BAND_SNR = 10.0  # Bensen et al. (2007): SNR >= 10 for selecting a reliable surface-wave band
 LOW_DAYS_SHOWN = 10
 LOW_STATIONS_SHOWN = 5
@@ -185,100 +183,66 @@ def compute(stack_path, day_files, vel_range, n_cores=1):
                 gp = hd["pair"][:]
                 day_stas = [s.decode() if isinstance(s, bytes) else s for s in hd["stations"][:]]
                 nsub = hd["count"].shape[0]
-            gp_sorted = bool(gp.size <= 1 or np.all(gp[1:] >= gp[:-1]))
-            day_meta.append((f, gp, gp_sorted, s0, nsub, day_stas))
+            day_meta.append((f, gp, s0, nsub))
             by_sta_all.append({s: [] for s in day_stas})
             s0 += nsub
 
-        with ExitStack() as stack_ctx:
-            handles = (
-                [stack_ctx.enter_context(h5py.File(f, "r")) for f in day_files]
-                if len(day_files) <= MAX_OPEN_DAYS
-                else None
+        for c0 in range(0, sel.size, PAIR_CHUNK):
+            sel_c = sel[c0 : c0 + PAIR_CHUNK]
+            c_lo, c_hi = int(sel_c[0]), int(sel_c[-1]) + 1
+            is_contig_sel = (c_hi - c_lo) == sel_c.size
+            raw_c = h["ccf"][c_lo:c_hi] if is_contig_sel else h["ccf"][sel_c]
+            filt_T_c = _filter_fft(
+                w_tot[sel_c, None] * raw_c.astype(np.float64), taper_tot, resp_tot, nfft, n_cores=n_cores
+            )[:, lag_mask]
+            del raw_c
+            win_masks_c = (np.abs(lags_s)[None, :] >= t1_all[sel_c, None]) & (
+                np.abs(lags_s)[None, :] <= t2_all[sel_c, None]
             )
-            for c0 in range(0, sel.size, PAIR_CHUNK):
-                sel_c = sel[c0 : c0 + PAIR_CHUNK]
-                c_lo, c_hi = int(sel_c[0]), int(sel_c[-1]) + 1
-                is_contig_sel = (c_hi - c_lo) == sel_c.size
-                raw_c = h["ccf"][c_lo:c_hi] if is_contig_sel else h["ccf"][sel_c]
-                filt_T_c = _filter_fft(
-                    w_tot[sel_c, None] * raw_c.astype(np.float64), taper_tot, resp_tot, nfft, n_cores=n_cores
-                )[:, lag_mask]
-                del raw_c
-                win_masks_c = (np.abs(lags_s)[None, :] >= t1_all[sel_c, None]) & (
-                    np.abs(lags_s)[None, :] <= t2_all[sel_c, None]
-                )
-                loc_in_chunk = np.full(c_hi - c_lo, -1, dtype=np.int64)
-                loc_in_chunk[sel_c - c_lo] = np.arange(sel_c.size, dtype=np.int64)
+            loc_in_chunk = np.full(c_hi - c_lo, -1, dtype=np.int64)
+            loc_in_chunk[sel_c - c_lo] = np.arange(sel_c.size, dtype=np.int64)
 
-                for di, (f, gp, gp_sorted, s_off, nsub, _) in enumerate(day_meta):
-                    if gp.size == 0:
+            for by_sta, (f, gp, s_off, nsub) in zip(by_sta_all, day_meta):
+                cols = np.flatnonzero((gp >= c_lo) & (gp < c_hi))
+                cols = cols[loc_in_chunk[gp[cols] - c_lo] >= 0]
+                if cols.size == 0:
+                    continue
+                gp_k = gp[cols]
+                loc_k = loc_in_chunk[gp_k - c_lo]
+                contiguous = cols[-1] - cols[0] + 1 == cols.size  # a slice is read much faster than a list
+                with h5py.File(f, "r") as hd:
+                    chosen = slice(cols[0], cols[-1] + 1) if contiguous else cols
+                    ccf_k = hd["ccf"][:, chosen, :]
+                    cnt_k = hd["count"][:, chosen].astype(np.float64)
+                w_sub = weights_all[s_off : s_off + nsub, gp_k] if has_weights else cnt_k
+                w_d = w_sub.sum(axis=0)
+                if nsub == 1:
+                    y_d = ccf_k[0].astype(np.float64) * w_sub[0, :, None]
+                else:
+                    y_d = np.einsum("sp,spl->pl", w_sub, ccf_k.astype(np.float64))
+                del ccf_k
+                act = (w_d > 0) & ((w_tot[gp_k] - w_d) > 1e-6 * w_tot[gp_k])
+                if not act.any():
+                    continue
+                gp_a = gp_k[act]
+                loc_a = loc_k[act]
+                filt_y = _filter_fft(y_d[act], taper_day, resp_day, nfft, n_cores=n_cores)[:, lag_mask]
+                filt_ref = filt_T_c[loc_a] - filt_y
+                wm = win_masks_c[loc_a]
+                yw = filt_y * wm
+                rw = filt_ref * wm
+                num = np.sum(yw * rw, axis=1)
+                den = np.sqrt(np.sum(yw * yw, axis=1) * np.sum(rw * rw, axis=1))
+                sims = np.where(den > 1e-30, num / np.maximum(den, 1e-30), np.nan)
+                for q_glob, val in zip(gp_a, sims):
+                    if not np.isfinite(val):
                         continue
-                    if gp_sorted:
-                        k0 = int(np.searchsorted(gp, c_lo, side="left"))
-                        k1 = int(np.searchsorted(gp, c_hi, side="left"))
-                        if k0 >= k1:
-                            continue
-                        sub_gp = gp[k0:k1]
-                        loc = loc_in_chunk[sub_gp - c_lo]
-                        rel = np.flatnonzero(loc >= 0)
-                        if rel.size == 0:
-                            continue
-                        cols = k0 + rel
-                        gp_k = sub_gp[rel]
-                        loc_k = loc[rel]
-                    else:
-                        in_range = np.flatnonzero((gp >= c_lo) & (gp < c_hi))
-                        if in_range.size == 0:
-                            continue
-                        loc = loc_in_chunk[gp[in_range] - c_lo]
-                        rel = np.flatnonzero(loc >= 0)
-                        if rel.size == 0:
-                            continue
-                        cols = in_range[rel]
-                        gp_k = gp[cols]
-                        loc_k = loc[rel]
-
-                    contig_cols = cols.size == (int(cols[-1]) - int(cols[0]) + 1)
-                    col_sel = slice(int(cols[0]), int(cols[-1]) + 1) if contig_cols else cols
-                    if handles is not None:
-                        hd = handles[di]
-                        ccf_k = hd["ccf"][:, col_sel, :]
-                        cnt_k = hd["count"][:, col_sel].astype(np.float64)
-                    else:
-                        with h5py.File(f, "r") as hd:
-                            ccf_k = hd["ccf"][:, col_sel, :]
-                            cnt_k = hd["count"][:, col_sel].astype(np.float64)
-                    w_sub = weights_all[s_off : s_off + nsub, gp_k] if has_weights else cnt_k
-                    w_d = w_sub.sum(axis=0)
-                    if nsub == 1:
-                        y_d = ccf_k[0].astype(np.float64) * w_sub[0, :, None]
-                    else:
-                        y_d = np.einsum("sp,spl->pl", w_sub, ccf_k.astype(np.float64))
-                    del ccf_k
-                    act = (w_d > 0) & ((w_tot[gp_k] - w_d) > 1e-6 * w_tot[gp_k])
-                    if not act.any():
-                        continue
-                    gp_a = gp_k[act]
-                    loc_a = loc_k[act]
-                    filt_y = _filter_fft(y_d[act], taper_day, resp_day, nfft, n_cores=n_cores)[:, lag_mask]
-                    filt_ref = filt_T_c[loc_a] - filt_y
-                    wm = win_masks_c[loc_a]
-                    yw = filt_y * wm
-                    rw = filt_ref * wm
-                    num = np.sum(yw * rw, axis=1)
-                    den = np.sqrt(np.sum(yw * yw, axis=1) * np.sum(rw * rw, axis=1))
-                    sims = np.where(den > 1e-30, num / np.maximum(den, 1e-30), np.nan)
-                    by_sta = by_sta_all[di]
-                    for q_glob, val in zip(gp_a, sims):
-                        if not np.isfinite(val):
-                            continue
-                        a, b = sta1[q_glob], sta2[q_glob]
-                        if a in by_sta:
-                            by_sta[a].append(val)
-                        if b in by_sta:
-                            by_sta[b].append(val)
-                del filt_T_c, win_masks_c
+                    a, b = sta1[q_glob], sta2[q_glob]
+                    if a in by_sta:
+                        by_sta[a].append(val)
+                    if b in by_sta:
+                        by_sta[b].append(val)
+            del filt_T_c, win_masks_c
 
     rows = []
     per_station = {}

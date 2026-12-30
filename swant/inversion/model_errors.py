@@ -120,9 +120,8 @@ def random_variance(effects, stations):
 
 def row_stations(measurements):
     """The numbers of the two stations of every datum [m, 2]."""
-    ends = np.zeros((len(measurements.observed), 4))
-    for (k, s, _), (lat, lon, row) in measurements.receivers.items():
-        ends[int(row)] = measurements.scx[k, s], measurements.scz[k, s], lat, lon
+    m = measurements
+    ends = np.column_stack((m.scx[m.block, m.source], m.scz[m.block, m.source], m.rcx, m.rcz))
     points = np.round(ends.reshape(-1, 2), 9)
     return np.unique(points, axis=0, return_inverse=True)[1].reshape(-1, 2)
 

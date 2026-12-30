@@ -32,6 +32,7 @@ Results in OUTPUT/4_inv/data (the figures in OUTPUT/4_inv/figures):
 import os
 import shutil
 from functools import partial
+from itertools import islice
 
 import numpy as np
 
@@ -49,65 +50,28 @@ from . import start_model as S
 
 DIR = "4_inv"
 PROJECT = "dsurftomo"
+READ_ROWS = 100_000  # rows of a table read at a time: millions of them as text take several times the numbers
 
 
 def read_table(path, text=("sta1", "sta2")):
     """A CSV table of SWANT with a header line -> structured array, at least 1-D: the columns text as text, the
     others as numbers, an empty cell (a rejected c or U, no prediction) NaN.  (dtype=None would read a column without
     any value as False, which passes np.isfinite, and one row as a 0-d array.)"""
-    chunk_size = 100_000
+    parts = []
     with open(path, encoding="utf-8") as fh:
-        header = fh.readline().strip()
-        if not header:
-            return np.empty(0, [])
-        names = header.split(",")
-        ncol = len(names)
-        is_text = [n in text for n in names]
-        chunks = []
-        max_len = [1] * ncol
-        buf = []
-        nan = float("nan")
-
-        def flush(lines):
-            cols = [[] for _ in range(ncol)]
-            for ln in lines:
-                parts = ln.rstrip("\r\n").split(",")
-                for j in range(ncol):
-                    v = parts[j]
-                    if is_text[j]:
-                        cols[j].append(v)
-                        if len(v) > max_len[j]:
-                            max_len[j] = len(v)
-                    else:
-                        cols[j].append(float(v) if v else nan)
-            chunk = [
-                np.asarray(cols[j], dtype=f"U{max_len[j]}") if is_text[j] else np.asarray(cols[j], dtype=float)
-                for j in range(ncol)
-            ]
-            chunks.append((len(lines), chunk))
-
-        for line in fh:
-            if not line.strip():
+        dtype = [(n, "U64" if n in text else float) for n in fh.readline().strip().split(",")]
+        while lines := list(islice(fh, READ_ROWS)):
+            if not any(line.strip() for line in lines):  # numpy would warn
                 continue
-            buf.append(line)
-            if len(buf) >= chunk_size:
-                flush(buf)
-                buf.clear()
-        if buf:
-            flush(buf)
-    dtype = [(n, f"U{max_len[j]}" if t else float) for j, (n, t) in enumerate(zip(names, is_text))]
-    if not chunks:
-        return np.empty(0, dtype)
-    total = sum(m for m, _ in chunks)
-    out = np.empty(total, dtype=dtype)
-    pos = 0
-    for i in range(len(chunks)):
-        m, chunk = chunks[i]
-        chunks[i] = None  # free each chunk as soon as it is copied
-        for j, name in enumerate(names):
-            out[name][pos : pos + m] = chunk[j]
-        pos += m
-    return out
+            try:
+                part = np.genfromtxt(lines, delimiter=",", dtype=dtype, encoding="utf-8", ndmin=1)
+            except ValueError as error:
+                before = 1 + READ_ROWS * len(parts)
+                raise ValueError("%s, lines counted from line %d: %s" % (path, before + 1, error)) from None
+            # U64 takes 256 bytes a name, most of the table: as wide as the longest of these rows
+            width = [(n, "U%d" % max(1, np.strings.str_len(part[n]).max()) if n in text else float) for n, _ in dtype]
+            parts.append(part.astype(width))
+    return np.concatenate(parts) if parts else np.empty(0, dtype)
 
 
 def min_pairs(n_pairs):

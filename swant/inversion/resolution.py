@@ -193,7 +193,7 @@ def final_system(pdir, workers, vp_vs=0.0, kernels=None):
         vp_vs=vp_vs,
         wave=c.wave,
     )
-    times, weight, residual, indptr, cols, values = dsurf_main._predict_csr(
+    times, weight, residual, indptr, cols, values = dsurf_main._predict(
         project, start.measurements.observed, workers, kernels, {}
     )
     m0 = start.vs[inner]
