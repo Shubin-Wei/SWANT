@@ -440,6 +440,9 @@ def test_daily_sac_export(tmp_path, notches, wave, capsys):
     np.testing.assert_allclose(np.average([t.data for t in traces], axis=0, weights=[2, 3, 7]), x[0], atol=2e-7)
     with pytest.raises(FileExistsError, match="new folder"):
         export.run(cfg, out, daily=True)
+    with pytest.raises(StepError, match="no correlations of XX.D"):
+        export.run(cfg, tmp_path / "unknown", stations=["XX.A", "XX.D"])
+    assert export.run(cfg, tmp_path / "stacked", stations=["XX.A", "XX.C"]) == 1
     with h5py.File(cc / "stack.h5", "r+") as h:
         del h["days"]
         h["days"] = np.array([], "S")

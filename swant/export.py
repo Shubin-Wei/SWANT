@@ -80,6 +80,10 @@ def run(cfg, out_dir, min_count=1, daily=False, stations=None):
         fs = float(h.attrs["fs"])
         cnt = h["count"][:]
         s1, s2 = [x.decode() for x in h["sta1"][:]], [x.decode() for x in h["sta2"][:]]
+        if unknown := sorted(set(stations or ()) - {*s1, *s2}):
+            raise StepError(
+                "--stations: no correlations of %s (names as in stack.h5, e.g. %s)" % (", ".join(unknown), s1[0])
+            )
         selected = np.ones(len(cnt), bool) if stations is None else np.isin(s1, stations) & np.isin(s2, stations)
         if daily:
             n = _daily(h, stack, out_dir, selected, s1, s2, fs, min_count)
