@@ -39,7 +39,10 @@ Results in OUTPUT/5_sources/data (the figure in its figures/):
 """
 
 import csv
+import time
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+from threading import Event, Thread
 from typing import NamedTuple
 
 import h5py
@@ -60,6 +63,7 @@ TRIALS = 99
 MOST = 3  # sources given per band
 PER_WAVELENGTH = 8  # trial points per shortest wavelength: a focal spot is at least half a wavelength wide
 CHUNK = 2048  # trial points at a time
+PROGRESS_S = 60
 
 
 class Band(NamedTuple):
@@ -104,6 +108,34 @@ def point_paths(xy, points):
     return np.hypot(*(points[:, None] - xy).transpose(2, 0, 1))
 
 
+def grid_half(band, aperture):
+    return int(np.ceil(aperture / (2 * np.pi / band.k.max() / PER_WAVELENGTH)))
+
+
+@contextmanager
+def band_progress(say):
+    """Report even while a single grid search or Monte Carlo block is still running."""
+    start = time.monotonic()
+    stop = Event()
+    status = "preparing spectra and grid"
+
+    def update(text):
+        nonlocal status
+        status = text
+
+    def report():
+        while not stop.wait(PROGRESS_S):
+            say("  %s, elapsed %.1f s" % (status, time.monotonic() - start))
+
+    thread = Thread(target=report)
+    thread.start()
+    try:
+        yield update
+    finally:
+        stop.set()
+        thread.join()
+
+
 class Search:
     """The trial points and plane waves of one band, for the stations xy [n, 2] (km, centred on 0)."""
 
@@ -112,7 +144,7 @@ class Search:
 
         self.xy, self.band, self.workers = xy, band, workers
         step = 2 * np.pi / band.k.max() / PER_WAVELENGTH
-        half = int(np.ceil(aperture / step))
+        half = grid_half(band, aperture)
         self.axis = np.arange(-half, half + 1) * step
         self.points = np.stack(np.meshgrid(self.axis, self.axis), axis=-1).reshape(-1, 2)  # x fastest
         n = int(np.ceil(np.pi * aperture / step))  # the same sampling along the edge of the array
@@ -268,14 +300,19 @@ def without_source(search, i, j, energy, scatter, signal, noise, aperture, rng):
     return signal * S + noise * np.sqrt(0.5) * (error[0] + 1j * error[1])
 
 
-def trials(search, i, j, energy, scatter, signal, noise, aperture, seed=0):
+def trials(search, i, j, energy, scatter, signal, noise, aperture, seed=0, progress=None):
     """The ratios and B [TRIALS, 2] of Search.best for correlations without a local source."""
-    out = []
+    out, done = [], 0
+    if progress is not None:
+        progress("Monte Carlo trials: 0 / %d" % TRIALS)
     for block in np.array_split(np.random.SeedSequence(seed).spawn(TRIALS), 10):
         with threadpool_limits(1, "blas"), ThreadPoolExecutor(search.workers) as ex:
             args = search, i, j, energy, scatter, signal, noise, aperture
             S = list(ex.map(lambda q: without_source(*args, np.random.default_rng(q)), block))
         out.append(search.best(*search.fit(as_matrix(np.array(S), i, j, len(search.xy))))[1:])
+        done += len(block)
+        if progress is not None:
+            progress("Monte Carlo trials: %d / %d" % (done, TRIALS))
     b, ratio = (np.concatenate(v) for v in zip(*out))
     return ratio, b
 
@@ -387,8 +424,9 @@ PATHS = "source,sta1,sta2,dist_km,azimuth_deg,lead_s,lead_periods"
 
 
 def write(path, header, rows):
-    with open(path, "w", newline="") as fh:
-        fh.write(header + "\n")
+    with open(path, "w" if header else "a", newline="") as fh:
+        if header:
+            fh.write(header + "\n")
         text = lambda v: ("" if np.isnan(v) else "%.8g" % v) if isinstance(v, float) else v  # noqa: E731
         csv.writer(fh, lineterminator="\n").writerows([[text(v) for v in row] for row in rows])
 
@@ -418,23 +456,38 @@ def run(cfg):
         step.constant("trials", TRIALS, "Monte Carlo test: false alarm in one of TRIALS + 1")
         slowest = data.dist / float(cfg["data"]["velocity_range_kms"][0]) + 2 / freqs[0]
         late = np.abs(data.lag) > np.minimum(slowest, 0.85 * data.lag[-1])[:, None]  # as disp_pairs.branch_snr
-        rows, sources, paths = [], [], []
+        tables = [
+            (step.path(name), header)
+            for name, header in (("bands.csv", BANDS), ("sources.csv", SOURCES), ("affected_paths.csv", PATHS))
+        ]
+        for path, header in tables:
+            write(path, header, [])
+        n_sources = 0
         with h5py.File(step.path("maps.h5"), "w") as h:
             h["lon"], h["lat"], h["xy_km"], h["station"] = data.lon, data.lat, data.xy, np.array(data.names, "S")
             h["middle_lon_lat"] = data.middle
             for n, band in enumerate(bands, 1):
                 scatter = float(np.median(np.interp(band.freqs, *spread)))
-                row, new, disturbed = one_band(step, h.create_group("band%d" % n), data, band, late, scatter, n_cores)
+                points = (2 * grid_half(band, data.dist.max()) + 1) ** 2
+                step.say(
+                    "band %d/%d: %.4g-%.4g Hz, wavelength %.3g km, %d grid points"
+                    % (n, len(bands), *band.freqs[[0, -1]], band.wavelength, points)
+                )
+                with band_progress(step.say) as progress:
+                    row, new, disturbed = one_band(
+                        step, h.create_group("band%d" % n), data, band, late, scatter, n_cores, progress
+                    )
+                sources, paths = [], []
                 for s, hit in zip(new, disturbed):
-                    sources.append((len(sources) + 1, n, *s))
-                    paths += [(len(sources), *path) for path in hit]
-                rows.append((n, *row))
-        write(step.path("bands.csv"), BANDS, rows)
-        write(step.path("sources.csv"), SOURCES, sources)
-        write(step.path("affected_paths.csv"), PATHS, paths)
+                    n_sources += 1
+                    sources.append((n_sources, n, *s))
+                    paths += [(n_sources, *path) for path in hit]
+                for (path, _), rows in zip(tables, ([(n, *row)], sources, paths)):
+                    write(path, None, rows)
+                h.flush()
         step.number("bands", len(bands))
-        step.number("local sources or scatterers", len(sources))
-        if sources:
+        step.number("local sources or scatterers", n_sources)
+        if n_sources:
             step.say(
                 "WARNING: local sources or scatterers (a stack cannot tell which).  On the paths they disturb "
                 "(affected_paths.csv) a wave comes before the direct one, and velocities may be missing or wrong.  "
@@ -444,7 +497,7 @@ def run(cfg):
         step.draw()
 
 
-def one_band(step, h, data, band, late, scatter, n_cores):
+def one_band(step, h, data, band, late, scatter, n_cores, progress):
     """Search one band, with its maps into the group h of maps.h5 -> (row of BANDS, rows of SOURCES, for each of them the
     rows of PATHS), without the numbers of the band and of the source."""
     i, j, dist = data.i, data.j, data.dist
@@ -454,8 +507,10 @@ def one_band(step, h, data, band, late, scatter, n_cores):
     signal, noise = signal_and_noise(S, end, band.k, dist)
     search = Search(data.xy, band, dist.max(), n_cores)
     M = as_matrix(S, i, j, len(data.xy))
+    progress("fitting the noise direction")
     energy = np.maximum(search.fit(M[None])[1][0], 0)
-    ratios, fits = trials(search, i, j, energy, scatter, signal, noise, dist.max())
+    ratios, fits = trials(search, i, j, energy, scatter, signal, noise, dist.max(), progress=progress)
+    progress("locating sources and affected paths")
     limits = np.maximum(1.0, ratios.max(axis=0))
     m, p, (_, b, ratio), found = find(search, M, limits, fits.max(axis=0))
     shape = (len(search.axis),) * 2

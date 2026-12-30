@@ -157,3 +157,60 @@ def test_stations_along_a_line_have_no_band():
                   np.zeros(3), np.array([[-11.0, 0], [0, 0.01], [11.0, 0]]), (10.1, 0.0))  # fmt: skip
     with pytest.raises(ConfigError, match="nearly straight line cannot"):
         N.array_bands(data, np.array([0.2, 1.0]), np.array([3.0, 2.0]))
+
+
+def test_progress_during_a_band(monkeypatch):
+    from threading import Event
+
+    seen = Event()
+    messages = []
+
+    def say(text):
+        messages.append(text)
+        if "Monte Carlo trials: 10 / 99" in text:
+            seen.set()
+
+    monkeypatch.setattr(N, "PROGRESS_S", 0.01)
+    with N.band_progress(say) as progress:
+        progress("Monte Carlo trials: 10 / 99")
+        assert seen.wait(2)
+    assert any("elapsed" in line for line in messages)
+
+
+def test_completed_bands_are_written_before_the_next_band(tmp_path, monkeypatch):
+    cfg = _config(tmp_path, data=dict(velocity_range_kms=[1.0, 3.0]))
+    data = N.Data(
+        np.array([-1.0, 0.0, 1.0]),
+        np.zeros((len(I), 3)),
+        I,
+        J,
+        np.array([str(k) for k in range(len(XY))]),
+        XY[:, 0],
+        XY[:, 1],
+        XY,
+        (0.0, 0.0),
+    )
+    monkeypatch.setattr(N, "need", lambda *args: None)
+    monkeypatch.setattr(N, "read_stack", lambda path: data)
+    monkeypatch.setattr(N, "mean_velocity", lambda path: (BAND.freqs, 2 * np.pi * BAND.freqs / BAND.k))
+    monkeypatch.setattr(N, "path_scatter", lambda path: (BAND.freqs, np.zeros(len(BAND.freqs))))
+    monkeypatch.setattr(N, "array_bands", lambda *args: [BAND, BAND])
+    out = tmp_path / "out" / N.FOLDER / "data"
+    calls = []
+
+    def one_band(*args):
+        calls.append(1)
+        if len(calls) == 2:
+            for name in ("bands.csv", "sources.csv", "affected_paths.csv"):
+                with (out / name).open() as fh:
+                    assert len(list(csv.reader(fh))) == 2
+            raise RuntimeError("stopped")
+        return (tuple(range(14)), [tuple(range(17))], [[tuple(range(6))]])
+
+    monkeypatch.setattr(N, "one_band", one_band)
+    with pytest.raises(RuntimeError, match="stopped"):
+        N.run(cfg)
+    assert (out / "bands.csv").read_text().splitlines()[1].startswith("1,")
+    assert (out / "sources.csv").read_text().splitlines()[1].startswith("1,1,")
+    assert (out / "affected_paths.csv").read_text().splitlines()[1].startswith("1,")
+    assert "band 2/2: 1-2 Hz, wavelength 1.33 km" in (out.parent / "log.txt").read_text()
