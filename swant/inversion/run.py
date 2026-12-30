@@ -38,7 +38,7 @@ import numpy as np
 from .. import resources
 from ..config import VS_LIMIT
 from ..disp_pairs import sides_differ_at
-from ..geo import ROUND, nice_number, round_step
+from ..geo import ROUND, nearest_neighbour_km, nice_number, round_step
 from ..periods import by_period, told, told_band
 from ..signal import grid_freqs
 from ..step import Step, need
@@ -337,7 +337,12 @@ def run(cfg):
             step.say("  " + small_bodies(inv["travel_times"], lam_min))
         n_inner = (g["nx"] - 2) * (g["ny"] - 2) * (len(z) - 1)
         if inv["grid_km"] is None and n_inner > 25000:
-            step.say("  large automatic grid (%d nodes): set inv.grid_km explicitly if finer than needed" % n_inner)
+            near = float(np.median(nearest_neighbour_km(*np.array(info["stations"])[:, ::-1].T)))
+            step.say(
+                "  large automatic grid: %d unknowns for %d travel times, %.3g nodes per median station spacing "
+                "(%.3g km). The grid follows the wavelengths, not the stations; a larger inv.grid_km is faster"
+                % (n_inner, info["travel_times"], near / spacing, near)
+            )
         if wave == "love" and "phase" in all_kinds:
             c = [v for r in recs for (kind, _), v in r["values"].items() if kind == "phase"]
             note_faster_than_half_space(step, np.array(c), float(vs[-1]))
