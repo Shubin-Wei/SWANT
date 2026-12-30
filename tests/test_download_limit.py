@@ -17,7 +17,7 @@ from tests.test_download import _station
 
 
 @contextmanager
-def centre(codes, limit_after=None, retry_after="86400"):
+def centre(codes, limit_after=None, retry_after="86400", status=429):
     inv = Inventory([Network("XX", [_station(c, [("", "DPZ", 1.0)]) for c in codes])])
     for sta in inv[0]:
         sta.channels[0].response = Response()
@@ -36,14 +36,14 @@ def centre(codes, limit_after=None, retry_after="86400"):
         def answer(self, code, data=b""):
             requests.append((self.command, self.path.split("?")[0], code))
             self.send_response(code)
-            if code == 429 and retry_after:
+            if code == status and retry_after:
                 self.send_header("Retry-After", retry_after)
             self.end_headers()
             self.wfile.write(data)
 
         def do_GET(self):
             if state["limit_after"] is not None and state["waveforms"] > state["limit_after"]:
-                self.answer(429)
+                self.answer(status)
             else:
                 self.answer(200, xml())
 
@@ -55,7 +55,7 @@ def centre(codes, limit_after=None, retry_after="86400"):
             if (state["limit_after"] is not None and state["waveforms"] > state["limit_after"]) or (
                 state["limit_stationxml"] and "station" in self.path
             ):
-                self.answer(429)
+                self.answer(status)
             elif "dataselect" in self.path:
                 buf = io.BytesIO()
                 traces = []
@@ -106,9 +106,13 @@ def small_download(monkeypatch):
     monkeypatch.setattr(mass_downloader.MassDownloader, "download", small_chunks)
 
 
-def test_http_429_stops_one_centre_keeps_files_and_allows_resume(tmp_path, small_download, capsys):
+@pytest.mark.parametrize("error", [429, 503])
+def test_http_error_stops_one_centre_keeps_files_and_allows_resume(tmp_path, small_download, capsys, error):
     out = tmp_path / "out"
-    with centre("ABCD", limit_after=1) as (one, first, state, xml), centre("BE") as (two, second, _, _xml):
+    with (
+        centre("ABCD", limit_after=1, status=error) as (one, first, state, xml),
+        centre("BE") as (two, second, _, _xml),
+    ):
         (out / "responses").mkdir(parents=True)
         for code in "ABCD":
             (out / "responses" / ("XX.%s.xml" % code)).write_bytes(xml(code))
@@ -130,8 +134,13 @@ def test_http_429_stops_one_centre_keeps_files_and_allows_resume(tmp_path, small
         said = capsys.readouterr()
         print("first centre:", first, "second centre:", second, "status:", status, "message:", said.err)
         assert status == 1
-        assert first[-1][2] == 429 and sum(code == 429 for _, _, code in first) == 1
-        assert one in said.err and "429" in said.err and "86400" in said.err and "same command" in said.err
+        assert first[-1][2] == error and sum(code == error for _, _, code in first) == 1
+        assert one in said.err and str(error) in said.err and "86400" in said.err and "same command" in said.err
+        assert "Traceback" not in said.err
+        if error == 503:
+            assert "HTTP Status code: 503" not in said.err
+            assert said.err.count("HTTP 503: data centre temporarily unavailable") == 1
+        assert ("another day" if error == 429 else "later") in said.err
         assert sorted(stations.read_table(str(out / "stations.csv"))) == ["XX.A", "XX.B", "XX.E"]
         existing = next((out / "waveforms" / "XX.A").glob("*.mseed"))
         content, stamp = existing.read_bytes(), existing.stat().st_mtime_ns
@@ -144,9 +153,10 @@ def test_http_429_stops_one_centre_keeps_files_and_allows_resume(tmp_path, small
         print("resumed stations:", sorted(stations.read_table(str(out / "stations.csv"))))
 
 
-def test_stationxml_429_without_retry_header_keeps_waveforms(tmp_path, small_download, capsys):
+@pytest.mark.parametrize("error", [429, 503])
+def test_stationxml_error_without_retry_header_keeps_waveforms(tmp_path, small_download, capsys, error):
     out = tmp_path / "out"
-    with centre("AB", retry_after=None) as (one, requests, state, _):
+    with centre("AB", retry_after=None, status=error) as (one, requests, state, _):
         state["limit_stationxml"] = True
         args = [
             "download",
@@ -163,12 +173,12 @@ def test_stationxml_429_without_retry_header_keeps_waveforms(tmp_path, small_dow
         ]
         assert cli.main(args) == 1
         message = capsys.readouterr().err
-        assert "429" in message and "2 have waveforms only" in message and "Retry-After:" not in message
+        assert str(error) in message and "2 have waveforms only" in message and "Retry-After:" not in message
         assert len(list((out / "waveforms").rglob("*.mseed"))) == 2
         assert (out / "stations.csv").read_text().splitlines() == [
             "network,station,longitude,latitude,elevation,start,end"
         ]
-        assert requests[-1][2] == 429 and sum(code == 429 for _, _, code in requests) == 1
+        assert requests[-1][2] == error and sum(code == error for _, _, code in requests) == 1
         print("stationxml limited:", requests, "2 waveforms, 0 complete stations")
         state["limit_stationxml"] = False
         count = state["waveforms"]
@@ -176,13 +186,19 @@ def test_stationxml_429_without_retry_header_keeps_waveforms(tmp_path, small_dow
         assert sorted(stations.read_table(str(out / "stations.csv"))) == ["XX.A", "XX.B"]
 
 
+@pytest.mark.parametrize("error", [429, 503])
 @pytest.mark.parametrize("discover", [False, True])
-def test_429_before_waveform_download(tmp_path, small_download, monkeypatch, capsys, discover):
+def test_http_error_before_waveform_download(tmp_path, small_download, monkeypatch, capsys, discover, error):
     if discover:
-        # Restore the real discovery paths to check 429 during initialization.
+        # Restore the real discovery paths to check the error during initialization.
         monkeypatch.undo()
     out = tmp_path / "out"
-    with centre("AB", limit_after=-1, retry_after="Wed, 31 Dec 2025 00:00:00 GMT") as (one, requests, _, _xml):
+    with centre("AB", limit_after=-1, retry_after="Wed, 31 Dec 2025 00:00:00 GMT", status=error) as (
+        one,
+        requests,
+        _,
+        _xml,
+    ):
         args = [
             "download",
             "-o",
@@ -198,7 +214,7 @@ def test_429_before_waveform_download(tmp_path, small_download, monkeypatch, cap
         ]
         assert cli.main(args) == 1
         message = capsys.readouterr().err
-        assert "429" in message and "Wed, 31 Dec 2025 00:00:00 GMT" in message and one in message
+        assert str(error) in message and "Wed, 31 Dec 2025 00:00:00 GMT" in message and one in message
         assert "0 stations have waveforms and responses" in message
         assert not any(method == "POST" for method, _, _ in requests)
         assert (out / "stations.csv").exists()
@@ -206,4 +222,34 @@ def test_429_before_waveform_download(tmp_path, small_download, monkeypatch, cap
         if not discover:
             assert len(requests) == 1
             assert cli.main(args + ["--list"]) == 1
-            assert "429" in capsys.readouterr().err
+            assert str(error) in capsys.readouterr().err
+
+
+def test_station_service_503_does_not_stop_another_centre(tmp_path, small_download, capsys):
+    out = tmp_path / "out"
+    with (
+        centre("AB", limit_after=-1, retry_after=None, status=503) as (one, failed, _, _),
+        centre("CD") as (two, served, _, _),
+    ):
+        args = [
+            "download",
+            "-o",
+            str(out),
+            "--network",
+            "XX",
+            "--start",
+            "2024-01-01",
+            "--end",
+            "2024-01-01",
+            "--provider",
+            one,
+            two,
+        ]
+        assert cli.main(args) == 1
+        message = capsys.readouterr().err
+        assert "HTTP 503" in message and one in message and "same command later" in message
+        error_line = next(line for line in message.splitlines() if line.startswith("swant download:"))
+        assert two not in error_line and "Traceback" not in message
+        assert len(failed) == 1 and failed[0][2] == 503
+        assert sorted(stations.read_table(str(out / "stations.csv"))) == ["XX.C", "XX.D"]
+        print("503 during station survey:", failed, "healthy centre:", served, "message:", message)

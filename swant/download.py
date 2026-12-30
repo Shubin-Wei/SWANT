@@ -49,33 +49,47 @@ STATION_CHARACTERS = 1500  # of --station in one request; EPOS-France refuses ad
 BYTES_PER_SAMPLE = 2.0  # compressed miniSEED, roughly; uncompressed 4 or 8.  For the size printed before the download
 
 
-class _RateLimit(BaseHandler):
-    """Per-provider urllib handler: observe 429 before ObsPy discards its headers.
+class _ProviderStop(BaseHandler):
+    """Per-provider urllib handler: observe 429 or 503 before ObsPy discards its headers.
 
     Requests already in flight can finish. Later requests fail locally with
     the same status, so the mass downloader can finish checking its files.
     """
 
     def __init__(self):
-        self.limited = False
+        self.status = None
         self.retry_after = None
         self._lock = Lock()
 
-    def mark(self, retry_after=None):
+    @property
+    def limited(self):
+        return self.status is not None
+
+    def mark(self, status, retry_after=None):
         with self._lock:
-            self.retry_after = self.retry_after or retry_after
-            self.limited = True
+            if self.status is None:
+                self.status = status
+            if status == self.status:
+                self.retry_after = self.retry_after or retry_after
+
+    def handles(self, exc):
+        status = getattr(exc, "status_code", None)
+        if status in (429, 503):
+            self.mark(status)
+        return self.limited
 
     def http_response(self, request, response):
-        if response.getcode() == 429:
-            self.mark(response.headers.get("Retry-After"))
+        if response.getcode() in (429, 503):
+            self.mark(response.getcode(), response.headers.get("Retry-After"))
         return response
 
     https_response = http_response
 
     def http_request(self, request):
         if self.limited:
-            raise HTTPError(request.full_url, 429, "data centre limit reached (request skipped)", None, io.BytesIO())
+            raise HTTPError(
+                request.full_url, self.status, "data centre unavailable (request skipped)", None, io.BytesIO()
+            )
         return request
 
     https_request = http_request
@@ -94,12 +108,30 @@ def _limited_client(provider, limit):
 
 
 def _limit_message(limits):
-    messages = [
-        name + (" (Retry-After: %s)" % limit.retry_after if limit.retry_after else "")
-        for name, limit in limits.items()
-        if limit.limited
-    ]
-    return "HTTP 429: data centre download/rate limit (possibly the daily quota): " + ", ".join(messages)
+    messages = []
+    for status, reason in (
+        (429, "data centre download/rate limit (possibly the daily quota)"),
+        (503, "data centre temporarily unavailable"),
+    ):
+        names = [
+            name + (" (Retry-After: %s)" % limit.retry_after if limit.retry_after else "")
+            for name, limit in limits.items()
+            if limit.status == status
+        ]
+        if names:
+            messages.append("HTTP %d: %s: %s" % (status, reason, ", ".join(names)))
+    return "; ".join(messages)
+
+
+def _retry_when(limits):
+    return "later" if any(limit.status == 503 for limit in limits.values()) else "another day"
+
+
+def _console_message(record):
+    # ObsPy logs the complete HTTP response for each failed chunk. Keep these
+    # details in download.log and let the CLI report the stopped centres once.
+    message = record.getMessage()
+    return "HTTP Status code: 503" not in message and "HTTP 503: data centre temporarily unavailable" not in message
 
 
 def survey(clients, select, region, start, end, channels, limits=None):
@@ -120,9 +152,8 @@ def survey(clients, select, region, start, end, channels, limits=None):
             except FDSNNoDataException:
                 continue
             except FDSNException as exc:
-                if limits is None or not (limits[name].limited or getattr(exc, "status_code", None) == 429):
+                if limits is None or not limits[name].handles(exc):
                     raise
-                limits[name].mark()
                 break
             batch = {}
             for net in inv:
@@ -132,7 +163,8 @@ def survey(clients, select, region, start, end, channels, limits=None):
                         batch.setdefault("%s.%s" % (net.code, sta.code), []).extend(wanted)
             found.update(batch)  # a station that two batches name counts once
         if not found:
-            print("%s: no matching stations" % name, flush=True)
+            if limits is None or not limits[name].limited:
+                print("%s: no matching stations" % name, flush=True)
             continue
         for code, chans in found.items():
             pattern = next(p for p in channels if any(fnmatch.fnmatch(c.code, p) for c in chans))
@@ -239,15 +271,14 @@ def run(
     channels = tuple(channels or (HORIZONTAL if wave == "love" else CHANNELS))
     select = {k: v for k, v in (("network", network), ("station", station)) if v}
 
-    limits = {p: _RateLimit() for p in providers or PROVIDERS}
+    limits = {p: _ProviderStop() for p in providers or PROVIDERS}
     clients = {}
     for p, limit in limits.items():
         try:
             client = _limited_client(p, limit)
         except FDSNException as exc:
-            if not (limit.limited or getattr(exc, "status_code", None) == 429):
+            if not limit.handles(exc):
                 raise
-            limit.mark()
         else:
             if not limit.limited:
                 clients[p] = client
@@ -267,7 +298,7 @@ def run(
         for code, (cha, fs, days, centre) in sorted(listed.items()):
             print("  %-10s %s %g Hz, in operation %.1f days, %s" % (code, cha, fs, days, centre))
         if any(limit.limited for limit in limits.values()):
-            raise RuntimeError(_limit_message(limits) + "; repeat the same command another day.")
+            raise RuntimeError(_limit_message(limits) + "; repeat the same command %s." % _retry_when(limits))
         return None
 
     os.makedirs(out_dir, exist_ok=True)
@@ -279,6 +310,8 @@ def run(
     log.addHandler(handler)
     try:
         downloader = md.MassDownloader(providers=list(active.values())) if active else None
+        for console in set(log.handlers) - original_handlers - {handler}:
+            console.addFilter(_console_message)
         log.info(
             "swant download: %s to %s, network %s, station %s, region %s, channels %s, data centres %s",
             start_date, end_date, network, station, region, " ".join(channels), " ".join(limits),
@@ -331,7 +364,7 @@ def run(
             message = (
                 _limit_message(limits)
                 + "; %d stations have waveforms and responses, %d have waveforms only. See %s/stations.csv. "
-                "Run the same command another day to resume." % (len(good), len(no_xml), out_dir)
+                "Run the same command %s to resume." % (len(good), len(no_xml), out_dir, _retry_when(limits))
             )
             log.warning(message)
             raise RuntimeError(message)
