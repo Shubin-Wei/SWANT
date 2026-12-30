@@ -184,8 +184,9 @@ def test_uniform_anisotropy_travel_times_and_signs(tmp_path, gc_val, gs_val, exp
             assert np.sign(dt_i) == sgn and abs(dt_i) > 0.01, f"{lbl}: dt={dt_i}"
 
 
-def test_isotropic_path_is_bit_for_bit_identical(tmp_path):
-    """When azimuthal anisotropy is off, forward and dsurf_main outputs are unchanged."""
+def test_anisotropic_off_matches_isotropic_forward(tmp_path):
+    """When azimuthal anisotropy is off, AzimuthalInversion.forward matches dsurf_forward.forward identically
+    within the same checkout (cross-branch comparison against MAIN is run separately)."""
     folder = write_project(tmp_path / "fwd")
     p = dsurf_input.read_project(folder)
     res1 = dsurf_forward.forward(p, dsurf_main.REAL_FORWARD, workers=2)
@@ -196,6 +197,48 @@ def test_isotropic_path_is_bit_for_bit_identical(tmp_path):
     assert np.array_equal(res1.jacobian.indices, res2.jacobian.indices)
     assert res2.jacobian_cos is None and res2.jacobian_sin is None
     assert res2.azim_skipped == 0
+
+
+def test_small_vs_weight_and_bound_do_not_stall_anisotropy(tmp_path):
+    """With small Vs weight and Vsv hitting minvel, (Gc/L, Gs/L) still reaches fixed-Vsv optimality."""
+    folder, _, _ = _write_uniform_azim_project(tmp_path / "stall", vs0=2.0, period=0.5)
+    p = dsurf_input.read_project(folder)
+    # Place part of the interior Vsv at minvel with a small Vs weight.
+    p.control.weight = F4(0.05)
+    p.control.minvel = F4(1.98)
+    p.control.maxiter = 6
+    vs_start = p.vs.copy()
+    vs_start[INNER][:, 1:4, 1:4] = F4(1.98)
+
+    az = AzimuthalInversion(p, workers=2, say=lambda _: None)
+    gc_t, gs_t = gc_gs_from_amp_phi(0.03, 35.0)
+    gc_m = np.full(p.vs.shape, gc_t)
+    gs_m = np.full(p.vs.shape, gs_t)
+    gc_m[-1] = gs_m[-1] = 0.0
+    f = az.forward(vs_start, anisotropic=True)
+    obs = f.times + f.jacobian_cos @ gc_m[INNER].ravel() + f.jacobian_sin @ gs_m[INNER].ravel()
+    az.observed = obs.astype(np.float32)
+
+    smooth_g = az.smooth_g(0.2, 0.01)
+    vsv_r, gc_r, gs_r, state_r, n_it = az.invert(vs_start, np.zeros_like(vs_start), np.zeros_like(vs_start), smooth_g)
+    assert n_it >= 1
+    assert np.all(vsv_r[INNER] >= p.control.minvel)
+
+    # One extra fixed-Vsv solve should barely move (Gc, Gs) or lower the objective.
+    before = az.objective(state_r, state_r.weights, vsv_r, gc_r, gs_r, smooth_g)
+    gc_opt, gs_opt, times_opt = az._solve_aniso_fixed_vsv(state_r, state_r.weights, gc_r, gs_r, smooth_g)
+    temp = az._state_from_times(state_r, times_opt)
+    after = az.objective(temp, state_r.weights, vsv_r, gc_opt, gs_opt, smooth_g)
+    assert after >= before * (1.0 - 1e-3)
+
+    a_r, p_r = strength_and_fast_direction(gc_r[INNER], gs_r[INNER])
+    a_opt, _ = strength_and_fast_direction(gc_opt[INNER], gs_opt[INNER])
+    bins = azimuth_bins(p, state_r.matrices[0])
+    mask = bins > 0
+    assert mask.any()
+    rel_change = abs(np.median(a_opt[mask]) - np.median(a_r[mask])) / max(np.median(a_opt[mask]), 1e-12)
+    assert rel_change < 0.01
+    assert np.median(fast_direction_diff(p_r[mask], 35.0)) < 10.0
 
 
 def test_channel_decay_skips_azim_kernel():
