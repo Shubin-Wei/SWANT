@@ -79,6 +79,27 @@ def report(table, reference_error, say):
         say(text)
 
 
+def report_phase_scatter(c_ref, c, ok, reference_error, say):
+    """Robust spread of the accepted phase-velocity deviations from each pair's reference, per frequency."""
+    ref = np.broadcast_to(c_ref, c.shape)
+    spreads = []
+    for k in range(c.shape[1]):
+        use = ok[:, k] & np.isfinite(ref[:, k])
+        if use.any():
+            dev = 100 * (c[use, k] / ref[use, k] - 1)
+            spreads.append(1.4826 * np.median(np.abs(dev - np.median(dev))))
+    values = (
+        "median %.2f %%, maximum %.2f %%" % (np.median(spreads), max(spreads))
+        if spreads
+        else "no accepted values with a reference"
+    )
+    say(
+        "accepted phase velocities against their reference, scatter per frequency (1.4826 MAD): %s; "
+        "disp.reference_error = %.2f %% (accepted values have already been screened using this setting, "
+        "so the scatter is biased low)" % (values, 100 * reference_error)
+    )
+
+
 def cycles_off(freqs, c_ref, c, ok, length):
     """Cycles between the phase of every accepted velocity and its reference, f length (1 / c - 1 / c_ref), positive
     where the pair is slower -> [pair, frequency], NaN where not accepted.  length: the distance (km), [pair, 1], or

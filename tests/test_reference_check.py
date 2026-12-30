@@ -106,3 +106,17 @@ def test_the_log_names_the_pairs_that_leave_the_reference_by_cycles():
     assert said[0].endswith("C-G +1.20 at 4 Hz, B-F -0.60 at 2 Hz, A-E +0.30 at 4 Hz")
     reference_check.report_cycles(freqs, np.full((2, 3), np.nan), "AB", "CD", said.append)
     assert len(said) == 1
+
+
+def test_phase_scatter_uses_accepted_values_and_each_pairs_reference():
+    reference = np.array([[2, 3, 4], [3, 2, 4], [4, 2, 4], [2, 3, 4]], float)
+    dev = np.array([[-1, -3, 0], [0, 0, 0], [1, 3, 0], [100, 100, 0]], float)
+    c = reference * (1 + dev / 100)
+    ok = np.array([[True, True, False]] * 3 + [[False, False, False]])
+    said = []
+    reference_check.report_phase_scatter(reference, c, ok, 0.1, said.append)
+    assert "median 2.97 %, maximum 4.45 %" in said[0]
+    assert "disp.reference_error = 10.00 %" in said[0] and "scatter is biased low" in said[0]
+    said.clear()
+    reference_check.report_phase_scatter(reference[0], reference, np.zeros_like(ok), 0.1, said.append)
+    assert "no accepted values with a reference" in said[0]
