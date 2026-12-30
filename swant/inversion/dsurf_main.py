@@ -501,7 +501,9 @@ def _predict_csr(project, obst, workers, kernels, seconds):
     indptr = np.ascontiguousarray(g.indptr, np.int64)
     indices = np.ascontiguousarray(g.indices, np.int32)
     values = np.empty(g.data.size, F)
-    _scale_csr(indptr, np.ascontiguousarray(g.data), np.ascontiguousarray(weight), np.ascontiguousarray(obs_scale), values)
+    _scale_csr(
+        indptr, np.ascontiguousarray(g.data), np.ascontiguousarray(weight), np.ascontiguousarray(obs_scale), values
+    )
     del result, g
     return dsyn, weight, cbst, indptr, indices, values
 
@@ -588,7 +590,11 @@ def _iteration(out, directory, inputfile, project, obst, maxvp, it, predict, sta
         )
     else:
         rows = np.repeat(np.arange(indptr.size - 1), np.diff(indptr))
-        a_rows, a_cols, a_values = np.r_[rows, r_rows], np.r_[cols.astype(np.int64), r_cols], np.r_[values * scale, r_values]
+        a_rows, a_cols, a_values = (
+            np.r_[rows, r_rows],
+            np.r_[cols.astype(np.int64), r_cols],
+            np.r_[values * scale, r_values],
+        )
         free = ~held[a_cols] if held.any() else slice(None)
         solution = solve(a_rows[free], a_cols[free], a_values[free], dall + reg.row_count(), maxvp, rhs)
         del rows, a_rows, a_cols, a_values

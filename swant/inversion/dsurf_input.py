@@ -293,7 +293,13 @@ def read_measurements(path, control):
         for number, line in enumerate(fh, 1):
             if line.startswith("#"):
                 fields = line.split()
-                lat, lon, p, wave, kind = float(fields[1]), float(fields[2]), int(fields[3]), int(fields[4]), int(fields[5])
+                lat, lon, p, wave, kind = (
+                    float(fields[1]),
+                    float(fields[2]),
+                    int(fields[3]),
+                    int(fields[4]),
+                    int(fields[5]),
+                )
                 if (wave, kind) not in ((expected, 0), (expected, 1)):
                     raise ValueError(
                         "line %d: wave type %d %d; DSurfTomo.in has the periods of %s waves (%d 0: phase, %d 1: group)"

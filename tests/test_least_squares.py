@@ -57,7 +57,18 @@ def test_solve_csr_matches_solve_with_scale_and_held():
     free = ~held[a_cols]
     ref = LS.solve(a_rows[free], a_cols[free], a_vals[free], a.shape[0], a.shape[1], b)
     got = LS.solve_csr(
-        data.indptr, data.indices, data.data, scale, r_rows, r_cols, r_vals, m_data, a.shape[0] - m_data, a.shape[1], b, held
+        data.indptr,
+        data.indices,
+        data.data,
+        scale,
+        r_rows,
+        r_cols,
+        r_vals,
+        m_data,
+        a.shape[0] - m_data,
+        a.shape[1],
+        b,
+        held,
     )
     assert got.istop == ref.istop and got.itn == ref.itn
     np.testing.assert_allclose(got.x, ref.x, rtol=0, atol=0)

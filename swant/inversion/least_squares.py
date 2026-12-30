@@ -181,12 +181,36 @@ def solve_csr(
 
     def matvec(x):
         y = np.empty(m)
-        _times_csr_reg(indptr, cols, values, scale, r_start, r_cols, r_values, d, held_mask, np.ascontiguousarray(x, np.float64).ravel(), y)
+        _times_csr_reg(
+            indptr,
+            cols,
+            values,
+            scale,
+            r_start,
+            r_cols,
+            r_values,
+            d,
+            held_mask,
+            np.ascontiguousarray(x, np.float64).ravel(),
+            y,
+        )
         return y
 
     def rmatvec(y):
         x = np.empty(n)
-        _times_transpose_csr_reg(indptr, cols, values, scale, r_start, r_cols, r_values, d, held_mask, np.ascontiguousarray(y, np.float64).ravel(), x)
+        _times_transpose_csr_reg(
+            indptr,
+            cols,
+            values,
+            scale,
+            r_start,
+            r_cols,
+            r_values,
+            d,
+            held_mask,
+            np.ascontiguousarray(y, np.float64).ravel(),
+            x,
+        )
         return x
 
     op = LinearOperator((m, n), matvec=matvec, rmatvec=rmatvec, dtype=np.float64)
