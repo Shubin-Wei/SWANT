@@ -90,6 +90,26 @@ def average_curve(period, velocity, min_pairs):
     return np.array(rows).reshape(-1, 3)
 
 
+def coverage_bias(period, velocity, pairs, avg):
+    """Largest change (%) of the longer-period median when restricted to pairs also at the shorter period.
+
+    avg contains only the periods of the inversion; pairs identifies each row's station pair.
+    -> (shorter period, longer period, signed percentage difference, number of common pairs), or None.
+    """
+    largest = None
+    shorter, previous = None, set()
+    for t, med, _ in avg:
+        use = (period == t) & np.isfinite(velocity)
+        names = [tuple(p) for p in pairs[use]]
+        common = np.array([p in previous for p in names], dtype=bool)
+        if common.any():
+            difference = 100 * (np.median(velocity[use][common]) / med - 1)
+            if largest is None or abs(difference) > abs(largest[2]):
+                largest = (shorter, t, difference, int(common.sum()))
+        shorter, previous = t, set(names)
+    return largest
+
+
 def depth_nodes(avg):
     """Depth nodes from 0 in steps of max(a quarter of the shortest wavelength, a quarter of the depth), to the first
     node past half the longest wavelength (the last node: the fixed half-space).

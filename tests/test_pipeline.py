@@ -572,6 +572,7 @@ def test_the_error_of_too_few_periods_names_the_frequencies_taken_and_their_pair
     assert "phase velocity: 7 of 9 measured frequencies have 5 pairs, 2 of them are taken" in text
     assert "considered: 1.5 Hz: 2, 2 Hz: 7, 2.8 Hz: 7, 3 Hz: 4." in text
     assert "inv.band_hz (now 1.5-3 Hz)" in text and "inv.data: both" in text
+    assert "inv.min_pairs (now 5 pairs per period" in text
 
 
 def test_correlations_to_a_model_and_a_checkerboard(correlations):
@@ -794,3 +795,77 @@ def test_pairs_without_data_are_not_measured_nor_counted(correlations, tmp_path)
     assert said[-1] == "  pairs measured: %d / %d" % (npair - 5, npair - 5)
     assert (m["reason"][:5] == D.REASONS["no_data"]).all() and (m["reason_u"][:5] == D.REASONS["no_data"]).all()
     assert np.isfinite(m["c"][5:]).any()
+
+
+def test_clean_remaining_time_excludes_reused_station_days(tmp_path, monkeypatch):
+    from swant import records, waveforms
+    from swant.plotting import clean_figures
+    from tests.test_inputs import _row
+
+    (tmp_path / "stations.csv").write_text(
+        "network,station,longitude,latitude\nXX,A,100,30\nXX,B,100.1,30\nXX,C,100,30.1\n"
+    )
+    rows = [_row("XX", s, fs=1.0, start=T0, end=T0 + 2 * records.DAY) for s in ("A", "B", "C")]
+    monkeypatch.setattr(records, "build_index", lambda *args, **kwargs: (rows, []))
+    monkeypatch.setattr(records, "indexed_files", lambda path: {})
+    monkeypatch.setattr(clean_figures, "make", lambda *args: None)
+    monkeypatch.setattr(
+        waveforms, "read_day", lambda *args: (np.zeros(int(records.DAY), np.float32), np.ones(int(records.DAY), bool))
+    )
+    monkeypatch.setattr(waveforms, "read_raw", lambda *args: np.zeros(int(records.DAY), np.float32))
+    cfg = _config(
+        tmp_path,
+        cores=1,
+        data=dict(raw_dir="raw", station_file="stations.csv", velocity_range_kms=[1, 3]),
+        clean=dict(fs_hz=1),
+        cc=dict(fmin_hz=0.1, fmax_hz=0.4),
+    )
+    clean.run(cfg)
+    reusable = clean._reusable
+    monkeypatch.setattr(
+        clean, "_reusable", lambda path, *args: not path.endswith("2024-01-02.h5") and reusable(path, *args)
+    )
+    counts = []
+    remaining = clean.resources.remaining_time
+
+    def estimate(elapsed, done, total):
+        counts.append((done, total))
+        return remaining(elapsed, done, total)
+
+    monkeypatch.setattr(clean.resources, "remaining_time", estimate)
+    clean.run(cfg)
+    assert counts[-1] == (3, 3)
+    log = (tmp_path / "out" / "1_clean" / "log.txt").read_text().split("=" * 116)[-1]
+    assert "station-days read: 3 / 3" in log and "estimated remaining 0.0 s, 3 reused" in log
+    monkeypatch.setattr(clean, "_reusable", reusable)
+    clean.run(cfg)
+    assert counts[-1] == (0, 0)
+
+
+@pytest.mark.parametrize("setting", [4, 5.5, "5", True, 5.0])
+def test_min_pairs_must_be_an_integer_at_least_five(tmp_path, setting):
+    cfg = _config(tmp_path, inv=dict(min_pairs=setting))
+    with pytest.raises(config.ConfigError, match="inv.min_pairs"):
+        config.check_inv(cfg)
+
+
+def test_min_pairs_setting_changes_only_the_period_selection(tmp_path):
+    path = tmp_path / "dispersion.csv"
+    with path.open("w") as fh:
+        fh.write("sta1,sta2,lon1,lat1,lon2,lat2,frequency_hz,period_s,c_kms\n")
+        for f, n in [(1, 40), (2, 8), (4, 8)]:
+            for q in range(n):
+                fh.write("A,B%d,0,0,%d,0,%g,%g,2\n" % (q, q + 1, f, 1 / f))
+    cfg = _config(tmp_path)
+    with Step(cfg, "4_inv", ["inv"]) as step:
+        tab, least = inv.measurements(step, cfg["inv"], path)
+        assert least == 10 == inv.min_pairs(40)
+        legacy = dict(cfg["inv"])
+        legacy.pop("min_pairs")
+        _, legacy_least = inv.measurements(step, legacy, path)
+        assert legacy_least == least
+        np.testing.assert_array_equal(inv.inversion_curve(tab, "phase", least)[:, 0], [1])
+        new_tab, least = inv.measurements(step, dict(cfg["inv"], min_pairs=5), path)
+        assert least == 5
+        np.testing.assert_array_equal(tab, new_tab)
+        np.testing.assert_array_equal(inv.inversion_curve(tab, "phase", least)[:, 0], [0.25, 0.5, 1])

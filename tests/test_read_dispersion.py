@@ -211,3 +211,16 @@ def test_dsurftomo_love_phase_and_group(tmp_path):
     data.write_text("# 0 0 1 1 0\n30 30 3.1\n")
     with pytest.raises(ValueError, match="line 2: no station matches"):
         R.read(cfg)
+
+
+def test_average_curve_coverage_bias():
+    from swant.inversion import start_model
+
+    # At 1 s only the two slow paths; at 2 s, two slow and three fast paths.
+    period = np.array([1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3])
+    velocity = np.array([2, 2, 2, 2, 4, 4, 4, 3, 3, 5, 5, 5], float)
+    pairs = np.array([["A", "B%d" % q] for q in [0, 1, 0, 1, 2, 3, 4, 0, 1, 2, 3, 4]])
+    avg = start_model.average_curve(period, velocity, 1)
+    assert start_model.coverage_bias(period, velocity, pairs, avg) == (1, 2, -50, 2)
+    assert start_model.coverage_bias(period, velocity, pairs, avg[1:]) == (2, 3, 0, 5)
+    assert start_model.coverage_bias(period, velocity, pairs, avg[:1]) is None

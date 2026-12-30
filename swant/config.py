@@ -542,6 +542,9 @@ def check_inv(cfg):
         raise ConfigError("inv.travel_times must be rays or waves")
     if v["travel_times"] == "waves":
         check_level_ground(cfg, "inv.travel_times: waves")
+    least = v.get("min_pairs")
+    if least is not None and (type(least) is not int or least < 5):
+        raise ConfigError("inv.min_pairs must be an integer >= 5 (or null: from the number of pairs)")
     if int(v["iterations"]) < 1:
         raise ConfigError("inv.iterations must be at least 1")
     if float(v["weight"]) < 0 or float(v["damping"]) < 0:

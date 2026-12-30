@@ -132,7 +132,7 @@ G = {}  # per worker process (set by _init)
 def _init(shared, threads, active, day_workers):
     G.update(shared)
     G["threads"] = threads
-    G["active"] = active  # 0 pending, PID reading, -1 finished; one writer per entry
+    G["active"] = active  # 0 pending, PID reading, -1 read, -2 reused; one writer per entry
     G["day_workers"] = day_workers
     resources.limit_threads(1)
 
@@ -162,7 +162,7 @@ def _clean_day(t0):
         # Older days with missing stations need to be read again to establish the reasons.
         if set(want) == set(hours) | set(rejected):
             for s in want:
-                G["active"][G["station_day_index"][t0, s]] = -1
+                G["active"][G["station_day_index"][t0, s]] = -2
             return name, "reused (same settings and raw files)", hours, rejected
     start = time.time()
     nout = int(round(R.DAY * opt["fs"]))
@@ -415,13 +415,13 @@ def run(cfg):
                 now = time.monotonic()
                 if not finished or now - last >= PROGRESS_S or not pending:
                     snapshot = active[:]
-                    count = snapshot.count(-1)
-                    stalled = snapshot if count == last_done else None
+                    count, reused = snapshot.count(-1), snapshot.count(-2)
+                    stalled = snapshot if count + reused == last_done else None
                     elapsed = now - start
-                    remaining = resources.remaining_time(elapsed, count, total_sd)
+                    remaining = resources.remaining_time(elapsed, count, total_sd - reused)
                     step.say(
-                        "  station-days read: %d / %d, elapsed %.1f s, estimated remaining %s"
-                        % (count, total_sd, elapsed, remaining)
+                        "  station-days read: %d / %d, elapsed %.1f s, estimated remaining %s, %d reused"
+                        % (count, total_sd - reused, elapsed, remaining, reused)
                     )
                     last = now
                     if stalled is not None:
@@ -432,7 +432,7 @@ def run(cfg):
                             "  currently reading station-days: "
                             + (", ".join(reading) or "none (preparing or writing days)")
                         )
-                    last_done = count
+                    last_done = count + reused
                 for f in finished:
                     day, msg, h, why = f.result()
                     hours[day] = h
