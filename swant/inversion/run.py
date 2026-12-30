@@ -39,6 +39,7 @@ from .. import resources
 from ..config import VS_LIMIT
 from ..disp_pairs import sides_differ_at
 from ..geo import ROUND, nearest_neighbour_km, nice_number, round_step
+from ..model_netcdf import write_csv_model
 from ..periods import by_period, told, told_band
 from ..signal import grid_freqs
 from ..step import Step, need
@@ -621,6 +622,7 @@ def results(pdir, out, z, vs, step):
         header="lon,lat,depth_km,vs_kms,dvs_percent,dws",
         comments="",
     )
+    write_csv_model(os.path.join(out, "vs_model.csv"), step.cfg["data"]["wave"])
     rows, first, last = residual_table(pdir)
     with open(os.path.join(out, "residuals.csv"), "w") as fh:
         fh.write(

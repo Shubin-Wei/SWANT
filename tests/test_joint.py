@@ -16,6 +16,7 @@ from swant.step import Step, StepError  # noqa: E402
 from tests import figure_made  # noqa: E402
 from tests.test_dsurf_forward import STATIONS, write_project  # noqa: E402
 from tests.test_love import love_project  # noqa: E402
+from tests.test_model_netcdf import compare_model  # noqa: E402
 
 PERIODS = "4                                c: kmax%s\n0.2 0.3 0.45 0.7\n"
 QUIET = dict(say=lambda text: None)
@@ -212,6 +213,9 @@ def test_the_command_writes_both_models_and_their_fit(tmp_path):
         np.genfromtxt(folder / "data" / name, delimiter=",", names=True, dtype=None, encoding="utf-8")
         for name in ("vs_model.csv", "anisotropic_model.csv", "fit.csv")
     )
+    for name, rows in (("vs_model", one), ("anisotropic_model", two)):
+        variables = {k: k.removesuffix("_kms") for k in rows.dtype.names[3:]}
+        compare_model(folder / "data" / (name + ".csv"), variables, "rayleigh,love")
     assert one.size == two.size == 4 * 6 * 5  # the half-space too
     np.testing.assert_allclose(two["vsh_kms"] / two["vsv_kms"], two["vsh_vsv"], atol=1e-4)
     np.testing.assert_allclose(two["anisotropy_percent"], 200 * (two["vsh_vsv"] - 1) / (two["vsh_vsv"] + 1), atol=2e-3)

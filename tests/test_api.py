@@ -13,6 +13,7 @@ from swant.config import ConfigError
 from swant.inversion import checker, joint_checker, joint_run
 from swant.step import Step, StepError
 from tests.test_joint import configs, finished_inversions
+from tests.test_model_netcdf import compare_model
 from tests.test_pipeline import _chain_config, correlations  # noqa: F401 (a fixture)
 
 
@@ -89,6 +90,11 @@ def test_the_results_are_read_as_written(chain):
     assert model.values["vs_kms"].size == len(rows) and model.depth.tolist() == [0, 0.5, 1, 2]
     for n, name in enumerate(("vs_kms", "dvs_percent", "dws"), start=3):
         assert (model.values[name][i, j, k] == rows[:, n]).all()
+    compare_model(
+        out / "4_inv" / "data" / "vs_model.csv",
+        {"vs_kms": "vs", "dvs_percent": "dvs_percent", "dws": "dws"},
+        "rayleigh",
+    )
     cfg = api.load_config(path)
     cfg["disp"]["snr_min"] = 5.0
     with pytest.raises(StepError, match="disp.snr_min changed"):

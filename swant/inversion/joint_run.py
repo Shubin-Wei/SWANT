@@ -28,6 +28,7 @@ import numpy as np
 import yaml
 
 from .. import config, resources
+from ..model_netcdf import write_csv_model
 from ..step import Step, StepError, _finished, _record, data_dir, need
 from ..steps import STEPS
 from . import dsurf_input, joint_resolution
@@ -329,6 +330,8 @@ def write_models(step, project, models, kernels):
     )
     formats = ["%.6f", "%.6f", "%.4f", "%.5f", "%.5f", "%.5f", "%.5f", "%.3f", "%.6g", "%.6g", "%.3f", "%.4f", "%.4f"]
     np.savetxt(step.path("anisotropic_model.csv"), np.c_[tuple(columns)], formats, ",", header=header, comments="")
+    for name in ("vs_model.csv", "anisotropic_model.csv"):
+        write_csv_model(step.path(name), "rayleigh,love")
 
 
 def fit_table(projects, fits, sigma):
