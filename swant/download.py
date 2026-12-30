@@ -12,11 +12,15 @@ cut into days, files already on disk not requested again.  Gaps are kept (swant 
 
 import csv
 import fnmatch
+import io
 import logging
 import os
 import re
 from collections import Counter
+from threading import Lock
+from urllib.error import HTTPError
 from urllib.parse import quote
+from urllib.request import BaseHandler
 
 DAY = 86400
 # Vertical velocity sensors, the first one a station has: the order of ObsPy's mass downloader for seismometers (H and L
@@ -45,11 +49,64 @@ STATION_CHARACTERS = 1500  # of --station in one request; EPOS-France refuses ad
 BYTES_PER_SAMPLE = 2.0  # compressed miniSEED, roughly; uncompressed 4 or 8.  For the size printed before the download
 
 
-def survey(clients, select, region, start, end, channels):
+class _RateLimit(BaseHandler):
+    """Per-provider urllib handler: observe 429 before ObsPy discards its headers.
+
+    Requests already in flight can finish. Later requests fail locally with
+    the same status, so the mass downloader can finish checking its files.
+    """
+
+    def __init__(self):
+        self.limited = False
+        self.retry_after = None
+        self._lock = Lock()
+
+    def mark(self, retry_after=None):
+        with self._lock:
+            self.retry_after = self.retry_after or retry_after
+            self.limited = True
+
+    def http_response(self, request, response):
+        if response.getcode() == 429:
+            self.mark(response.headers.get("Retry-After"))
+        return response
+
+    https_response = http_response
+
+    def http_request(self, request):
+        if self.limited:
+            raise HTTPError(request.full_url, 429, "data centre limit reached (request skipped)", None, io.BytesIO())
+        return request
+
+    https_request = http_request
+
+
+def _limited_client(provider, limit):
+    from obspy.clients.fdsn import Client
+
+    class LimitedClient(Client):
+        def _set_opener(self, user, password):
+            super()._set_opener(user, password)
+            # ObsPy's opener belongs to this Client, including service discovery.
+            self._url_opener.add_handler(limit)
+
+    return LimitedClient(provider)
+
+
+def _limit_message(limits):
+    messages = [
+        name + (" (Retry-After: %s)" % limit.retry_after if limit.retry_after else "")
+        for name, limit in limits.items()
+        if limit.limited
+    ]
+    return "HTTP 429: data centre download/rate limit (possibly the daily quota): " + ", ".join(messages)
+
+
+def survey(clients, select, region, start, end, channels, limits=None):
     """What the station services list -> {NET.STA: (channel, sampling rate, days in operation, data centre)}: for each
     station the first of `channels` it has (patterns such as HH[NE12] take several channels, joined by +), from the first
     centre that lists it."""
-    from obspy.clients.fdsn.header import FDSNNoDataException
+    from obspy.clients.fdsn.header import FDSNException, FDSNNoDataException
 
     box = dict(zip(("minlongitude", "maxlongitude", "minlatitude", "maxlatitude"), region)) if region else {}
     out = {}
@@ -62,6 +119,11 @@ def survey(clients, select, region, start, end, channels):
                 )
             except FDSNNoDataException:
                 continue
+            except FDSNException as exc:
+                if limits is None or not (limits[name].limited or getattr(exc, "status_code", None) == 429):
+                    raise
+                limits[name].mark()
+                break
             batch = {}
             for net in inv:
                 for sta in net:
@@ -125,7 +187,7 @@ def station_rows(inventory, first, last):
     return rows
 
 
-def write_stations(out_dir):
+def write_stations(out_dir, *, write_empty=False):
     """stations.csv of the stations with waveforms and a StationXML file covering them, each with the time from its
     first to its last downloaded day (a record that runs over midnight must not count as another day of data)
     -> (stations written, those without metadata)."""
@@ -142,7 +204,7 @@ def write_stations(out_dir):
         got = station_rows(obspy.read_inventory(xml), first, last) if os.path.exists(xml) else []
         (good if got else bad).append(code)
         rows += got
-    if good:
+    if good or write_empty:
         with open(os.path.join(out_dir, "stations.csv"), "w", newline="") as fh:
             w = csv.writer(fh)
             w.writerow(["network", "station", "longitude", "latitude", "elevation", "start", "end"])
@@ -164,8 +226,8 @@ def run(
 ):
     """region: (west, east, south, north) in degrees; network, station: codes, comma-separated, with wildcards."""
     import obspy
-    from obspy.clients.fdsn import Client
     from obspy.clients.fdsn import mass_downloader as md
+    from obspy.clients.fdsn.header import FDSNException
 
     if network is None and region is None:
         raise ValueError("give --network, --region or both")
@@ -177,9 +239,20 @@ def run(
     channels = tuple(channels or (HORIZONTAL if wave == "love" else CHANNELS))
     select = {k: v for k, v in (("network", network), ("station", station)) if v}
 
-    clients = {p: Client(p) for p in providers or PROVIDERS}
-    listed = survey(clients, select, region, start, end, channels)
-    if not listed:
+    limits = {p: _RateLimit() for p in providers or PROVIDERS}
+    clients = {}
+    for p, limit in limits.items():
+        try:
+            client = _limited_client(p, limit)
+        except FDSNException as exc:
+            if not (limit.limited or getattr(exc, "status_code", None) == 429):
+                raise
+            limit.mark()
+        else:
+            if not limit.limited:
+                clients[p] = client
+    listed = survey(clients, select, region, start, end, channels, limits)
+    if not listed and not any(limit.limited for limit in limits.values()):
         raise ValueError("no station matches the selection; other data centres can be named with --provider")
     for (cha, fs, centre), n in sorted(Counter((c, f, p) for c, f, _, p in listed.values()).items()):
         print("  %-4s %6g Hz  %4d stations  %s" % (cha, fs, n, centre))
@@ -193,52 +266,79 @@ def run(
     if list_only:
         for code, (cha, fs, days, centre) in sorted(listed.items()):
             print("  %-10s %s %g Hz, in operation %.1f days, %s" % (code, cha, fs, days, centre))
+        if any(limit.limited for limit in limits.values()):
+            raise RuntimeError(_limit_message(limits) + "; repeat the same command another day.")
         return None
 
     os.makedirs(out_dir, exist_ok=True)
     log = logging.getLogger("obspy.clients.fdsn.mass_downloader")
     handler = logging.FileHandler(os.path.join(out_dir, "download.log"))
     handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
-    downloader = md.MassDownloader(providers=list(clients.values()))  # sets up the logger and its terminal messages
+    active = {p: c for p, c in clients.items() if not limits[p].limited}
+    original_handlers = set(log.handlers)
     log.addHandler(handler)
     try:
+        downloader = md.MassDownloader(providers=list(active.values())) if active else None
         log.info(
             "swant download: %s to %s, network %s, station %s, region %s, channels %s, data centres %s",
-            start_date, end_date, network, station, region, " ".join(channels), " ".join(clients),
+            start_date, end_date, network, station, region, " ".join(channels), " ".join(limits),
         )  # fmt: skip
         for part in _batches(select):
-            downloader.download(
-                md.RectangularDomain(*[region[i] for i in (2, 3, 0, 1)]) if region else md.GlobalDomain(),
-                md.Restrictions(
-                    starttime=start,
-                    endtime=end,
-                    station_starttime=obspy.UTCDateTime(1900, 1, 1),  # every epoch: the file then also serves another
-                    station_endtime=obspy.UTCDateTime(2599, 1, 1),  # period downloaded into the same folder
-                    chunklength_in_sec=DAY,
-                    channel_priorities=channels,
-                    reject_channels_with_gaps=False,
-                    minimum_length=0.0,
-                    minimum_interstation_distance_in_m=0.0,
-                    sanitize=False,  # keep the waveforms when a StationXML request fails: a rerun fetches it
-                    **part,
-                ),
-                mseed_storage=os.path.join(
-                    out_dir,
-                    "waveforms",
-                    "{network}.{station}",
-                    "{network}.{station}.{location}.{channel}__{starttime}__{endtime}.mseed",
-                ),  # fmt: skip
-                stationxml_storage=os.path.join(out_dir, "responses", "{network}.{station}.xml"),
-            )
-        good, no_xml = write_stations(out_dir)
+            while downloader is not None:
+                downloader.download(
+                    md.RectangularDomain(*[region[i] for i in (2, 3, 0, 1)]) if region else md.GlobalDomain(),
+                    md.Restrictions(
+                        starttime=start,
+                        endtime=end,
+                        station_starttime=obspy.UTCDateTime(
+                            1900, 1, 1
+                        ),  # every epoch: the file then also serves another
+                        station_endtime=obspy.UTCDateTime(2599, 1, 1),  # period downloaded into the same folder
+                        chunklength_in_sec=DAY,
+                        channel_priorities=channels,
+                        reject_channels_with_gaps=False,
+                        minimum_length=0.0,
+                        minimum_interstation_distance_in_m=0.0,
+                        sanitize=False,  # keep the waveforms when a StationXML request fails: a rerun fetches it
+                        **part,
+                    ),
+                    mseed_storage=os.path.join(
+                        out_dir,
+                        "waveforms",
+                        "{network}.{station}",
+                        "{network}.{station}.{location}.{channel}__{starttime}__{endtime}.mseed",
+                    ),  # fmt: skip
+                    stationxml_storage=os.path.join(out_dir, "responses", "{network}.{station}.xml"),
+                )
+                remaining = {p: c for p, c in active.items() if not limits[p].limited}
+                if remaining.keys() == active.keys():
+                    break
+                # ObsPy may have discarded overlapping stations at later centres
+                # in favour of the now-limited centre. Retry just this batch with
+                # the remaining centres; existing waveform files are skipped.
+                active = remaining
+                downloader = (
+                    md.MassDownloader(providers=list(active.values()), configure_logging=False) if active else None
+                )
+        limited = any(limit.limited for limit in limits.values())
+        good, no_xml = write_stations(out_dir, write_empty=limited)
         if no_xml:
             log.warning("waveforms without StationXML for their time, not in stations.csv: %s", ", ".join(no_xml))
         without = sorted(set(listed) - set(good) - set(no_xml))
         if without:
             log.warning("listed stations without waveforms: %s", ", ".join(without))
+        if limited:
+            message = (
+                _limit_message(limits)
+                + "; %d stations have waveforms and responses, %d have waveforms only. See %s/stations.csv. "
+                "Run the same command another day to resume." % (len(good), len(no_xml), out_dir)
+            )
+            log.warning(message)
+            raise RuntimeError(message)
     finally:
-        log.removeHandler(handler)
-        handler.close()
+        for added in set(log.handlers) - original_handlers:
+            log.removeHandler(added)
+            added.close()
     if not good:
         raise ValueError("no station has both waveforms and a StationXML file (see %s/download.log)" % out_dir)
     print("%d of %d stations have waveforms and responses: %s/stations.csv" % (len(good), len(listed), out_dir))

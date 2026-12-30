@@ -85,7 +85,6 @@ def test_station_table_joins_epochs_at_one_place_and_gives_the_downloaded_time(t
 
 
 def test_command_downloads_whole_days_keeps_gaps_and_close_stations(tmp_path, monkeypatch, capsys):
-    import obspy.clients.fdsn as fdsn
     from obspy.clients.fdsn import mass_downloader as md
 
     inv = Inventory([Network("XX", [_station(c, [("", "DPZ", 100.0)]) for c in ("A", "B")])])
@@ -104,7 +103,7 @@ def test_command_downloads_whole_days_keeps_gaps_and_close_stations(tmp_path, mo
                 os.makedirs(os.path.dirname(path), exist_ok=True)
                 inv.select(station="A").write(path, format="STATIONXML")
 
-    monkeypatch.setattr(fdsn, "Client", lambda name: _Client(inv))
+    monkeypatch.setattr(download, "_limited_client", lambda name, limit: _Client(inv))
     monkeypatch.setattr(md, "MassDownloader", Downloader)
     out = tmp_path / "d"
     args = ["download", "-o", str(out), "--start", "2024-01-01", "--end", "2024-01-02"]
