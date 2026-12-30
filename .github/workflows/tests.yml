@@ -1,6 +1,6 @@
 # Lint, unit tests on the supported Python versions, with the lowest versions of the dependencies and in the conda
 # environment, the quick example against its true model, an installed wheel and the tests of the unpacked sdist, on every
-# push and pull request. GMT, which draws the figures, comes from conda-forge in the conda and macos jobs;
+# push and pull request. GMT, which draws the figures, comes from conda-forge in the conda, macos and wsl jobs;
 # in the others the results come without figures and the tests that draw skip.
 name: tests
 on: [push, pull_request]
@@ -111,6 +111,38 @@ jobs:
           awk '/^recovered against true/ {table = 1; next}
                table && $1 <= 1 {n++; if ($2 < 0.66 || $2 > 0.88) bad = 1}
                END {exit bad || n != 6}' "$RUNNER_TEMP/quick.txt"
+
+  wsl:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+      - uses: Vampire/setup-wsl@v7
+        with:
+          distribution: Ubuntu-24.04
+          wsl-version: 2
+          additional-packages: curl ca-certificates
+      # Copy the checkout to the Linux file system instead of running on /mnt/c.
+      - name: install and run in WSL 2
+        shell: wsl-bash {0}
+        run: |
+          set -euo pipefail
+          cp -r . "$HOME/swant"
+          cd "$HOME/swant"
+          curl -fsSL -o "$HOME/miniforge.sh" https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-Linux-x86_64.sh
+          bash "$HOME/miniforge.sh" -b -p "$HOME/miniforge3"
+          set +u  # conda activation scripts may reference unset environment variables
+          source "$HOME/miniforge3/etc/profile.d/conda.sh"
+          conda env create -f environment.yml
+          conda activate swant
+          export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 GMT_DATA_UPDATE_INTERVAL=off
+          swant check
+          python -c "from swant.plotting import gmt; assert gmt.available(), 'PyGMT or GMT missing'"
+          bash examples/quick/run.sh "$HOME/quick" 2 | tee "$HOME/quick.txt"
+          awk '/^recovered against true/ {table = 1; next}
+               table && $1 <= 1 {n++; if ($2 < 0.66 || $2 > 0.88) bad = 1}
+               END {exit bad || n != 6}' "$HOME/quick.txt"
 
   quick:  # the example of docs/installation.md, from records to a model; without GMT, so without figures
     runs-on: ubuntu-22.04
