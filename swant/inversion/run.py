@@ -63,14 +63,12 @@ def read_table(path, text=("sta1", "sta2")):
         names = header.split(",")
         ncol = len(names)
         is_text = [n in text for n in names]
-        dtype = [(n, "U64" if t else float) for n, t in zip(names, is_text)]
         chunks = []
+        max_len = [1] * ncol
         buf = []
         nan = float("nan")
 
         def flush(lines):
-            m = len(lines)
-            arr = np.empty(m, dtype=dtype)
             cols = [[] for _ in range(ncol)]
             for ln in lines:
                 parts = ln.rstrip("\r\n").split(",")
@@ -78,11 +76,15 @@ def read_table(path, text=("sta1", "sta2")):
                     v = parts[j]
                     if is_text[j]:
                         cols[j].append(v)
+                        if len(v) > max_len[j]:
+                            max_len[j] = len(v)
                     else:
                         cols[j].append(float(v) if v else nan)
-            for j, name in enumerate(names):
-                arr[name] = cols[j]
-            chunks.append(arr)
+            chunk = [
+                np.asarray(cols[j], dtype=f"U{max_len[j]}") if is_text[j] else np.asarray(cols[j], dtype=float)
+                for j in range(ncol)
+            ]
+            chunks.append((len(lines), chunk))
 
         for line in fh:
             if not line.strip():
@@ -93,9 +95,19 @@ def read_table(path, text=("sta1", "sta2")):
                 buf.clear()
         if buf:
             flush(buf)
+    dtype = [(n, f"U{max_len[j]}" if t else float) for j, (n, t) in enumerate(zip(names, is_text))]
     if not chunks:
         return np.empty(0, dtype)
-    return chunks[0] if len(chunks) == 1 else np.concatenate(chunks)
+    total = sum(m for m, _ in chunks)
+    out = np.empty(total, dtype=dtype)
+    pos = 0
+    for i in range(len(chunks)):
+        m, chunk = chunks[i]
+        chunks[i] = None  # free each chunk as soon as it is copied
+        for j, name in enumerate(names):
+            out[name][pos : pos + m] = chunk[j]
+        pos += m
+    return out
 
 
 def min_pairs(n_pairs):

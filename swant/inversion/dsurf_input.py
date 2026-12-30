@@ -281,8 +281,9 @@ def read_measurements(path, control):
     period = np.zeros((kmax, ns), np.int64)
     nrc1 = np.zeros((kmax, ns), np.int64)
     nsrc1 = np.zeros(kmax, np.int64)
-    receivers = {}
-    has_overwrite = False
+    receivers = None
+    seen_knums = set()
+    flat_x, flat_z, flat_row = [], [], []
     observed, distance = [], []
     krc, krg = len(control.periods_rc), len(control.periods_rg)
     expected = 1 if control.wave == "love" else 2
@@ -303,6 +304,19 @@ def read_measurements(path, control):
                     raise ValueError("line %d: period index %d outside 1..%d" % (number, p, n_of))
                 knum = p if kind == 0 else krc + p  # main.f90: the group blocks follow the phase blocks
                 if knum != knumo:
+                    if knum in seen_knums and receivers is None:
+                        # Repeated period block (overwrite edge case): materialize fallback dict.
+                        receivers = {}
+                        pos = 0
+                        for kk in range(kmax):
+                            for ss in range(nsrc1[kk]):
+                                for rr in range(nrc1[kk, ss]):
+                                    receivers[(kk, ss, rr)] = (flat_x[pos], flat_z[pos], flat_row[pos])
+                                    pos += 1
+                        flat_x.clear()
+                        flat_z.clear()
+                        flat_row.clear()
+                    seen_knums.add(knum)
                     istep = 0
                 istep += 1
                 istep1 = 0
@@ -322,10 +336,13 @@ def read_measurements(path, control):
                 if istep1 > nrc:
                     raise ValueError("line %d: more receivers than nsrc=%d" % (number, nrc))
                 x, z = colatitude_radians(lat), longitude_radians(lon)
-                key = (knum - 1, istep - 1, istep1 - 1)
-                if key in receivers:
-                    has_overwrite = True
-                receivers[key] = (x, z, len(observed))  # a later line overwrites
+                row_idx = len(observed)
+                if receivers is None:
+                    flat_x.append(x)
+                    flat_z.append(z)
+                    flat_row.append(row_idx)
+                else:
+                    receivers[(knum - 1, istep - 1, istep1 - 1)] = (x, z, row_idx)  # a later line overwrites
                 d = delsph(source[0], source[1], x, z)
                 distance.append(d)
                 observed.append(d / velocity)
@@ -333,18 +350,14 @@ def read_measurements(path, control):
             else:
                 # main.f90 reads a blank line as a receiver record and stops with a read error.
                 raise ValueError("line %d: blank line in measurement file" % number)
-    if not has_overwrite:
-        total = len(receivers)
-        rcx = np.empty(total, np.float64)
-        rcz = np.empty(total, np.float64)
-        file_row = np.empty(total, np.int64)
-        pos = 0
-        for k in range(kmax):
-            for s in range(nsrc1[k]):
-                for r in range(nrc1[k, s]):
-                    rcx[pos], rcz[pos], file_row[pos] = receivers.pop((k, s, r))
-                    pos += 1
-        receivers = _ReceiverMap(rcx, rcz, file_row, nrc1, nsrc1)
+    if receivers is None:
+        receivers = _ReceiverMap(
+            np.asarray(flat_x, np.float64),
+            np.asarray(flat_z, np.float64),
+            np.asarray(flat_row, np.int64),
+            nrc1,
+            nsrc1,
+        )
     return Measurements(scx, scz, period, nrc1, nsrc1, receivers, np.array(observed, F32), np.array(distance, F32))
 
 
