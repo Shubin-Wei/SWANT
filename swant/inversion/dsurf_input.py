@@ -164,6 +164,51 @@ def delsph(flat1, flon1, flat2, flon2):
     return 6371.0 * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
 
 
+class _ReceiverMap:
+    """Compact array-backed mapping (k, s, r) -> (colatitude, longitude, file_row) for Measurements.receivers."""
+
+    def __init__(self, rcx, rcz, file_row, nrc1, nsrc1):
+        self._rcx = rcx
+        self._rcz = rcz
+        self._row = file_row
+        self._nrc1 = nrc1
+        self._nsrc1 = nsrc1
+        self._starts = np.zeros_like(nrc1)
+        pos = 0
+        for k in range(nsrc1.size):
+            for s in range(nsrc1[k]):
+                self._starts[k, s] = pos
+                pos += int(nrc1[k, s])
+        self._total = pos
+
+    def __len__(self):
+        return self._total
+
+    def _index(self, key):
+        k, s, r = key
+        if 0 <= k < self._nsrc1.size and 0 <= s < self._nsrc1[k] and 0 <= r < self._nrc1[k, s]:
+            return int(self._starts[k, s] + r)
+        return -1
+
+    def __contains__(self, key):
+        return self._index(key) >= 0
+
+    def __getitem__(self, key):
+        idx = self._index(key)
+        if idx < 0:
+            raise KeyError(key)
+        return (float(self._rcx[idx]), float(self._rcz[idx]), int(self._row[idx]))
+
+    def items(self):
+        for k in range(self._nsrc1.size):
+            for s in range(self._nsrc1[k]):
+                base = int(self._starts[k, s])
+                cnt = int(self._nrc1[k, s])
+                for r in range(cnt):
+                    idx = base + r
+                    yield (k, s, r), (float(self._rcx[idx]), float(self._rcz[idx]), int(self._row[idx]))
+
+
 @dataclass
 class Measurements:
     """main.f90 arrays (0-based here) plus the order in which CalSurfG visits rows."""
@@ -174,30 +219,55 @@ class Measurements:
     nrc1: np.ndarray  # (kmax, nsrc) receivers per source
     nsrc1: np.ndarray  # (kmax,) sources per period block
     # (knum - 1, source, receiver) -> (colatitude, longitude in rad float64, index of the surfdata.dat row that set
-    # it): main.f90's rcx, rcz arrays (kmax, nsrc, nrc), whose size grows with the square of the stations, by entry
-    receivers: dict
+    # it): compact array-backed map (or dict for callers constructing Measurements directly)
+    receivers: object
     observed: np.ndarray  # (rows in file,) float32 delsph distance / velocity, file order
     distance: np.ndarray  # (rows in file,) float32 km (computed in double)
 
     def receiver_arrays(self, kk, ss, rr):
         """-> (colatitude, longitude, file row) of the entries (kk, ss, rr) (0-based knum)."""
+        if isinstance(self.receivers, _ReceiverMap):
+            idx = self.receivers._starts[kk, ss] + rr
+            return self.receivers._rcx[idx], self.receivers._rcz[idx], self.receivers._row[idx]
         a = np.array([self.receivers[key] for key in zip(kk.tolist(), ss.tolist(), rr.tolist())]).reshape(-1, 3)
         return a[:, 0], a[:, 1], a[:, 2].astype(np.int64)
 
     def calsurfg_rows(self):
         """(knum, source, receiver) of every predicted row, in CalSurfG order (1-based knum)."""
-        order = []
+        total = int(sum(self.nrc1[k, : self.nsrc1[k]].sum() for k in range(self.nsrc1.size)))
+        if total == 0:
+            return np.zeros((0, 3), dtype=np.int64)
+        out = np.empty((total, 3), dtype=np.int64)
+        pos = 0
         for k in range(self.nsrc1.size):
-            for s in range(self.nsrc1[k]):
-                order.extend((k + 1, s, r) for r in range(self.nrc1[k, s]))
-        return np.array(order, dtype=np.int64).reshape(-1, 3)
+            ns = int(self.nsrc1[k])
+            if ns == 0:
+                continue
+            counts = self.nrc1[k, :ns]
+            n_k = int(counts.sum())
+            if n_k == 0:
+                continue
+            out[pos : pos + n_k, 0] = k + 1
+            out[pos : pos + n_k, 1] = np.repeat(np.arange(ns, dtype=np.int64), counts)
+            starts = np.cumsum(counts) - counts
+            out[pos : pos + n_k, 2] = np.arange(n_k, dtype=np.int64) - np.repeat(starts, counts)
+            pos += n_k
+        return out
 
     def row_periods(self):
         """Period index (1-based) of each residual cbst(i) = obst(i) - dsyn(i): CalSurfG order for the rows it
         predicts (SWANT's files: the same as the file order), file order for any rows beyond."""
         out = np.zeros(len(self.observed), np.int64)
-        for (k, _, _), (_, _, row) in self.receivers.items():
-            out[int(row)] = k + 1
+        if isinstance(self.receivers, _ReceiverMap):
+            for k in range(self.nsrc1.size):
+                for s in range(self.nsrc1[k]):
+                    b = int(self.receivers._starts[k, s])
+                    n = int(self.nrc1[k, s])
+                    if n:
+                        out[self.receivers._row[b : b + n]] = k + 1
+        else:
+            for (k, _, _), (_, _, row) in self.receivers.items():
+                out[int(row)] = k + 1
         visited = self.calsurfg_rows()[:, 0]
         out[: len(visited)] = visited[: len(out)]
         return out
@@ -212,52 +282,69 @@ def read_measurements(path, control):
     nrc1 = np.zeros((kmax, ns), np.int64)
     nsrc1 = np.zeros(kmax, np.int64)
     receivers = {}
+    has_overwrite = False
     observed, distance = [], []
     krc, krg = len(control.periods_rc), len(control.periods_rg)
     expected = 1 if control.wave == "love" else 2
     knum, knumo, istep, istep1 = 0, 12345, 0, 0
     source = None
-    for number, line in enumerate(Path(path).read_text().splitlines(), 1):
-        if line.startswith("#"):
-            fields = line.split()
-            lat, lon, p, wave, kind = float(fields[1]), float(fields[2]), int(fields[3]), int(fields[4]), int(fields[5])
-            if (wave, kind) not in ((expected, 0), (expected, 1)):
-                raise ValueError(
-                    "line %d: wave type %d %d; DSurfTomo.in has the periods of %s waves (%d 0: phase, %d 1: group)"
-                    % (number, wave, kind, control.wave, expected, expected)
-                )
-            n_of = krc if kind == 0 else krg
-            if not 1 <= p <= n_of:
-                raise ValueError("line %d: period index %d outside 1..%d" % (number, p, n_of))
-            knum = p if kind == 0 else krc + p  # main.f90: the group blocks follow the phase blocks
-            if knum != knumo:
-                istep = 0
-            istep += 1
-            istep1 = 0
-            if istep > ns:
-                raise ValueError("line %d: more sources in a period block than nsrc=%d" % (number, ns))
-            source = (colatitude_radians(lat), longitude_radians(lon))
-            scx[knum - 1, istep - 1], scz[knum - 1, istep - 1] = source
-            period[knum - 1, istep - 1] = p
-            nsrc1[knum - 1] = istep
-            knumo = knum
-        elif line.strip():
-            if source is None:
-                raise ValueError("line %d: receiver before any source line" % number)
-            fields = line.split()
-            lat, lon, velocity = float(fields[0]), float(fields[1]), F32(fields[2])
-            istep1 += 1
-            if istep1 > nrc:
-                raise ValueError("line %d: more receivers than nsrc=%d" % (number, nrc))
-            x, z = colatitude_radians(lat), longitude_radians(lon)
-            receivers[(knum - 1, istep - 1, istep1 - 1)] = (x, z, len(observed))  # a later line overwrites
-            d = delsph(source[0], source[1], x, z)
-            distance.append(d)
-            observed.append(d / velocity)
-            nrc1[knum - 1, istep - 1] = istep1
-        else:
-            # main.f90 reads a blank line as a receiver record and stops with a read error.
-            raise ValueError("line %d: blank line in measurement file" % number)
+    with open(path, encoding="utf-8") as fh:
+        for number, line in enumerate(fh, 1):
+            if line.startswith("#"):
+                fields = line.split()
+                lat, lon, p, wave, kind = float(fields[1]), float(fields[2]), int(fields[3]), int(fields[4]), int(fields[5])
+                if (wave, kind) not in ((expected, 0), (expected, 1)):
+                    raise ValueError(
+                        "line %d: wave type %d %d; DSurfTomo.in has the periods of %s waves (%d 0: phase, %d 1: group)"
+                        % (number, wave, kind, control.wave, expected, expected)
+                    )
+                n_of = krc if kind == 0 else krg
+                if not 1 <= p <= n_of:
+                    raise ValueError("line %d: period index %d outside 1..%d" % (number, p, n_of))
+                knum = p if kind == 0 else krc + p  # main.f90: the group blocks follow the phase blocks
+                if knum != knumo:
+                    istep = 0
+                istep += 1
+                istep1 = 0
+                if istep > ns:
+                    raise ValueError("line %d: more sources in a period block than nsrc=%d" % (number, ns))
+                source = (colatitude_radians(lat), longitude_radians(lon))
+                scx[knum - 1, istep - 1], scz[knum - 1, istep - 1] = source
+                period[knum - 1, istep - 1] = p
+                nsrc1[knum - 1] = istep
+                knumo = knum
+            elif line.strip():
+                if source is None:
+                    raise ValueError("line %d: receiver before any source line" % number)
+                fields = line.split()
+                lat, lon, velocity = float(fields[0]), float(fields[1]), F32(fields[2])
+                istep1 += 1
+                if istep1 > nrc:
+                    raise ValueError("line %d: more receivers than nsrc=%d" % (number, nrc))
+                x, z = colatitude_radians(lat), longitude_radians(lon)
+                key = (knum - 1, istep - 1, istep1 - 1)
+                if key in receivers:
+                    has_overwrite = True
+                receivers[key] = (x, z, len(observed))  # a later line overwrites
+                d = delsph(source[0], source[1], x, z)
+                distance.append(d)
+                observed.append(d / velocity)
+                nrc1[knum - 1, istep - 1] = istep1
+            else:
+                # main.f90 reads a blank line as a receiver record and stops with a read error.
+                raise ValueError("line %d: blank line in measurement file" % number)
+    if not has_overwrite:
+        total = len(receivers)
+        rcx = np.empty(total, np.float64)
+        rcz = np.empty(total, np.float64)
+        file_row = np.empty(total, np.int64)
+        pos = 0
+        for k in range(kmax):
+            for s in range(nsrc1[k]):
+                for r in range(nrc1[k, s]):
+                    rcx[pos], rcz[pos], file_row[pos] = receivers.pop((k, s, r))
+                    pos += 1
+        receivers = _ReceiverMap(rcx, rcz, file_row, nrc1, nsrc1)
     return Measurements(scx, scz, period, nrc1, nsrc1, receivers, np.array(observed, F32), np.array(distance, F32))
 
 

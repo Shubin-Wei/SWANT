@@ -55,13 +55,47 @@ def read_table(path, text=("sta1", "sta2")):
     """A CSV table of SWANT with a header line -> structured array, at least 1-D: the columns text as text, the
     others as numbers, an empty cell (a rejected c or U, no prediction) NaN.  (dtype=None would read a column without
     any value as False, which passes np.isfinite, and one row as a 0-d array.)"""
-    with open(path) as fh:
-        names = fh.readline().strip().split(",")
-        empty = not fh.readline()
-    dtype = [(n, "U64" if n in text else float) for n in names]
-    if empty:  # numpy would warn
+    chunk_size = 100_000
+    with open(path, encoding="utf-8") as fh:
+        header = fh.readline().strip()
+        if not header:
+            return np.empty(0, [])
+        names = header.split(",")
+        ncol = len(names)
+        is_text = [n in text for n in names]
+        dtype = [(n, "U64" if t else float) for n, t in zip(names, is_text)]
+        chunks = []
+        buf = []
+        nan = float("nan")
+
+        def flush(lines):
+            m = len(lines)
+            arr = np.empty(m, dtype=dtype)
+            cols = [[] for _ in range(ncol)]
+            for ln in lines:
+                parts = ln.rstrip("\r\n").split(",")
+                for j in range(ncol):
+                    v = parts[j]
+                    if is_text[j]:
+                        cols[j].append(v)
+                    else:
+                        cols[j].append(float(v) if v else nan)
+            for j, name in enumerate(names):
+                arr[name] = cols[j]
+            chunks.append(arr)
+
+        for line in fh:
+            if not line.strip():
+                continue
+            buf.append(line)
+            if len(buf) >= chunk_size:
+                flush(buf)
+                buf.clear()
+        if buf:
+            flush(buf)
+    if not chunks:
         return np.empty(0, dtype)
-    return np.genfromtxt(path, delimiter=",", skip_header=1, dtype=dtype, encoding="utf-8", ndmin=1)
+    return chunks[0] if len(chunks) == 1 else np.concatenate(chunks)
 
 
 def min_pairs(n_pairs):
@@ -81,7 +115,8 @@ def measurements(step, inv, disp):
     if least is not None:
         step.say("pairs per period, at least = %d (inv.min_pairs)" % least)
         return tab, least
-    pairs = len({(r["lat1"], r["lon1"], r["lat2"], r["lon2"]) for r in tab})
+    pts = np.column_stack((tab["lat1"], tab["lon1"], tab["lat2"], tab["lon2"]))
+    pairs = int(np.unique(np.ascontiguousarray(pts), axis=0).shape[0])
     return tab, step.derive(
         "pairs per period, at least", min_pairs(pairs), "max(5, min(50, pairs / 4)) of %d pairs" % pairs
     )
