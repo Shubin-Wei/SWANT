@@ -510,6 +510,7 @@ def test_the_error_of_too_few_periods_names_the_frequencies_taken_and_their_pair
     assert "phase velocity: 7 of 9 measured frequencies have 5 pairs, 2 of them are taken" in text
     assert "considered: 1.5 Hz: 2, 2 Hz: 7, 2.8 Hz: 7, 3 Hz: 4." in text
     assert "inv.band_hz (now 1.5-3 Hz)" in text and "inv.data: both" in text
+    assert "inv.min_pairs (now 5 pairs per period" in text
 
 
 def test_correlations_to_a_model_and_a_checkerboard(correlations):
@@ -777,3 +778,32 @@ def test_clean_remaining_time_excludes_reused_station_days(tmp_path, monkeypatch
     monkeypatch.setattr(clean, "_reusable", reusable)
     clean.run(cfg)
     assert counts[-1] == (0, 0)
+
+
+@pytest.mark.parametrize("setting", [4, 5.5, "5", True, 5.0])
+def test_min_pairs_must_be_an_integer_at_least_five(tmp_path, setting):
+    cfg = _config(tmp_path, inv=dict(min_pairs=setting))
+    with pytest.raises(config.ConfigError, match="inv.min_pairs"):
+        config.check_inv(cfg)
+
+
+def test_min_pairs_setting_changes_only_the_period_selection(tmp_path):
+    path = tmp_path / "dispersion.csv"
+    with path.open("w") as fh:
+        fh.write("sta1,sta2,lon1,lat1,lon2,lat2,frequency_hz,period_s,c_kms\n")
+        for f, n in [(1, 40), (2, 8), (4, 8)]:
+            for q in range(n):
+                fh.write("A,B%d,0,0,%d,0,%g,%g,2\n" % (q, q + 1, f, 1 / f))
+    cfg = _config(tmp_path)
+    with Step(cfg, "4_inv", ["inv"]) as step:
+        tab, least = inv.measurements(step, cfg["inv"], path)
+        assert least == 10 == inv.min_pairs(40)
+        legacy = dict(cfg["inv"])
+        legacy.pop("min_pairs")
+        _, legacy_least = inv.measurements(step, legacy, path)
+        assert legacy_least == least
+        np.testing.assert_array_equal(inv.inversion_curve(tab, "phase", least)[:, 0], [1])
+        new_tab, least = inv.measurements(step, dict(cfg["inv"], min_pairs=5), path)
+        assert least == 5
+        np.testing.assert_array_equal(tab, new_tab)
+        np.testing.assert_array_equal(inv.inversion_curve(tab, "phase", least)[:, 0], [0.25, 0.5, 1])

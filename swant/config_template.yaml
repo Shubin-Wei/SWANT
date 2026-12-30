@@ -114,6 +114,7 @@ inv:
   # REVIEW — data and model
   data: phase                   # invert phase | group | both types of travel times (waves of data.wave)
   band_hz: null                 # [lo, hi] Hz; null: all accepted measurements
+  min_pairs: null               # minimum pairs per inversion period, >= 5; null: max(5, min(50, pairs // 4))
   vp_vs_ratio: null             # null: Brocher Vp(Vs); e.g. 1.8 for dry shallow ground (all depths; density stays Brocher's)
   qs: null                      # quality factor of S waves: a number or [[depth_km, Qs], ...]; takes out the dispersion it causes; null: elastic
   qs_reference_hz: null         # with inv.qs: the frequency the resulting Vs refers to; null: 1 Hz

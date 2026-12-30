@@ -3,7 +3,7 @@
   0. data (data.wave: Rayleigh waves, or Love waves for Vsh): inv.data = phase (the phase travel times), group (the group travel times) or both; within inv.band_hz;
   1. average curves: the median velocity of each inversion period over the pairs (the measured frequencies on every
      fifth point of the 1-2-5 measurement grid, project.INV_EVERY; a period needs max(5, min(50, a quarter of the
-     pairs)) pairs, in the average curves and in the 3-D inversion);
+     pairs)) pairs by default (inv.min_pairs), in the average curves and in the 3-D inversion);
   2. depth nodes (inv.depths_km, or the rule of start_model.depth_nodes) and the 1-D starting model (inv.
      start_model_file, or the 1-D inversion of the average curves, start_model.invert1d); wavelengths are taken
      from the phase velocities, or from the group velocities when only these are used (velocity x period); with inv.qs the
@@ -76,6 +76,10 @@ def measurements(step, inv, disp):
         step.say("inv.band_hz: the measurements at %s" % told_band(lo, hi, by_period((lo, hi))))
     if tab.size == 0:
         raise RuntimeError("%s has no accepted measurement%s" % (disp, " in inv.band_hz" * bool(inv["band_hz"])))
+    least = inv.get("min_pairs")
+    if least is not None:
+        step.say("pairs per period, at least = %d (inv.min_pairs)" % least)
+        return tab, least
     pairs = len({(r["lat1"], r["lon1"], r["lat2"], r["lon2"]) for r in tab})
     return tab, step.derive(
         "pairs per period, at least", min_pairs(pairs), "max(5, min(50, pairs / 4)) of %d pairs" % pairs
@@ -127,6 +131,7 @@ def too_few(problem, tab, avgs, need_pairs, inv, imported=False):
             )
         )
     change = ["widen inv.band_hz (now %g-%g Hz)" % tuple(inv["band_hz"])] if inv["band_hz"] else []
+    change.append("set inv.min_pairs (now %d pairs per period, minimum 5)" % need_pairs)
     if inv["data"] != "both" and (not imported or all(np.isfinite(tab[col]).any() for col, _ in P.KINDS.values())):
         change.append("use both velocities (inv.data: both)")
     if imported:
