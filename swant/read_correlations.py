@@ -305,6 +305,7 @@ def run(cfg):
         used = {names[k]: table[names[k]] for k in np.unique(np.r_[iu, ju])}
         stations.write_csv(step.path("stations_used.csv"), used)
         stack.write(cfg, step, ccf, rr, count, None, stack.pair_table(names, table, iu, ju, dist, az), [], attrs)
+        step.say("station-day similarity skipped: correlations read from files have no daily sub-stacks")
         step.say("no sub-stacks: swant disp gives no jackknife errors and leaves out disp.max_jackknife_rel")
         if one_sided:
             step.say(
