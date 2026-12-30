@@ -202,8 +202,8 @@ def final_system(pdir, workers, vp_vs=0.0, kernels=None):
     )
     r_rows, r_cols, r_values, _ = reg.rows(vs[inner], 0)
     n = m0.size
-    scale = np.float32(1.0 / np.sqrt(np.sum(weight.astype(np.float64) ** 2)))  # as dsurf_main: weighted mean
-    data = csr_matrix((values * scale, cols, indptr), shape=(residual.size, n))
+    scale = np.sqrt(np.sum(weight.astype(np.float64) ** 2))  # as dsurf_main: the data term is a weighted mean
+    data = csr_matrix((values / scale, cols, indptr), shape=(residual.size, n))
     prior = csr_matrix((r_values, (r_rows, r_cols)), shape=(reg.row_count(), n))
     return project, m0.ravel().astype(np.float64), data, prior, (times, weight)
 
