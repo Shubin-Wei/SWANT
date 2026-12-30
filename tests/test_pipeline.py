@@ -732,3 +732,48 @@ def test_pairs_without_data_are_not_measured_nor_counted(correlations, tmp_path)
     assert said[-1] == "  pairs measured: %d / %d" % (npair - 5, npair - 5)
     assert (m["reason"][:5] == D.REASONS["no_data"]).all() and (m["reason_u"][:5] == D.REASONS["no_data"]).all()
     assert np.isfinite(m["c"][5:]).any()
+
+
+def test_clean_remaining_time_excludes_reused_station_days(tmp_path, monkeypatch):
+    from swant import records, waveforms
+    from swant.plotting import clean_figures
+    from tests.test_inputs import _row
+
+    (tmp_path / "stations.csv").write_text(
+        "network,station,longitude,latitude\nXX,A,100,30\nXX,B,100.1,30\nXX,C,100,30.1\n"
+    )
+    rows = [_row("XX", s, fs=1.0, start=T0, end=T0 + 2 * records.DAY) for s in ("A", "B", "C")]
+    monkeypatch.setattr(records, "build_index", lambda *args, **kwargs: (rows, []))
+    monkeypatch.setattr(records, "indexed_files", lambda path: {})
+    monkeypatch.setattr(clean_figures, "make", lambda *args: None)
+    monkeypatch.setattr(
+        waveforms, "read_day", lambda *args: (np.zeros(int(records.DAY), np.float32), np.ones(int(records.DAY), bool))
+    )
+    monkeypatch.setattr(waveforms, "read_raw", lambda *args: np.zeros(int(records.DAY), np.float32))
+    cfg = _config(
+        tmp_path,
+        cores=1,
+        data=dict(raw_dir="raw", station_file="stations.csv", velocity_range_kms=[1, 3]),
+        clean=dict(fs_hz=1),
+        cc=dict(fmin_hz=0.1, fmax_hz=0.4),
+    )
+    clean.run(cfg)
+    reusable = clean._reusable
+    monkeypatch.setattr(
+        clean, "_reusable", lambda path, *args: not path.endswith("2024-01-02.h5") and reusable(path, *args)
+    )
+    counts = []
+    remaining = clean.resources.remaining_time
+
+    def estimate(elapsed, done, total):
+        counts.append((done, total))
+        return remaining(elapsed, done, total)
+
+    monkeypatch.setattr(clean.resources, "remaining_time", estimate)
+    clean.run(cfg)
+    assert counts[-1] == (3, 3)
+    log = (tmp_path / "out" / "1_clean" / "log.txt").read_text().split("=" * 116)[-1]
+    assert "station-days read: 3 / 3" in log and "estimated remaining 0.0 s, 3 reused" in log
+    monkeypatch.setattr(clean, "_reusable", reusable)
+    clean.run(cfg)
+    assert counts[-1] == (0, 0)
