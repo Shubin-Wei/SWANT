@@ -4,7 +4,11 @@ Results in OUTPUT/3_disp/data (the figures in OUTPUT/3_disp/figures):
   reference.csv            the reference curve used, its group velocity and the F-J picks
   reference_input_NAME     a copy of disp.reference_file (model or curve) as this run read it
   fj.h5                    the F-J spectrum (frequencies, velocities, max(I, 0)); with areal subarrays,
-                           local/{lon,lat,c,picked,diameter,stations} (node curves, local or fallback, and windows)
+                           local/{lon,lat,c,picked,diameter,stations} (node curves, local or fallback, and windows);
+                           with line windows, local/{position_km,lon,lat,freqs,c,picked,picks,array_c,window_km,
+                           span_km,image,alias_hz} (along-axis distance from the first node, actual references and
+                           raw picks, array curve, nominal window lengths and selected pair spans, normalised
+                           spectra [node,frequency,velocity], and spatial alias onset, NaN when absent)
   measurements.h5          every pair and frequency: phase velocity c, sigma (jackknife), reason; group velocity u,
                            u_sigma, reason_u; snr (reasons: bit masks, swant.dispersion.REASONS); side: the
                            branch measured per pair (0 symmetric component, 1 positive lags, -1 negative lags);
@@ -128,6 +132,17 @@ def selected_stack(stack, path, count):
                 selected[name] = h5py.ExternalLink(os.path.abspath(stack), "/" + name)
         selected["count"] = count
     return path
+
+
+def write_local(h, local):
+    """Write the local reference, keeping the existing areal layout. Compress spectra by node for plotting."""
+    for key, values in local.items():
+        if key == "image":
+            h.create_dataset(
+                "local/image", data=values, compression="gzip", shuffle=True, chunks=(1, *values.shape[1:])
+            )
+        else:
+            h["local/" + key] = values
 
 
 def settings(cfg):
@@ -288,14 +303,19 @@ def run(cfg):
                     kind=kind,
                 )
             topography.report(step, freqs, stretch_c[use], ground.lengthening(ground.metric(0.0), coords)[use])
+        local_line = "position_km" in ref.get("local", {})
+        line_fj = cfg["data"]["array"] == "line" and cfg["disp"]["reference"] == "fj"
+        if line_fj:
+            spacing = station_spacing(coords)
+            f_alias = reference.line_alias_frequency(freqs, ref["c"], spacing)
+            if local_line:
+                ref["local"]["alias_hz"] = np.nan if f_alias is None else f_alias
         reference.write_csv(step.path("reference.csv"), ref)
         st = os.stat(stack)
         md = cfg["disp"]["fj_max_distance_km"]
         with h5py.File(fj_path + ".tmp", "w") as h:
             h["freqs"], h["c"], h["image"], h["picks"] = freqs, ref["fj_c"], ref["fj_image"], ref["fj_picks"]
-            if "local" in ref:
-                for key, values in ref["local"].items():
-                    h["local/" + key] = values
+            write_local(h, ref.get("local", {}))
             h.attrs["guides"] = json.dumps(ref["fj_guides"], default=float)
             h.attrs["fj_format"] = FJ_FORMAT
             h.attrs["fj_method"] = fj_method
@@ -313,9 +333,7 @@ def run(cfg):
             "reference: %s; defined at %d of %d frequencies, %s"
             % (ref["source"], defined.sum(), len(freqs), told_band(freqs[defined].min(), freqs[defined].max(), period))
         )
-        if cfg["data"]["array"] == "line" and cfg["disp"]["reference"] == "fj":
-            spacing = station_spacing(coords)
-            f_alias = reference.line_alias_frequency(freqs, ref["c"], spacing)
+        if line_fj:
             if f_alias is not None:
                 step.say(
                     "WARNING: stations %.3g km apart along the line: the F-J spectrum is spatially aliased above "
@@ -326,14 +344,27 @@ def run(cfg):
         with step.figure("fj_reference"):  # before the measurement, which rests on it
             longest = float(dist.max()) / float(cfg["disp"]["min_wavelengths"])
             disp_figures.fj_reference(cfg, ref, longest, step.fig("fj_reference"), step.say)
+        check_figures = "figures/fj_reference.png"
+        if local_line:
+            with step.figure("fj_reference_local"):
+                disp_figures.local_line(cfg, ref, step.fig("fj_reference_local"), step.say)
+            check_figures += " and figures/fj_reference_local.png"
         if cfg["disp"]["reference"] == "fj":
             note_rises(ref, step.say)
             step.say(
-                "CHECK figures/fj_reference.png: the reference must follow the fundamental-mode ridge (the slowest "
+                "CHECK %s: the reference must follow the fundamental-mode ridge (the slowest "
                 "ridge at each frequency). If it does not, give one or a few points on that ridge (disp.fj_points), "
                 "or limit the picks to where it does (disp.fj_band_hz), or give a model or a curve (disp.reference), "
-                "and run `swant disp` again."
+                "and run `swant disp` again." % check_figures
             )
+            if local_line and cfg["disp"]["fj_points"]:
+                local = ref["local"]
+                step.say(
+                    "disp.fj_points constrain only the whole-array curve. Each local ridge starts from the whole-array seed at %.6g Hz, "
+                    "%.6g km/s, and is traced upwards independently. If that starting point is on the wrong ridge, "
+                    "raise the lower bound of disp.fj_band_hz to a frequency where the slow ridge is clear."
+                    % (local["freqs"][0], local["array_c"][0])
+                )
         else:
             step.say(
                 "CHECK figures/fj_reference.png: the reference (%s) should follow the fundamental-mode ridge. Where the "

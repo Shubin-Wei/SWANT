@@ -314,13 +314,15 @@ def build(cfg, X, dist, freqs, log=print, coords=None, n_cores=1, fj_image=None,
         fj_correlations=kind,
     )
     if local_windows(cfg) and cfg["data"]["array"] == "line":
+        local = {}
         pair_c = local_reference.pair_curves(
-            X, dist, coords, use, freqs, c, out["u"], c_scan, float(d["fj_window_wavelengths"]), log, stretch, kind=kind
-        )
+            X, dist, coords, use, freqs, c, out["u"], c_scan, float(d["fj_window_wavelengths"]), log, stretch,
+            kind=kind, local=local,
+        )  # fmt: skip
         pair_u = np.array([group_velocity(freqs, row) for row in pair_c])
         c = np.median(pair_c, axis=0)
         out.update(c=c, u=group_velocity(freqs, c), source=source + ", local along the line")
-        out.update(pair_c=pair_c, pair_u=pair_u)
+        out.update(pair_c=pair_c, pair_u=pair_u, local=local)
     if local_windows(cfg) and cfg["data"]["array"] == "areal":
         from . import areal_reference
 

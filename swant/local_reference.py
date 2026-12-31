@@ -49,10 +49,13 @@ def _weights(dist):
     return (0.5 * (np.r_[step, 0.0] + np.r_[0.0, step]) / count)[inv]
 
 
-def node_spectra(X, dist, first, second, nodes, freqs, wavelengths, c_scan, n_wavelengths, stretch=None, kind="ZZ"):
+def node_spectra(
+    X, dist, first, second, nodes, freqs, wavelengths, c_scan, n_wavelengths, stretch=None, kind="ZZ", span=None
+):
     """Modified or classic F-J spectra (X complex or real) of the windows centred on the nodes, moved inwards at the
     ends of the line -> [node, frequency, velocity], each row scaled to its largest value.  stretch [pair, frequency]:
-    the distances on the ground over dist (swant.topography)."""
+    the distances on the ground over dist (swant.topography).  If supplied, span receives the along-line extent
+    of the selected pairs [node, frequency], including the fallback to the nearest pairs."""
     lo, hi = np.minimum(first, second), np.maximum(first, second)
     ends = lo.min(), hi.max()
     order = np.argsort(dist, kind="stable")
@@ -78,17 +81,21 @@ def node_spectra(X, dist, first, second, nodes, freqs, wavelengths, c_scan, n_wa
             if rows.size < MIN_PAIRS:
                 rows = np.sort(np.argsort(np.abs(0.5 * (lo[:n] + hi[:n]) - x), kind="stable")[:MIN_PAIRS])
             if rows.size > 1:
+                if span is not None:
+                    span[i, k] = hi[rows].max() - lo[rows].min()
                 image = np.maximum(_weights(r[rows]) @ kernel[rows], 0.0)
                 out[i, k] = image / (image.max() or 1.0)
     return out
 
 
-def node_curves(images, c_scan, freqs, c_start):
+def node_curves(images, c_scan, freqs, c_start, picks_out=None):
     """The continuous ridge of each node from c_start at the lowest frequency, smoothed (fj.trace, fj.smooth_curve);
-    frequencies without a pick: NaN."""
+    frequencies without a pick: NaN.  picks_out, if supplied, receives the raw ridge picks before smoothing."""
     out = np.full(images.shape[:2], np.nan)
     for i, img in enumerate(images):
         picks, _ = fj.trace(img, c_scan, freqs, [(freqs[0], c_start)], every_row=True)
+        if picks_out is not None:
+            picks_out[i] = picks
         if np.isfinite(picks).sum() >= 3:
             out[i] = fj.smooth_curve(freqs, picks)
     return out
@@ -107,10 +114,13 @@ def path_average(first, second, nodes, curves):
     return out
 
 
-def pair_curves(X, dist, coords, use, freqs, c_ref, u_ref, c_scan, n_wavelengths, log=print, stretch=None, kind="ZZ"):
+def pair_curves(
+    X, dist, coords, use, freqs, c_ref, u_ref, c_scan, n_wavelengths, log=print, stretch=None, kind="ZZ", local=None
+):
     """Reference phase velocity [pair of the stack, frequency] of a line.  X, dist: spectra (fj.stack_spectra) and
     distances of the pairs `use` (those with data); c_ref, u_ref: the array's curve, NaN where it is not defined, and
-    so is the result; a node without a ridge takes the array's curve.  stretch: see node_spectra."""
+    so is the result; a node without a ridge takes the array's curve.  stretch: see node_spectra.
+    local, if supplied, receives the spectra and the node curves used for the path averages, on the defined frequencies."""
     first, second = positions(coords)
     sites = np.unique(np.round(np.r_[first, second], 6))
     spacing = NODE_SPACINGS * np.median(np.diff(sites))
@@ -118,16 +128,39 @@ def pair_curves(X, dist, coords, use, freqs, c_ref, u_ref, c_scan, n_wavelengths
     defined = np.flatnonzero(np.isfinite(c_ref) & np.isfinite(u_ref))
     f = freqs[defined]
     curve = hold_group_velocity(f, c_ref[defined], u_ref[defined])
+    span = np.full((len(nodes), len(f)), np.nan) if local is not None else None
     images = node_spectra(
         X[:, defined], dist, first[use], second[use], nodes, f, curve / f, c_scan, n_wavelengths,
-        None if stretch is None else stretch[:, defined], kind=kind,
+        None if stretch is None else stretch[:, defined], kind=kind, span=span,
     )  # fmt: skip
-    curves = node_curves(images, c_scan, f, curve[0])
+    picks = np.full(images.shape[:2], np.nan) if local is not None else None
+    curves = node_curves(images, c_scan, f, curve[0], picks_out=picks)
     log(
         "local F-J reference: windows of %g wavelengths at %d nodes %.3g km apart; ridge followed at %.0f %% of the "
         "node frequencies" % (n_wavelengths, len(nodes), nodes[1] - nodes[0], 100 * np.isfinite(curves).mean())
     )
-    curves = np.where(np.isfinite(curves), curves, curve)
+    picked = np.isfinite(curves)
+    curves = np.where(picked, curves, curve)
+    if local is not None:
+        # Project the geographic coordinates onto the very same axis as positions(), without another SVD.
+        s = np.r_[first, second]
+        geographic = {}
+        for key in ("lon", "lat"):
+            values = np.r_[coords[key + "1"], coords[key + "2"]]
+            mean = values.mean()
+            geographic[key] = mean + nodes * (s @ (values - mean)) / (s @ s)
+        local.update(
+            position_km=nodes - nodes[0],
+            **geographic,
+            freqs=f,
+            c=curves,
+            picked=picked,
+            picks=picks,
+            array_c=c_ref[defined],
+            window_km=n_wavelengths * (curve / f),
+            span_km=span,
+            image=images.astype(np.float32),
+        )
     out = np.full((len(first), len(freqs)), np.nan)
     out[:, defined] = path_average(first, second, nodes, curves)
     return out

@@ -17,7 +17,7 @@ from swant.correlate import pairs_of
 from swant.geo import km_per_degree
 from swant.inversion import checker, project
 from swant.inversion import run as inv
-from swant.plotting import gmt
+from swant.plotting import disp_figures, gmt
 from swant.signal import grid_freqs
 from swant.step import Step, StepError, need
 from tests import figure_made
@@ -728,6 +728,78 @@ def test_swant_disp_without_any_phase_velocity_ends_with_a_warning(correlations,
     assert "figures/fj_reference.png" in end and "data/rejections.csv" in end
     data = tmp_path / "out" / "3_disp" / "data"
     assert (data / "measurements.h5").exists() and len((data / "dispersion.csv").read_text().splitlines()) == 1
+
+
+@pytest.mark.parametrize(
+    "array,line_width,areal_width,no_gmt",
+    [("line", 4.0, None, False), ("line", 4.0, None, True), ("line", None, None, False), ("areal", 4.0, 4.0, False)],
+)
+def test_local_line_reference_files_and_figures(
+    correlations, tmp_path, monkeypatch, array, line_width, areal_width, no_gmt
+):
+    shutil.copytree(correlations / "out" / "2_cc", tmp_path / "out" / "2_cc")
+    disp = dict(
+        fmin_hz=1.0, fmax_hz=2.0, fj_points=[[1.0, 2.5]], max_jackknife_rel=None,
+        fj_window_wavelengths=line_width, fj_areal_window_wavelengths=areal_width,
+    )  # fmt: skip
+    cfg = _config(tmp_path, data=dict(array=array, velocity_range_kms=[1.5, 3.5]), disp=disp)
+    _finish(cfg, "1_clean", "2_cc")
+    built = []
+    build = disp_run.reference.build
+
+    def remember(*args, **kwargs):
+        ref = build(*args, **kwargs)
+        built.append(ref)
+        return ref
+
+    monkeypatch.setattr(disp_run.reference, "build", remember)
+    if no_gmt:
+        monkeypatch.setattr(gmt, "available", lambda: None)
+
+        def missing(*args, **kwargs):
+            raise ModuleNotFoundError("pygmt")
+
+        monkeypatch.setattr(gmt, "draw", missing)
+    disp_run.run(cfg)
+    step = Step(cfg, "3_disp", [])
+    ref, _ = disp_figures.read(step)
+    local_line = array == "line" and line_width is not None
+    assert ("position_km" in ref.get("local", {})) == local_line
+    out = tmp_path / "out" / "3_disp"
+    log = (out / "log.txt").read_text()
+    fig = out / "figures" / "fj_reference_local.png"
+    if local_line:
+        local = ref["local"]
+        for key, values in built[-1]["local"].items():
+            np.testing.assert_array_equal(local[key], values)
+        assert local["position_km"][0] == 0 and np.all(np.diff(local["position_km"]) > 0)
+        assert local["image"].shape == (*local["c"].shape, len(ref["fj_c"]))
+        assert local["picks"].shape == local["picked"].shape == local["span_km"].shape == local["c"].shape
+        assert local["window_km"].shape == local["freqs"].shape
+        with h5py.File(step.path("fj.h5"), "r") as h:
+            assert h["local/image"].compression == "gzip" and h["local/image"].dtype == np.float32
+        assert "CHECK figures/fj_reference.png and figures/fj_reference_local.png" in log
+        assert "disp.fj_points constrain only the whole-array curve" in log
+        assert (
+            "starts from the whole-array seed at %.6g Hz, %.6g km/s" % (local["freqs"][0], local["array_c"][0]) in log
+        )
+        if gmt.available():
+            assert fig.stat().st_size > 0 and fig.with_suffix(".pdf").stat().st_size > 0
+            old = fig.stat().st_mtime_ns
+            redraw.run(cfg, ["disp"])
+            assert fig.stat().st_mtime_ns > old
+        else:
+            assert not fig.exists()
+            assert "figures/fj_reference_local.png not drawn: GMT is not installed" in log
+    else:
+        assert not fig.exists()
+        assert not fig.with_suffix(".pdf").exists()
+        assert "figures/fj_reference_local.png" not in log
+        if array == "areal":
+            assert "diameter" in ref["local"]
+            assert figure_made(out / "figures" / "fj_local_maps.png")
+        else:
+            assert "local" not in ref
 
 
 def test_distances_along_an_inclined_ground(correlations, tmp_path):

@@ -4,6 +4,8 @@ fj_reference.png      the array's F-J spectrum, each frequency divided by its la
                       (thin black line): the check that the reference follows the fundamental mode.  Blue, dashed: the
                       longest wavelength measured, that of which the longest path holds disp.min_wavelengths, as in
                       Cheng et al. (2021, fig. 6)
+fj_reference_local.png  local phase-velocity reference along a line and the spectra at six nodes, with the local
+                      and whole-array references and spatial alias onset
 fj_local_maps.png     references from moving circular subarrays, at several frequencies (areal arrays when enabled)
 dispersion.png        every accepted phase and group velocity curve (grey; CURVES of them at most, evenly over the
                       distances), the reference (red) and the median of all of them with their standard deviation, the
@@ -44,7 +46,7 @@ def read(step):
         ref.update(freqs=h["freqs"][:], fj_c=h["c"][:], fj_image=h["image"][:])
         ref["fj_correlations"] = h.attrs.get("fj_correlations")
         if "local" in h:
-            ref["local"] = {key: values[:] for key, values in h["local"].items()}
+            ref["local"] = {key: values[()] for key, values in h["local"].items()}
     with h5py.File(step.path("measurements.h5"), "r") as h:
         m = {k: h[k][()] for k in h}
     if m["c_ref"].ndim == 2:
@@ -66,7 +68,10 @@ def make(cfg, step):
     with step.figure("fj_reference"):
         longest = dist[with_data].max() / float(cfg["disp"]["min_wavelengths"])
         fj_reference(cfg, ref, longest, step.fig("fj_reference"), step.say)
-    if "local" in ref:
+    if "position_km" in ref.get("local", {}):
+        with step.figure("fj_reference_local"):
+            local_line(cfg, ref, step.fig("fj_reference_local"), step.say)
+    elif "local" in ref:
         with step.figure("fj_local_maps"):
             local_maps(cfg, ref, step.fig("fj_local_maps"), step.say)
     if not imported:
@@ -179,6 +184,67 @@ def fj_reference(cfg, ref, longest, out, log=print):
         ax.title(fig, "ZR-RZ" if ref.get("fj_correlations") == "ZR-RZ" else ("TT" if love else "ZZ"))
         cv.colorbar(5, 8, 9, cmap=cpt, position="JMR+o0.35c/0c+w5c/0.28c", frame=["xa0.2+lNormalised amplitude"],
                     **ax.at)  # fmt: skip
+
+    return G.draw(cfg, make, out, log)
+
+
+def local_line(cfg, ref, out, log=print):
+    """Reference pseudosection and six evenly spaced local spectra (Pasquet & Bodet 2017, SWIP)."""
+    local = ref["local"]
+    pos, f, c, v = local["position_km"], local["freqs"], local["c"], ref["fj_c"]
+    some = np.unique(np.linspace(0, len(pos) - 1, min(6, len(pos))).round().astype(int))
+    alias = local["alias_hz"]
+    fallback = ~local["picked"]
+    local_pen, array_pen, alias_pen = "0.9p,black", "1.1p,#1f4e9c,5_3", "1p,#8e44ad,2_3"
+    w, h, gap, row = 6.2, 4.8, 1.8, 6.7
+    total = 3 * w + 2 * gap
+    x0, y0 = 1.8, 1.6
+    xlabel, ylabel = "Frequency (Hz)", "Phase velocity (km/s)"
+    if cfg["data"]["wave"] == "love":
+        ylabel = "Love phase velocity (km/s)"
+
+    def make(cv, relief):
+        fig = cv.fig
+        cv.at(x0, y0 + 14.4)
+        section = Panel((pos[0], pos[-1]), (f[0], f[-1]), total, 4.5, log="y")
+        velocity = cv.cpt("local_velocity", colours.velocity(cfg), *maps.rounded_range(np.nanmin(c), np.nanmax(c)))
+        section.image(fig, pos, f, c, velocity)
+        for i in some:
+            fig.plot(x=[pos[i]] * 2, y=section.y, pen="0.5p,gray30,2_3", **section.at)
+        if np.isfinite(alias):
+            fig.plot(x=section.x, y=[alias] * 2, pen=alias_pen, **section.at)
+        section.frame(fig, "Distance along line (km)", xlabel)
+        section.title(fig, "Local reference")
+        section.title(fig, "Endpoints (lon, lat): (%.4f, %.4f) to (%.4f, %.4f)" % (
+            local["lon"][0], local["lat"][0], local["lon"][-1], local["lat"][-1]), side="R")  # fmt: skip
+        cv.colorbar(4, 8, 9, cmap=velocity, position="JMR+o0.3c/0c+w4c/0.28c",
+                    frame=["xaf+l" + ylabel], **section.at)  # fmt: skip
+
+        spectrum = cv.cpt("local_spectrum", colours.SPECTRUM, 0, 1)
+        for j, i in enumerate(some):
+            cv.at(x0 + (j % 3) * (w + gap), y0 + (row if j < 3 else 0))
+            ax = Panel((f[0], f[-1]), (v[0], v[-1]), w, h, log="x")
+            ax.image(fig, f, v, local["image"][i], spectrum)
+            for curve, pen in ((local["array_c"], array_pen), (c[i], local_pen)):
+                fig.plot(x=f, y=curve, pen="2p,white", **ax.at)
+                fig.plot(x=f, y=curve, pen=pen, **ax.at)
+            if np.isfinite(alias):
+                fig.plot(x=[alias] * 2, y=ax.y, pen=alias_pen, **ax.at)
+            if fallback[i].any():
+                fig.plot(x=f[fallback[i]], y=c[i, fallback[i]], style="c0.13c", pen="0.7p,black", fill="white", **ax.at)
+            ax.frame(fig, xlabel, ylabel if j % 3 == 0 else "")
+            ax.title(fig, "%.2f km (%.4f, %.4f)" % (pos[i], local["lon"][i], local["lat"][i]))
+            if j == min(2, len(some) - 1):
+                cv.colorbar(4, 8, 9, cmap=spectrum, position="JMR+o0.3c/0c+w4c/0.28c",
+                            frame=["xa0.2+lNormalised amplitude"], **ax.at)  # fmt: skip
+
+        entries = [line(local_pen, "Local reference"), line(array_pen, "Whole-array reference")]
+        if np.isfinite(alias):
+            entries.append(line(alias_pen, "Spatial alias onset"))
+        if fallback.any():
+            entries.append(symbol("c", 0.13, "white", "0.7p,black", "Fallback"))
+        cv.at(x0, y0 + 12.4)
+        legend(Panel((0, 1), (0, 1), total, 0.1), fig, entries, "TC", ncol=len(entries), inside=False)
 
     return G.draw(cfg, make, out, log)
 
