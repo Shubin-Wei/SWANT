@@ -27,6 +27,9 @@ Results in OUTPUT/3_disp/data (the figures in OUTPUT/3_disp/figures):
                            checks (swant.dispersion.REASONS)
   reference_check.csv      the reference against the phase velocity integrated from the measured group velocities
                            (swant.reference_check); no rows when too few pairs have both velocities
+  two_leg_check.csv        per frequency, the phase times against the sum of two legs through a station between
+                           (swant.leg_check): accepted values, those that can be checked, median and 68th percentile
+                           of the difference in cycles, percentage of half a cycle or more
 The log compares the accepted phase velocities with those of the dispersion.csv of the previous run (if any).
 """
 
@@ -49,6 +52,7 @@ from . import (
     fj,
     ftan,
     higher_mode,
+    leg_check,
     noise_direction,
     read_correlations,
     read_dispersion,
@@ -441,6 +445,11 @@ def run(cfg):
         reference_check.report_cycles(
             freqs, reference_check.cycles_off(freqs, c_ref, m["c"], ok, length), sta1, sta2, step.say
         )
+        if not cfg["dispersion"]["file"]:  # else of the combined table, in read_dispersion.finish
+            positions = np.c_[tuple(coords[k] for k in ("lon1", "lat1", "lon2", "lat2"))]
+            checks = leg_check.table(freqs, positions, length, np.where(ok, m["c"], np.nan))
+            leg_check.write_csv(step.path("two_leg_check.csv"), checks)
+            leg_check.report(checks, step.say)
         counts = D.reason_counts(m["reason"][cnt > 0])
         counts_u = D.reason_counts(m["reason_u"][cnt > 0])
         step.say("rejected phase velocities (a value can have several reasons): %s" % _reasons(counts))

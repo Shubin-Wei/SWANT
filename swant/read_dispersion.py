@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 
 from . import config as C
-from . import disp_qc, geo, stations
+from . import disp_qc, geo, leg_check, stations
 from .dispersion import REASONS, runs_of
 from .inversion import project as P
 from .inversion.dsurf_input import read_control
@@ -397,6 +397,9 @@ def finish(cfg, step, imported, coords):
             if os.path.exists(step.path(name)):
                 os.remove(step.path(name))
     write(step.path("dispersion.csv"), rows)
+    checks = leg_check.table(*leg_check.of_rows(rows.values()))
+    leg_check.write_csv(step.path("two_leg_check.csv"), checks)
+    leg_check.report(checks, step.say, leg_check.IMPORTED)
     names = {name for key in rows for name in key[:2]}
     stations.write_csv(step.path("stations_used.csv"), {name: coords[name] for name in names})
     step.number("imported dispersion rows", len(imported))
