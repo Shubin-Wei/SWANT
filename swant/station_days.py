@@ -17,6 +17,7 @@ import os
 from array import array
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext
+from time import monotonic
 
 import h5py
 import numpy as np
@@ -24,6 +25,7 @@ from numba import njit
 from scipy.fft import irfft, next_fast_len, rfft, rfftfreq
 from scipy.signal import butter, sosfreqz
 
+from . import resources
 from .clock_measure import DIST_WL, bandpass_ccf, branch_snrs
 
 MAX_BAND_SAMPLE = 400
@@ -167,7 +169,7 @@ def _similarities_numpy(day, total, locs, windows):
     return np.where(den > 1e-30, num / np.maximum(den, 1e-30), np.nan)
 
 
-def compute(stack_path, day_files, vel_range, n_cores=1):
+def compute(stack_path, day_files, vel_range, n_cores=1, log=None):
     """Compute per-(station, day) median zero-lag cosine similarity against the leave-one-day-out stack."""
     day_files = sorted(day_files)
     if len(day_files) < 2:
@@ -246,6 +248,12 @@ def compute(stack_path, day_files, vel_range, n_cores=1):
         if small_check:
             chunk = PAIR_CHUNK
         similarity = _similarities_numpy if small_check else _similarities
+        show_progress = log is not None and not small_check
+        if show_progress:
+            n_chunks = math.ceil(sel.size / chunk)
+            every = math.ceil(n_chunks / 9)
+            started = monotonic()
+            log("station-day similarity: checking %d pairs across %d days" % (sel.size, len(day_files)))
         with ThreadPoolExecutor(max_workers=workers) if workers > 1 else nullcontext() as executor:
             for c0 in range(0, sel.size, chunk):
                 sel_c = sel[c0 : c0 + chunk]
@@ -298,6 +306,14 @@ def compute(stack_path, day_files, vel_range, n_cores=1):
                             by_sta[a].append(val)
                         if b in by_sta:
                             by_sta[b].append(val)
+                if show_progress:
+                    done = c0 + sel_c.size
+                    if (c0 // chunk + 1) % every == 0 or done == sel.size:
+                        elapsed = monotonic() - started
+                        log(
+                            "  station-day similarity: %d / %d pairs, elapsed %.1f s, estimated remaining %s"
+                            % (done, sel.size, elapsed, resources.remaining_time(elapsed, done, sel.size))
+                        )
 
     rows = []
     per_station = {}
@@ -352,7 +368,7 @@ def write_csv(path, rows):
 
 def run(cfg, step, day_files, n_cores=1):
     """Run the read-only station-day similarity check, write station_days.csv and report the lowest entries."""
-    res = compute(step.path("stack.h5"), day_files, cfg["data"]["velocity_range_kms"], n_cores=n_cores)
+    res = compute(step.path("stack.h5"), day_files, cfg["data"]["velocity_range_kms"], n_cores=n_cores, log=step.say)
     write_csv(step.path("station_days.csv"), res["rows"])
     if res["skipped_reason"] is not None:
         step.say(f"station-day similarity skipped: {res['skipped_reason']}")

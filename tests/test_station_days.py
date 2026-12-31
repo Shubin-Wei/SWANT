@@ -271,10 +271,16 @@ def test_chunked_compute_matches_single_chunk(tmp_path, monkeypatch):
     stack_path, day_files = _make_synthetic_cc(tmp_path, n_days=4, nsub=2, notches=[(1.5, 0.05)], seed=7)
     vel = [1.2, 3.0]
     monkeypatch.setattr(station_days, "PAIR_CHUNK", 1000)
-    ref = station_days.compute(stack_path, day_files, vel, n_cores=2)
+    messages = []
+    ref = station_days.compute(stack_path, day_files, vel, n_cores=2, log=messages.append)
+    assert messages == []  # a small check does not need progress
     monkeypatch.setattr(station_days, "PAIR_CHUNK", 3)
     monkeypatch.setattr(station_days, "CHUNK_SAMPLES", 1000)
-    got = station_days.compute(stack_path, day_files, vel, n_cores=2)
+    got = station_days.compute(stack_path, day_files, vel, n_cores=2, log=messages.append)
+    assert 2 <= len(messages) <= 10
+    assert "checking" in messages[0]
+    assert "%d / %d pairs" % (got["n_elig_pairs"], got["n_elig_pairs"]) in messages[-1]
+    assert "estimated remaining 0.0 s" in messages[-1]
     assert got["band"] == ref["band"]
     assert got["n_elig_pairs"] == ref["n_elig_pairs"]
     # FFTs of another number of pairs at a time may round differently in the last digit (seen on ARM)
