@@ -59,6 +59,7 @@ from . import (
     reference,
     reference_check,
     resources,
+    ridge_check,
     stations,
     topography,
 )
@@ -355,6 +356,7 @@ def run(cfg):
             check_figures += " and figures/fj_reference_local.png"
         if cfg["disp"]["reference"] == "fj":
             note_rises(ref, step.say)
+            ridge_check.report(ref, cfg["data"]["velocity_range_kms"], step.say)
             step.say(
                 "CHECK %s: the reference must follow the fundamental-mode ridge (the slowest "
                 "ridge at each frequency). If it does not, give one or a few points on that ridge (disp.fj_points), "
