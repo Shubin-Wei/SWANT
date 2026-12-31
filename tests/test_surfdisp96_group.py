@@ -1,4 +1,5 @@
-"""surfdisp96 of DSurfTomo, phase (igr = 0) and group (igr = 1) velocities, bit for bit against the original Fortran.
+"""surfdisp96 of DSurfTomo, phase (igr = 0) and group (igr = 1) velocities, bit for bit against the original Fortran
+on Linux x86-64, where it ran, and within the tolerance of its root search elsewhere (other sin, cos and exp).
 
 tests/data/native_surfdisp96.npz: 40 random layer models (3-59 layers, some with low-velocity layers, Brocher Vp and
 density) and 35 periods of 0.05-3 s, run through DSurfTomo's surfdisp96.f compiled with its Makefile flags
@@ -8,6 +9,8 @@ ddc0 = 0.005; phase_fine, group_fine with ddc0 = 0.0005, the step SWANT takes.
 """
 
 import os
+import platform
+from functools import partial
 
 import numpy as np
 import pytest
@@ -16,6 +19,9 @@ from swant.inversion import dsurf_disp96 as D
 from swant.inversion.start_model import invert1d, phase_velocity
 
 DATA = os.path.join(os.path.dirname(__file__), "data", "native_surfdisp96.npz")
+SAME_MACHINE = platform.system() == "Linux" and platform.machine() == "x86_64"
+# nevill ends its search at 1e-6 of c; U is a difference of two such c at periods 1 % apart: 2 x 1e-6 / 0.01
+TOLERANCE = {"phase": 1e-6, "group": 2e-4}
 
 
 def test_phase_and_group_velocities_equal_the_fortran():
@@ -27,7 +33,8 @@ def test_phase_and_group_velocities_equal_the_fortran():
             for igr, key in ((0, "phase"), (1, "group")):
                 cg = np.zeros(len(t))
                 D.surfdisp96(z["thk"][i, :n], z["vp"][i, :n], vs, z["rho"][i, :n], int(n), t, cg, igr, step)
-                assert np.array_equal(cg, z[key + fine][i]), (i, key + fine)
+                same = np.array_equal if SAME_MACHINE else partial(np.allclose, rtol=TOLERANCE[key], atol=0)
+                assert same(cg, z[key + fine][i]), (i, key + fine)
 
 
 def test_the_fine_step_finds_the_fundamental_mode_under_a_low_velocity_layer():

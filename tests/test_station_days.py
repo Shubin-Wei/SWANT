@@ -276,6 +276,10 @@ def test_chunked_compute_matches_single_chunk(tmp_path, monkeypatch):
     got = station_days.compute(stack_path, day_files, vel, n_cores=2)
     assert got["band"] == ref["band"]
     assert got["n_elig_pairs"] == ref["n_elig_pairs"]
-    assert got["rows"] == ref["rows"]
-    assert got["station_summary"] == ref["station_summary"]
-    assert got["overall"] == ref["overall"]
+    # FFTs of another number of pairs at a time may round differently in the last digit (seen on ARM)
+    assert [(s, day, n) for s, day, _, n in got["rows"]] == [(s, day, n) for s, day, _, n in ref["rows"]]
+    assert [r[2] for r in got["rows"]] == pytest.approx([r[2] for r in ref["rows"]], rel=1e-12)
+    summary, expected = ({r[0]: r[1:] for r in x["station_summary"]} for x in (got, ref))
+    assert summary.keys() == expected.keys()
+    assert all(summary[s] == pytest.approx(expected[s], rel=1e-12) for s in expected)
+    assert got["overall"] == pytest.approx(ref["overall"], rel=1e-12)

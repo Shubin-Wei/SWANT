@@ -219,6 +219,7 @@ def test_clean_stalled_progress_names_all_active_station_days(tmp_path, monkeypa
 def test_clean_worker_death_reports_signal_and_station_day(tmp_path, monkeypatch):
     import os
     import signal
+    import time
 
     from swant import records, waveforms
     from tests.test_inputs import _row
@@ -230,6 +231,7 @@ def test_clean_worker_death_reports_signal_and_station_day(tmp_path, monkeypatch
 
     def read_day(rows, *args):
         os.kill(os.getpid(), signal.SIGTERM)
+        time.sleep(60)  # macOS may deliver the signal to another thread: still reading when the process ends
 
     monkeypatch.setattr(waveforms, "read_day", read_day)
     cfg = _config(

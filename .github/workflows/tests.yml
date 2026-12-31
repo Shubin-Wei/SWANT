@@ -103,10 +103,12 @@ jobs:
       - name: unit tests
         run: python -m pytest tests -q
       - name: run the example
+        if: ${{ !cancelled() }}
         run: |
           set -o pipefail
           bash examples/quick/run.sh "$RUNNER_TEMP/quick" "$(sysctl -n hw.logicalcpu)" | tee "$RUNNER_TEMP/quick.txt"
       - name: correlation with the true model at the six depths down to 1 km
+        if: ${{ !cancelled() }}
         run: |
           awk '/^recovered against true/ {table = 1; next}
                table && $1 <= 1 {n++; if ($2 < 0.66 || $2 > 0.88) bad = 1}
