@@ -5,8 +5,16 @@ gives (DEFAULT_VELOCITY if none); each one is written into the file with the rul
 changed:
 
   fmin  two-station measurements need the path to be at least disp.min_wavelengths (2) wavelengths long (Bensen
-        et al. 2007; Luo et al. 2015): the longest pair r_max measures down to f = 2 v_fast / r_max; the correlation
-        band starts lower by the half-gain width of the Gaussian filter, x (1 - sqrt(ln 2 / alpha));
+        et al. 2007; Luo et al. 2015): the longest pair r_max measures down to f = 2 v_fast / r_max; the
+        measurement band for arrays longer than 100 km also starts at or above 1 / 150 s. Though regional
+        maps often stop at 40 s, longer-period noise is needed to resolve the cycle count of long paths
+        (Bensen et al. 2007, doi:10.1111/j.1365-246X.2007.03374.x, sections 4.2 and 5, fig. 1: 7-150 s;
+        Lin et al. 2008, doi:10.1111/j.1365-246X.2008.03720.x, sections 2 and 4: 5-100 s for maps to 40 s;
+        Guo et al. 2015, doi:10.1016/j.epsl.2015.01.044, section 2: 5-150 s for maps to 40 s).
+        The default upper period follows the broadband noise example. Raising cc.fmin_hz or disp.fmin_hz
+        can reject entire paths longer than five wavelengths at the lowest usable frequency
+        (1 / (2 x disp.reference_error), 0.1 by default; swant.dispersion, step 5).
+        The correlation band starts lower by the half-gain width of the Gaussian filter, x (1 - sqrt(ln 2 / alpha));
   fs    the lowest whole-number rate, reachable from every raw rate by an integer factor, whose band holds the
         frequency at which also neighbouring stations (the median spacing d) are min_wavelengths apart at v_fast:
         f = 2 v_fast / d, x (1 + sqrt(ln 2 / alpha)) as for fmin.  Above it no further path joins the measurements,
@@ -64,12 +72,29 @@ def suggest(table, rates, vrange, min_wavelengths=2.0, array="areal"):
     v0, v1 = float(vrange[0]), float(vrange[1])
     out = {}
     f_lo = min_wavelengths * v1 / rmax
+    rule = "%g x v_fast %g km/s / longest pair %.3f km = %.4g Hz" % (min_wavelengths, v1, rmax, f_lo)
+    if rmax > REGIONAL_KM:
+        floor = 1 / REGIONAL_MAX_PERIOD_S
+        if f_lo < floor:
+            rule += "; the regional %g s broadband noise limit sets the lower measurement frequency to %.4g Hz" % (
+                REGIONAL_MAX_PERIOD_S,
+                floor,
+            )
+            f_lo = floor
+        else:
+            rule += (
+                "; the distance limit is at or above the regional 1 / %g s measurement limit" % REGIONAL_MAX_PERIOD_S
+            )
     fmin = geo.nice_number(f_lo * (1 - HALF), "down", geo.ROUND)
-    out["cc.fmin_hz"] = (
-        fmin,
-        "%g x v_fast %g km/s / longest pair %.3f km = %.4g Hz, x (1 - %.3f), rounded down to "
-        "1, 1.5, 2, 3, 4, 5, 7.5 x 10^k" % (min_wavelengths, v1, rmax, f_lo, HALF),
-    )
+    rule += ", x (1 - %.3f), rounded down to 1, 1.5, 2, 3, 4, 5, 7.5 x 10^k" % HALF
+    if rmax > REGIONAL_KM:
+        rule += (
+            "; keep long periods for resolving the cycle count even for maps to 40 s: raising cc.fmin_hz or "
+            "disp.fmin_hz can reject paths longer than 1 / (2 x disp.reference_error) wavelengths (5 by default). "
+            "For longer periods lower cc.fmin_hz for the filter width, review cc.maxlag_s and cc.segment_s, "
+            "and set disp.fmin_hz if needed; rerun clean when removing responses"
+        )
+    out["cc.fmin_hz"] = (fmin, rule)
     lo = min(rates)
     cand = [
         lo / q
@@ -269,6 +294,7 @@ DEFAULT_VELOCITY = (0.15, 3.2)
 # A longest pair above 100 km measures waves of 50 km and more, which sense the whole crust: Rayleigh phase velocities at
 # 5-40 s, from deep basins to a fast upper mantle.  The local slow bound would give correlation lags of hours.
 REGIONAL_VELOCITY, REGIONAL_KM = (2.5, 4.5), 100.0
+REGIONAL_MAX_PERIOD_S = 150.0
 # Love waves: a fundamental mode is never faster than the shear velocity below the layers that carry it, and at short
 # periods as slow as that of the top layer: the shear velocities above without the factor 0.9; to 40 s, up to that of
 # the uppermost mantle (4.4-4.6 km/s, PREM: Dziewonski & Anderson 1981).

@@ -379,6 +379,17 @@ def test_init_writes_a_configuration_for_the_files(tmp_path, table, files, capsy
         init.from_correlations(path, files, str(tmp_path / "stations.csv"), "o")
 
 
+def test_init_regional_correlations_respects_available_lags(tmp_path):
+    table = {"A": dict(lon=0.0, lat=0.0), "B": dict(lon=19.3, lat=0.0)}
+    files = write(tmp_path / "zz", table)
+    settings(tmp_path, table, files)
+    path = str(tmp_path / "new.yaml")
+    init.from_correlations(path, files, str(tmp_path / "stations.csv"), str(tmp_path / "out"))
+    cfg = config.load(path)
+    assert cfg["cc"]["fmin_hz"] == 0.004
+    assert cfg["cc"]["maxlag_s"] == 40  # the existing files hold only 40 s on each side
+
+
 def test_a_file_changed_after_it_was_read_makes_cc_old(tmp_path, table):
     files = write(tmp_path / "zz", table)
     path, out = settings(tmp_path, table, files)

@@ -843,6 +843,25 @@ def test_init_takes_the_velocities_of_the_whole_crust_for_a_regional_array(tmp_p
     assert cfg["data"]["velocity_range_kms"] == list(init.REGIONAL_VELOCITY) and cfg["cc"]["maxlag_s"] < 2000
 
 
+@pytest.mark.parametrize(
+    "lon, velocity, expected, limited",
+    [
+        (0.89, (2.5, 4.5), (0.05, 150, 400), False),  # just below 100 km
+        (0.91, (2.5, 4.5), (0.05, 150, 400), False),  # just above 100 km
+        (19.3, (2.5, 4.5), (0.004, 3000, 7500), True),
+        (19.3, (2.5, 4.8), (0.004, 3000, 7500), True),  # regional Love
+    ],
+)
+def test_init_regional_period_limit(lon, velocity, expected, limited):
+    table = {"A": dict(lon=0.0, lat=0.0), "B": dict(lon=lon, lat=0.0)}
+    sug, _ = init.suggest(table, [1.0], velocity)
+    assert tuple(sug["cc." + key][0] for key in ("fmin_hz", "maxlag_s", "segment_s")) == expected
+    assert sug["clean.fs_hz"][0] == 1.0 and sug["cc.fmax_hz"][0] == 0.4
+    assert ("sets the lower measurement frequency" in sug["cc.fmin_hz"][1]) == limited
+    if limited:
+        assert "cycle count" in sug["cc.fmin_hz"][1] and "5 by default" in sug["cc.fmin_hz"][1]
+
+
 def test_init_refuses_an_existing_file_and_a_wrong_velocity_range_before_reading(tmp_path):
     table = tmp_path / "stations.txt"
     table.write_text("XX.A 100 30\nXX.B 100.1 30\n")
