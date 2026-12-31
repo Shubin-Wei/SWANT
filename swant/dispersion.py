@@ -55,15 +55,14 @@ import numpy as np
 
 from .ftan import (
     alpha_for_freqs,
-    arrivals,
     dp_group_arrivals,
-    group_banks,
     group_curve,
     group_times,
     hankel_correct,
     matched_phase,
     noise_window,
     phase_match_isolate,
+    subset_arrivals,
     track,
 )
 from .signal import analytic_bank, runs_of
@@ -348,12 +347,9 @@ def _group(out, pair, subsets, tg, f_inst, usable, alphas, isolated):
         for (k0, k1), sigs in runs.items():
             run = slice(k0, k1)
             ks = np.where(usable[run])[0]
-            for g0, an in group_banks(sigs, fs, freqs[run], alphas[run]):
-                for g, bank in enumerate(an, start=g0):
-                    tj_all[g, run], fj_all[g, run] = arrivals(
-                        bank, fs, dist, u_jk[run], p["group_window"], ks, freqs[run], alphas[run]
-                    )
-                del bank, an  # free this batch before the next one is made
+            tj_all[:, run], fj_all[:, run] = subset_arrivals(
+                sigs, fs, dist, u_jk[run], p["group_window"], ks, freqs[run], alphas[run]
+            )
         uj = np.empty((nsub, len(freqs)))
         for g in range(nsub):
             with np.errstate(divide="ignore", invalid="ignore"):

@@ -5,7 +5,7 @@ import numpy as np
 from scipy.signal import find_peaks
 from scipy.special import h2vp, hankel2
 
-from .signal import analytic_bank, runs_of, taper_end, taper_samples
+from .signal import analytic_bank, analytic_filters, runs_of, taper_end, taper_samples
 
 # Width of the Gaussian filters against pair distance, EGFAnalysisTimeFreq.m line 1090 (Yao et al. 2006): distance
 # (km) and alpha, linear in between; 5 for the paths of a dense array, narrower filters on longer paths, where the
@@ -116,7 +116,11 @@ def matched_phase(sig, fs, ffine, curve, alpha, phi0=PHI0):
         half = np.sqrt(20.0 / a)  # the Gaussian is below 2e-9 beyond
         i0, i1 = max(1, int(fc * (1 - half) / df)), min(len(f), int(fc * (1 + half) / df) + 2)
         g = np.exp(-a * ((f[i0:i1] - fc) / fc) ** 2)
-        z = np.sum(X[:, i0:i1] * g * np.exp(1j * (psi[i0:i1] - psi_c[k])), axis=-1)
+        weighted = X[:, i0:i1] * g
+        # Preserve the original multiplication and summation order for
+        # phase travel times used by the tomographic residual test.
+        weighted *= np.exp(1j * (psi[i0:i1] - psi_c[k]))
+        z = np.sum(weighted, axis=-1)
         ok = z != 0
         tp[ok, k] = -(np.angle(z[ok]) - phi0) / (2 * np.pi * fc)
     return tp
@@ -164,7 +168,7 @@ def phase_match_isolate(sigs, fs, f_lo, f_hi, curve, alpha_lo, alpha_hi, fsnr=0.
     Z[:, 1 : nf_r - 1] = 2.0 * X[:, 1:-1] * amp[None, 1:-1] * np.exp(1j * psi[None, 1:-1])
     Z[:, 0] = X[:, 0] * amp[0]
     Z[:, nf_r - 1] = X[:, -1] * amp[-1] * np.exp(1j * psi[-1])
-    eq = np.fft.ifft(Z, axis=-1)
+    eq = np.fft.ifft(Z, axis=-1, out=Z)
     env = np.abs(eq[0, :nt])
 
     bw = max(f_hi - f_lo, 0.5 * f0)
@@ -223,7 +227,7 @@ def phase_match_isolate(sigs, fs, f_lo, f_hi, curve, alpha_lo, alpha_hi, fsnr=0.
 
     eq_win = np.zeros((len(sigs), nfft), np.complex128)
     eq_win[:, :nt] = eq[:, :nt] * win_t[None, :]
-    Z_back = np.fft.fft(eq_win, axis=-1)
+    Z_back = np.fft.fft(eq_win, axis=-1, out=eq_win)
     X_clean = np.zeros((len(sigs), nf_r), np.complex128)
     X_clean[:, 1:-1] = 0.5 * Z_back[:, 1 : nf_r - 1] * np.exp(-1j * psi[None, 1:-1])
     X_clean[:, 0] = np.real(Z_back[:, 0])
@@ -399,3 +403,41 @@ def group_banks(signals, fs, freqs, alphas):
     batch = max(1, GROUP_BANK_BYTES // (len(freqs) * signals.shape[-1] * 16))
     for start in range(0, len(signals), batch):
         yield start, analytic_bank(signals[start : start + batch], fs, freqs, alphas[None, :])
+
+
+def subset_arrivals(signals, fs, dist, u_ref, window, ks, freqs, alphas):
+    """Group arrivals of the delete-one-group signals; large batches consume one filter at a time."""
+    nsub, nt = signals.shape
+    tg = np.full((nsub, len(freqs)), np.nan)
+    fi = np.full_like(tg, np.nan)
+    # With only a few groups the scalar picker has less overhead than
+    # setting up the arrays for the vectorized picker at every frequency.
+    if nsub <= 8:
+        for start, an in group_banks(signals, fs, freqs, alphas):
+            for g, bank in enumerate(an, start=start):
+                tg[g], fi[g] = arrivals(bank, fs, dist, u_ref, window, ks, freqs, alphas)
+        return tg, fi
+    batch = max(1, GROUP_BANK_BYTES // (len(freqs) * nt * 16))
+    for start in range(0, nsub, batch):
+        block = signals[start : start + batch]
+        for k, an in analytic_filters(block, fs, freqs, alphas[None, :], ks):
+            t0, t1 = dist / ((1 + window) * u_ref[k]), dist / ((1 - window) * u_ref[k])
+            i0, i1 = int(np.floor(t0 * fs)), min(nt - 1, int(np.ceil(t1 * fs)))
+            if i1 - i0 < 2:
+                continue
+            env = np.abs(an[:, i0 : i1 + 1])
+            j = np.argmax(env, axis=1)
+            rows = np.flatnonzero((j > 0) & (j < i1 - i0))
+            j = j[rows]
+            y0, y1, y2 = env[rows, j - 1], env[rows, j], env[rows, j + 1]
+            den = y0 - 2 * y1 + y2
+            frac = np.divide(0.5 * (y0 - y2), den, out=np.zeros_like(den), where=den < 0)
+            j = j + i0
+            t = (j + frac) / fs
+            d1 = np.angle(an[rows, j] * np.conj(an[rows, j - 1]))
+            d2 = np.angle(an[rows, j + 1] * np.conj(an[rows, j]))
+            f = (0.5 * (d1 + d2) + (t * fs - j) * (d2 - d1)) * fs / (2 * np.pi)
+            good = np.isfinite(f) & (f > 0) & (np.abs(f / freqs[k] - 1.0) <= min(0.5, np.sqrt(2.0 / alphas[k])))
+            tg[start + rows[good], k] = t[good]
+            fi[start + rows[good], k] = f[good]
+    return tg, fi

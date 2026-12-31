@@ -14,9 +14,13 @@ station-days and lowest whole-deployment stations for inspection only.
 import json
 import math
 import os
+from array import array
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
 
 import h5py
 import numpy as np
+from numba import njit
 from scipy.fft import irfft, next_fast_len, rfft, rfftfreq
 from scipy.signal import butter, sosfreqz
 
@@ -24,6 +28,7 @@ from .clock_measure import DIST_WL, bandpass_ccf, branch_snrs
 
 MAX_BAND_SAMPLE = 400
 PAIR_CHUNK = 4096  # pairs held in memory at a time
+CHUNK_SAMPLES = 5_000_000  # also bound the work arrays for long lag windows
 BAND_SNR = 10.0  # Bensen et al. (2007): SNR >= 10 for selecting a reliable surface-wave band
 LOW_DAYS_SHOWN = 10
 LOW_STATIONS_SHOWN = 5
@@ -113,9 +118,53 @@ def _filter_fft(arr, taper, resp, nfft, n_cores=1):
     """Apply precomputed zero-phase response via a single multi-threaded FFT pass."""
     if arr.shape[0] == 0:
         return np.empty((0, arr.shape[1]), dtype=np.float64)
-    x = np.asarray(arr, dtype=np.float64) * taper
-    nlag = x.shape[-1]
-    return irfft(rfft(x, n=nfft, axis=-1, workers=n_cores) * resp, n=nfft, axis=-1, workers=n_cores)[:, :nlag]
+    nlag = arr.shape[-1]
+    x = np.empty((len(arr), nfft), dtype=np.float64)
+    np.multiply(arr, taper, out=x[:, :nlag])
+    x[:, nlag:] = 0.0
+    spectrum = rfft(x, axis=-1, workers=n_cores)
+    spectrum *= resp
+    return irfft(spectrum, n=nfft, axis=-1, workers=n_cores)[:, :nlag]
+
+
+def _read_rows(dataset, rows, axis):
+    """Use a hyperslab for dense selections, avoiding HDF5's point-by-point selection overhead."""
+    lo, hi = int(rows[0]), int(rows[-1]) + 1
+    selection = [slice(None)] * dataset.ndim
+    if hi - lo <= 1.25 * len(rows):
+        selection[axis] = slice(lo, hi)
+        values = dataset[tuple(selection)]
+        return values if hi - lo == len(rows) else np.take(values, rows - lo, axis=axis)
+    selection[axis] = rows
+    return dataset[tuple(selection)]
+
+
+@njit(cache=True, nogil=True)
+def _similarities(day, total, locs, windows):
+    """Cosines of the day and its leave-one-day-out reference inside each pair's lag window."""
+    out = np.full(len(day), np.nan)
+    for i, loc in enumerate(locs):
+        num = yy = rr = 0.0
+        for j in range(day.shape[1]):
+            y = day[i, j] * windows[loc, j]
+            r = (total[loc, j] - day[i, j]) * windows[loc, j]
+            num += y * r
+            yy += y * y
+            rr += r * r
+        den = np.sqrt(yy * rr)
+        if den > 1e-30:
+            out[i] = num / den
+    return out
+
+
+def _similarities_numpy(day, total, locs, windows):
+    """The same cosines in NumPy, avoiding JIT compilation for a small check."""
+    mask = windows[locs]
+    y = day * mask
+    r = (total[locs] - day) * mask
+    num = np.sum(y * r, axis=1)
+    den = np.sqrt(np.sum(y * y, axis=1) * np.sum(r * r, axis=1))
+    return np.where(den > 1e-30, num / np.maximum(den, 1e-30), np.nan)
 
 
 def compute(stack_path, day_files, vel_range, n_cores=1):
@@ -167,8 +216,9 @@ def compute(stack_path, day_files, vel_range, n_cores=1):
 
         lags = np.linspace(-maxlag, maxlag, nlag)
         t_keep = min(maxlag, float(np.max(t2_all[sel])) + 1.0 / f_lo)
-        lag_mask = np.abs(lags) <= t_keep
-        lags_s = lags[lag_mask]
+        keep = np.flatnonzero(np.abs(lags) <= t_keep)
+        lag_slice = slice(keep[0], keep[-1] + 1) if keep.size else slice(0, 0)
+        lags_s = lags[lag_slice]
 
         # Combined zero-phase notch x Butterworth bandpass response (applied in one FFT pass per chunk).
         taper_tot, resp_tot, nfft = _make_filter(nlag, fs, f_lo, f_hi, notches=())
@@ -184,65 +234,70 @@ def compute(stack_path, day_files, vel_range, n_cores=1):
                 day_stas = [s.decode() if isinstance(s, bytes) else s for s in hd["stations"][:]]
                 nsub = hd["count"].shape[0]
             day_meta.append((f, gp, s0, nsub))
-            by_sta_all.append({s: [] for s in day_stas})
+            by_sta_all.append({s: array("d") for s in day_stas})
             s0 += nsub
 
-        for c0 in range(0, sel.size, PAIR_CHUNK):
-            sel_c = sel[c0 : c0 + PAIR_CHUNK]
-            c_lo, c_hi = int(sel_c[0]), int(sel_c[-1]) + 1
-            is_contig_sel = (c_hi - c_lo) == sel_c.size
-            raw_c = h["ccf"][c_lo:c_hi] if is_contig_sel else h["ccf"][sel_c]
-            filt_T_c = _filter_fft(
-                w_tot[sel_c, None] * raw_c.astype(np.float64), taper_tot, resp_tot, nfft, n_cores=n_cores
-            )[:, lag_mask]
-            del raw_c
-            win_masks_c = (np.abs(lags_s)[None, :] >= t1_all[sel_c, None]) & (
-                np.abs(lags_s)[None, :] <= t2_all[sel_c, None]
-            )
-            loc_in_chunk = np.full(c_hi - c_lo, -1, dtype=np.int64)
-            loc_in_chunk[sel_c - c_lo] = np.arange(sel_c.size, dtype=np.int64)
+        # Filter several days independently while keeping the total number of
+        # lag samples in flight bounded. Each FFT uses a single thread here.
+        small_check = sel.size * nlag * len(day_files) <= 4 * CHUNK_SAMPLES
+        workers = 1 if small_check else min(n_cores, len(day_files))
+        largest_day = max(nsub for _, _, _, nsub in day_meta)
+        chunk = min(PAIR_CHUNK, max(1, CHUNK_SAMPLES // (nlag * workers * max(1, largest_day))))
+        if small_check:
+            chunk = PAIR_CHUNK
+        similarity = _similarities_numpy if small_check else _similarities
+        with ThreadPoolExecutor(max_workers=workers) if workers > 1 else nullcontext() as executor:
+            for c0 in range(0, sel.size, chunk):
+                sel_c = sel[c0 : c0 + chunk]
+                c_lo, c_hi = int(sel_c[0]), int(sel_c[-1]) + 1
+                raw_c = _read_rows(h["ccf"], sel_c, 0)
+                filt_T_c = _filter_fft(w_tot[sel_c, None] * raw_c, taper_tot, resp_tot, nfft, n_cores=n_cores)[
+                    :, lag_slice
+                ]
+                del raw_c
+                win_masks_c = (np.abs(lags_s)[None, :] >= t1_all[sel_c, None]) & (
+                    np.abs(lags_s)[None, :] <= t2_all[sel_c, None]
+                )
+                loc_in_chunk = np.full(c_hi - c_lo, -1, dtype=np.int64)
+                loc_in_chunk[sel_c - c_lo] = np.arange(sel_c.size, dtype=np.int64)
 
-            for by_sta, (f, gp, s_off, nsub) in zip(by_sta_all, day_meta):
-                cols = np.flatnonzero((gp >= c_lo) & (gp < c_hi))
-                cols = cols[loc_in_chunk[gp[cols] - c_lo] >= 0]
-                if cols.size == 0:
-                    continue
-                gp_k = gp[cols]
-                loc_k = loc_in_chunk[gp_k - c_lo]
-                contiguous = cols[-1] - cols[0] + 1 == cols.size  # a slice is read much faster than a list
-                with h5py.File(f, "r") as hd:
-                    chosen = slice(cols[0], cols[-1] + 1) if contiguous else cols
-                    ccf_k = hd["ccf"][:, chosen, :]
-                    cnt_k = hd["count"][:, chosen].astype(np.float64)
-                w_sub = weights_all[s_off : s_off + nsub, gp_k] if has_weights else cnt_k
-                w_d = w_sub.sum(axis=0)
-                if nsub == 1:
-                    y_d = ccf_k[0].astype(np.float64) * w_sub[0, :, None]
-                else:
-                    y_d = np.einsum("sp,spl->pl", w_sub, ccf_k.astype(np.float64))
-                del ccf_k
-                act = (w_d > 0) & ((w_tot[gp_k] - w_d) > 1e-6 * w_tot[gp_k])
-                if not act.any():
-                    continue
-                gp_a = gp_k[act]
-                loc_a = loc_k[act]
-                filt_y = _filter_fft(y_d[act], taper_day, resp_day, nfft, n_cores=n_cores)[:, lag_mask]
-                filt_ref = filt_T_c[loc_a] - filt_y
-                wm = win_masks_c[loc_a]
-                yw = filt_y * wm
-                rw = filt_ref * wm
-                num = np.sum(yw * rw, axis=1)
-                den = np.sqrt(np.sum(yw * yw, axis=1) * np.sum(rw * rw, axis=1))
-                sims = np.where(den > 1e-30, num / np.maximum(den, 1e-30), np.nan)
-                for q_glob, val in zip(gp_a, sims):
-                    if not np.isfinite(val):
-                        continue
-                    a, b = sta1[q_glob], sta2[q_glob]
-                    if a in by_sta:
-                        by_sta[a].append(val)
-                    if b in by_sta:
-                        by_sta[b].append(val)
-            del filt_T_c, win_masks_c
+                def day_similarity(meta):
+                    f, gp, s_off, nsub = meta
+                    cols = np.flatnonzero((gp >= c_lo) & (gp < c_hi))
+                    cols = cols[loc_in_chunk[gp[cols] - c_lo] >= 0]
+                    if cols.size == 0:
+                        return (), ()
+                    gp_k = gp[cols]
+                    loc_k = loc_in_chunk[gp_k - c_lo]
+                    with h5py.File(f, "r") as hd:
+                        ccf_k = _read_rows(hd["ccf"], cols, 1)
+                        cnt_k = _read_rows(hd["count"], cols, 1).astype(np.float64)
+                    w_sub = weights_all[s_off : s_off + nsub, gp_k] if has_weights else cnt_k
+                    w_d = w_sub.sum(axis=0)
+                    if nsub == 1:
+                        y_d = ccf_k[0] * w_sub[0, :, None]
+                    else:
+                        y_d = np.einsum("sp,spl->pl", w_sub, ccf_k.astype(np.float64))
+                    del ccf_k
+                    act = (w_d > 0) & ((w_tot[gp_k] - w_d) > 1e-6 * w_tot[gp_k])
+                    if not act.any():
+                        return (), ()
+                    gp_a = gp_k[act]
+                    loc_a = loc_k[act]
+                    fft_cores = n_cores if executor is None else 1
+                    filt_y = _filter_fft(y_d[act], taper_day, resp_day, nfft, n_cores=fft_cores)[:, lag_slice]
+                    return gp_a, similarity(filt_y, filt_T_c, loc_a, win_masks_c)
+
+                results = map(day_similarity, day_meta) if executor is None else executor.map(day_similarity, day_meta)
+                for by_sta, (gp_a, sims) in zip(by_sta_all, results):
+                    for q_glob, val in zip(gp_a, sims):
+                        if not np.isfinite(val):
+                            continue
+                        a, b = sta1[q_glob], sta2[q_glob]
+                        if a in by_sta:
+                            by_sta[a].append(val)
+                        if b in by_sta:
+                            by_sta[b].append(val)
 
     rows = []
     per_station = {}

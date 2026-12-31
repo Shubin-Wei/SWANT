@@ -172,6 +172,33 @@ def test_analytic_bank_of_a_branch_shorter_than_its_taper():
     assert an.shape == (1, 1, 51) and np.abs(an[0, 0, 10]) > 0.5
 
 
+def test_analytic_bank_shared_and_individual_filters():
+    from swant.signal import analytic_bank, taper_end
+
+    sig = np.random.default_rng(34).normal(size=(5, 4097))
+    fs = 10.0
+    freqs = np.array([0.1, 0.7, 2.1])
+    a = np.array([5.0, 13.0, 45.0])
+    tapered, nfft = taper_end(sig, fs, freqs.min())
+    X = np.fft.fft(tapered, n=nfft, axis=-1)
+    f = np.fft.fftfreq(nfft, 1 / fs)
+    pos = f > 0
+    for alpha in (5.0, a, a[None, :], np.arange(5) + 5.0, a[None, :] + np.arange(5)[:, None]):
+        if np.ndim(alpha) == 1 and len(alpha) == len(sig):
+            widths = np.broadcast_to(alpha[:, None], (len(sig), len(freqs)))
+        else:
+            widths = np.broadcast_to(alpha, (len(sig), len(freqs)))
+        original = np.empty((len(sig), len(freqs), sig.shape[1]), complex)
+        for k, fc in enumerate(freqs):
+            H = np.zeros_like(X.real)
+            H[:, pos] = 2.0 * np.exp(-widths[:, k : k + 1] * ((f[pos] - fc) / fc) ** 2)
+            original[:, k] = np.fft.ifft(X * H, axis=-1)[:, : sig.shape[1]]
+        actual = analytic_bank(sig, fs, freqs, alpha)
+        singles = np.concatenate([analytic_bank(x[None], fs, freqs, w) for x, w in zip(sig, widths)])
+        np.testing.assert_allclose(actual, original, rtol=1e-12, atol=1e-14)
+        np.testing.assert_allclose(actual, singles, rtol=1e-12, atol=1e-14)
+
+
 def test_group_times_follow_the_instantaneous_frequency():
     """Values at the instantaneous frequencies are moved back onto the grid, never across a gap."""
     freqs = np.array([1.0, 1.1, 1.2, 1.3, 1.4, 1.5])
@@ -1161,6 +1188,25 @@ def test_group_bank_batches_match_full_fft(monkeypatch):
     blocks = list(ftan.group_banks(sig, 20.0, f, a))
     assert [b[0] for b in blocks] == [0, 2, 4, 6]
     np.testing.assert_allclose(np.concatenate([b[1] for b in blocks]), analytic_bank(sig, 20.0, f, a[None, :]))
+
+
+@pytest.mark.parametrize("nsub", [4, 11])
+def test_subset_arrivals_match_individual_banks(monkeypatch, nsub):
+    rng = np.random.default_rng(34)
+    fs, dist = 20.0, 10.0
+    t = np.arange(401) / fs
+    f, a = np.array([0.5, 1.0, 2.0, 4.0]), np.array([5.0, 10.0, 15.0, 20.0])
+    sig = np.cos(2 * np.pi * t)[None, :] * np.exp(-(((t[None, :] - rng.uniform(4, 6, (nsub, 1))) / 1.5) ** 2))
+    sig += 0.01 * rng.normal(size=sig.shape)
+    u = np.full(len(f), 2.0)
+    ks = np.array([0, 1, 3])
+    monkeypatch.setattr(ftan, "GROUP_BANK_BYTES", 2 * len(f) * sig.shape[1] * 16)
+    expected = [
+        ftan.arrivals(bank, fs, dist, u, 0.3, ks, f, a) for _, an in ftan.group_banks(sig, fs, f, a) for bank in an
+    ]
+    tg, fi = ftan.subset_arrivals(sig, fs, dist, u, 0.3, ks, f, a)
+    np.testing.assert_allclose(tg, np.array(expected)[:, 0], rtol=1e-12, atol=1e-14)
+    np.testing.assert_allclose(fi, np.array(expected)[:, 1], rtol=1e-12, atol=1e-14)
 
 
 def test_unequal_delete_group_jackknife_matches_linear_mean():

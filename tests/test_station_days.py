@@ -273,6 +273,7 @@ def test_chunked_compute_matches_single_chunk(tmp_path, monkeypatch):
     monkeypatch.setattr(station_days, "PAIR_CHUNK", 1000)
     ref = station_days.compute(stack_path, day_files, vel, n_cores=2)
     monkeypatch.setattr(station_days, "PAIR_CHUNK", 3)
+    monkeypatch.setattr(station_days, "CHUNK_SAMPLES", 1000)
     got = station_days.compute(stack_path, day_files, vel, n_cores=2)
     assert got["band"] == ref["band"]
     assert got["n_elig_pairs"] == ref["n_elig_pairs"]

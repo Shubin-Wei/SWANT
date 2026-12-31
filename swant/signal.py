@@ -65,12 +65,22 @@ def analytic_bank(x, fs, freqs, alpha):
            H = exp(-alpha ((f - fc) / fc)^2)
     return complex128 [npair, nfreq, nt]
     """
+    out = np.empty((len(x), len(freqs), x.shape[-1]), np.complex128)
+    for k, filtered in analytic_filters(x, fs, freqs, alpha):
+        out[:, k] = filtered
+    return out
+
+
+def analytic_filters(x, fs, freqs, alpha, indices=None):
+    """The filters of analytic_bank, one frequency at a time. Each result is a view valid until the next iteration."""
     npair, nt = x.shape
     nf = len(freqs)
     tapered, nfft = taper_end(x, fs, np.min(freqs))
+    # Keep the full FFT: even the roundoff difference from rfft can move
+    # the downstream tomographic residual test on an ill-conditioned map.
     X = np.fft.fft(tapered, n=nfft, axis=1)
-    f = np.fft.fftfreq(nfft, 1 / fs)
-    pos = f > 0
+    pos = slice(1, nfft // 2)
+    f = np.fft.fftfreq(nfft, 1 / fs)[pos]
     alpha_arr = np.asarray(alpha, float)
     if alpha_arr.ndim == 0:
         alpha_2d = np.broadcast_to(alpha_arr, (npair, nf))
@@ -87,12 +97,21 @@ def analytic_bank(x, fs, freqs, alpha):
         alpha_2d = np.broadcast_to(alpha_arr, (npair, nf))
     else:
         raise ValueError(f"alpha must be scalar, 1-D, or 2-D, got {alpha_arr.ndim}-D")
-    out = np.empty((npair, nf, nt), np.complex128)
-    for k, fc in enumerate(freqs):
-        H = np.zeros((npair, nfft))
-        H[:, pos] = 2.0 * np.exp(-alpha_2d[:, k : k + 1] * ((f[pos] - fc) / fc) ** 2)
-        out[:, k] = np.fft.ifft(X * H, axis=1)[:, :nt]
-    return out
+    # Delete-one-group signals have the same alpha at every frequency.
+    # Compute that filter once, with broadcasting over the signals.
+    if alpha_2d.strides[0] == 0:
+        alpha_2d = alpha_2d[:1]
+    work = np.empty_like(X)
+    X[:, 0] *= 0.0
+    X[:, nfft // 2 :] *= 0.0
+    for k in range(nf) if indices is None else indices:
+        fc = freqs[k]
+        H = 2.0 * np.exp(-alpha_2d[:, k : k + 1] * ((f - fc) / fc) ** 2)
+        work[:, 0] = X[:, 0]
+        work[:, nfft // 2 :] = X[:, nfft // 2 :]
+        np.multiply(X[:, pos], H, out=work[:, pos])
+        np.fft.ifft(work, axis=1, out=work)
+        yield k, work[:, :nt]
 
 
 def sample_at_times(a, fs, times):
