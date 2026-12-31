@@ -10,6 +10,9 @@ sect. 2.1).
 
 import copy
 import os
+import pickle
+from collections import OrderedDict
+from threading import Lock
 
 import numpy as np
 
@@ -120,7 +123,54 @@ def response_epochs(tr, inv):
     return out
 
 
-def _invertible(response, pre_filt, channel):
+RESPONSE_CACHE_BYTES = 2 * 2**30  # total retained response spectra in a clean worker
+
+
+class ResponseCache:
+    """Identical response evaluations in one clean worker. The returned
+    arrays are private, because ObsPy inverts the spectrum in place."""
+
+    def __init__(self, max_bytes):
+        self.max_bytes = max_bytes
+        self.used_bytes = 0
+        self.entries = OrderedDict()
+        self.lock = Lock()
+
+    @staticmethod
+    def _key(response, args, kwargs):
+        try:
+            # Include the complete response state (including signed floats),
+            # and all the arguments of evalresp. A miss always evaluates it.
+            return pickle.dumps((response, args, kwargs), protocol=pickle.HIGHEST_PROTOCOL)
+        except (pickle.PickleError, AttributeError, TypeError, ValueError):
+            return None
+
+    def evaluate(self, response, *args, **kwargs):
+        key = self._key(response, args, kwargs)
+        if key is not None:
+            with self.lock:
+                if key in self.entries:
+                    self.entries.move_to_end(key)
+                    return tuple(a.copy() for a in self.entries[key][0])
+        # Distinct responses can be evaluated by different readers at once.
+        result = response.get_evalresp_response(*args, **kwargs)
+        if key is None:
+            return result
+        size = len(key) + sum(a.nbytes for a in result)
+        if size > self.max_bytes or key != self._key(response, args, kwargs):
+            return result
+        with self.lock:
+            if key in self.entries:  # another reader evaluated it in the meantime
+                self.entries.move_to_end(key)
+                return result
+            while self.used_bytes + size > self.max_bytes:
+                self.used_bytes -= self.entries.popitem(last=False)[1][1]
+            self.entries[key] = result, size
+            self.used_bytes += size
+            return tuple(a.copy() for a in result)
+
+
+def _invertible(response, pre_filt, channel, cache=None):
     """The response with 1 at the frequencies where it is exactly 0 and the pre-filter is 0 too: ObsPy takes the inverse
     of the response before it multiplies by the pre-filter, and inf x 0 makes every sample of the piece NaN.  A zero
     where the pre-filter passes the record has no inverse."""
@@ -129,7 +179,11 @@ def _invertible(response, pre_filt, channel):
     out = copy.copy(response)
 
     def evaluate(*args, **kwargs):
-        spectrum, freqs = response.get_evalresp_response(*args, **kwargs)
+        spectrum, freqs = (
+            response.get_evalresp_response(*args, **kwargs)
+            if cache is None
+            else cache.evaluate(response, *args, **kwargs)
+        )
         zero = np.flatnonzero(spectrum == 0)
         inside = zero[cosine_sac_taper(freqs[zero], pre_filt) > 0]
         if inside.size:
@@ -144,7 +198,7 @@ def _invertible(response, pre_filt, channel):
     return out
 
 
-def remove_response(tr, inv, band):
+def remove_response(tr, inv, band, cache=None):
     """Response of the trace's NET.STA.LOC.CHA removed from a gap-free piece within one epoch (response_epochs), to
     ground velocity, in place (asked at the piece's time, not the day's: a station's epoch begins when it was
     installed).  Pre-filter:
@@ -157,7 +211,7 @@ def remove_response(tr, inv, band):
         response = inv.get_response(tr.id, middle(tr))
     except Exception as exc:
         raise DataError("data.response has no response for %s at %s" % (tr.id, middle(tr))) from exc
-    tr.stats.response = _invertible(response, pf, tr.id)
+    tr.stats.response = _invertible(response, pf, tr.id, cache)
     frac = min(0.05, response_taper_s(band) / (tr.stats.npts * tr.stats.delta))
     tr.data = tr.data.astype(np.float64)
     tr.remove_response(output="VEL", pre_filt=pf, water_level=None, zero_mean=True, taper=True, taper_fraction=frac)
@@ -166,10 +220,13 @@ def remove_response(tr, inv, band):
 
 
 # ----------------------------------------------------------------------------------------------- one station-day
-READ_BYTES = 24  # per raw sample: the float64 copies of a station-day while it is read and decimated
-# Per sample beside its record: Trace.remove_response (FFT of twice the length, response spectrum); 104 with numpy 1.26
-# and scipy 1.12, 72 with numpy 2.5 and scipy 1.18.
-RESPONSE_BYTES = 104
+# Include the merged raw traces, the output grid and temporary filter arrays.
+# A full 250 Hz station-day without response removal reached 49 bytes per raw
+# sample above the initial process RSS.
+READ_BYTES = 56
+# Additional response arrays, including the FFT workspace. A full 250 Hz
+# station-day with response removal reached 179 bytes per raw sample in all.
+RESPONSE_BYTES = 136
 
 
 def read_bytes(raw_fs, fs, response):
@@ -323,7 +380,7 @@ def decimation(raw_fs, fs):
     return q if q >= 1 and abs(raw_fs / fs - q) <= 1e-6 else None
 
 
-def read_day(rows, t0, fs, inv=None, band=None, rejected=None):
+def read_day(rows, t0, fs, inv=None, band=None, rejected=None, response_cache=None):
     """Records of one station for the UTC day starting at t0 -> (data at fs [86400 fs], valid mask) or (None, None).
 
     rows: the index rows of the station (one location / channel / rate).  A decimated sample is valid only when the
@@ -380,7 +437,7 @@ def read_day(rows, t0, fs, inv=None, band=None, rejected=None):
             k0 = int(round((p.stats.starttime.timestamp - t0) * raw_fs))
             if band is not None:
                 k0 = _first_decimation(p, k0, q1, sos, pad, t0)
-                remove_response(p, inv, band)
+                remove_response(p, inv, band, response_cache)
             pieces.append((k0, np.asarray(p.data, np.float64)))
     if band is not None:  # from here on, the records at the rate of the first stage
         raw_fs, q = raw_fs / q1, q // q1

@@ -27,7 +27,9 @@ import json
 import os
 import time
 from collections import defaultdict
+from concurrent import futures
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from itertools import islice
 from multiprocessing import RawArray
 from uuid import uuid4
 
@@ -39,7 +41,6 @@ from . import horizontals, init, input_lists, psd, resources, stations, waveform
 from . import records as R
 from .step import Step, files_sha1
 
-READ_THREADS = 4
 DAY_FORMAT = 6  # the cleaned days of an older SWANT are cleaned again (6: decimated in two stages, the response removed between them)
 SETTINGS = ("fs", "response", "prefilter_hz", "response_sha1", "format")
 
@@ -47,15 +48,24 @@ SETTINGS = ("fs", "response", "prefilter_hz", "response_sha1", "format")
 def save_day(path, names, data, ok, attrs):
     """One cleaned day: data [station, sample] or [station, 2, sample] with NaN where ok [station, sample] is False;
     hours [station] of valid data."""
-    x = np.where(ok if data.ndim == 2 else ok[:, None], data, np.nan).astype(np.float32)
     with h5py.File(path + ".tmp", "w") as h:
-        h["data"] = x
-        h["stations"] = np.array(names, "S")
-        h["hours"] = ok.sum(axis=1) / float(attrs["fs"]) / 3600.0
-        h.attrs.update(attrs)
-        h.attrs["made"] = time.strftime("%Y-%m-%dT%H:%M:%S")
-        h.attrs["revision"] = uuid4().hex  # distinguish days rewritten within the same second in swant cc
+        target = h.create_dataset("data", data.shape, np.float32)
+        for i, (x, mask) in enumerate(zip(data, ok)):
+            _write_station(target, i, x, mask)
+        _day_metadata(h, names, ok.sum(axis=1) / float(attrs["fs"]) / 3600.0, attrs)
     os.replace(path + ".tmp", path)
+
+
+def _write_station(target, row, data, ok):
+    target[row] = np.where(ok, data, np.nan).astype(np.float32, copy=False)
+
+
+def _day_metadata(h, names, hours, attrs):
+    h["stations"] = np.array(names, "S")
+    h["hours"] = np.asarray(hours, np.float64)
+    h.attrs.update(attrs)
+    h.attrs["made"] = time.strftime("%Y-%m-%dT%H:%M:%S")
+    h.attrs["revision"] = uuid4().hex  # distinguish days rewritten within the same second in swant cc
 
 
 def load_day(path, names=None):
@@ -108,11 +118,12 @@ def _reusable(path, opt, src):
 def _read(s, t0, fs, band, reasons):
     """One cleaned station-day -> (data [sample], or north and east [2, sample], valid mask), or (None, None)."""
     inv = G.get("inv")
-    a, ok = waveforms.read_day(G["records"][s], t0, fs, inv, band, reasons)
+    cache = G.get("response_cache")
+    a, ok = waveforms.read_day(G["records"][s], t0, fs, inv, band, reasons, cache)
     if "second" not in G or a is None:
         return a, ok
     rows = G["records"][s], G["second"][s]
-    b, ok_b = waveforms.read_day(rows[1], t0, fs, inv, band, reasons)
+    b, ok_b = waveforms.read_day(rows[1], t0, fs, inv, band, reasons, cache)
     if b is None:
         return None, None
     az_a, az_b = (horizontals.azimuths(r, inv, t0, a.size, fs) for r in rows)
@@ -134,6 +145,8 @@ def _init(shared, threads, active, day_workers):
     G["threads"] = threads
     G["active"] = active  # 0 pending, PID reading, -1 read, -2 reused; one writer per entry
     G["day_workers"] = day_workers
+    cache_bytes = shared.get("response_cache_bytes", 0)
+    G["response_cache"] = waveforms.ResponseCache(cache_bytes) if cache_bytes else None
     resources.limit_threads(1)
 
 
@@ -166,9 +179,8 @@ def _clean_day(t0):
             return name, "reused (same settings and raw files)", hours, rejected
     start = time.time()
     nout = int(round(R.DAY * opt["fs"]))
-    X = np.zeros((len(want), 2, nout) if "second" in G else (len(want), nout), np.float32)
-    OK = np.zeros((len(want), nout), bool)
-    have, failed, rejected = [], [], {}
+    shape = (2, nout) if "second" in G else (nout,)
+    hours, failed, rejected = {}, [], {}
 
     def read(s):
         i = G["station_day_index"][t0, s]
@@ -181,24 +193,94 @@ def _clean_day(t0):
         finally:
             G["active"][i] = -1
 
-    with ThreadPoolExecutor(G["threads"]) as ex:
-        for s, got, reasons in ex.map(read, want):
-            if isinstance(got, Exception):
-                failed.append("%s: %s" % (s, got))
-            elif got[0] is not None and got[1].any():
-                X[len(have)], OK[len(have)] = got
-                have.append(s)
-            else:
-                rejected[s] = sorted(reasons)
-    if failed:  # a station that cannot be read stops the step: the user decides (exclude it or fix the file)
-        raise R.DataError("%s: could not read %s" % (name, "; ".join(failed)))
-    if not have:
-        if os.path.exists(path):
-            os.remove(path)
-        return name, "no valid data: no file", {}, rejected
-    save_day(path, have, X[: len(have)], OK[: len(have)], dict(opt, t0=t0, sources=src, rejected=json.dumps(rejected)))
-    hours = dict(zip(have, (OK[: len(have)].sum(axis=1) / opt["fs"] / 3600).tolist()))
-    return name, "%d stations, %.0f s" % (len(have), time.time() - start), hours, rejected
+    temporary, compact = path + ".tmp", path + ".compact.tmp"
+    try:
+        with h5py.File(temporary, "w") as h:
+            target = h.create_dataset("data", (len(want), *shape), np.float32)
+            with ThreadPoolExecutor(G["threads"]) as ex:
+                # Reserve rows in station order, so a slow reader cannot hold
+                # up the others. Keep at most one result per reader in memory.
+                todo = iter(enumerate(want))
+                pending = {ex.submit(read, s): row for row, s in islice(todo, G["threads"])}
+                while pending:
+                    done, _ = futures.wait(pending, return_when=FIRST_COMPLETED)
+                    while done:
+                        future = done.pop()
+                        row = pending.pop(future)
+                        s, got, reasons = future.result()
+                        if isinstance(got, Exception):
+                            failed.append("%s: %s" % (s, got))
+                        elif got[0] is not None and got[1].any():
+                            x, ok = got
+                            _write_station(target, row, x, ok)
+                            hours[s] = float(ok.sum()) / opt["fs"] / 3600
+                            del x, ok
+                        else:
+                            rejected[s] = sorted(reasons)
+                        del future, got
+                        next_station = next(todo, None)
+                        if next_station is not None:
+                            row, s = next_station
+                            pending[ex.submit(read, s)] = row
+            if failed:  # the user decides (exclude the station or fix the file)
+                raise R.DataError("%s: could not read %s" % (name, "; ".join(sorted(failed))))
+            hours = {s: hours[s] for s in want if s in hours}
+            rejected = {s: rejected[s] for s in want if s in rejected}
+            if hours:
+                attrs = dict(opt, t0=t0, sources=src, rejected=json.dumps(rejected))
+                if len(hours) == len(want):
+                    _day_metadata(h, list(hours), list(hours.values()), attrs)
+        if not hours:
+            if os.path.exists(path):
+                os.remove(path)
+            return name, "no valid data: no file", {}, rejected
+        if len(hours) != len(want):
+            # Contiguous HDF5 datasets cannot be resized. Only days with a
+            # rejected station need a second file, copied one station at a time.
+            with h5py.File(temporary, "r") as src_file, h5py.File(compact, "w") as h:
+                target = h.create_dataset("data", (len(hours), *shape), np.float32)
+                rows = (i for i, s in enumerate(want) if s in hours)
+                for i, row in enumerate(rows):
+                    target[i] = src_file["data"][row]
+                _day_metadata(h, list(hours), list(hours.values()), attrs)
+            os.replace(compact, path)
+        else:
+            os.replace(temporary, path)
+    finally:
+        for f in (temporary, compact):
+            if os.path.exists(f):
+                os.remove(f)
+    return name, "%d stations, %.0f s" % (len(hours), time.time() - start), hours, rejected
+
+
+def _parallelism(n_days, n_stations, n_cores, raw_fs, fs, band, love):
+    """Use the most station readers within the memory budget; prefer more
+    independent day processes when the same number of readers fits."""
+    nout = R.DAY * fs
+    extra = waveforms.read_margin(raw_fs, fs, band)[2]
+    reader_bytes = waveforms.read_bytes(raw_fs, fs, bool(band)) * (1 + 2 * extra / R.DAY)
+    if love:
+        # One component is held while reading the other, and both are
+        # rotated with float64 angle arrays, masked copies, trigonometric
+        # intermediates and the two-component result at the cleaned rate.
+        reader_bytes = max(reader_bytes + 5 * nout, 128 * nout)
+    worker_bytes = 256 * 2**20  # Python, ObsPy, HDF5 and the inventory in each process
+    max_cache = min(waveforms.RESPONSE_CACHE_BYTES, int(reader_bytes)) if band else 0
+    available = resources.available_memory()
+    budget = available * resources.MEMORY_FRACTION if available else float("inf")
+    max_days = resources.parallel(n_days, n_cores, worker_bytes + reader_bytes)
+    if available:
+        max_days = min(max_days, max(1, int(budget // (worker_bytes + reader_bytes))))
+    best_days, best_threads, best_cache = 0, 0, 0
+    for days in range(max_days, 0, -1):
+        threads = min(n_stations, n_cores // days)
+        cache_bytes = max_cache
+        if available:
+            cache_bytes = min(cache_bytes, max(0, int(budget / days - worker_bytes - reader_bytes)))
+            threads = min(threads, max(1, int((budget / days - worker_bytes - cache_bytes) // reader_bytes)))
+        if (days * threads, days) > (best_days * best_threads, best_days):
+            best_days, best_threads, best_cache = days, threads, cache_bytes
+    return best_days, best_threads, worker_bytes + best_cache + best_threads * reader_bytes, best_cache
 
 
 def _utc(t):
@@ -367,14 +449,15 @@ def run(cfg):
             )
         )
         raw_fs = max(r[0]["fs"] for r in recs.values())
-        day_bytes = len(names) * R.DAY * opt["fs"] * (9 if love else 5)  # the cleaned day (4 + 1 bytes per sample)
-        day_bytes += READ_THREADS * waveforms.read_bytes(raw_fs, opt["fs"], bool(opt["prefilter_hz"]))
-        nproc = resources.parallel(len(days), n_cores, day_bytes * 1.5)
-        threads = min(READ_THREADS, max(1, n_cores // nproc))  # stations read at once in a day
+        nproc, threads, day_bytes, cache_bytes = _parallelism(
+            len(days), len(names), n_cores, raw_fs, opt["fs"], opt["prefilter_hz"] or None, love
+        )
         step.say(
             "days in parallel: %d, stations read at once in each: %d (about %.1f GB per day)"
             % (nproc, threads, day_bytes / 1e9)
         )
+        if cache_bytes:
+            step.say("  response cache: up to %.2f GB per day process" % (cache_bytes / 1e9))
         out_dir = step.path("days")
         os.makedirs(out_dir, exist_ok=True)
         shared = dict(
@@ -382,6 +465,7 @@ def run(cfg):
             records=recs,
             out_dir=out_dir,
             inv=inv,
+            response_cache_bytes=cache_bytes,
             station_day_index={sd: i for i, sd in enumerate(station_days)},
             day_index={t: i for i, t in enumerate(days)},
         )

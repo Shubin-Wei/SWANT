@@ -343,6 +343,54 @@ def test_a_zero_of_the_response_outside_the_band_leaves_the_record_finite():
         removed([0j, 0j, 1j * w, -1j * w], (1.0, 30.0))
 
 
+def test_response_cache_reuses_exact_evaluations_without_sharing_mutable_arrays(monkeypatch):
+    import copy
+
+    import obspy
+    from obspy.core.inventory import Channel, Inventory, Network, Response, Station
+
+    resp = Response.from_paz([0j, 0j], [-4.44 + 4.44j, -4.44 - 4.44j], 1000.0, input_units="M/S", output_units="COUNTS")
+    other = copy.deepcopy(resp)
+    other.response_stages[0].stage_gain *= 2
+
+    def inventory(response):
+        channel = Channel("DPZ", "", 30.0, 100.0, 0.0, 0.0, sample_rate=100.0, response=response)
+        return Inventory([Network("XX", [Station("A1", 30.0, 100.0, 0.0, channels=[channel])])])
+
+    tr = obspy.Trace(
+        np.random.default_rng(0).normal(size=2048),
+        dict(network="XX", station="A1", channel="DPZ", sampling_rate=100.0),
+    )
+    cases = [
+        (inventory(resp), (1.0, 10.0)),
+        (inventory(copy.deepcopy(resp)), (2.0, 15.0)),
+        (inventory(other), (1.0, 10.0)),
+    ]
+    expected = [waveforms.remove_response(tr.copy(), inv, band).data for inv, band in cases]
+    short = tr.copy()
+    short.data = short.data[:1024].copy()
+    short_expected = waveforms.remove_response(short.copy(), *cases[0]).data
+    calls = []
+    evaluate = Response.get_evalresp_response
+
+    def count(self, *args, **kwargs):
+        calls.append(1)
+        return evaluate(self, *args, **kwargs)
+
+    monkeypatch.setattr(Response, "get_evalresp_response", count)
+    cache = waveforms.ResponseCache(2**20)
+    for (inv, band), want in zip(cases, expected):
+        np.testing.assert_array_equal(waveforms.remove_response(tr.copy(), inv, band, cache).data, want)
+    assert len(calls) == 2  # same response and FFT, despite the different pre-filter
+    np.testing.assert_array_equal(waveforms.remove_response(short, *cases[0], cache).data, short_expected)
+    assert len(calls) == 3  # a different FFT length must be evaluated again
+    assert cache.used_bytes <= cache.max_bytes
+    tiny = waveforms.ResponseCache(1)
+    for _ in range(2):
+        np.testing.assert_array_equal(waveforms.remove_response(tr.copy(), *cases[0], tiny).data, expected[0])
+    assert len(calls) == 5 and tiny.used_bytes == 0
+
+
 def test_the_memory_estimate_counts_the_response_removal():
     """swant clean counted only the copies of the record: 1.8 GB for a day that took 9."""
     import tracemalloc
@@ -363,6 +411,26 @@ def test_the_memory_estimate_counts_the_response_removal():
     assert 0.5 * waveforms.RESPONSE_BYTES < peak <= 1.01 * waveforms.RESPONSE_BYTES
     plain, with_response = (waveforms.read_bytes(200.0, 25.0, given) for given in (False, True))
     assert with_response - plain == 86400 * 50 * waveforms.RESPONSE_BYTES  # removed at 50 Hz, the first stage
+
+
+def test_clean_parallelism_uses_cores_and_respects_available_memory(monkeypatch):
+    from swant import clean
+
+    monkeypatch.setattr(clean.resources, "available_memory", lambda: 60_000_000_000)
+    days, threads, estimate, cache = clean._parallelism(1, 99, 8, 250, 250, (4, 100), False)
+    assert days == 1 and threads > 4
+    assert estimate <= 30_000_000_000
+    assert cache <= waveforms.RESPONSE_CACHE_BYTES
+    monkeypatch.setattr(clean.resources, "available_memory", lambda: 12_000_000_000)
+    days, threads, estimate, cache = clean._parallelism(3, 99, 8, 250, 250, (4, 100), False)
+    assert (days, threads) == (1, 1)
+    assert estimate <= 6_000_000_000
+    assert cache < waveforms.RESPONSE_CACHE_BYTES
+    monkeypatch.setattr(clean.resources, "available_memory", lambda: 1)
+    assert clean._parallelism(3, 99, 8, 250, 250, (4, 100), False)[:2] == (1, 1)
+    changing = iter((12_000_000_000, 60_000_000_000))
+    monkeypatch.setattr(clean.resources, "available_memory", lambda: next(changing))
+    assert clean._parallelism(3, 99, 8, 250, 250, (4, 100), False)[:2] == (1, 1)
 
 
 def test_the_response_removed_between_the_decimations_is_that_of_the_raw_rate(tmp_path):

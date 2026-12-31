@@ -45,6 +45,7 @@ import hashlib
 import os
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from contextlib import ExitStack
 
 import h5py
 import numpy as np
@@ -59,6 +60,8 @@ from .step import Step, data_dir, need
 DAY_FORMAT = 5  # recompute earlier days: whitening width follows the segment's frequency spacing
 WHITEN_SMOOTH_BINS = 10  # width in FFT bins, rounded up to a centered odd window (NoisePy, Seats et al. 2012)
 PAIR_CHUNK = 2000  # pairs transformed back to lags at a time
+STACK_CHUNK_BYTES = 2 * 2**30  # at most this much sub-stack data per buffer
+STACK_OPEN_FILES = 128  # limit the number of HDF5 files kept open
 SEGMENT_BLOCK = 64  # segment spectra held in memory at a time
 
 
@@ -348,29 +351,85 @@ def stack_days(day_files, npair, nlag, method="linear", threads=1, keys=None):
                         cnt[idx] += c
         tot /= np.maximum(cnt, 1)[:, None]
         return tot.astype(np.float32), cnt, None, 0, 0
-    meta, nsub = [], 0
-    for f in day_files:
-        with h5py.File(f, "r") as h:
-            meta.append((f, h["pair"][:], nsub, h["count"].shape[0]))
-            nsub += h["count"].shape[0]
+    with ExitStack() as opened:
+        meta, nsub = [], 0
+        keep_open = len(day_files) <= STACK_OPEN_FILES
+        for f in day_files:
+            with ExitStack() as temporary:
+                h = (opened if keep_open else temporary).enter_context(h5py.File(f, "r"))
+                gp = h["pair"][:]
+                ns = h["count"].shape[0]
+                meta.append((h if keep_open else f, gp, nsub, ns, bool(np.all(gp[1:] >= gp[:-1]))))
+                nsub += ns
+        return _stack_robust(meta, nsub, npair, nlag, threads, keys)
+
+
+def _stack_robust(meta, nsub, npair, nlag, threads, keys):
     tot = np.zeros((npair, nlag), np.float64)
     cnt = np.zeros(npair, np.int64)
     weights = np.zeros((nsub, npair), np.float32)
-    chunk = max(1, min(PAIR_CHUNK, int(64e6 // max(1, nsub * nlag * 4))))  # sub-stacks of a chunk: <= 64 MB
-    down = active = 0
-    for c0 in range(0, npair, chunk):
+    # Account for the stack, its float32 conversion, the pair indices and the
+    # counts before spending memory on the read-ahead buffer.
+    fixed = tot.nbytes + tot.size * 4 + cnt.nbytes + weights.nbytes + sum(gp.nbytes for _, gp, *_ in meta)
+    available = resources.available_memory()
+    budget = STACK_CHUNK_BYTES * (2 if threads > 1 else 1)
+    if available:
+        budget = min(budget, max(0, int(available * resources.MEMORY_FRACTION) - fixed))
+    longest_day = max((ns for _, _, _, ns, _ in meta), default=0)
+    per_pair = max(1, nsub * (nlag * 4 + 4) + longest_day * (nlag * 8 + 4) + 8)
+    prefetch = threads > 1 and budget >= 2 * per_pair
+    chunk = max(1, min(npair, PAIR_CHUNK, (budget // (2 if prefetch else 1)) // per_pair))
+    ahead = prefetch and npair > chunk
+    buffers = [
+        (np.empty((nsub, chunk, nlag), np.float32), np.empty((nsub, chunk), np.int32)) for _ in range(2 if ahead else 1)
+    ]
+    # Reuse the memory into which the consecutive daily records are read.
+    scratch = np.empty((longest_day, chunk, nlag), np.float32)
+
+    def read_block(c0, buffer, scratch):
         c1 = min(npair, c0 + chunk)
-        sub = np.zeros((nsub, c1 - c0, nlag), np.float32)
-        sub_cnt = np.zeros((nsub, c1 - c0), np.int32)
-        for f, gp, s0, ns in meta:
-            cols = np.flatnonzero((gp >= c0) & (gp < c1))
-            if cols.size:
-                with h5py.File(f, "r") as h:
-                    sub[s0 : s0 + ns, gp[cols] - c0] = _traces(h, slice(None), cols, keys)
-                    sub_cnt[s0 : s0 + ns, gp[cols] - c0] = h["count"][:, cols]
-        cnt[c0:c1] = sub_cnt.sum(axis=0)
-        d, a = K.huber_stack_chunk(sub, sub_cnt, tot[c0:c1], weights[:, c0:c1], threads=threads)
-        down, active = down + d, active + a
+        sub, sub_cnt = buffer
+        sub, sub_cnt = sub[:, : c1 - c0], sub_cnt[:, : c1 - c0]
+        # The kernel reads traces only where the count is positive. Those
+        # traces are filled below; missing pairs need only a zero count.
+        sub_cnt.fill(0)
+        for source, gp, s0, ns, ordered in meta:
+            if ordered:
+                lo, hi = np.searchsorted(gp, (c0, c1))
+                if lo == hi:
+                    continue
+                cols = slice(lo, hi)
+            else:  # also accept older or hand-assembled files with unsorted pair IDs
+                cols = np.flatnonzero((gp >= c0) & (gp < c1))
+                if not cols.size:
+                    continue
+            with ExitStack() as temporary:
+                h = source if isinstance(source, h5py.File) else temporary.enter_context(h5py.File(source, "r"))
+                local = gp[cols] - c0
+                if ordered and keys is None and "ccf_rr" not in h and h["ccf"].dtype == np.float32:
+                    h["ccf"].read_direct(scratch, np.s_[:, cols, :], np.s_[:ns, : local.size, :])
+                    traces = scratch[:ns, : local.size]
+                else:
+                    traces = _traces(h, slice(None), cols, keys)
+                sub[s0 : s0 + ns, local] = traces
+                sub_cnt[s0 : s0 + ns, local] = h["count"][:, cols]
+        return sub, sub_cnt
+
+    down = active = 0
+    with ExitStack() as reading:
+        reader = reading.enter_context(ThreadPoolExecutor(1)) if ahead else None
+        pending = reader.submit(read_block, 0, buffers[0], scratch) if ahead else None
+        slot = 0
+        for c0 in range(0, npair, chunk):
+            c1 = min(npair, c0 + chunk)
+            sub, sub_cnt = pending.result() if ahead else read_block(c0, buffers[slot], scratch)
+            slot = 1 - slot if ahead else 0
+            pending = reader.submit(read_block, c1, buffers[slot], scratch) if ahead and c1 < npair else None
+            cnt[c0:c1] = sub_cnt.sum(axis=0)
+            d, a = K.huber_stack_chunk(sub, sub_cnt, tot[c0:c1], weights[:, c0:c1], threads=threads - int(ahead))
+            down, active = down + d, active + a
+            del sub, sub_cnt
+    del buffers, scratch
     return tot.astype(np.float32), cnt, weights, down, active
 
 

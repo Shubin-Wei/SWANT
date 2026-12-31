@@ -563,6 +563,39 @@ def test_chunked_stack_weights_by_joint_windows_and_maps_missing_pairs(tmp_path,
     np.testing.assert_array_equal(ccf, (total / np.maximum(count, 1)[:, None]).astype(np.float32))
 
 
+@pytest.mark.parametrize("love", [False, True])
+def test_robust_stack_same_with_read_ahead_and_small_memory(tmp_path, monkeypatch, love):
+    import h5py
+
+    from swant import correlate
+
+    rng = np.random.default_rng(52)
+    days, npair, nlag = [], 80, 13
+    for k, pairs in enumerate((np.arange(80), np.arange(2, 80, 2), np.arange(79, -1, -1))):
+        path = tmp_path / ("%d.h5" % k)
+        days.append(path)
+        shape = (3, len(pairs), nlag)
+        with h5py.File(path, "w") as h:
+            h["pair"] = pairs
+            h["ccf"] = rng.normal(size=shape).astype(np.float32)
+            if love:
+                h["ccf_rr"] = rng.normal(size=shape).astype(np.float32)
+            h["count"] = rng.integers(0, 5, size=shape[:2], dtype=np.int32)
+    nlag *= 2 if love else 1
+    with monkeypatch.context() as m:
+        m.setattr(correlate, "PAIR_CHUNK", 1)
+        m.setattr(correlate, "STACK_OPEN_FILES", 1)
+        reference = correlate.stack_days(days, npair + 10, nlag, "robust", 1)
+    with monkeypatch.context() as m:
+        m.setattr(correlate, "PAIR_CHUNK", 70)
+        parallel = correlate.stack_days(days, npair + 10, nlag, "robust", 4, keys=["ccf", "ccf_rr"] if love else None)
+    monkeypatch.setattr(correlate.resources, "available_memory", lambda: 1)
+    small = correlate.stack_days(days, npair + 10, nlag, "robust", 4)
+    for result in (parallel, small):
+        for actual, expected in zip(result, reference):
+            np.testing.assert_array_equal(actual, expected)
+
+
 def test_sparse_day_matches_filtered_global_table_without_building_all_pairs(tmp_path, monkeypatch):
     from swant import correlate
 
