@@ -360,9 +360,9 @@ def run(cfg):
             if local_line and cfg["disp"]["fj_points"]:
                 local = ref["local"]
                 step.say(
-                    "disp.fj_points constrain only the whole-array curve. Each local ridge starts from the whole-array seed at %.6g Hz, "
-                    "%.6g km/s, and is traced upwards independently. If that starting point is on the wrong ridge, "
-                    "raise the lower bound of disp.fj_band_hz to a frequency where the slow ridge is clear."
+                    "disp.fj_points constrain only the whole-array curve. Each local ridge starts from the whole-array "
+                    "seed at %.6g Hz, %.6g km/s, and is traced upwards independently. If that starting point is on the "
+                    "wrong ridge, raise the lower bound of disp.fj_band_hz to a frequency where the slow ridge is clear."
                     % (local["freqs"][0], local["array_c"][0])
                 )
         else:
