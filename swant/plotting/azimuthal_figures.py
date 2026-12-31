@@ -14,12 +14,11 @@ from .axes import Panel, legend, line
 def make(cfg, step):
     with step.figure("residuals"):
         residuals(cfg, step)
-    depth = read_table(step.path("depths.csv"), ())
-    if not depth["distinguishable"].any():
-        step.say("  no fast-direction maps: no depth distinguishes signal from false signal")
+    model = read_table(step.path("model.csv"), ())
+    if not model["interpretable"].any():
+        step.say("  no fast-direction maps: no interpretable node")
         return
     sta = F.surfdata_stations(step.path(PROJECT))
-    model = read_table(step.path("model.csv"), ())
     model = model[
         (model["depth_km"] < model["depth_km"].max())
         & F.drawn(cfg, model["depth_km"], folder=STEPS["azimuthal"].folder)
@@ -40,14 +39,6 @@ def draw_maps(cfg, step, table, name, level, velocity, label, unit, sta):
     # Draw at most about 18 x 18 sticks per panel, with the same scale on all panels of a sheet.
     stride = max(1, int(np.ceil(max(len(lon), len(lat)) / 18)))
     selected = F.slice_depths(cfg, levels) if name == "depth" else levels.tolist()
-    if name == "depth" and not cfg["plots"]["slice_depths_km"]:
-        # Keep a distinguishable depth visible when the usual evenly spaced
-        # selection happens to omit all of them.
-        available = levels[mask.any(axis=(0, 1))]
-        if available.size and not np.isin(selected, available).any():
-            k = int(np.argmin(abs(np.asarray(selected) - available[0])))
-            selected[k] = float(available[0])
-            selected.sort()
     for figure, values in F.sheets(name, selected):
         indices = [int(np.argmin(abs(levels - z))) for z in values]
         layers = [(lon, lat, v[:, :, k]) for k in indices]
@@ -78,7 +69,7 @@ def draw_maps(cfg, step, table, name, level, velocity, label, unit, sta):
             if not mask[:, :, k].any():
                 cv.fig.text(
                     position="TC",
-                    text="Signal indistinguishable",
+                    text="No interpretable node",
                     justify="TC",
                     offset="0c/-0.12c",
                     font="8p,Helvetica,black",

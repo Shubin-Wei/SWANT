@@ -71,6 +71,7 @@ output/<步骤>/data/        结果：
   5_starts            starts.csv, fits.csv
   5_resolution        resolution.csv, depth_kernels.csv, centre_kernels.h5
   5_checker_<size>km[_waves]  model.csv, recovery.csv
+  5_azimuthal         model.csv, model.nc, depths.csv, period_maps.csv, residuals.csv, noise.csv
   5_joint             vs_model.csv, anisotropic_model.csv, fit.csv
   5_checker_joint_<size>km  recovery.csv, model_<case>.csv
 ```

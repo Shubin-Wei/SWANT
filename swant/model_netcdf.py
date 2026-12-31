@@ -57,7 +57,7 @@ VARIABLES = {
     ),
     "interpretable": (
         "interpretable",
-        "Sufficient coverage and strength above false signal at distinguishable depth",
+        "Sufficient azimuth coverage and strength above the false signal",
         "1",
         "0 or 1",
     ),

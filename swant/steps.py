@@ -217,7 +217,7 @@ STEPS = {
         "disp",
         "inversion.azimuthal_run:run",
         "plotting.azimuthal_figures:make",
-        "Rayleigh waves: Vsv and 2-psi azimuthal anisotropy",
+        "(optional) Rayleigh waves of regional networks: Vsv and azimuthal anisotropy",
     ),
     "joint": Info(
         "5_joint",

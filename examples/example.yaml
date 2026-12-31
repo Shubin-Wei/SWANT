@@ -162,7 +162,7 @@ joint:
   # ADVANCED — a larger damping hides the anisotropy of the deepest nodes
   gamma_damping: 0.03           # dimensionless damping of Vsh/Vsv towards 1
 
-# Optional — Rayleigh phase velocities: Vsv and 2-psi azimuthal anisotropy (swant azimuthal)
+# Optional — regional networks, Rayleigh phase velocities from 5 s: Vsv and azimuthal anisotropy (swant azimuthal)
 azimuthal:
   weight: 0.4                   # smoothing of Gc/L and Gs/L; regional-array synthetic smoothing sweep
   damping: 0.03                 # damping of Gc/L and Gs/L towards zero

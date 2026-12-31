@@ -3,13 +3,15 @@
 The null test follows Liu et al. (2019), Fig. S9, and Kästle et al. (2022), Fig. 7:
 travel times through the recovered isotropic model, Gaussian errors from the isotropic
 residuals per period, and the same inversion from the same starting model.
-The recovered isotropic model may be too smooth to reproduce real leakage.
+The recovered isotropic model may be too smooth to reproduce real leakage: with the strong
+structure under dense near-surface arrays the test missed half of the false signal, so
+periods shorter than MIN_PERIOD are refused.
 
 In model.csv and period_maps.csv, strength_percent and false_strength_percent are
 half the peak-to-peak variation, in percent; fast_direction_deg is clockwise from
 north, modulo 180 degrees. A value of 1 in interpretable marks sufficient coverage
-and strength at a distinguishable depth/period. The fixed half-space has no
-interpretable anisotropy.
+and a strength above the false signal. The fixed half-space has no interpretable
+anisotropy.
 """
 
 import numpy as np
@@ -27,6 +29,7 @@ from .run import constants, prepare
 FOLDER = STEPS["azimuthal"].folder
 SEED = 42
 COVERAGE = 10  # strictly more than 10 of 12 bins (Kästle et al. 2022, > 300 degrees)
+MIN_PERIOD = 5.0  # s, the shortest period of Liu et al. (2019), 5-40 s
 
 
 def outdated(cfg):
@@ -79,21 +82,31 @@ def residual_spread(observed, predicted, rows, periods):
 
 
 def interpret(strength, false_strength, bins):
-    """For each depth (or period), compare only the nodes with sufficient azimuth coverage.
+    """At each depth (or period), mark the nodes with sufficient azimuth coverage whose strength exceeds the 95th
+    percentile of the false strength at such nodes; false signal alone would exceed it at about 5 % of them.
 
-    The decision is a practical rule set for SWANT: the median must exceed the null
-    model's 95th percentile. It is not a literature-derived significance test.
+    Returns the median strength, that percentile, the share of nodes above it (%), and the masks of the nodes not
+    above it and of the interpretable ones.
     """
     covered = bins > COVERAGE
-    median, threshold = np.full(len(strength), np.nan), np.full(len(strength), np.nan)
+    median, threshold, share = np.full((3, len(strength)), np.nan)
     for k, seen in enumerate(covered):
         if seen.any():
             median[k] = np.median(strength[k][seen])
             threshold[k] = np.percentile(false_strength[k][seen], 95)
-    distinguishable = median > threshold
-    low = strength <= threshold[:, None, None]
-    valid = covered & distinguishable[:, None, None] & (strength > threshold[:, None, None])
-    return median, threshold, distinguishable, low, valid
+            share[k] = 100 * np.mean(strength[k][seen] > threshold[k])
+    above = strength > threshold[:, None, None]
+    return median, threshold, share, ~above, covered & above
+
+
+def check_periods(periods):
+    if min(periods) < MIN_PERIOD - 1e-6:
+        raise StepError(
+            "swant azimuthal is for regional networks: periods of %g s and longer (Liu et al. 2019), and these are"
+            " %.3g-%.3g s. Under dense near-surface arrays strong structure looks like azimuthal anisotropy, and the"
+            " no-anisotropy test does not show it. With enough longer periods, set the upper end of inv.band_hz to %g"
+            % (MIN_PERIOD, min(periods), max(periods), 1 / MIN_PERIOD)
+        )
 
 
 def run(cfg):
@@ -110,16 +123,20 @@ def run(cfg):
             "minimum occupied azimuth bins (exclusive)", COVERAGE, "Kästle et al. (2022): >300 degrees of coverage"
         )
         step.constant(
-            "false signal percentile", 95, "SWANT decision rule: the covered-node median must exceed this value"
+            "false signal percentile", 95, "SWANT rule: a node is interpretable when its strength exceeds this value"
         )
         step.say("strength in percent (half peak-to-peak); fast direction in degrees clockwise from north")
+        step.constant("shortest period (s)", MIN_PERIOD, "Liu et al. (2019): 5-40 s")
         step.say(
-            "a depth is distinguishable when the median strength exceeds the 95th percentile of false strength at nodes with > 10 of 12 azimuth bins"
+            "a node is interpretable with > 10 of 12 azimuth bins and a strength above the 95th percentile of the false"
+            " strength at such nodes of its depth"
         )
         step.say("the isotropic model used for the test is smoothed and can underestimate leakage from real structure")
         workers, how = resources.cores(cfg["cores"])
         step.say("cores: %d (%s)" % (workers, how))
         pdir, _, _ = prepare(cfg, step, disp)
+        project = dsurf_input.read_project(pdir)
+        check_periods(project.control.periods_rc)
         from ..plotting.inv_figures import surfdata_stations
         from ..plotting.maps import hull_ring
 
@@ -130,7 +147,6 @@ def run(cfg):
             raise StepError(
                 "the retained stations lie on a line; swant azimuthal requires an areal array (data.array: areal)"
             ) from None
-        project = dsurf_input.read_project(pdir)
         az = AzimuthalInversion(project, workers, P.vp_vs(cfg), say=step.say)
         weight, damping = (cfg["azimuthal"][key] for key in ("weight", "damping"))
         rows = project.measurements.row_periods()
@@ -196,11 +212,11 @@ def run(cfg):
         args = (periods, project.control.minthk, workers, P.vp_vs(cfg))
         c, a, direction = forward_period_azim(project.depths, vsv, gc, gs, *args)
         _, false_a, _ = forward_period_azim(project.depths, syn_vs, syn_gc, syn_gs, *args)
-        write_periods(step, project, c, a, direction, false_a, np.array(period_bins), usable)
+        write_periods(step, project, c, a, direction, false_a, np.array(period_bins))
         step.draw()
         if not usable:
             raise StepError(
-                "azimuthal anisotropy cannot be distinguished from the false signal at any depth; see data/depths.csv"
+                "no node has enough azimuth coverage and a strength above the false signal; see data/depths.csv"
             )
 
 
@@ -211,20 +227,20 @@ def coordinates(project, levels):
 
 
 def write_tables(step, project, vsv, amp, phi, false, bins):
-    median, threshold, good, low, mask = interpret(amp, false, bins)
+    median, threshold, share, low, mask = interpret(amp, false, bins)
     depth = project.depths[:-1]
-    for z, m, t, ok in zip(depth, median, threshold, good):
+    for row in zip(depth, median, threshold, share):
         step.say(
-            "depth %.4g km: median %.3g %%, false signal p95 %.3g %%: %s"
-            % (z, m, t, "distinguishable" if ok else "cannot distinguish signal from false signal")
+            "depth %.4g km: median %.3g %%, false signal p95 %.3g %%; %.0f %% of the covered nodes above it (5 %% with"
+            " false signal alone)" % row
         )
     np.savetxt(
         step.path("depths.csv"),
-        np.c_[depth, (bins > COVERAGE).sum(axis=(1, 2)), median, threshold, good],
-        fmt=["%.9g", "%d", "%.9g", "%.9g", "%d"],
+        np.c_[depth, (bins > COVERAGE).sum(axis=(1, 2)), median, threshold, share],
+        fmt=["%.9g", "%d", "%.9g", "%.9g", "%.9g"],
         delimiter=",",
         comments="",
-        header="depth_km,covered_nodes,median_strength_percent,false_p95_percent,distinguishable",
+        header="depth_km,covered_nodes,median_strength_percent,false_p95_percent,share_above_percent",
     )
     # The half-space is fixed; include its Vsv but mark its anisotropy as unavailable.
     shape = vsv[:, 1:-1, 1:-1].shape
@@ -247,10 +263,10 @@ def write_tables(step, project, vsv, amp, phi, false, bins):
     header = "lon,lat,depth_km,vsv_kms,strength_percent,fast_direction_deg,azimuth_bins,false_strength_percent,false_p95_percent,below_false_p95,interpretable"
     np.savetxt(step.path("model.csv"), np.c_[tuple(cols)], fmt="%.9g", delimiter=",", header=header, comments="")
     write_csv_model(step.path("model.csv"), "rayleigh")
-    return bool(good.any())
+    return bool(mask.any())
 
 
-def write_periods(step, project, phase, amp, phi, false, bins, usable):
+def write_periods(step, project, phase, amp, phi, false, bins):
     _, threshold, _, low, mask = interpret(amp, false, bins)
     limits = np.broadcast_to(threshold[:, None, None], amp.shape)
     cols = [
@@ -262,7 +278,7 @@ def write_periods(step, project, phase, amp, phi, false, bins, usable):
         false.ravel(),
         limits.ravel(),
         low.ravel(),
-        (mask & usable).ravel(),
+        mask.ravel(),
     ]
     header = "lon,lat,period_s,phase_kms,strength_percent,fast_direction_deg,azimuth_bins,false_strength_percent,false_p95_percent,below_false_p95,interpretable"
     np.savetxt(step.path("period_maps.csv"), np.c_[tuple(cols)], fmt="%.9g", delimiter=",", header=header, comments="")

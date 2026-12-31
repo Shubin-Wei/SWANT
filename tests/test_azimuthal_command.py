@@ -68,32 +68,32 @@ def test_residual_spread_and_decision():
     noise = np.ones_like(amp)
     noise[0, 0, 2] = 100  # an uncovered false signal is excluded from the percentile
     bins = np.array([[[11, 12, 10]], [[11, 12, 10]], [[10, 0, 10]]])
-    median, threshold, good, low, valid = interpret(amp, noise, bins)
+    median, threshold, share, low, valid = interpret(amp, noise, bins)
     np.testing.assert_allclose(median, [2.5, 1, np.nan])
     np.testing.assert_allclose(threshold, [1, 1, np.nan])
-    assert good.tolist() == [True, False, False]
+    np.testing.assert_allclose(share, [100, 0, np.nan])
     assert low[1, 0, 0] and valid.sum() == 2
     assert valid[0, 0].tolist() == [True, True, False]
 
 
-def small_data(tmp_path):
+def small_data(tmp_path, periods=(6, 10, 16)):
     sta = tmp_path / "stations.csv"
-    sta.write_text("station,lon,lat\nA,0,0\nB,0.02,0\nC,0,0.02\nD,0.02,0.02\n")
+    sta.write_text("station,lon,lat\nA,0,0\nB,2,0\nC,0,2\nD,2,2\n")
     data = tmp_path / "dispersion.csv"
     data.write_text(
         "sta1,sta2,period_s,c_kms\n"
-        + "".join("%s,%s,%g,1.8\n" % (a, b, t) for a, b in combinations("ABCD", 2) for t in (0.3, 0.5, 0.8))
+        + "".join("%s,%s,%g,3.2\n" % (a, b, t) for a, b in combinations("ABCD", 2) for t in periods)
     )
     start = tmp_path / "start.csv"
-    start.write_text("0,2\n0.5,2\n1,2\n4,2\n")
+    start.write_text("0,3.5\n20,3.5\n50,3.5\n150,3.5\n")
     path = tmp_path / "config.yaml"
     path.write_text(
         yaml.safe_dump(
             dict(
                 output_dir=str(tmp_path / "output"),
-                data=dict(station_file=str(sta), velocity_range_kms=[1, 3]),
+                data=dict(station_file=str(sta), velocity_range_kms=[2, 5]),
                 dispersion=dict(file=str(data)),
-                inv=dict(grid_km=1, depths_km=[0, 0.5, 1, 4], start_model_file=str(start), iterations=1),
+                inv=dict(grid_km=100, depths_km=[0, 20, 50, 150], start_model_file=str(start), iterations=1),
                 plots=dict(relief=None, dpi=72),
                 cores=1,
             )
@@ -102,12 +102,23 @@ def small_data(tmp_path):
     return path
 
 
+@pytest.mark.parametrize("periods", [(0.3, 0.5, 0.8), (3, 6, 10)])
+def test_periods_of_near_surface_arrays_are_refused(tmp_path, capsys, periods):
+    path = small_data(tmp_path, periods)
+    cfg = config.load(path)
+    api.run("disp", cfg)
+    assert cli.main(["azimuthal", "-c", str(path)]) == 1
+    err = capsys.readouterr().err
+    assert "regional networks" in err and "inv.band_hz" in err
+    assert not (Path(cfg["output_dir"]) / FOLDER / "data/model.csv").exists()
+
+
 def test_command_refuses_insufficient_coverage_but_tables_can_be_read_and_redrawn(tmp_path, capsys):
     path = small_data(tmp_path)
     cfg = config.load(path)
     api.run("disp", cfg)
     assert cli.main(["azimuthal", "-c", str(path)]) == 1
-    assert "cannot be distinguished" in capsys.readouterr().err
+    assert "no node has enough azimuth coverage" in capsys.readouterr().err
     folder = Path(cfg["output_dir"]) / FOLDER
     model = api.read_model(cfg, azimuthal=True)
     period = api.read_maps(cfg, azimuthal=True)
@@ -143,9 +154,9 @@ def test_saved_distinguishable_model_draws_both_map_types(tmp_path):
         shape = (p.control.nz - 1, p.control.ny - 2, p.control.nx - 2)
         amp = np.full(shape, 2.0)
         assert write_tables(step, p, p.vs, amp, amp * 20, amp / 10, np.full(shape, 12))
-        write_periods(step, p, amp, amp, amp * 20, amp / 10, np.full(shape, 12), True)
+        write_periods(step, p, amp, amp, amp * 20, amp / 10, np.full(shape, 12))
         Path(step.path("residuals.csv")).write_text(
-            "period_s,observed_s,isotropic_s,anisotropic_s\n0.3,2,2.1,2.01\n0.5,3,3.1,3.01\n"
+            "period_s,observed_s,isotropic_s,anisotropic_s\n6,2,2.1,2.01\n10,3,3.1,3.01\n"
         )
         step.draw()
     folder = Path(cfg["output_dir"]) / FOLDER
