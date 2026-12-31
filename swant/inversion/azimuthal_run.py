@@ -102,7 +102,7 @@ def interpret(strength, false_strength, bins):
 def check_periods(periods):
     if min(periods) < MIN_PERIOD - 1e-6:
         raise StepError(
-            "swant azimuthal is for regional networks: periods of %g s and longer (Liu et al. 2019), and these are"
+            "this step is for regional networks: periods of %g s and longer (Liu et al. 2019), and these are"
             " %.3g-%.3g s. Under dense near-surface arrays strong structure looks like azimuthal anisotropy, and the"
             " no-anisotropy test does not show it. With enough longer periods, set the upper end of inv.band_hz to %g"
             % (MIN_PERIOD, min(periods), max(periods), 1 / MIN_PERIOD)
