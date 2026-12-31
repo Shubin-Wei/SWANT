@@ -183,181 +183,10 @@ def run(cfg):
         sta = stations.used(cfg)
         maps.hull_ring([s["lon"] for s in sta.values()], [s["lat"] for s in sta.values()])
     with Step(cfg, DIR, ["data", "inv", "cores"]) as step:
-        inv, wave = dict(cfg["inv"]), cfg["data"]["wave"]
-        constants(step, wave)
+        constants(step, cfg["data"]["wave"])
         n_cores, how = resources.cores(cfg["cores"])
         step.say("cores: %d (%s)" % (n_cores, how))
-        all_kinds = P.kinds(inv["data"])
-        tab, need_pairs = measurements(step, inv, disp)
-        avgs, used = {}, {}
-        for kind in all_kinds:
-            if not np.isfinite(tab[P.KINDS[kind][0]]).any():
-                raise RuntimeError("no %s-velocity measurements in %s" % (kind, disp))
-            avgs[kind] = inversion_curve(tab, kind, need_pairs)
-            if not len(avgs[kind]):
-                problem = "no %s-velocity period has %d pairs" % (kind, need_pairs)
-                raise too_few(problem, tab, {kind: avgs[kind]}, need_pairs, inv, bool(cfg["dispersion"]["file"]))
-            used[kind] = {round(float(t), 6) for t in avgs[kind][:, 0]}
-        recs, periods, merged = P.records(tab, inv["data"], used)
-        if merged:
-            step.say(
-                "  stations at the same place: %d velocities averaged with those of another pair between the same "
-                "two places (DSurfTomo knows a station by its coordinates)" % merged
-            )
-        for kind, ps in periods.items():
-            if len(ps) < 2:
-                problem = "fewer than 2 %s-velocity periods of the inversion grid have %d pairs" % (kind, need_pairs)
-                raise too_few(problem, tab, avgs, need_pairs, inv, bool(cfg["dispersion"]["file"]))
-            rule = (
-                "supplied periods plus the native inversion grid"
-                if P.external_periods(tab, kind).size
-                else "every %d-th of the 1-2-5 grid of frequencies and both ends" % P.INV_EVERY
-            )
-            step.say(
-                "%s velocity: %d periods, %s, %s"
-                % (kind, len(ps), told_band(1 / ps[-1], 1 / ps[0], by_period(1 / np.array(ps))), rule)
-            )
-        step.say(
-            "%d pairs, %d travel times (inv.data = %s)" % (len(recs), sum(len(r["values"]) for r in recs), inv["data"])
-        )
-        if sum(len(a) for a in avgs.values()) < 3:
-            problem = "only %d periods of the inversion grid have %d pairs: too few for a 1-D model, which needs 3"
-            raise too_few(
-                problem % (sum(len(a) for a in avgs.values()), need_pairs),
-                tab,
-                avgs,
-                need_pairs,
-                inv,
-                bool(cfg["dispersion"]["file"]),
-            )
-        if "phase" in periods:
-            sides_differ_at(os.path.join(os.path.dirname(disp), "measurements.h5"), periods["phase"], step.say)
-        step.say("average curves: median over the pairs, periods with >= %d pairs" % need_pairs)
-        pairs = np.column_stack((tab["sta1"], tab["sta2"]))
-        biases = []
-        for kind, avg in avgs.items():
-            bias = S.coverage_bias(np.round(tab["period_s"], 6), tab[P.KINDS[kind][0]], pairs, avg)
-            if bias is not None:
-                biases.append((kind, *bias))
-        if biases:
-            kind, short, long, difference, common = max(biases, key=lambda b: abs(b[3]))
-            step.say(
-                "average curves: largest change of the longer-period median from changing pair coverage: "
-                "%s velocity at %.6g and %.6g s, %+.2f %% (%d common pairs)" % (kind, short, long, difference, common)
-            )
-        else:
-            step.say("average curves: no common pairs between adjacent inversion periods")
-        lam_kind = "phase" if "phase" in avgs and len(avgs["phase"]) else "group"
-        lam_min = float((avgs[lam_kind][:, 0] * avgs[lam_kind][:, 1]).min())
-        hi, lo = (2, 3) if wave == "rayleigh" else (4, 6)  # Love: half of the sensitivity lies above 0.14-0.23 lambda
-        step.say(
-            "shortest wavelength: %.3g km (%s); shallowest depth constrained by the data ~%.3g-%.3g km "
-            "(lambda/%d to lambda/%d; shallower nodes are controlled mainly by smoothing)"
-            % (lam_min, lam_kind, lam_min / lo, lam_min / hi, lo, hi)
-        )
-        step.number("shallowest depth constrained by the data (km)", [round(lam_min / k, 2) for k in (lo, hi)])
-        if inv["depths_km"] is not None:
-            z = np.array(inv["depths_km"], float)
-        else:
-            z = np.array(
-                step.derive(
-                    "inv.depths_km",
-                    [round(float(v), 3) for v in S.depth_nodes(avgs[lam_kind])],
-                    "from 0 in steps of max(shortest wavelength / 4, depth / 4) to the first node past "
-                    "the longest wavelength (the last node: fixed half-space), at round depths (first step "
-                    "1, 2 or 5 x 10^k km, then 1, 1.5, 2, 3, 4, 5, 7.5 x 10^k km); wavelengths from the %s velocities"
-                    % lam_kind,
-                )
-            )
-        T = np.concatenate([a[:, 0] for a in avgs.values()])
-        d = np.concatenate([a[:, 1] for a in avgs.values()])
-        npairs = np.concatenate([a[:, 2] for a in avgs.values()])
-        grp = np.concatenate([np.full(len(a), kind == "group") for kind, a in avgs.items()])
-        loss = (inv["qs"], float(inv["qs_reference_hz"] or 1), z, wave, P.vp_vs(cfg))
-        if inv["start_model_file"]:
-            mz, mv = S.read_node_model(inv["start_model_file"])
-            if z[-1] > mz[-1] + 1e-6:
-                raise RuntimeError("inv.start_model_file ends at %.3f km; the nodes reach %.3f km" % (mz[-1], z[-1]))
-            vs = np.interp(z, mz, mv)
-            step.say("starting model: %s interpolated to the nodes" % inv["start_model_file"])
-            with open(step.path("start_fit.csv"), "w") as fh:
-                fh.write("period_s,velocity,pairs,v_average_kms,v_start_model_kms\n")
-                for kind, a in avgs.items():
-                    for t, v, n in a:
-                        fh.write("%.6f,%s,%d,%.5f,\n" % (t, kind, n, v))
-        else:
-            step.say(
-                "starting model: 1-D inversion of the average curve%s, %d velocities at %d periods, for Vs at %d depth nodes"
-                % ("s" if len(avgs) > 1 else "", len(T), len(np.unique(T)), len(z))
-            )
-            invert = partial(S.invert1d, z=z, log=step.say, group=grp, vp_vs=P.vp_vs(cfg), wave=wave)
-            if inv["qs"] is None:
-                vs, pred, _ = invert(T, d)
-            else:
-                vs, pred = attenuation.start_model(T, d, grp, invert, *loss)
-            with open(step.path("start_fit.csv"), "w") as fh:
-                fh.write("period_s,velocity,pairs,v_average_kms,v_start_model_kms\n")
-                for t, g_, n, a, b in zip(T, grp, npairs, d, pred):
-                    fh.write("%.6f,%s,%d,%.5f,%.5f\n" % (t, "group" if g_ else "phase", n, a, b))
-            step.number("1-D fit rms (km/s)", round(float(np.sqrt(np.mean((d - pred) ** 2))), 4))
-            step.number("1-D relative fit rms (%)", round(100 * float(np.sqrt(np.mean(((d - pred) / d) ** 2))), 3))
-        np.savetxt(step.path("start_model.csv"), np.c_[z, vs], fmt="%.4f,%.5f", header="depth_km,vs_kms", comments="")
-        if inv["qs"] is not None:
-            periods, seen = attenuation.correct(recs, periods, vs, *loss)
-            step.number("mean Q seen at each period (s)", seen)
-            step.say(
-                "attenuation (inv.qs): its dispersion is taken out; Vs is that at %g Hz, and the periods below are shifted"
-                " from the measured ones by the same small factor" % loss[1]
-            )
-        spacing = grid_spacing(step, inv, tab, lam_kind)
-        inv["vs_min"] = (
-            inv["vs_min_kms"]
-            if inv["vs_min_kms"] is not None
-            else step.derive(
-                "inv.vs_min_kms",
-                round_step(0.6 * float(vs.min()), "down"),
-                "0.6 x the slowest Vs of the starting model, rounded down",
-            )
-        )
-        inv["vs_max"] = (
-            inv["vs_max_kms"]
-            if inv["vs_max_kms"] is not None
-            else step.derive(
-                "inv.vs_max_kms",
-                min(round_step(1.4 * float(vs.max()), "up"), VS_LIMIT),
-                "1.4 x the fastest Vs of the starting model, rounded up, at most %g" % VS_LIMIT,
-            )
-        )
-        if not inv["vs_min"] < inv["vs_max"]:  # one bound given, the other from the starting model
-            raise C.ConfigError(
-                "inv.vs_min_kms %g is not below inv.vs_max_kms %g" % (float(inv["vs_min"]), float(inv["vs_max"]))
-            )
-        pdir = step.path(PROJECT)
-        if os.path.isdir(pdir):
-            shutil.rmtree(pdir)
-        os.makedirs(pdir)
-        info = P.write_surfdata(recs, os.path.join(pdir, "surfdata.dat"), wave)
-        g = P.grid(info["stations"], spacing)
-        P.write_control(os.path.join(pdir, "DSurfTomo.in"), g, len(z), info["nsrc"], inv, periods, wave=wave)
-        P.write_model(os.path.join(pdir, "MOD"), z, vs, g)
-        P.write_topography(pdir, cfg, g, periods)
-        step.say(
-            "grid: %d x %d nodes (latitude x longitude) every %.3g km, %d depth nodes; %d travel times"
-            % (g["nx"], g["ny"], spacing, len(z), info["travel_times"])
-        )
-        if lam_kind == "phase":
-            step.say("  " + small_bodies(inv["travel_times"], lam_min))
-        n_inner = (g["nx"] - 2) * (g["ny"] - 2) * (len(z) - 1)
-        if inv["grid_km"] is None and n_inner > 25000:
-            near = float(np.median(nearest_neighbour_km(*np.array(info["stations"])[:, ::-1].T)))
-            step.say(
-                "  large automatic grid: %d unknowns for %d travel times, %.3g nodes per median station spacing "
-                "(%.3g km). The grid follows the wavelengths, not the stations; a larger inv.grid_km is faster"
-                % (n_inner, info["travel_times"], near / spacing, near)
-            )
-        if wave == "love" and "phase" in all_kinds:
-            c = [v for r in recs for (kind, _), v in r["values"].items() if kind == "phase"]
-            note_faster_than_half_space(step, np.array(c), float(vs[-1]))
+        pdir, z, vs = prepare(cfg, step, disp)
         solve(pdir, n_cores, step, P.vp_vs(cfg))
         results(pdir, step.data, z, vs, step)
         from . import joint_run
@@ -365,6 +194,185 @@ def run(cfg):
         for note in joint_run.notes_after(cfg):
             step.say(note)
         step.draw()
+
+
+def prepare(cfg, step, disp):
+    """Prepare the travel times, grid and starting model used by the 3-D inversions."""
+    from .. import config as C
+
+    inv, wave = dict(cfg["inv"]), cfg["data"]["wave"]
+    all_kinds = P.kinds(inv["data"])
+    tab, need_pairs = measurements(step, inv, disp)
+    avgs, used = {}, {}
+    for kind in all_kinds:
+        if not np.isfinite(tab[P.KINDS[kind][0]]).any():
+            raise RuntimeError("no %s-velocity measurements in %s" % (kind, disp))
+        avgs[kind] = inversion_curve(tab, kind, need_pairs)
+        if not len(avgs[kind]):
+            problem = "no %s-velocity period has %d pairs" % (kind, need_pairs)
+            raise too_few(problem, tab, {kind: avgs[kind]}, need_pairs, inv, bool(cfg["dispersion"]["file"]))
+        used[kind] = {round(float(t), 6) for t in avgs[kind][:, 0]}
+    recs, periods, merged = P.records(tab, inv["data"], used)
+    if merged:
+        step.say(
+            "  stations at the same place: %d velocities averaged with those of another pair between the same "
+            "two places (DSurfTomo knows a station by its coordinates)" % merged
+        )
+    for kind, ps in periods.items():
+        if len(ps) < 2:
+            problem = "fewer than 2 %s-velocity periods of the inversion grid have %d pairs" % (kind, need_pairs)
+            raise too_few(problem, tab, avgs, need_pairs, inv, bool(cfg["dispersion"]["file"]))
+        rule = (
+            "supplied periods plus the native inversion grid"
+            if P.external_periods(tab, kind).size
+            else "every %d-th of the 1-2-5 grid of frequencies and both ends" % P.INV_EVERY
+        )
+        step.say(
+            "%s velocity: %d periods, %s, %s"
+            % (kind, len(ps), told_band(1 / ps[-1], 1 / ps[0], by_period(1 / np.array(ps))), rule)
+        )
+    step.say(
+        "%d pairs, %d travel times (inv.data = %s)" % (len(recs), sum(len(r["values"]) for r in recs), inv["data"])
+    )
+    if sum(len(a) for a in avgs.values()) < 3:
+        problem = "only %d periods of the inversion grid have %d pairs: too few for a 1-D model, which needs 3"
+        raise too_few(
+            problem % (sum(len(a) for a in avgs.values()), need_pairs),
+            tab,
+            avgs,
+            need_pairs,
+            inv,
+            bool(cfg["dispersion"]["file"]),
+        )
+    if "phase" in periods:
+        sides_differ_at(os.path.join(os.path.dirname(disp), "measurements.h5"), periods["phase"], step.say)
+    step.say("average curves: median over the pairs, periods with >= %d pairs" % need_pairs)
+    pairs = np.column_stack((tab["sta1"], tab["sta2"]))
+    biases = []
+    for kind, avg in avgs.items():
+        bias = S.coverage_bias(np.round(tab["period_s"], 6), tab[P.KINDS[kind][0]], pairs, avg)
+        if bias is not None:
+            biases.append((kind, *bias))
+    if biases:
+        kind, short, long, difference, common = max(biases, key=lambda b: abs(b[3]))
+        step.say(
+            "average curves: largest change of the longer-period median from changing pair coverage: "
+            "%s velocity at %.6g and %.6g s, %+.2f %% (%d common pairs)" % (kind, short, long, difference, common)
+        )
+    else:
+        step.say("average curves: no common pairs between adjacent inversion periods")
+    lam_kind = "phase" if "phase" in avgs and len(avgs["phase"]) else "group"
+    lam_min = float((avgs[lam_kind][:, 0] * avgs[lam_kind][:, 1]).min())
+    hi, lo = (2, 3) if wave == "rayleigh" else (4, 6)  # Love: half of the sensitivity lies above 0.14-0.23 lambda
+    step.say(
+        "shortest wavelength: %.3g km (%s); shallowest depth constrained by the data ~%.3g-%.3g km "
+        "(lambda/%d to lambda/%d; shallower nodes are controlled mainly by smoothing)"
+        % (lam_min, lam_kind, lam_min / lo, lam_min / hi, lo, hi)
+    )
+    step.number("shallowest depth constrained by the data (km)", [round(lam_min / k, 2) for k in (lo, hi)])
+    if inv["depths_km"] is not None:
+        z = np.array(inv["depths_km"], float)
+    else:
+        z = np.array(
+            step.derive(
+                "inv.depths_km",
+                [round(float(v), 3) for v in S.depth_nodes(avgs[lam_kind])],
+                "from 0 in steps of max(shortest wavelength / 4, depth / 4) to the first node past "
+                "the longest wavelength (the last node: fixed half-space), at round depths (first step "
+                "1, 2 or 5 x 10^k km, then 1, 1.5, 2, 3, 4, 5, 7.5 x 10^k km); wavelengths from the %s velocities"
+                % lam_kind,
+            )
+        )
+    T = np.concatenate([a[:, 0] for a in avgs.values()])
+    d = np.concatenate([a[:, 1] for a in avgs.values()])
+    npairs = np.concatenate([a[:, 2] for a in avgs.values()])
+    grp = np.concatenate([np.full(len(a), kind == "group") for kind, a in avgs.items()])
+    loss = (inv["qs"], float(inv["qs_reference_hz"] or 1), z, wave, P.vp_vs(cfg))
+    if inv["start_model_file"]:
+        mz, mv = S.read_node_model(inv["start_model_file"])
+        if z[-1] > mz[-1] + 1e-6:
+            raise RuntimeError("inv.start_model_file ends at %.3f km; the nodes reach %.3f km" % (mz[-1], z[-1]))
+        vs = np.interp(z, mz, mv)
+        step.say("starting model: %s interpolated to the nodes" % inv["start_model_file"])
+        with open(step.path("start_fit.csv"), "w") as fh:
+            fh.write("period_s,velocity,pairs,v_average_kms,v_start_model_kms\n")
+            for kind, a in avgs.items():
+                for t, v, n in a:
+                    fh.write("%.6f,%s,%d,%.5f,\n" % (t, kind, n, v))
+    else:
+        step.say(
+            "starting model: 1-D inversion of the average curve%s, %d velocities at %d periods, for Vs at %d depth nodes"
+            % ("s" if len(avgs) > 1 else "", len(T), len(np.unique(T)), len(z))
+        )
+        invert = partial(S.invert1d, z=z, log=step.say, group=grp, vp_vs=P.vp_vs(cfg), wave=wave)
+        if inv["qs"] is None:
+            vs, pred, _ = invert(T, d)
+        else:
+            vs, pred = attenuation.start_model(T, d, grp, invert, *loss)
+        with open(step.path("start_fit.csv"), "w") as fh:
+            fh.write("period_s,velocity,pairs,v_average_kms,v_start_model_kms\n")
+            for t, g_, n, a, b in zip(T, grp, npairs, d, pred):
+                fh.write("%.6f,%s,%d,%.5f,%.5f\n" % (t, "group" if g_ else "phase", n, a, b))
+        step.number("1-D fit rms (km/s)", round(float(np.sqrt(np.mean((d - pred) ** 2))), 4))
+        step.number("1-D relative fit rms (%)", round(100 * float(np.sqrt(np.mean(((d - pred) / d) ** 2))), 3))
+    np.savetxt(step.path("start_model.csv"), np.c_[z, vs], fmt="%.4f,%.5f", header="depth_km,vs_kms", comments="")
+    if inv["qs"] is not None:
+        periods, seen = attenuation.correct(recs, periods, vs, *loss)
+        step.number("mean Q seen at each period (s)", seen)
+        step.say(
+            "attenuation (inv.qs): its dispersion is taken out; Vs is that at %g Hz, and the periods below are shifted"
+            " from the measured ones by the same small factor" % loss[1]
+        )
+    spacing = grid_spacing(step, inv, tab, lam_kind)
+    inv["vs_min"] = (
+        inv["vs_min_kms"]
+        if inv["vs_min_kms"] is not None
+        else step.derive(
+            "inv.vs_min_kms",
+            round_step(0.6 * float(vs.min()), "down"),
+            "0.6 x the slowest Vs of the starting model, rounded down",
+        )
+    )
+    inv["vs_max"] = (
+        inv["vs_max_kms"]
+        if inv["vs_max_kms"] is not None
+        else step.derive(
+            "inv.vs_max_kms",
+            min(round_step(1.4 * float(vs.max()), "up"), VS_LIMIT),
+            "1.4 x the fastest Vs of the starting model, rounded up, at most %g" % VS_LIMIT,
+        )
+    )
+    if not inv["vs_min"] < inv["vs_max"]:  # one bound given, the other from the starting model
+        raise C.ConfigError(
+            "inv.vs_min_kms %g is not below inv.vs_max_kms %g" % (float(inv["vs_min"]), float(inv["vs_max"]))
+        )
+    pdir = step.path(PROJECT)
+    if os.path.isdir(pdir):
+        shutil.rmtree(pdir)
+    os.makedirs(pdir)
+    info = P.write_surfdata(recs, os.path.join(pdir, "surfdata.dat"), wave)
+    g = P.grid(info["stations"], spacing)
+    P.write_control(os.path.join(pdir, "DSurfTomo.in"), g, len(z), info["nsrc"], inv, periods, wave=wave)
+    P.write_model(os.path.join(pdir, "MOD"), z, vs, g)
+    P.write_topography(pdir, cfg, g, periods)
+    step.say(
+        "grid: %d x %d nodes (latitude x longitude) every %.3g km, %d depth nodes; %d travel times"
+        % (g["nx"], g["ny"], spacing, len(z), info["travel_times"])
+    )
+    if lam_kind == "phase":
+        step.say("  " + small_bodies(inv["travel_times"], lam_min))
+    n_inner = (g["nx"] - 2) * (g["ny"] - 2) * (len(z) - 1)
+    if inv["grid_km"] is None and n_inner > 25000:
+        near = float(np.median(nearest_neighbour_km(*np.array(info["stations"])[:, ::-1].T)))
+        step.say(
+            "  large automatic grid: %d unknowns for %d travel times, %.3g nodes per median station spacing "
+            "(%.3g km). The grid follows the wavelengths, not the stations; a larger inv.grid_km is faster"
+            % (n_inner, info["travel_times"], near / spacing, near)
+        )
+    if wave == "love" and "phase" in all_kinds:
+        c = [v for r in recs for (kind, _), v in r["values"].items() if kind == "phase"]
+        note_faster_than_half_space(step, np.array(c), float(vs[-1]))
+    return pdir, z, vs
 
 
 def small_bodies(travel_times, wavelength):

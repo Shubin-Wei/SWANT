@@ -24,6 +24,43 @@ VARIABLES = {
         "%",
         "200 * (vsh - vsv) / (vsh + vsv)",
     ),
+    "strength_percent": (
+        "strength_percent",
+        "Azimuthal anisotropy strength, half peak-to-peak",
+        "%",
+        "50 * hypot(Gc/L, Gs/L)",
+    ),
+    "fast_direction_deg": (
+        "fast_direction_deg",
+        "Fast direction clockwise from north (0 to 180 degrees)",
+        "degrees",
+        "0.5 * atan2(Gs, Gc)",
+    ),
+    "azimuth_bins": ("azimuth_bins", "Number of occupied azimuth bins out of 12", "1", "path azimuth coverage"),
+    "false_strength_percent": (
+        "false_strength_percent",
+        "Strength recovered from isotropic synthetic data",
+        "%",
+        "no-anisotropy test",
+    ),
+    "false_p95_percent": (
+        "false_p95_percent",
+        "95th percentile of false strength at this depth",
+        "%",
+        "no-anisotropy test, coverage > 10 bins",
+    ),
+    "below_false_p95": (
+        "below_false_p95",
+        "Strength at or below false signal 95th percentile",
+        "1",
+        "strength <= false_p95",
+    ),
+    "interpretable": (
+        "interpretable",
+        "Sufficient coverage and strength above false signal at distinguishable depth",
+        "1",
+        "0 or 1",
+    ),
     "ratio_share": ("ratio_share", "Recovered share of Vsh/Vsv", "1", "depth averaging kernels"),
     "ratio_depth_centre_km": (
         "ratio_depth_centre_km",

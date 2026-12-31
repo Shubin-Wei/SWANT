@@ -212,6 +212,13 @@ STEPS = {
         ),
         one_of=("--size", "--recover", "--only", "--without"),
     ),
+    "azimuthal": Info(
+        "5_azimuthal",
+        "disp",
+        "inversion.azimuthal_run:run",
+        "plotting.azimuthal_figures:make",
+        "Rayleigh waves: Vsv and 2-psi azimuthal anisotropy",
+    ),
     "joint": Info(
         "5_joint",
         "inv",

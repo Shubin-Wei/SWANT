@@ -115,7 +115,7 @@ def run(step, config, **options):
 
     Parameters
     ----------
-    step : {"clean", "cc", "orient", "disp", "sources", "maps", "inv", "joint", "checker", "resolution", "lcurve",
+    step : {"clean", "cc", "orient", "disp", "sources", "maps", "inv", "joint", "azimuthal", "checker", "resolution", "lcurve",
         "starts"}
         The step.
     config : str, path-like or dict
@@ -286,7 +286,7 @@ def read_reference(source):
     return np.genfromtxt(_result(source, "3_disp", "reference.csv"), delimiter=",", skip_header=1, names=True)
 
 
-def read_model(source, joint=False):
+def read_model(source, joint=False, azimuthal=False):
     """Read a 3-D model of ``swant inv`` or ``swant joint`` as arrays.
 
     Parameters
@@ -297,6 +297,9 @@ def read_model(source, joint=False):
     joint : bool
         With a configuration (that of the Rayleigh waves): the model of ``swant joint`` with Vsv and Vsh/Vsv, not that
         of ``swant inv``.  A warning says when one of the two waves was inverted again after ``swant joint``.
+
+    azimuthal : bool
+        Read the Vsv, strength, fast direction and interpretation flags of swant azimuthal.
 
     Returns
     -------
@@ -321,7 +324,19 @@ def read_model(source, joint=False):
     from .inversion.project import grid_model
     from .step import chain, data_dir, need, other_versions
 
-    if joint:
+    if joint and azimuthal:
+        raise ValueError("select joint or azimuthal")
+    if azimuthal:
+        from .inversion.azimuthal_run import FOLDER
+        from .redraw import check
+
+        if not isinstance(source, dict) and str(source).endswith(".csv"):
+            path = source
+        else:
+            cfg = _config(source)
+            check(cfg, FOLDER)
+            path = data_dir(cfg, FOLDER, "model.csv")
+    elif joint:
         cfg = _config(source)
         need(cfg, "4_inv")
         path = data_dir(cfg, "5_joint", "anisotropic_model.csv")
@@ -339,7 +354,7 @@ def read_model(source, joint=False):
     return Model(*next(iter(grids.values()))[:3], {k: g[3] for k, g in grids.items()})
 
 
-def read_maps(source, velocity="phase"):
+def read_maps(source, velocity="phase", azimuthal=False):
     """Read the velocity maps of ``swant maps`` as arrays.
 
     Parameters
@@ -349,6 +364,8 @@ def read_maps(source, velocity="phase"):
         Run ``swant maps`` again after ``swant disp``: this order is not checked.
     velocity : {"phase", "group"}
         The kind of velocity.
+    azimuthal : bool
+        Read swant azimuthal period_maps.csv, with phase speed, strength, fast direction and interpretation flags.
 
     Returns
     -------
@@ -366,18 +383,30 @@ def read_maps(source, velocity="phase"):
     from .inversion.run import read_table
     from .step import chain, data_dir, need, other_versions
 
-    if isinstance(source, dict) or not str(source).endswith(".csv"):
+    if azimuthal:
+        if velocity != "phase":
+            raise ValueError("swant azimuthal takes phase velocities only")
+        if isinstance(source, dict) or not str(source).endswith(".csv"):
+            from .inversion.azimuthal_run import FOLDER
+            from .redraw import check
+
+            cfg = _config(source)
+            check(cfg, FOLDER)
+            source = data_dir(cfg, FOLDER, "period_maps.csv")
+        table = read_table(source, ())
+    elif isinstance(source, dict) or not str(source).endswith(".csv"):
         cfg = _config(source)
         need(cfg, "3_disp")
         source = data_dir(cfg, "5_maps", "maps.csv")
         if note := other_versions(cfg, [*chain(cfg, "3_disp"), "5_maps"]):
             warnings.warn(note, stacklevel=2)
-    table = read_table(source, ("velocity",))
-    table = table[table["velocity"] == velocity]
+    if not azimuthal:
+        table = read_table(source, ("velocity",))
+        table = table[table["velocity"] == velocity]
     if not len(table):
         raise ValueError("no %s velocity in %s" % (velocity, source))
     nodes = [table[k] for k in ("lon", "lat", "period_s")]
-    grids = {k: grid_model(np.c_[(*nodes, table[k])]) for k in table.dtype.names[4:]}
+    grids = {k: grid_model(np.c_[(*nodes, table[k])]) for k in table.dtype.names[(3 if azimuthal else 4) :]}
     return Maps(*next(iter(grids.values()))[:3], {k: g[3] for k, g in grids.items()})
 
 

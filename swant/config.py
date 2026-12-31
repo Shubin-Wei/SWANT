@@ -607,6 +607,22 @@ def check_horizontal(cfg):
     return love
 
 
+def check_azimuthal(cfg):
+    """Areal Rayleigh phase travel times of rays only."""
+    for section, key, value, reason in (
+        ("data", "wave", "rayleigh", "only Rayleigh-wave kernels are implemented"),
+        ("data", "array", "areal", "a line cannot constrain azimuthal anisotropy"),
+        ("inv", "data", "phase", "only phase-velocity kernels are implemented"),
+        ("inv", "travel_times", "rays", "azimuthal kernels are for rays"),
+    ):
+        if cfg[section][key] != value:
+            raise ConfigError("swant azimuthal: %s; set %s.%s: %s" % (reason, section, key, value))
+    check_inv(cfg)
+    for key in ("weight", "damping"):
+        if not _is_number(cfg["azimuthal"][key]) or cfg["azimuthal"][key] < 0:
+            raise ConfigError("azimuthal.%s must be a finite number >= 0" % key)
+
+
 def check_joint(cfg):
     """The settings of swant joint, and that the two runs fit together -> the configuration of the Love waves."""
     if cfg["data"]["wave"] != "rayleigh":

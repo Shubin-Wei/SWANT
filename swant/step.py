@@ -127,7 +127,7 @@ def input_files(cfg, folder="1_clean"):
         out["data.topography"] = files_sha1([d["topography"]])
     if folder == "3_disp" and cfg["disp"]["higher_mode_model"]:
         out["disp.higher_mode_model"] = files_sha1([cfg["disp"]["higher_mode_model"]])
-    if folder == "4_inv" and cfg["inv"]["start_model_file"]:
+    if folder in ("4_inv", "5_azimuthal") and cfg["inv"]["start_model_file"]:
         out["inv.start_model_file"] = files_sha1([cfg["inv"]["start_model_file"]])
     if folder != ("2_cc" if cfg["correlations"]["folder"] else "1_clean"):
         return out

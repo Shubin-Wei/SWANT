@@ -140,6 +140,11 @@ joint:
   # ADVANCED — a larger damping hides the anisotropy of the deepest nodes
   gamma_damping: 0.03           # dimensionless damping of Vsh/Vsv towards 1
 
+# Optional — Rayleigh phase velocities: Vsv and 2-psi azimuthal anisotropy (swant azimuthal)
+azimuthal:
+  weight: 0.4                   # smoothing of Gc/L and Gs/L; regional-array synthetic smoothing sweep
+  damping: 0.03                 # damping of Gc/L and Gs/L towards zero
+
 # Step 5 — checkerboard resolution test
 checker:
   # ADVANCED — noise and amplitude; choose cell size >= twice the inversion grid spacing

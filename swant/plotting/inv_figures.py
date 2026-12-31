@@ -35,11 +35,11 @@ def slice_depths(cfg, dep):
     return spread(dep, SLICES)
 
 
-def drawn(cfg, depth):
+def drawn(cfg, depth, folder=STEPS["inv"].folder):
     """Which of the depths the figures show: down to half the longest wavelength of the inversion, the usual estimate of
     the investigation depth (Foti et al. 2018); the model goes on to where the waves sense nothing
     (start_model.depth_nodes).  At least two nodes, and as deep as plots.slice_depths_km."""
-    curve = read_table(os.path.join(data_dir(cfg, STEPS["inv"].folder), "start_fit.csv"), ("velocity",))
+    curve = read_table(os.path.join(data_dir(cfg, folder), "start_fit.csv"), ("velocity",))
     phase = curve["velocity"] == "phase"
     curve = curve[phase] if phase.any() else curve
     half = float((curve["period_s"] * curve["v_average_kms"]).max()) / 2

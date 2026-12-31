@@ -24,6 +24,11 @@ def check(cfg, folder):
         return
     before = STEPS[info.after].folder
     need(cfg, before)
+    if of(folder) == "azimuthal":
+        from .inversion import azimuthal_run
+
+        azimuthal_run.outdated(cfg)
+        return
     if _record(cfg, folder)["upstream"].get(before) != _finished(cfg, before):
         raise StepError("`swant %s` ran after `swant %s`: run `swant %s` again" % (info.after, of(folder), of(folder)))
     if "5_maps" in _record(cfg, folder)["upstream"] and _record(cfg, folder)["upstream"]["5_maps"] != _finished(
