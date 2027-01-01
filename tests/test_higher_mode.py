@@ -72,19 +72,38 @@ def spectrum(f, r):
     return (j0(k0 * r) + q_of(f) * j0(k1 * r)) / (1 + q_of(f))
 
 
-def test_levels_and_strength_of_two_modes_are_recovered():
+@pytest.mark.parametrize("late", [1.0, 1.2])
+def test_levels_and_strength_of_two_modes_are_recovered(late):
+    """late: the higher mode of the model starts at late x the frequency where that of the table does."""
     dist = np.random.default_rng(1).uniform(2, 12, 400)
     X = np.array([spectrum(FREQS, r) for r in dist]) + 0.01 * np.random.default_rng(2).standard_normal(
         (400, len(FREQS))
     )
-    c0, c1 = (np.tile(v, (400, 1)) for v in (c0_of(FREQS) / 1.05, c1_of(FREQS) / 0.97))
-    has = np.tile(q_of(FREQS) > 0, (400, 1))
+    c0, c1 = (np.tile(v, (400, 1)) for v in (c0_of(FREQS) / 1.05, c1_of(FREQS / late) / 0.97))
+    has = np.tile(q_of(FREQS / late) > 0, (400, 1))
     s0, s1, q = H.levels(
         0.4 * X, c0, c1, has, dist, FREQS, np.full(len(FREQS), 1.05)
     )  # whatever the scale of the spectra
     np.testing.assert_allclose(s0, 1.05, atol=3e-3)
-    np.testing.assert_allclose(s1[has[0]], 0.97, atol=6e-3)
+    np.testing.assert_allclose((s1 * c1[0] / c1_of(FREQS))[q_of(FREQS) > 0], 1, atol=6e-3 if late == 1 else 0.02)
     np.testing.assert_allclose(q, q_of(FREQS), atol=0.06)
+
+
+def test_the_higher_mode_is_continued_below_the_cutoff_of_the_model_with_its_slope():
+    c1, k, n = np.outer(np.linspace(2, 3, 12), FREQS**-0.5), 5, len(FREQS)
+    given = np.minimum(c1, 1.02 * c1[:, [k]])  # the half-space: 2 % above c1 at the cutoff
+    np.testing.assert_allclose(H.continued(given, np.tile(np.arange(n) >= k, (12, 1)), FREQS), c1)
+    for has in (np.zeros(n, bool), np.ones(n, bool), np.arange(n) == n - 1):  # no slope there, or nothing to continue
+        np.testing.assert_array_equal(H.continued(given, np.tile(has, (12, 1)), FREQS), given)
+
+
+def test_no_higher_mode_is_found_where_there_is_none():
+    dist = np.random.default_rng(1).uniform(2, 12, 400)
+    X = np.array([j0(H.wavenumber(FREQS, c0_of(FREQS))(2 * np.pi * FREQS) * r) for r in dist])
+    X += 0.05 * np.random.default_rng(2).standard_normal(X.shape)
+    c0, c1 = (np.tile(v, (400, 1)) for v in (c0_of(FREQS) / 1.05, c1_of(FREQS)))
+    q = H.levels(X, c0, c1, np.tile(FREQS >= 0.85, (400, 1)), dist, FREQS, np.full(len(FREQS), 1.05))[2]
+    np.testing.assert_array_equal(q, 0)
 
 
 def _stack(path, dist):

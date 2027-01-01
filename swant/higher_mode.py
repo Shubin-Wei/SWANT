@@ -17,7 +17,7 @@ slopes of c0 are not known well enough for it.
      slowness averaged along the straight path;
   2. levels: the model was inverted from biased velocities.  At every frequency the c0 of all pairs is multiplied by
      one factor, their c1 by another, and the two strengths are those that together fit the correlation spectra of
-     all pairs best (levels);
+     all pairs best (levels); they, not the model, tell the lowest frequency with the higher mode;
   3. the bias is measured with these c0, then once more with each pair's own corrected c in place of c0.
 
 Only frequencies where the higher mode is found (levels) are corrected.  Below the lowest of them the bias is that of the
@@ -103,12 +103,26 @@ def _peak(gain, near):
     return tuple(i + n[0] for i, n in zip(at, near)) if inside else None
 
 
+def continued(c1, has, freqs):
+    """c1 [pair, frequency] below the lowest frequency where the model has the higher mode along MIN_PAIRS paths, its
+    cutoff: in place of the Vs of the half-space (model_velocities) the velocities at the cutoff, continued with their
+    slope there over ln f.  The Vs of the half-space, which sets the cutoff, is the least certain part of the model."""
+    k = int(np.argmax(has.sum(axis=0) >= MIN_PAIRS))
+    on = has[:, k : k + 2].all(axis=1)
+    if k in (0, len(freqs) - 1) or not on.any():
+        return c1
+    x = np.log(freqs)
+    slope = np.median(np.log(c1[on, k + 1] / c1[on, k])) / (x[k + 1] - x[k])
+    return np.c_[c1[:, [k]] * np.exp(slope * (x[:k] - x[k])), c1[:, k:]]
+
+
 def levels(X, c0, c1, has, dist, freqs, measured):
     """The factors s0, s1 on c0 and c1 and the strength q of the higher mode [frequency] that fit the spectra X
     [pair, frequency] of the pairs more than one wavelength long best: linear least squares for the strengths at every
-    pair of factors.  The higher mode is followed both ways from the frequency where it improves the fit most, its
-    factor within FOLLOW of the one before, while the model has it along MIN_PAIRS paths at least, the best factors lie
-    inside the range, both strengths are positive and the Bayesian information criterion (Schwarz 1978) prefers it.
+    pair of factors.  The higher mode is followed both ways from the frequency where it improves the fit most, of those
+    where the model has it along MIN_PAIRS paths at least, its factor within FOLLOW of the one before, while the best
+    factors lie inside the range, both strengths are positive and the Bayesian information criterion (Schwarz 1978)
+    prefers it, also where the model does not have it (continued).
     Elsewhere q = 0 and s0 is measured [frequency], the median of the measured c over c0 (NaN: not measured).  A factor
     that is not known is that of the nearest frequencies."""
     s = 1 + np.arange(-round(SPAN / STEP), round(SPAN / STEP) + 1) * STEP
@@ -128,8 +142,7 @@ def levels(X, c0, c1, has, dist, freqs, measured):
         for k in way:
             i = found[k - way.step][1] if found else None
             near = (0, len(s)) if i is None else (max(i - reach, 0), min(i + reach + 1, len(s)))
-            exists = k in fits and has[dist * freqs[k] > c0[:, k], k].sum() >= MIN_PAIRS
-            at = _peak(fits[k][0], [(0, len(s)), near]) if exists else None
+            at = _peak(fits[k][0], [(0, len(s)), near]) if k in fits else None
             if at is None:
                 break
             both, ratio, left, alone, n = fits[k]
@@ -207,6 +220,7 @@ def correct(m, stack, path, coords, dist, freqs, c_ref, u_ref, p, n_cores, vp_vs
     measured = np.full(len(grid), np.nan)
     enough = np.isfinite(ratio).sum(axis=0) >= MIN_PAIRS
     measured[at[enough]] = np.nanmedian(ratio[:, enough], axis=0)
+    c1 = continued(c1, has, grid)
     s0, s1, strength = levels(fj.stack_spectra(stack, rows, grid), c0, c1, has, dist[rows], grid, measured)
     c0, c1, found = c0 * s0, c1 * s1, strength[at] > 0
     shared.update(freqs=freqs, grid=grid, strength=strength, p={**p, "snr_min": 0.0, "max_jackknife_rel": None})
