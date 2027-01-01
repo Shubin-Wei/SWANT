@@ -112,6 +112,28 @@ def inversion_curve(tab, kind, need_pairs):
     return full[[round(float(t), 6) in periods for t in full[:, 0]]]
 
 
+def average_curve_error(tab, T, d, draws=100):
+    """Relative error (rms over the periods) of the average phase curve d: the spread of the median when the stations
+    are drawn again with replacement (bootstrap; 50-200 draws are enough for a standard error, Efron & Tibshirani 1993).
+    Stations, not pairs, because the pairs of one station share its errors; a pair counts as often as both of its
+    stations together were drawn.  It does not see an error common to all pairs."""
+    names, station = np.unique(np.column_stack((tab["sta1"], tab["sta2"])), return_inverse=True)
+    station = station.reshape(-1, 2)
+    drawn = np.random.default_rng(0).multinomial(len(names), np.full(len(names), 1 / len(names)), size=draws)
+    period = np.round(tab["period_s"], 6)
+    errors = []
+    for t, average in zip(T, d):
+        take = np.flatnonzero((period == t) & np.isfinite(tab["c_kms"]))
+        take = take[np.argsort(tab["c_kms"][take])]
+        c, medians = tab["c_kms"][take], []
+        for times in drawn:
+            total = np.cumsum(times[station[take, 0]] * times[station[take, 1]])
+            if total[-1]:
+                medians.append(c[np.searchsorted(total, total[-1] / 2)])
+        errors.append(np.std(medians) / average)
+    return float(np.sqrt(np.mean(np.square(errors))))
+
+
 def too_few(problem, tab, avgs, need_pairs, inv, imported=False):
     """The error of an inversion without enough periods: the problem, the pairs at the frequencies it can take (avgs:
     inversion_curve of each kind) and what to change."""
@@ -306,7 +328,10 @@ def prepare(cfg, step, disp):
         )
         invert = partial(S.invert1d, z=z, log=step.say, group=grp, vp_vs=P.vp_vs(cfg), wave=wave)
         if inv["qs"] is None:
-            vs, pred, _ = invert(T, d)
+            vs, pred, hist = invert(T, d)
+            if step.folder == DIR and wave == "rayleigh" and not grp.any():
+                error = average_curve_error(tab, T, d)
+                S.low_velocity_evidence(T, d, z, vs, pred, len(hist), error, log=step.say, vp_vs=P.vp_vs(cfg))
         else:
             vs, pred = attenuation.start_model(T, d, grp, invert, *loss)
         with open(step.path("start_fit.csv"), "w") as fh:

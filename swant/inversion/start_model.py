@@ -255,3 +255,119 @@ def invert1d(T, d, z, log=print, group=False, vp_vs=0.0, wave="rayleigh"):
         % (len(hist), 100 * np.linalg.norm(data_scale * (d - pred)), vs.min(), vs.max())
     )
     return vs, pred, hist
+
+
+@one_blas_thread
+def monotonic_fit(T, d, z, vs, iterations, error, vp_vs=0.0):
+    """Fit the same Rayleigh phase curve with non-decreasing Vs (Wathelet 2008, sect. 2.3).
+
+    The parameters are ln Vs at the surface and nonnegative successive differences of ln Vs.
+    Damped Gauss-Newton with bounded linear least squares (BVLS), and a line search on the data
+    residual alone. No depth smoothing is imposed on this alternative: a satisfactory fit by
+    any monotone model is enough to make the low-velocity layer ambiguous. The initial model is
+    the isotonic projection of the ordinary fit in log Vs, and the number of forward calculations
+    is bounded by that of the ordinary fit without its step halvings. Stop as soon as a model
+    fits within the curve error; for this diagnostic no better fit is needed.
+    """
+    from scipy.optimize import isotonic_regression, lsq_linear
+
+    nz = len(z)
+    ceiling = np.log(VS_LIMIT / 1.02)
+    m = np.minimum(isotonic_regression(np.log(vs)).x, ceiling)
+    cumulative = np.tril(np.ones((nz, nz)))
+    lower = np.r_[-np.inf, np.zeros(nz - 1)]
+    budget = (iterations + 1) * (nz + 1)
+    scale = 1 / (d * np.sqrt(len(d)))
+
+    def predict(m):
+        nonlocal budget
+        budget -= 1
+        return phase_velocity(z, np.exp(m), T, vp_vs=vp_vs)
+
+    g = predict(m)
+    if not np.all(g > 0):
+        return np.nan, False
+    rms = np.linalg.norm(scale * (d - g))
+    while budget >= nz + 1:
+        if rms <= error:
+            return rms, False  # a satisfactory fit, even without convergence to a local minimum
+        G = np.empty((len(T), nz))
+        for j in range(nz):
+            shift = m.copy()
+            shift[j] += np.log(1.01)
+            perturbed = predict(shift)
+            if not np.all(perturbed > 0):
+                return rms, False
+            G[:, j] = scale * (perturbed - g) / 0.01
+        A = np.vstack([G, DAMP * np.eye(nz)])
+        b = np.r_[scale * (d - g), np.zeros(nz)] + A @ m
+        fit = lsq_linear(A @ cumulative, b, bounds=(lower, np.inf), method="bvls")
+        if not fit.success:
+            return rms, False
+        target = np.minimum(cumulative @ fit.x, ceiling)
+        dm = target - m
+        size = np.abs(dm).max()
+        if size < CONVERGED:
+            return rms, True
+        dm *= min(1, MAX_STEP / size)
+        for halving in range(min(MAX_HALVINGS + 1, budget)):
+            trial = m + dm * 0.5**halving
+            pred = predict(trial)
+            if np.all(pred > 0):
+                trial_rms = np.linalg.norm(scale * (d - pred))
+                if trial_rms < rms:
+                    m, g, rms = trial, pred, trial_rms
+                    break
+        else:
+            # A local least-squares fit: a very small trial step fails to improve it.
+            return rms, halving == MAX_HALVINGS and np.all(pred > 0)
+    return rms, False
+
+
+def low_velocity_evidence(T, d, z, vs, pred, iterations, error, log=print, vp_vs=0.0):
+    """Log whether the average Rayleigh phase curve needs a decrease of Vs with depth: the fit of the starting model
+    against that of a model whose Vs never decreases (Medwedeff et al. 2022, JGR Earth Surface 127, e2021JF006240;
+    van Ginkel et al. 2025, The Cryosphere 19, 1469-1490, sect. 5.1).
+
+    error: relative error of the curve.  A decrease is supported if the starting model fits within the error and the
+    best non-decreasing model misses it by more than 1.5 times.  Both limits are conventions, checked on synthetic
+    curves, not confidence bounds.  -> (the two misfits, the largest decrease of Vs, supported)."""
+    from .dsurf_kernels import NoVelocity
+
+    ordinary = float(np.sqrt(np.mean((pred / d - 1) ** 2)))
+    decrease = 1 - vs / np.maximum.accumulate(vs)
+    bottom = int(np.argmax(decrease))
+    contrast = float(decrease[bottom])
+    top = int(np.argmax(vs[: bottom + 1]))
+    if contrast <= CONVERGED:
+        log(
+            "  low-velocity layer: none in the starting model (misfit %.2f %%, error of the average curve %.2f %%); "
+            "the curve alone does not rule one out" % (100 * ordinary, 100 * error)
+        )
+        return ordinary, ordinary, contrast, False
+    try:
+        monotone, converged = monotonic_fit(T, d, z, vs, iterations, error, vp_vs)
+    except (NoVelocity, ValueError, np.linalg.LinAlgError):  # the check must not stop the inversion
+        monotone, converged = np.nan, False
+    log(
+        "  low-velocity layer: Vs of the starting model decreases by %.2g %% from %.4g to %.4g km; misfit %.2f %%, "
+        "%.2f %% if Vs may not decrease; error of the average curve %.2f %%"
+        % (100 * contrast, z[top], z[bottom], 100 * ordinary, 100 * monotone, 100 * error)
+    )
+    supported = bool(ordinary <= error and monotone > 1.5 * error and converged)
+    if supported:
+        log("  low-velocity layer: the data need a decrease of Vs; its depth, thickness and size remain uncertain")
+        return ordinary, monotone, contrast, supported
+    if monotone <= error:
+        why = "a model without it fits within the error"
+    elif ordinary > error:
+        why = "the starting model does not fit within the error"
+    elif not converged:
+        why = "the fit without it did not converge"
+    else:
+        why = "the fit without it is hardly worse"
+    log(
+        "  low-velocity layer: NOT supported by the data alone: %s; compare starting models (inv.start_model_file, "
+        "swant starts) or measure a wider band" % why
+    )
+    return ordinary, monotone, contrast, supported
