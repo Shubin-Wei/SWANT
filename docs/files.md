@@ -6,7 +6,11 @@
 
 ### Station table
 
-Required columns are `station longitude latitude` (degrees); `network` and `elevation` (metres) are optional. When network is omitted, the station code must occur in only one network in the recordings. For relocated instruments add `start` and `end` columns (UTC date or ISO date-time), one row per location with nonoverlapping epochs. Leave open ends empty; use CSV or tab-separated rows to preserve empty fields. Repeated codes become `NET.STA@1`, `@2`, etc. in time order.
+A text file in UTF-8. The first line names the columns, which are separated by commas, tabs or spaces.
+
+- **Required:** `station`, `longitude`, `latitude`, in degrees.
+- **Optional:** `network`; `elevation`, in metres. `network` is needed where two stations of the records have the same code.
+- **Stations that were moved:** add the columns `start` and `end` and write one line per place with its first and last date (UTC). The times must not overlap. Leave `end` empty for a place still in use, and separate the columns by commas or tabs then. In the results these stations are called `NET.STA@1`, `NET.STA@2`, in order of time.
 
 ### Azimuths without responses
 
@@ -42,10 +46,10 @@ NoisePy and ANCC files have this header. MSNoise exports have neither positions 
 ### Reference files for `swant disp`
 
 - 1-D model (`disp.reference: model`): two columns, depth km and Vs km/s; depths start at zero and increase strictly, and Vs is positive. Comma or whitespace separated, with an optional header.
-- 3-D model: a copy of swant inv's `vs_model.csv`; each pair uses the inverse of the mean phase slowness along its straight path (Levshin & Ritzwoller 2001). Both model forward calculations use `inv.vp_vs_ratio` ([manual](manual/4_array_spectrum.md)).
-- Curve (`disp.reference: file`): two whitespace-separated columns, frequency Hz and phase velocity km/s, at least two rows, distinct positive frequencies and positive velocities; use `#` for comments. Interpolation is linear in ln f and ln c between endpoints without extrapolation. Manual F-J picks can be saved in this format.
+- 3-D model: `vs_model.csv` of `swant inv`, copied to a place outside the folder of the results. The reference of a pair is the average along the line between its stations. Phase velocities are computed with `inv.vp_vs_ratio` for both kinds of model ([method](manual/4_array_spectrum.md)).
+- Curve (`disp.reference: file`): two columns separated by spaces, frequency (Hz) and phase velocity (km/s), at least two lines; comments start with `#`. Values between the points are interpolated on logarithmic axes, and frequencies outside them are not used. Points that you read from the spectrum can be written to such a file.
 
-With guide points, the log reports for each point the row of the spectrum it was moved to, the velocity of the peak, the shift and the number of candidates. The last guide in a row takes precedence; the log marks overridden guides and those outside `disp.fj_band_hz`, which are not used.
+For each point of `disp.fj_points` the log names the peak of the spectrum it was moved to. Of several points at one frequency the last one counts. Points outside `disp.fj_band_hz` are not used.
 
 ## Output files
 
@@ -78,17 +82,23 @@ output/<step>/data/        results:
   5_checker_joint_<size>km  recovery.csv, model_<case>.csv
 ```
 
-With a model/file reference, `3_disp/data/reference_input_*` stores a copy of the input, and with `disp.higher_mode_model`, `3_disp/data/higher_mode_input_*` a copy of that model. `2_cc/data/phase_convention.csv` is written when the correlations are read from files. With `--flip-depth`, the checkerboard folder gains a `_flip<depth>km` suffix, several depths joined by `-`. Main arrays are HDF5 and tables are CSV; `swant export-sac` exports the stacked correlations. `4_inv/data/dsurftomo/` is a DSurfTomo-format project.
+In some cases there are more files:
+
+- With a reference from a model or a file, `3_disp/data/reference_input_*` is a copy of it; with `disp.higher_mode_model`, `higher_mode_input_*` is a copy of that model.
+- For correlations read from files, `2_cc/data/phase_convention.csv` has the check of their sign.
+- The folder of a checkerboard with `--flip-depth` ends in `_flip<depth>km`.
+
+`4_inv/data/dsurftomo/` holds the input files of DSurfTomo, so that the original program can repeat the computation.
 
 ### `1_clean`
 
-`record_index.csv` lists the records found. Its columns `start` and `end` are Unix seconds; further columns give the same times as UTC strings. `availability.csv` gives the hours of valid data per station and day.
+`record_index.csv` lists the records found with their first and last times. `availability.csv` gives the hours of valid data per station and day.
 
-`station_noise.csv` has one row per matched station: valid data hours, hours with a noise spectrum, the median of daily noise levels (dB over the correlation band), its difference from the array median, and the robust daily scatter (1.4826 times the median absolute deviation in dB, blank for fewer than two days). The log lists up to five stations more than three robust standard deviations from the array median. No stations are automatically excluded.
+`station_noise.csv` has one row per station: the valid hours, the noise level in the band of the correlations (dB, median over the days), its difference from the median of all stations, and the scatter between the days. The log lists up to five stations that stand out. No station is left out automatically.
 
 ### `2_cc`
 
-`station_days.csv` compares the correlations of each station on each day with the stack of its other days, in the window of the surface waves: `similarity` is the median over the pairs, 1 for the same waveform. Nothing is left out. A low value can mean a moved station, a stopped sensor, a clock error or changing local noise ([how to use it](features/data.md#days-with-faulty-records)). The file is not written for correlations read from files or for fewer than two days. A station moved by much less than a wavelength, or moved for most of the time, does not stand out.
+`station_days.csv` compares the correlations of each station on each day with the stack of its other days, in the window of the surface waves: `similarity` is the median over the pairs, 1 for the same waveform. Nothing is left out. A low value can mean a moved station, a stopped sensor, a clock error or changing local noise ([how to use it](features/data.md#days-with-faulty-records)). With fewer than two days the file has only its header; for correlations read from files it is not written. A station moved by much less than a wavelength, or moved for most of the time, does not stand out.
 
 ### `3_disp`
 
@@ -98,7 +108,7 @@ With a model/file reference, `3_disp/data/reference_input_*` stores a copy of th
 
 ### `4_inv`
 
-Grid dimensions in the log (latitude × longitude) include the fixed outer ring. `vs_model.csv` contains interior horizontal nodes at each depth (a logged 38 × 38 grid yields 36 × 36 rows per depth); the last depth is the fixed half-space. `vs_kms` is Vsh after an inversion of Love waves.
+`vs_model.csv` has one row per node: longitude, latitude, depth, Vs, its change from the starting model `dvs_percent`, and the sensitivity of the data `dws` (derivative weight sum; 0: no data). The last depth stands for the half-space below it, which is not inverted. After an inversion of Love waves `vs_kms` is Vsh. The grid given in the log has two more nodes in each direction; they are a border that is not written.
 
 The same model is in `vs_model.nc` (NetCDF), with the axes `depth`, `latitude` and `longitude`:
 
@@ -117,7 +127,7 @@ GMT takes one depth by its number, counted from 0: `gmt grdimage "vs_model.nc?vs
 
 ### `5_twostep`
 
-`vs_model.csv` has the columns of `4_inv`. Nodes that are not inverted, outside the array or with fewer than three periods, have `nan` for Vs and a DWS of 0. `point_residuals.csv` gives the fit at each node.
+`vs_model.csv` has the columns of `4_inv`. Nodes that are not inverted, outside the array or with fewer than three periods, have `nan` for Vs and a `dws` of 0. `point_residuals.csv` gives the fit at each node.
 
 ### `5_azimuthal`
 
@@ -133,7 +143,11 @@ One row of `resolution.csv` is one node; with `--errors` it also has `sd_percent
 
 ### `5_joint`
 
-Results in `5_joint/data`: `vs_model.csv` (one Vs), `anisotropic_model.csv` (Vsv, Vsh, Vsh/Vsv, the Voigt mean √((2 Vsv² + Vsh²)/3) and the anisotropy in percent, 200 (Vsh − Vsv)/(Vsh + Vsv)), both with the DWS of each wave (`dws_*`, 0: the wave has no data at the node), the second also with the share of Vsh/Vsv that comes back and the depths it comes from (`ratio_*`, [manual](manual/6_inversion.md)), and `fit.csv` (per wave and period: `rms_*` and `mean_*` of the relative travel-time residuals, predicted − observed, in percent, `ratio_*` their weighted mean square relative to the wave inverted alone).
+- `vs_model.csv`: the model with one Vs for both waves.
+- `anisotropic_model.csv`: Vsv, Vsh, Vsh/Vsv, their Voigt average √((2 Vsv² + Vsh²)/3) and the anisotropy 200 (Vsh − Vsv)/(Vsh + Vsv) in percent. The columns `ratio_*` tell how much of Vsh/Vsv comes back and from which depth ([method](manual/6_inversion.md)).
+- `fit.csv`: the relative travel-time residuals of each wave and period in percent, `rms_*` and the mean `mean_*`; `ratio_*` is their mean square divided by that of the wave inverted alone.
+
+Both models have the sensitivity of each wave, `dws_*`; 0 means that the wave has no data at the node.
 
 ### Why a value was rejected
 
@@ -154,7 +168,7 @@ Results in `5_joint/data`: `vs_model.csv` (one Vs), `anisotropic_model.csv` (Vsv
 | `tomographic_residual` | Phase travel time inconsistent with a smooth coarse-grid slowness map ([manual](manual/5_dispersion.md)) |
 | `source_direction` | Bias by the noise direction undetermined on this path (`disp.direction_correction`; [manual](manual/5_dispersion.md)) |
 
-`measurements.h5` stores measurements of all pairs and frequencies, with bit masks `reason` (phase) and `reason_u` (group). `reason_names` converts each mask to names; acceptance requires a zero mask and finite velocity. Rejected values are retained, with NaN where a value could not be measured. For a pair-wise query, substitute actual station names and order from the HDF5 `sta1` and `sta2` arrays:
+`measurements.h5` holds all measurements, also the rejected ones. `reason` and `reason_u` record why a phase or group velocity was rejected; 0 means accepted. This example lists the velocities and reasons of one pair; give the stations in the order of `sta1` and `sta2` in the file:
 
 ```python
 import h5py
@@ -169,4 +183,8 @@ with h5py.File("output/3_disp/data/measurements.h5", "r") as h:
 
 ### Existing station-pair dispersion
 
-CSV headers: `sta1,sta2,period_s,c_kms` (or `frequency_hz`, `u_kms`). Optional `sigma_kms,u_sigma_kms,snr`; blank means missing. Coordinates and distances are taken from the station table. DSurfTomo data use source headers `# lat lon period_index wave kind` and receiver rows `lat lon velocity`; wave 2 Rayleigh, 1 Love; kind 0 phase, 1 group. Indices start at 1 in the corresponding period vector. In a merged run, `3_disp/data/measured_dispersion.csv` and `imported_dispersion.csv` retain the two input sets. The optional numeric columns `external_c,external_u` of dispersion.csv mark explicitly supplied periods for inversion. Import-only runs also write `stations_used.csv` and do not produce a waveform reference or measurement files.
+**CSV file.** The columns are `sta1,sta2,period_s,c_kms`. `frequency_hz` can replace `period_s`, and group velocities are in the column `u_kms`. The errors `sigma_kms` and `u_sigma_kms` and the signal-to-noise ratio `snr` are optional. Leave missing values empty. Coordinates and distances come from the station table.
+
+**`surfdata.dat` of DSurfTomo.** A source line is `# latitude longitude period-number wave kind`, followed by one line `latitude longitude velocity` per receiver. Period numbers start at 1; wave is 2 for Rayleigh and 1 for Love; kind is 0 for phase and 1 for group velocity.
+
+**Results.** When the values are merged with measured ones, `measured_dispersion.csv` and `imported_dispersion.csv` in `3_disp/data/` hold the two parts, and the columns `external_c` and `external_u` of `dispersion.csv` mark the values read from the file. Without measurements there is no reference curve and no `measurements.h5`.

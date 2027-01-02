@@ -112,7 +112,7 @@ The run accepts 95,000 phase velocities of 4018 pairs and writes them to `output
 
 ![Array spectrum with the reference curve](../figures/regional/fj_reference.svg)
 
-*Frequency–Bessel (F-J) spectrum of the array and the reference curve (black).*
+*Frequency–Bessel (F-J) spectrum of the array and the reference curve (black). The horizontal axis is the period where the middle of the band is below 1 Hz; above, it is the frequency, and the curve runs the other way.*
 
 The phase repeats every cycle. The reference curve, taken from the spectrum of the whole array, decides how many cycles lie between two stations. It has to follow the fundamental mode, normally the lowest continuous ridge. If it does not, see [Reference curve](../features/dispersion.md#reference-curve).
 

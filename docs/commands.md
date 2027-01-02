@@ -42,6 +42,24 @@ Each step of SWANT is one command: `swant COMMAND -c CONFIG`. `swant COMMAND --h
 
 ## Options
 
+The commands that compute take `--cores NUMBER`, the most cores to use. Without it, `cores` of the configuration applies; where that is `auto`, 80 % of the idle cores are used.
+
+### `swant example`
+
+`swant example NAME -o FOLDER` computes synthetic noise records, their station table and the true model, `true_model.csv`.
+
+- `quick`: 36 stations 2 km apart, one day; for the [first example](installation.md#a-first-example).
+- `dense`: 100 stations 1.5 km apart, two days; for the tutorial [Dense array](tutorials/dense.md).
+- `line`: 81 stations 0.2 km apart along a line, two days; for the tutorial [Line of stations](tutorials/line.md).
+
+### `swant init`
+
+Required are `-o` (the configuration to write), `--raw` (the folder of the records), `--stations` (the station table) and `--out` (the folder of the results). With correlations of another program, `--correlations` replaces `--raw`. The other options are described in [Preparing data](prepare.md#configuration-file).
+
+### `swant maps`
+
+`--weight VALUE`: the smoothing weight; `inv.weight` by default.
+
 ### `swant download`
 
 Optional; given on the command line, not in the configuration.
@@ -63,15 +81,24 @@ Gaps are kept, and so are stations less than 1 km apart, which ObsPy drops by de
 
 ### `swant lcurve`
 
-`swant lcurve` defaults to scanning seven weights: 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2. A custom `--weights` list must have at least three distinct positive weights. A sweep takes roughly the number of weights × an inversion and requires a completed inversion with matching settings. Compare `5_lcurve/figures/lcurve.png` and `5_lcurve/data/lcurve.csv`; revise the range if no corner is found. See the [method](manual/6_inversion.md).
+Inverts with several smoothing weights and compares the residuals with the roughness of the models ([method](manual/6_inversion.md)). Run `swant inv` first. The time is about that of one inversion times the number of weights.
+
+`--weights`: the weights to compare, at least three; 0.02, 0.05, 0.1, 0.2, 0.5, 1 and 2 by default. If the curve has no corner, try a wider range.
 
 ### `swant starts`
 
-`swant starts` repeats the inversion of `4_inv` from three other starting models: faster and slower by `--change` percent (default 10) and a straight line between the surface and the half-space. Everything else stays as in `4_inv`, so it takes about three inversions. No common value was found in the literature; 10 is a choice of SWANT. See [the guide](features/tests.md#starting-models).
+Repeats `swant inv` from three other starting models: faster, slower, and increasing linearly with depth ([how to use it](features/tests.md#starting-models)). It takes about three inversions.
+
+`--change`: how much faster and slower, in percent, 10 by default. The literature has no common value; this one is a convention.
 
 ### `swant resolution`
 
-`swant resolution` reads the finished `4_inv`. Options: `--nodes N` (default 500: the most nodes evaluated) and `--errors` (also the standard deviation of Vs and its parts, [method](manual/7_resolution.md)). Every depth is kept and the nodes under the array are thinned evenly in the horizontal; more nodes hardly change the medians per depth or the time. It needs `inv.damping` > 0 and holds a matrix of (number of travel times)² × 8 bytes, 3.8 GB for 21 800. On 10 cores, 11 000 travel times took 40 s, and 21 800 with 81 000 nodes 7 min. See the [method](manual/7_resolution.md).
+Computes the averaging kernels of the model of `swant inv` ([method](manual/7_resolution.md)).
+
+- `--errors`: also the standard deviation of Vs and its parts.
+- `--nodes NUMBER`: the most nodes to compute, 500 by default. Where there are more, every depth is kept and the nodes are thinned evenly in the horizontal.
+
+The memory grows with the square of the number of travel times: 22 000 need about 4 GB, and 7 minutes on 10 cores.
 
 ### `swant checker`
 

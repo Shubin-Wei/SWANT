@@ -16,10 +16,10 @@ swant example dense -o dense
 
 地下结构为一条倾斜断裂，一侧是沉积盆地，另一侧是花岗岩体。速度取自文献中的实测值：
 
-- 围岩：Boore 和 Joyner（1997）的一般岩石剖面，0.5 km 处 2.2 km/s，3 km 处 3.1 km/s；
-- 盆地：地表 0.5 km/s，每公里增加 1 km/s，深 0.6 km（Yoshimoto 和 Takemura，2014）；
-- 花岗岩：2.8–3.5 km/s，顶面深 0.3 km（Boness 和 Zoback，2004）；
-- 断裂带：宽 1.5 km，速度比围岩最多低 45 %（Cochran 等，2009）。
+- 围岩：[Boore 和 Joyner（1997）](https://doi.org/10.1785/BSSA0870020327)的一般岩石剖面，0.5 km 处 2.2 km/s，3 km 处 3.1 km/s；
+- 盆地：地表 0.5 km/s，每公里增加 1 km/s，深 0.6 km（[Yoshimoto 和 Takemura，2014](https://doi.org/10.1186/1880-5981-66-100)）；
+- 花岗岩：2.8–3.5 km/s，顶面深 0.3 km（[Boness 和 Zoback，2004](https://doi.org/10.1029/2003GL019020)）；
+- 断裂带：宽 1.5 km，速度比围岩最多低 45 %（[Cochran 等，2009](https://doi.org/10.1130/G25306A.1)）。
 
 ![台站分布图](../figures/dense/stations.svg)
 
@@ -109,6 +109,8 @@ swant inv -c dense.yaml
 
 *两条剖面上的 Vs：每组上图为真实模型，下图为反演结果。*
 
+真实模型在 `dense/true_model.csv` 中，各列为经度、纬度、深度和 Vs。这张图由网站的脚本画出，不在 `dense_output` 里。
+
 盆地、断裂带和花岗岩体都出现在正确的位置。有三处差别，是面波成像共有的：
 
 - **近地表。** 最短波长为 0.6 km，约 0.2–0.3 km 以浅只能得到平均速度。真实速度在这里随深度快速增大，所以地表的结果偏快。
@@ -126,7 +128,7 @@ swant resolution -c dense.yaml --errors
 
 *输入的棋盘和六个深度恢复的结果，百分数为恢复的幅度比例。*
 
-3 km 的格子是台间距的两倍，在 0.6 km 以浅恢复了 83 % 左右的幅度，在 3 km 深处恢复了 39 %。
+3 km 的格子是台间距的两倍，在 0.6 km 以浅恢复了 83 % 左右的幅度，在 3 km 深处恢复了 38 %。
 
 ![六个深度的 Vs 标准差](../figures/dense/errors.svg)
 

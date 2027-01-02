@@ -88,7 +88,7 @@ Five parts are computed and their squares added:
 | `half_space` | Vs below the deepest node is not known |
 | `linear` | the relation between Vs and travel time is not exactly linear |
 
-Over most depths `vp` and `random` are the largest. At the deepest nodes `half_space` can exceed all others. The estimate covers errors that differ from pair to pair or follow from the assumptions above. An error common to all pairs, for example from noise on one side or from a wrong reference, shifts the whole model: 1 % in all velocities changes Vs by about 1 %. Such errors are found on [page 5](5_dispersion.md#corrections).
+Where the velocities below the array are similar, `vp` and `random` are the largest parts at most depths; where a basin lies beside rock several times faster, `linear` is. At the deepest nodes `half_space` can exceed all others. The estimate covers errors that differ from pair to pair or follow from the assumptions above. An error common to all pairs, for example from noise on one side or from a wrong reference, shifts the whole model: 1 % in all velocities changes Vs by about 1 %. Such errors are found on [page 5](5_dispersion.md#corrections).
 
 ## A checklist before interpreting
 

@@ -11,11 +11,13 @@ pip install swant
 swant check
 ```
 
-`swant check` lists the packages and reports missing ones. Activate the environment in every new terminal with `conda activate swant`.
+The first command can take some minutes; if it stays at `Solving environment`, see [Common problems](#common-problems). `swant check` lists the packages and reports missing ones. Activate the environment in every new terminal with `conda activate swant`.
 
 ## A first example
 
 `swant example` computes one day of synthetic noise at 36 stations over a known model. The steps below turn the records into a model of the shear velocity; on 6 cores they take about 5 minutes.
+
+The commands use 80 % of the idle cores. On a shared computer, limit them with an option such as `--cores 6`.
 
 ```bash
 swant example quick -o quick
@@ -31,7 +33,9 @@ Each step writes its results to a folder of its own in `quick_output/`, with the
 
 ![Vs at six depths in the example](figures/installation/quick.svg)
 
-*Vs at six depths. Slow (red): a sedimentary basin beside a fault zone; fast (blue): a granite body.*
+*Vs at six depths. Slow (red): a sedimentary basin beside a fault zone; fast (blue): a granite body. The grey background is the real relief of the area and has nothing to do with the model.*
+
+`swant disp` prints two warnings about the reference curve. Half of the array stands on rock and half on a basin, and one average curve cannot fit both, so you can go on in this example. With your own records, check them as described in [Troubleshooting](troubleshooting.md#the-reference-rises-with-frequency).
 
 The [tutorials](tutorials/regional.md) explain every step and figure. To start with your own records, see [Preparing data](prepare.md).
 

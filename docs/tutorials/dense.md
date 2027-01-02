@@ -16,10 +16,10 @@ swant example dense -o dense
 
 The ground is a sedimentary basin beside a dipping fault, with a granite body on the other side. The velocities are measured ones from the literature:
 
-- rock: the generic rock profile of Boore and Joyner (1997), 2.2 km/s at 0.5 km and 3.1 km/s at 3 km;
-- basin: 0.5 km/s at the surface, increasing by 1 km/s per kilometre, 0.6 km deep (Yoshimoto and Takemura, 2014);
-- granite: 2.8–3.5 km/s, its top at 0.3 km (Boness and Zoback, 2004);
-- fault zone: 1.5 km wide, up to 45 % slower than the rock (Cochran et al., 2009).
+- rock: the generic rock profile of [Boore and Joyner (1997)](https://doi.org/10.1785/BSSA0870020327), 2.2 km/s at 0.5 km and 3.1 km/s at 3 km;
+- basin: 0.5 km/s at the surface, increasing by 1 km/s per kilometre, 0.6 km deep ([Yoshimoto and Takemura, 2014](https://doi.org/10.1186/1880-5981-66-100));
+- granite: 2.8–3.5 km/s, its top at 0.3 km ([Boness and Zoback, 2004](https://doi.org/10.1029/2003GL019020));
+- fault zone: 1.5 km wide, up to 45 % slower than the rock ([Cochran et al., 2009](https://doi.org/10.1130/G25306A.1)).
 
 ![Map of the stations](../figures/dense/stations.svg)
 
@@ -109,6 +109,8 @@ The summary in `log.txt` lists how many nodes reach the limits of Vs. If there a
 
 *Vs along the two sections: the true model (upper panel of each pair) and the result (lower panel).*
 
+The true model is in `dense/true_model.csv`, with the columns longitude, latitude, depth and Vs. This figure was drawn by a script of the website and is not in `dense_output`.
+
 The basin, the fault zone and the granite appear at the right places. Three differences are typical of surface waves:
 
 - **Near the surface.** The shortest wavelength is 0.6 km, so the data only give an average above about 0.2–0.3 km. The true velocity rises steeply there, and the result is too fast at the surface.
@@ -126,7 +128,7 @@ swant resolution -c dense.yaml --errors
 
 *Input pattern and the recovered pattern at six depths, with the share of the amplitude that is recovered.*
 
-Cells of 3 km, twice the station spacing, are recovered with 83 % of their amplitude down to 0.6 km and with 39 % at 3 km.
+Cells of 3 km, twice the station spacing, are recovered with 83 % of their amplitude down to 0.6 km and with 38 % at 3 km.
 
 ![Standard deviation of Vs at six depths](../figures/dense/errors.svg)
 

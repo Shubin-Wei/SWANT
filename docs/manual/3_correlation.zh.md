@@ -26,7 +26,7 @@ C_{AB}(\tau) = \int u_A(t)\,u_B(t+\tau)\,\mathrm{d}t
 \frac{\mathrm{d}C_{AB}(\tau)}{\mathrm{d}\tau} \propto -G_{AB}(\tau) + G_{AB}(-\tau)
 ```
 
-对相速度为 c 的单个面波振型，台距为 r 时互相关的频谱是贝塞尔函数（Aki 1957；[Tsai & Moschetti 2010](https://doi.org/10.1111/j.1365-246X.2010.04633.x)）：
+对相速度为 c 的单个面波模式，台间距为 r 时互相关的频谱是贝塞尔函数（Aki 1957；[Tsai & Moschetti 2010](https://doi.org/10.1111/j.1365-246X.2010.04633.x)）：
 
 ```math
 C(r,\omega) \propto J_0\!\left(\frac{\omega r}{c(\omega)}\right) \approx \sqrt{\frac{2}{\pi k r}}\,\cos\!\left(k r-\frac{\pi}{4}\right), \qquad k=\frac{\omega}{c}

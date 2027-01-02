@@ -29,7 +29,7 @@ swant download -o data --network TA \
 
 ## 台站表
 
-带表头的文本文件，用逗号或空格分隔，也可以用 StationXML 文件：
+带英文表头的文本文件，UTF-8 编码，用逗号或空格分隔，也可以用 StationXML 文件：
 
 ```text
 network station longitude latitude elevation
@@ -61,8 +61,8 @@ swant init -o my.yaml --raw raw --stations stations.txt --out output
 - **日期**（`data.start_date`、`data.end_date`）：这段时间内多数台站有记录，首尾两天都包含在内。
 - **速度范围**（`data.velocity_range_kms`）：包含当地的面波速度。范围较窄时，后面各步更快。
 - **采样率**（`clean.fs_hz`）：记录的每个采样率都是它的整数倍。
-- **频带**（`cc.fmin_hz`、`cc.fmax_hz`）：包含需要的周期，上限低于 `clean.fs_hz` 的 0.4 倍。
-- **子叠加**（`cc.substack_hours`）：每个台对至少有三个，屏幕上会显示估计值。
+- **频带**（`cc.fmin_hz`、`cc.fmax_hz`）：包含需要的周期，上限不超过 `clean.fs_hz` 的 0.4 倍。
+- **子叠加的长度**（`cc.substack_hours`）：子叠加是一段时间内互相关的平均，用来估计误差。每个台对至少要有三个，屏幕上会显示估计值。
 
 :::{tip}
 **密集台阵。** 建议的采样率由相邻台站的距离得出，可能高于目标的需要，磁盘占用和计算时间也随之增加。波能反映的深度约为波长的三分之一，所以高于 v/(3z) 的频率没有用处，其中 z 是最浅的目标深度，v 是该处的速度。例如 0.05 km、0.7 km/s 对应约 5 Hz，取 `cc.fmax_hz: 10`、`clean.fs_hz: 25` 就够了。

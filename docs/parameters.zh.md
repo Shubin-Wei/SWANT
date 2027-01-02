@@ -4,9 +4,11 @@
 
 `swant init` 按数据给出建议值，写出这个文件；第一次运行前要核对的几项见[准备数据](prepare.zh.md#要核对的设置)。本页按文件中的顺序列出全部设置和默认值。
 
-- **必填**：文件中必须给出。
-- **核对**：与数据有关，`swant init` 会给出建议值。
-- 其余各项第一次运行时可以不改。`null` 表示自动选取或不使用。
+`swant init` 写出的文件、屏幕提示和日志都是英文，其中的标记对应如下：
+
+- **必填**（`REQUIRED`）：文件中必须给出。
+- **核对**（`REVIEW`）：与数据有关，`swant init` 会给出建议值。
+- 其余各项（`ADVANCED`）第一次运行时可以不改。`null` 表示自动选取或不使用。
 
 相对路径从配置文件所在的文件夹算起。修改设置后，重新运行这一节对应的步骤和它后面的各步。
 
@@ -103,7 +105,7 @@ cc:
   stack_method: robust
 ```
 
-- `fmin_hz`、`fmax_hz`、`maxlag_s`、`segment_s`：由 `swant init` 给出建议，见[规则](init_rules.zh.md#频带时延段长和子叠加)。提高 `fmin_hz` 时，建议的最大时延随之变短，可能丢掉最长的台对。
+- `fmin_hz`、`fmax_hz`、`maxlag_s`、`segment_s`：由 `swant init` 给出建议，见[规则](init_rules.zh.md#频带)。提高 `fmin_hz` 时，建议的最大时延随之变短，可能丢掉最长的台对。
 - `overlap`：Seats 等（2012）。`max_over_std`：NoisePy（Jiang 和 Denolle，2020）。`stack_method`：按 Huber（1981）加权，见[互相关](manual/3_correlation.zh.md)。
 
 ## 其他程序的频散曲线
@@ -142,7 +144,7 @@ disp:
   fj_points: null
   # 测线：滑动窗口的长度，以波长计；null：全部台对用一条曲线
   fj_window_wavelengths: 4.0
-  # 面阵：滑动子阵的直径，以波长计，例如 4；null：全部台对用一条曲线
+  # 面阵：滑动子台阵的直径，以波长计，例如 4；null：全部台对用一条曲线
   fj_areal_window_wavelengths: null
   # 能量脊的平滑程度；0：每个频率取最大值
   fj_smoothness: 10.0

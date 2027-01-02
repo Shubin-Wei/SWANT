@@ -60,7 +60,7 @@ docs/                     本网站，中英两种语言
 
 ## 测试与文档
 
-测试文件按所测的内容命名。`test_pipeline.py` 用小数据把各步依次跑一遍，`test_docs.py` 和 `test_steps.py` 核对文档与程序是否一致。`tests/data` 里的数值由原版程序算出，不能换成 SWANT 自己的结果。改了计算以后，还要用 `swant example` 合成的记录把各步跑一遍（[第一个例子](installation.zh.md#第一个例子)），与真模型对照。
+测试文件按所测的内容命名。`test_pipeline.py` 用小数据把各步依次跑一遍，`test_docs.py` 和 `test_steps.py` 核对文档与程序是否一致。`tests/data` 里的数值由原版程序算出，不能换成 SWANT 自己的结果。改了计算以后，还要用 `swant example` 合成的记录把各步跑一遍（[第一个例子](installation.zh.md#第一个例子)），与真实模型对照。
 
 各类页面放在哪里，见[参与](contributing.zh.md#修改文档)。
 

@@ -103,7 +103,7 @@ cc:
   stack_method: robust
 ```
 
-- `fmin_hz`, `fmax_hz`, `maxlag_s`, `segment_s`: suggested by `swant init`, see [the rules](init_rules.md#band-lag-segment-and-sub-stack-length). Raising `fmin_hz` shortens the longest lag that is suggested and can lose the longest pairs.
+- `fmin_hz`, `fmax_hz`, `maxlag_s`, `segment_s`: suggested by `swant init`, see [the rules](init_rules.md#frequency-band). Raising `fmin_hz` shortens the longest lag that is suggested and can lose the longest pairs.
 - `overlap`: Seats et al. (2012). `max_over_std`: NoisePy (Jiang and Denolle 2020). `stack_method`: weights after Huber (1981), see [Cross-correlation](manual/3_correlation.md).
 
 ## Dispersion curves of another program

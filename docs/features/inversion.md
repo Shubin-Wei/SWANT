@@ -6,7 +6,7 @@
 
 ## Group velocities
 
-`swant disp` measures phase and group velocities; the inversion uses the phase velocities. Group velocities need no reference curve and no count of cycles, so they help where no reliable reference can be found.
+`swant disp` measures phase and group velocities; the inversion uses the phase velocities. Group velocities need no count of cycles, so an inaccurate reference curve affects them less: it only limits the times at which the arrival is searched (`disp.group_window`). Where no reference can be found at all, use a one-dimensional model instead ([Reference curve](dispersion.md#reference-curve)).
 
 ```yaml
 inv:
@@ -39,7 +39,7 @@ swant twostep -c my.yaml
 The model in `output/5_twostep/data/vs_model.csv` has the same format as that of `swant inv`. Points outside the array or with fewer than three periods stay empty.
 
 :::{note}
-Here the maps and the profiles are smoothed separately, which weakens small structures. Near the surface the result has more noise than that of `swant inv`, because each point is inverted on its own.
+Here the maps and the profiles are smoothed separately, which weakens small structures. Near the surface the result has more noise than that of `swant inv`, because each point is inverted on its own. Where few travel times exist at long periods, the deep part is unreliable too.
 :::
 
 ## Love waves
@@ -77,7 +77,7 @@ swant joint -c rayleigh.yaml
 
 :::{note}
 - Dividing the models of two separate inversions does not give Vsh/Vsv, because the two waves sense different depths.
-- Values within 3 % of 1 are not significant, nor within 6 % where Vp/Vs and density are poorly known.
+- Do not interpret values of Vsh/Vsv within about 5 % of 1; where Vp/Vs and density are poorly known, the error is larger.
 - Thin layers of different velocity also give Vsh > Vsv.
 - In both configurations `data.array`, `data.topography`, `inv.vp_vs_ratio`, `inv.qs` and `inv.qs_reference_hz` must be the same, and `inv.data` must be `phase`.
 :::

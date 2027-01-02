@@ -29,7 +29,7 @@ unknown key '…'
 ### The figures could not be drawn
 
 ```text
-the results are complete, the figures are not (…): `swant figures --steps …` draws them without computing again
+the results are complete, the figures are not (…): `swant figures -c … --steps …` draws them without computing again
 ```
 
 **Why.** The step wrote all its results, then drawing one or more figures failed, for example for want of memory or disk space. The other figures are drawn; the log names each one that is not (`not drawn`). The command ends with exit status 3.
@@ -77,6 +77,16 @@ a worker process died: …
 **Why.** `swant init` never overwrites a configuration.
 
 **What to do.** Give another name with `-o`, or edit the existing file by hand.
+
+### The encoding of the station table
+
+```text
+… is not in UTF-8: save it again in that encoding (Excel: CSV UTF-8)
+```
+
+**Why.** The table is in another encoding, such as the one of plain CSV files of Excel in some languages.
+
+**What to do.** In Excel save it as "CSV UTF-8 (comma delimited)", or run `iconv -f OLD -t UTF-8 old > new`.
 
 ### Records and station table do not match
 
@@ -148,7 +158,7 @@ cc.segment_s … s is not longer than 2 x cc.maxlag_s
 
 **Why.** The correlation of a segment holds lags up to half its length.
 
-**What to do.** Increase `cc.segment_s` or reduce `cc.maxlag_s`. `swant init` takes 2.5 times the lag ([rules](init_rules.md#band-lag-segment-and-sub-stack-length)).
+**What to do.** Increase `cc.segment_s` or reduce `cc.maxlag_s`. `swant init` takes 2.5 times the lag ([rules](init_rules.md#lag-and-segment-length)).
 
 ### The band is above the sampling limit
 
@@ -240,7 +250,9 @@ WARNING: the positive and the negative lags differ by a quarter of a cycle or mo
 
 **Why.** On one side other waves are as strong as the direct wave, or the direct wave is missing.
 
-**What to do.** Look at `noise_direction.png` of `swant cc`: noise from one direction explains the second case. For the first, [look for sources near the array](features/correlation.md#noise-sources-near-the-array) (both need an areal array) and leave the frequencies out with `inv.band_hz` ([background](limits.md#errors-of-the-velocities)).
+**What to do.** Areal array: look at `noise_direction.png`; noise from one direction explains the second case. For the first, [look for sources near the array](features/correlation.md#noise-sources-near-the-array). Line of stations: compare the two branches of `ccf_image.png`; a much weaker one explains the second case.
+
+In both cases `inv.band_hz` leaves the frequencies out. If the sums over two legs (`two_leg_check.csv`) differ by half a cycle for few values only, you can keep them at first and look at the residuals of the inversion ([background](limits.md#errors-of-the-velocities)).
 
 ## `swant inv` and the steps after it
 

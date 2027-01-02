@@ -11,12 +11,12 @@ SWANT 的每一步是一条命令：`swant 命令 -c 配置文件`。`swant 命�
 | `swant download` | 从公开数据中心下载记录、响应和台站表（[做法](tutorials/regional.zh.md#下载)） | 由 `-o` 指定 |
 | `swant example` | 按已知模型合成一个虚构台阵的噪声记录（[做法](tutorials/dense.zh.md)） | 由 `-o` 指定 |
 | `swant init` | 写配置文件，并按记录给出推荐值（[做法](prepare.zh.md)） | – |
-| `swant clean` | 匹配台站，清理每日记录并降采样（[做法](tutorials/regional.zh.md#预处理)） | `1_clean` |
+| `swant clean` | 匹配台站，预处理每日记录并降采样（[做法](tutorials/regional.zh.md#预处理)） | `1_clean` |
 | `swant cc` | 计算并叠加台对的互相关（[做法](tutorials/regional.zh.md#互相关)） | `2_cc` |
 | `swant disp` | 测量相速度和群速度（[做法](tutorials/regional.zh.md#频散测量)） | `3_disp` |
-| `swant maps` | 单个周期的速度分布图（[做法](features/dispersion.zh.md#相速度图与群速度图)） | `5_maps` |
+| `swant maps` | 单个周期的速度图（[做法](features/dispersion.zh.md#相速度图与群速度图)） | `5_maps` |
 | `swant inv` | 由走时反演三维 Vs 模型（[做法](tutorials/regional.zh.md#反演)） | `4_inv` |
-| `swant twostep` | 由速度分布图逐点反演 Vs（[做法](features/inversion.zh.md#两步法反演)） | `5_twostep` |
+| `swant twostep` | 由速度图逐点反演 Vs（[做法](features/inversion.zh.md#两步法反演)） | `5_twostep` |
 | `swant joint` | 瑞雷波和 Love 波联合反演，得到径向各向异性（[做法](features/inversion.zh.md#径向各向异性)） | `5_joint` |
 | `swant azimuthal` | 区域台网的 Vsv 和方位各向异性（[做法](features/inversion.zh.md#方位各向异性)） | `5_azimuthal` |
 
@@ -42,6 +42,24 @@ SWANT 的每一步是一条命令：`swant 命令 -c 配置文件`。`swant 命�
 
 ## 选项说明
 
+进行计算的命令都有 `--cores 个数`：最多使用的核数。不给时使用配置文件中的 `cores`；它为 `auto` 时，使用 80 % 的空闲核。
+
+### `swant example`
+
+`swant example 名称 -o 文件夹` 计算合成噪声记录和台站表，并写出真实模型 `true_model.csv`。
+
+- `quick`：36 个台站，台间距 2 km，一天。用于[第一个例子](installation.zh.md#第一个例子)。
+- `dense`：100 个台站，台间距 1.5 km，两天。用于教程[密集台阵](tutorials/dense.zh.md)。
+- `line`：81 个台站排成一条线，台间距 0.2 km，两天。用于教程[测线](tutorials/line.zh.md)。
+
+### `swant init`
+
+必须给出 `-o`（要写的配置文件）、`--raw`（记录所在的文件夹）、`--stations`（台站表）和 `--out`（结果文件夹）。用其他程序的互相关函数时，以 `--correlations` 代替 `--raw`。其他选项见[准备数据](prepare.zh.md#配置文件)。
+
+### `swant maps`
+
+`--weight 数值`：平滑权重，不给时使用 `inv.weight`。
+
 ### `swant download`
 
 选做；在命令行给出，不写入配置文件。
@@ -63,26 +81,35 @@ SWANT 的每一步是一条命令：`swant 命令 -c 配置文件`。`swant 命�
 
 ### `swant lcurve`
 
-`swant lcurve` 默认扫描 0.02、0.05、0.1、0.2、0.5、1、2 七个平滑权重，自定义 `--weights` 须给出至少三个不同正值。总耗时约为权重数乘一次反演耗时；仅在有已完成且配置匹配的反演后运行。比较 `5_lcurve/figures/lcurve.png` 与 `5_lcurve/data/lcurve.csv`；无拐角时调整扫描范围。见[方法](manual/6_inversion.zh.md)。
+用几个平滑权重分别反演，比较残差和模型的粗糙程度（[方法](manual/6_inversion.zh.md)）。先完成 `swant inv`；用时约为一次反演乘以权重的个数。
+
+`--weights`：要比较的权重，至少三个，默认为 0.02、0.05、0.1、0.2、0.5、1、2。曲线上看不出拐角时，换一组范围更大的值。
 
 ### `swant starts`
 
-`swant starts` 换三个起始模型，重复 `4_inv` 的反演：整体快、整体慢 `--change`（%，默认 10），以及从地表到半空间的一条直线。其余与 `4_inv` 相同，用时约为三次反演。文献中没有找到统一的取值，10 是 SWANT 取的。见[做法](features/tests.zh.md#起始模型)。
+从另外三个起始模型重复 `swant inv`：整体加快、整体减慢，以及随深度线性增大（[做法](features/tests.zh.md#起始模型)）。用时约为三次反演。
+
+`--change`：加快和减慢的百分数，默认 10。文献中没有统一的取值，这个值是约定的。
 
 ### `swant resolution`
 
-`swant resolution` 读取已完成的 `4_inv`。选项：`--nodes N`（默认 500，最多计算的节点数）、`--errors`（另外给出 Vs 的标准差及其各部分，见[方法](manual/7_resolution.zh.md)）。各深度都保留，台阵下方的节点在水平方向均匀抽稀；增加节点对各深度的中位数和耗时影响很小。要求 `inv.damping` > 0，内存中存放一个（走时个数）² × 8 字节的矩阵，21 800 个走时为 3.8 GB。用 10 核时，11 000 个走时耗时 40 秒，21 800 个走时、81 000 个节点耗时 7 分钟。见[方法](manual/7_resolution.zh.md)。
+计算 `swant inv` 所得模型的平均核（[方法](manual/7_resolution.zh.md)）。
+
+- `--errors`：同时计算 Vs 的标准差和它的各个部分。
+- `--nodes 个数`：最多计算多少个节点，默认 500。节点较多时，每个深度都保留，只在水平方向均匀抽取一部分。
+
+所需内存随走时个数的平方增加：2.2 万个走时约需 4 GB，用 10 个核约需 7 分钟。
 
 ### `swant checker`
 
 前四个选项中给一个。
 
 - `--size KM`：这一格宽的棋盘，格宽至少为 `swant inv` 网格间距的 2 倍。棋盘只说明所选的格宽能否分辨，应多试几个。
-- `--only 西 东 南 北 顶 底`：真模型只含 `swant inv` 在这个范围（度、km）内的异常，其余为起始模型，用来看这个异常能恢复多少。
-- `--without 西 东 南 北 顶 底`：真模型为 `swant inv` 的模型，但这个范围内换成起始模型，用来看没有异常的地方会不会出现异常。
-- `--recover`：真模型为 `swant inv` 的整个模型。
+- `--only 西 东 南 北 顶 底`：真实模型只含 `swant inv` 在这个范围（度、km）内的异常，其余为起始模型，用来看这个异常能恢复多少。
+- `--without 西 东 南 北 顶 底`：真实模型为 `swant inv` 的模型，但这个范围内换成起始模型，用来看没有异常的地方会不会出现异常。
+- `--recover`：真实模型为 `swant inv` 的整个模型。
 - `--flip-depth KM [KM ...]`，与 `--size` 合用：图案在每个所给深度以下反号。不给时，面阵不反号，测线按深度节点自动取。
-- `--waves`：不论 `inv.travel_times` 怎样设，真模型的相速度走时都按波计算，格子小于约两个波长时用。结果目录名末尾加 `_waves`。
+- `--waves`：不论 `inv.travel_times` 怎样设，真实模型的相速度走时都按波计算，格子小于约两个波长时用。结果目录名末尾加 `_waves`。
 - `--joint`，与 `--size` 合用：检验 `swant joint`，图案分别放在 Vsv 和 Vsh/Vsv 两者、只放前者、只放后者。两种波都跑完 `swant inv` 后用瑞雷波的配置运行，结果在 `5_checker_joint_<尺寸>km`。
 
 见[方法](manual/7_resolution.zh.md)。

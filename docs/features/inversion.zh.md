@@ -6,7 +6,7 @@
 
 ## 群速度
 
-`swant disp` 同时测量相速度和群速度，反演使用相速度。群速度不需要参考曲线，也不需要确定整周数，适合找不到可靠参考曲线的情况。
+`swant disp` 同时测量相速度和群速度，反演使用相速度。群速度不需要确定整周数，所以参考曲线不准时受到的影响较小：参考曲线只用来限定寻找到时的范围（`disp.group_window`）。完全得不到参考曲线时，用一维模型代替（[参考曲线](dispersion.zh.md#参考曲线)）。
 
 ```yaml
 inv:
@@ -39,7 +39,7 @@ swant twostep -c my.yaml
 模型在 `output/5_twostep/data/vs_model.csv`，格式与 `swant inv` 的结果相同。台阵以外和有效周期少于三个的格点留空。
 
 :::{note}
-两步法对速度图和剖面分别作平滑，较小的结构会减弱。每个格点单独反演，所以近地表的结果比 `swant inv` 噪声大。
+两步法对速度图和剖面分别作平滑，较小的结构会减弱。每个格点单独反演，所以近地表的结果比 `swant inv` 噪声大；长周期的走时较少时，深部也不可靠。
 :::
 
 ## Love 波
@@ -77,7 +77,7 @@ swant joint -c rayleigh.yaml
 
 :::{note}
 - 两种波反映的深度不同，不能用两个单独反演的模型相除得到 Vsh/Vsv。
-- Vsh/Vsv 与 1 相差不到 3 % 时没有意义；Vp/Vs 和密度不清楚时，这个界限为 6 %。
+- Vsh/Vsv 与 1 相差不到约 5 % 时不应解释；Vp/Vs 和密度不清楚时，误差更大。
 - 速度不同的薄互层也会使 Vsh 大于 Vsv。
 - 两个配置文件中的 `data.array`、`data.topography`、`inv.vp_vs_ratio`、`inv.qs`、`inv.qs_reference_hz` 必须相同，`inv.data` 必须为 `phase`。
 :::

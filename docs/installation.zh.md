@@ -11,11 +11,13 @@ pip install swant
 swant check
 ```
 
-`swant check` 列出各软件包的版本，并指出缺少的软件包。每次打开新的终端，先运行 `conda activate swant`。
+第一条命令可能要运行几分钟；停在 `Solving environment` 很久时，见[常见问题](#常见问题)。`swant check` 列出各软件包的版本，并指出缺少的软件包。每次打开新的终端，先运行 `conda activate swant`。
 
 ## 第一个例子
 
 `swant example` 在一个已知的模型上计算 36 个台站一天的合成噪声。运行下面各步，就能由这些记录得到横波速度模型，用 6 个核约需 5 分钟。
+
+各命令默认使用 80 % 的空闲核；与他人共用计算机时，加上 `--cores 6` 之类的选项限制核数。
 
 ```bash
 swant example quick -o quick
@@ -31,7 +33,9 @@ swant inv -c quick.yaml
 
 ![例子中六个深度的 Vs](figures/installation/quick.svg)
 
-*六个深度的 Vs。低速（红）：断裂带和旁边的沉积盆地；高速（蓝）：花岗岩体。*
+*六个深度的 Vs。低速（红）：断裂带和旁边的沉积盆地；高速（蓝）：花岗岩体。灰色底图是当地的地形，与模型无关。*
+
+`swant disp` 会给出两条关于参考曲线的警告。台阵下方一半是岩石，一半是盆地，一条平均曲线不能同时适合两边，所以在这个例子中可以继续。处理自己的数据时，要按[常见报错](troubleshooting.zh.md#参考曲线随频率上升)检查。
 
 各个步骤和各张图的说明见[教程](tutorials/regional.zh.md)。处理自己的数据，从[准备数据](prepare.zh.md)开始。
 

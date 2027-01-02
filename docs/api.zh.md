@@ -13,12 +13,12 @@ SWANT 的主要用法是命令行加配置文件（见[教程](tutorials/regiona
 | `read_dispersion(source)` | `swant disp` 接受的相速度和群速度 |
 | `read_reference(source)` | `swant disp` 的参考曲线 |
 | `read_model(source, joint=False, azimuthal=False)` | `swant inv`、`swant twostep`、`swant joint` 或 `swant azimuthal` 的三维模型 |
-| `read_maps(source, velocity="phase", azimuthal=False)` | `swant maps` 或 `swant azimuthal` 的速度分布图 |
+| `read_maps(source, velocity="phase", azimuthal=False)` | `swant maps` 或 `swant azimuthal` 的速度图 |
 | `measure_dispersion(ccf, fs, distance, freqs, c_ref, ...)` | 一个台对的相速度和群速度 |
 | `fj_spectrum(ccf, fs, distance, freqs, velocities, ...)` | 一组互相关的 F-J 谱 |
 | `phase_velocity(depth, vs, periods, ...)`、`group_velocity(...)` | 一维模型的瑞雷波或 Love 波速度 |
 
-`help(api.read_model)` 会显示一个函数的完整说明：每个参数、单位和返回的每一列。单位为 km、s、Hz 和 km/s，经纬度为度。
+`help(api.read_model)` 会显示一个函数的完整说明（英文）：每个参数、单位和返回的每一列。单位为 km、s、Hz 和 km/s，经纬度为度。
 
 这些函数的名称、参数和返回结果在各版本之间保持不变，如有改动会写在发布说明里。程序包里的其他函数和模块都是内部使用，随时可能改动。
 
@@ -113,7 +113,7 @@ print(depth[k], vs[:, :, k][seen].min(), vs[:, :, k][seen].max())
 - 没有数据的节点 `dws` 为 0，那里的模型只来自起始模型和平滑。最后一个深度是固定的半空间。
 - 用 Love 波反演时，`vs_kms` 是 Vsh。
 - 用瑞雷波的配置调用 `api.read_model(cfg, joint=True)`，读的是 `swant joint` 的模型：`vsv_kms`、`vsh_kms`、两者之比 `vsh_vsv`、`vs_voigt_kms`、`anisotropy_percent`、`dws_rayleigh`、`dws_love`，以及 `ratio_share`、`ratio_depth_centre_km` 和 `ratio_depth_thickness_km`（[γ 能看到多深](manual/6_inversion.zh.md)）。如果 `swant joint` 之后又重新反演过其中一种波，会给出警告。
-- `api.read_model(cfg, azimuthal=True)` 读 `swant azimuthal` 的 Vsv、强度和快方向，`api.read_maps(cfg, azimuthal=True)` 读各周期的同类结果。
+- `api.read_model(cfg, azimuthal=True)` 读 `swant azimuthal` 的 Vsv、强度和快波方向，`api.read_maps(cfg, azimuthal=True)` 读各周期的同类结果。
 - 读 `swant twostep` 的模型时给出文件：`api.read_model("output/5_twostep/data/vs_model.csv")`。
 
 ## 一个台对，一个台阵

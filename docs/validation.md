@@ -2,7 +2,7 @@
 
 [中文](validation.zh.md) | English
 
-Results of SWANT are compared here with known models and with published results from the same region. Each figure shows the reference, the result of SWANT and the difference between them.
+Results of SWANT are compared here with known models and with published results from the same region. Except for Alaska, each figure shows the reference, the result of SWANT and the difference between them.
 
 ## Synthetic data
 
@@ -30,7 +30,9 @@ The model has two areas in which Vsh is 10 % higher or 10 % lower than Vsv, from
 
 *Vsh/Vsv − 1 at 0.2, 0.5 and 0.75 km.*
 
-The signs and places of both areas are right. At 0.2 km the values are within 2 percentage points of the true ones. Deeper down, the area with Vsh > Vsv fades from 0.5 km, while the other one is still recovered at 0.75 km. Outside the two areas the result deviates from zero by up to 3 percentage points; smaller values should not be interpreted.
+The signs and places of both areas are right. At 0.2 km their medians are +11 % and −8 %. Deeper down, the area with Vsh > Vsv has faded to 3 % at 0.5 km, while the other one still has −9 % at 0.75 km.
+
+Outside the two areas the true value is zero. There 90 % of the nodes lie between −2 % and +7 % at 0.2 km, and between −5 % and +2 % at 0.5–0.75 km. In this example anisotropy below about 5 % should therefore not be interpreted.
 
 ## Western United States: phase velocities
 

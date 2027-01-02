@@ -7,7 +7,7 @@ SWANT 所用的原理和公式，并注明出处，程序的每一步一页。�
 | 页 | 步骤 | 回答的问题 |
 |---|---|---|
 | [1. 噪声与面波](1_noise_and_surface_waves.zh.md) | | 噪声里有什么？面波怎样反映深度？ |
-| [2. 清洗记录](2_cleaning.zh.md) | `swant clean` | 怎样让各台站的记录可以相互比较？ |
+| [2. 预处理](2_cleaning.zh.md) | `swant clean` | 怎样让各台站的记录可以相互比较？ |
 | [3. 互相关与噪声源](3_correlation.zh.md) | `swant cc`、`swant sources` | 噪声怎样变成两个台站之间的波？ |
 | [4. 台阵频散谱与参考曲线](4_array_spectrum.zh.md) | `swant disp` | 面波平均有多快？ |
 | [5. 台对的相速度和群速度](5_dispersion.zh.md) | `swant disp` | 某两个台站之间的面波有多快？ |
@@ -39,7 +39,7 @@ SWANT 所用的原理和公式，并注明出处，程序的每一步一页。�
 | f，T = 1/f，ω = 2πf | 频率，周期，角频率 | Hz，s，rad/s |
 | c，U | 相速度，群速度 | km/s |
 | λ = c/f，k = 2π/λ = ω/c | 波长，波数 | km，rad/km |
-| r | 两个台站之间的距离（台距） | km |
+| r | 两个台站之间的距离（台间距） | km |
 | τ | 互相关的时延 | s |
 | Vs，Vp，ρ | 横波速度，纵波速度，密度 | km/s，km/s，g/cm³ |
 | J₀，H₀ | 零阶贝塞尔函数和汉克尔函数 | |

@@ -104,10 +104,10 @@ One isotropic model does not explain both waves. With anisotropy both are fitted
 
 *Vsv and radial anisotropy along the two sections.*
 
-Between 10 and 30 km Vsh is larger than Vsv nearly everywhere, by 2.5–6.5 % in the median. The same sign was found in the middle and lower crust of the western United States by Moschetti et al. (2010, [doi:10.1038/nature08951](https://doi.org/10.1038/nature08951)).
+Between 10 and 30 km Vsh is larger than Vsv nearly everywhere, by 3–7 % in the median. The same sign was found in the middle and lower crust of the western United States by Moschetti et al. (2010, [doi:10.1038/nature08951](https://doi.org/10.1038/nature08951)).
 
 :::{warning}
-Interpret radial anisotropy only where both waves constrain it. `log.txt` gives the limits. Here they are about 10 km at the top, because the shortest waves are 20 km long, and 46 km at the bottom. The blue colours at the surface and below 40 km are outside these limits.
+Interpret radial anisotropy only where both waves constrain it. `log.txt` gives the limits. Here they are about 10 km at the top, because the shortest waves are 20 km long, and 46 km at the bottom. The blue colours at the surface and below 46 km are outside these limits. At 40 km the median is zero.
 :::
 
 ## Azimuthal anisotropy

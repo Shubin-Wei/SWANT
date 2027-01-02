@@ -6,7 +6,11 @@
 
 ### 台站表
 
-必填列为 `station longitude latitude`（经纬度为度），`network`、`elevation`（米）可选。省略台网时，记录中同名台站只能来自一个台网。仪器搬迁时添加 `start`、`end` 两列（UTC 日期或 ISO 日期时间），每一位置一行，时间段不得重叠。开放端留空，使用 CSV 或制表符分隔可保留空字段。同一代码重复出现的台站按时间顺序命名为 `NET.STA@1`、`@2` 等。
+UTF-8 编码的文本文件，第一行为列名，用逗号、制表符或空格分隔。
+
+- **必填：** `station`、`longitude`、`latitude`，经纬度以度为单位。
+- **可选：** `network`；`elevation`，以米为单位。记录中有同名台站时，必须给出 `network`。
+- **台站搬动过：** 增加 `start` 和 `end` 两列，每个位置一行，写明使用的起止日期（UTC）。各行的时间不能重叠；还在使用的位置，`end` 留空，这时用逗号或制表符分隔。这些台站在结果中按时间顺序命名为 `NET.STA@1`、`NET.STA@2`。
 
 ### 只有方位角、没有响应
 
@@ -33,7 +37,7 @@ Inventory(networks).write("azimuths.xml", format="STATIONXML")
 只用于[从文件读入互相关](features/data.zh.md#现成的互相关)（`correlations.folder`）。对文件的要求：
 
 - 每个台对一个文件，一个目录只放一种分量。同一台对的相同文件只用一份；同一台对有两个不同的互相关时停止。
-- `evla evlo stla stlo`：程序按位置在 `data.station_file` 中找台站，允许偏差为该台到最近邻台距离的十分之一；不用文件头里的台名。台站不在表中的文件不用，个数写入日志。表中应保留文件涉及的全部台站，不用的写进 `data.exclude_stations`：表里台站少，允许的偏差就大，缺少的台站可能被认成旁边的台站。
+- `evla evlo stla stlo`：程序按位置在 `data.station_file` 中找台站，允许偏差为该台到最近邻台间距离的十分之一；不用文件头里的台名。台站不在表中的文件不用，个数写入日志。表中应保留文件涉及的全部台站，不用的写进 `data.exclude_stations`：表里台站少，允许的偏差就大，缺少的台站可能被认成旁边的台站。
 - `b`：第一个采样点的时延（设了 `o` 时从 `o` 起算），且零时延处须有采样点。`b` < 0 为双边；`b` = 0 为单边或折叠后的互相关，两支都用它；此时 `stack.h5` 带属性 `one_sided`，`measurements.h5` 中两侧之差 `side_gap` 为 NaN。这样的文件分不清相反的两个方向：`disp.direction_correction` 会直接报错；`swant sources` 仍能找台阵附近的位置，但 `bands.csv` 中远处噪声的方位 `plane_azimuth_deg` 留空。
 - 采样率一致。最短的文件限制 `cc.maxlag_s`。
 
@@ -42,10 +46,10 @@ NoisePy 和 ANCC 的文件符合这些要求。MSNoise 导出的文件头里没�
 ### `swant disp` 的参考文件
 
 - 一维模型（`disp.reference: model`）：深度 km、Vs km/s 两列，深度从 0 开始且严格递增，Vs 为正；逗号或空白分隔，可有表头。
-- 三维模型：swant inv 的 `vs_model.csv` 副本，每个台对采用沿直线路径的慢度平均后取倒数作为参考相速度（Levshin & Ritzwoller 2001）。一维与三维模型的正演均采用 `inv.vp_vs_ratio`（[手册](manual/4_array_spectrum.zh.md)）。
-- 曲线（`disp.reference: file`）：空白分隔的频率 Hz、相速度 km/s 两列，至少两行，频率唯一且为正、速度为正，注释以 `#` 开头。端点之间按 ln f 对 ln c 插值，端点外不外推。可将人工拾取点保存为此格式。
+- 三维模型：`swant inv` 的 `vs_model.csv`，先复制到结果文件夹以外。每个台对的参考速度取沿两台连线的平均。一维和三维模型都用 `inv.vp_vs_ratio` 计算相速度（[方法](manual/4_array_spectrum.zh.md)）。
+- 曲线（`disp.reference: file`）：两列，频率（Hz）和相速度（km/s），用空格分隔，至少两行，注释以 `#` 开头。两点之间按对数插值，频率范围以外不使用。自己在谱上读出的点也可以写成这种文件。
 
-设置引导点后，日志逐点报告移到的频率行、峰值速度、速度偏移及该行候选峰数。同一行多个点时后一个优先，日志还标明哪些点被覆盖、哪些点在 `disp.fj_band_hz` 之外而没有用。
+用 `disp.fj_points` 给出参考点时，日志逐个写明它被移到了谱上的哪个峰。同一频率有几个点时，使用最后一个；`disp.fj_band_hz` 以外的点不使用。
 
 ## 输出文件
 
@@ -78,17 +82,23 @@ output/<步骤>/data/        结果：
   5_checker_joint_<size>km  recovery.csv, model_<case>.csv
 ```
 
-采用 model/file 参考时，`3_disp/data/reference_input_*` 保存输入副本；使用 `disp.higher_mode_model` 时，`3_disp/data/higher_mode_input_*` 保存该模型的副本。从文件读入互相关时另有 `2_cc/data/phase_convention.csv`。棋盘使用 `--flip-depth` 时目录另加 `_flip<depth>km` 后缀，多个深度以 `-` 相连。主要数组为 HDF5，表格为 CSV；`swant export-sac` 可导出叠加后的互相关。`4_inv/data/dsurftomo/` 为 DSurfTomo 格式工程。
+几种情况下还有其他文件：
+
+- 参考来自模型或文件时，`3_disp/data/reference_input_*` 是它的副本；使用 `disp.higher_mode_model` 时，`higher_mode_input_*` 是那个模型的副本。
+- 从文件读入互相关时，`2_cc/data/phase_convention.csv` 列出对正负号约定的检查。
+- 棋盘检验使用 `--flip-depth` 时，文件夹名加上 `_flip<深度>km`。
+
+`4_inv/data/dsurftomo/` 中是 DSurfTomo 格式的输入文件，可以用原版程序重新计算。
 
 ### `1_clean`
 
-`record_index.csv` 列出找到的全部记录，`start`、`end` 两列为 Unix 秒，另有对应的 UTC 字符串列。`availability.csv` 给出每台每天的有效小时数。
+`record_index.csv` 列出找到的全部记录和起止时间。`availability.csv` 给出每台每天的有效小时数。
 
-`station_noise.csv` 每个匹配台站一行：有效数据小时数、可算噪声谱的小时数、每日相关频带内噪声水平的中位数（dB）、与全阵中位数的差、跨天的稳健标准差（1.4826 倍中位绝对差，dB，少于两天时留空）。日志最多列出五个偏离全阵中位数超过三倍稳健标准差的台站。不自动剔除台站。
+`station_noise.csv` 每个台站一行：有效小时数，互相关频带内的噪声水平（dB，各天的中位数），它与全部台站中位数的差，以及各天之间的离散。日志最多列出五个明显偏离的台站。程序不会自动去掉台站。
 
 ### `2_cc`
 
-`station_days.csv` 把每个台每天的互相关与该台其余各天的叠加在面波窗内比较：`similarity` 为各台对的中位数，波形相同时为 1。程序不剔除任何一天。数值低可能是台站移动、仪器停记、时钟误差或当地噪声变化（[用法](features/data.zh.md#有问题的日期)）。从文件读入互相关或不足两天时不写这个文件。台站移动的距离远小于波长，或大部分时间都在移动后的位置时，看不出来。
+`station_days.csv` 把每个台每天的互相关与该台其余各天的叠加在面波窗内比较：`similarity` 为各台对的中位数，波形相同时为 1。程序不剔除任何一天。数值低可能是台站移动、仪器停记、时钟误差或当地噪声变化（[用法](features/data.zh.md#有问题的日期)）。不足两天时，文件中只有表头；从文件读入互相关时，不写这个文件。台站移动的距离远小于波长，或大部分时间都在移动后的位置时，看不出来。
 
 ### `3_disp`
 
@@ -98,7 +108,7 @@ output/<步骤>/data/        结果：
 
 ### `4_inv`
 
-日志中的纬度 × 经度节点数包括固定的外圈边界。每层 `vs_model.csv` 只输出内部水平节点（如 38 × 38 对应每层 36 × 36 行）；最后深度为固定半空间。反演 Love 波时 `vs_kms` 为 Vsh。
+`vs_model.csv` 每个节点一行：经度、纬度、深度、Vs、相对起始模型的变化 `dvs_percent`（%），以及数据的灵敏度 `dws`（导数加权和，derivative weight sum；0 表示没有数据）。最后一个深度代表它以下的半空间，不参与反演。反演 Love 波时，`vs_kms` 为 Vsh。日志中的网格每个方向多两个节点，它们是不写出的边界。
 
 同一个模型另存为 `vs_model.nc`（NetCDF），坐标轴为 `depth`、`latitude`、`longitude`：
 
@@ -117,15 +127,15 @@ GMT 按序号取一个深度，从 0 数起：`gmt grdimage "vs_model.nc?vs[1]" 
 
 ### `5_twostep`
 
-`vs_model.csv` 的列与 `4_inv` 相同。没有反演的节点（在台阵之外，或不足三个周期）Vs 为 `nan`，DWS 为 0。`point_residuals.csv` 给出每个节点的拟合。
+`vs_model.csv` 的列与 `4_inv` 相同。没有反演的节点（在台阵之外，或不足三个周期）Vs 为 `nan`，`dws` 为 0。`point_residuals.csv` 给出每个节点的拟合。
 
 ### `5_azimuthal`
 
-`model.csv` 和 `model.nc` 保存 Vsv、各向异性强度（相速度峰到峰变化的一半，%）和快方向（从北顺时针，0–180°）。`noise.csv` 为没有各向异性的数据反演出的强度，`depths.csv` 为各深度上两者的比较，`period_maps.csv` 为各周期的相速度和各向异性。
+`model.csv` 和 `model.nc` 保存 Vsv、各向异性强度（相速度峰到峰变化的一半，%）和快波方向（从北顺时针，0–180°）。`noise.csv` 为没有各向异性的数据反演出的强度，`depths.csv` 为各深度上两者的比较，`period_maps.csv` 为各周期的相速度和各向异性。
 
 ### `5_checker_only`、`5_checker_without`
 
-`box.csv` 给出所选范围、其中的节点数和有数据的节点数，以及后者在真模型和恢复模型中的 Vs 平均变化。
+`box.csv` 给出所选范围、其中的节点数和有数据的节点数，以及后者在真实模型和恢复模型中的 Vs 平均变化。
 
 ### `5_resolution`
 
@@ -133,7 +143,11 @@ GMT 按序号取一个深度，从 0 数起：`gmt grdimage "vs_model.nc?vs[1]" 
 
 ### `5_joint`
 
-结果在 `5_joint/data`：`vs_model.csv`（一个 Vs）；`anisotropic_model.csv`（Vsv、Vsh、Vsh/Vsv、Voigt 平均 √((2 Vsv² + Vsh²)/3)、各向异性 200 (Vsh − Vsv)/(Vsh + Vsv)，单位 %），两个文件都带每种波的 DWS（`dws_*`，0 表示该波在此节点没有数据），后者还给出 Vsh/Vsv 能收回的份额和所来自的深度（`ratio_*`，[手册](manual/6_inversion.zh.md)）；`fit.csv`（按波、按周期：相对走时残差（预测 − 观测）的均方根 `rms_*` 和平均值 `mean_*`，单位 %；`ratio_*` 为加权均方与该波单独反演之比）。
+- `vs_model.csv`：两种波共用一个 Vs 时的模型。
+- `anisotropic_model.csv`：Vsv、Vsh、Vsh/Vsv，两者的 Voigt 平均 √((2 Vsv² + Vsh²)/3)，以及各向异性 200 (Vsh − Vsv)/(Vsh + Vsv)（%）。`ratio_*` 各列说明 Vsh/Vsv 能恢复多少、来自哪个深度（[方法](manual/6_inversion.zh.md)）。
+- `fit.csv`：每种波、每个周期的相对走时残差，`rms_*` 为均方根，`mean_*` 为平均值（%）；`ratio_*` 为残差平方与该波单独反演时之比。
+
+两个模型文件都有每种波的灵敏度 `dws_*`，0 表示这种波在该节点没有数据。
 
 ### 值被剔除的原因
 
@@ -154,7 +168,7 @@ GMT 按序号取一个深度，从 0 数起：`gmt grdimage "vs_model.nc?vs[1]" 
 | `tomographic_residual` | 相走时与粗网格平滑慢度图不一致（[手册](manual/5_dispersion.zh.md)） |
 | `source_direction` | 噪声方向造成的偏差在这条路径上无法确定（`disp.direction_correction`；[手册](manual/5_dispersion.zh.md)） |
 
-`measurements.h5` 保存全部台对和频率的测量及 `reason`（相速度）、`reason_u`（群速度）位掩码。`reason_names` 将其转换为原因名；通过条件为掩码为 0 且该速度有限。被剔除的测量值仍保存，无法测量时为 NaN。以下为逐台对查询，替换成文件中实际 `sta1`、`sta2` 的名称及顺序：
+`measurements.h5` 保存全部测量值，包括被剔除的。`reason` 和 `reason_u` 记录相速度和群速度被剔除的原因，0 表示接受。下面的例子列出一个台对在各频率的速度和原因，台站名按文件中 `sta1`、`sta2` 的顺序给出：
 
 ```python
 import h5py
@@ -169,4 +183,8 @@ with h5py.File("output/3_disp/data/measurements.h5", "r") as h:
 
 ### 现成的台对频散
 
-CSV 表头为 `sta1,sta2,period_s,c_kms`（也可用 `frequency_hz`、`u_kms`）。可选 `sigma_kms,u_sigma_kms,snr`，空白代表缺值。坐标和距离由台站表确定。DSurfTomo 数据的源行是 `# lat lon period_index wave kind`，接收行是 `lat lon velocity`；波型 2 为瑞雷波、1 为 Love 波，速度类型 0 为相速度、1 为群速度。编号从对应周期表的 1 开始。合并时 `3_disp/data/measured_dispersion.csv` 和 `imported_dispersion.csv` 保存两套输入，dispersion.csv 的可选数值列 `external_c,external_u` 标记反演时明确给定的周期。只读入时另写 `stations_used.csv`，没有波形参考和测量文件。
+**CSV 文件。** 列名为 `sta1,sta2,period_s,c_kms`。可以用 `frequency_hz` 代替 `period_s`；群速度写在 `u_kms` 列。误差 `sigma_kms`、`u_sigma_kms` 和信噪比 `snr` 可以不给。没有数值的地方留空。坐标和距离取自台站表。
+
+**DSurfTomo 的 `surfdata.dat`。** 源行为 `# 纬度 经度 周期序号 波型 速度类型`，其后每行一个接收台：`纬度 经度 速度`。周期序号从 1 开始；波型 2 为瑞雷波，1 为 Love 波；速度类型 0 为相速度，1 为群速度。
+
+**结果。** 与测量值合并时，`3_disp/data/` 中的 `measured_dispersion.csv` 和 `imported_dispersion.csv` 分别保存两部分，`dispersion.csv` 的 `external_c`、`external_u` 两列标出读入的值。只读入时，没有参考曲线和 `measurements.h5`。

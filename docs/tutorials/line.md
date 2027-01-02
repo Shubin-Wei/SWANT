@@ -31,7 +31,7 @@ Change two settings:
 
 ```yaml
 inv:
-  iterations: 50      # the inversion of this line needs 25
+  iterations: 50      # the inversion of this line needs 20-25
 plots:
   relief: null        # the stations are invented
 ```
@@ -61,7 +61,12 @@ For a line, `swant disp` computes an array spectrum for a window that moves alon
 
 *Top: the reference phase velocity along the line at each frequency. Below: the spectra at six places, with the local reference (solid) and that of the whole line (dashed).*
 
-Look at the small panels one by one: the solid curve should follow the slowest clear ridge. In this example it does so over the rock, from 0 to 8 km. Over the basin the ridges are weak above 0.8 Hz, and `log.txt` lists these places. There the reference is less certain than elsewhere.
+Look at the small panels one by one. The solid curve should follow the ridge of the fundamental mode at that place:
+
+- **Over the rock (0–8 km)** it does. At 6.4 km it changes to the faster branch between 0.6 and 0.9 Hz, because the granite lies below; the true phase velocity there is 2.5–2.6 km/s.
+- **Over the basin (8–13 km)** the ridges are weak above 0.8 Hz and the reference is unreliable; `log.txt` lists these places. The narrow, strong ridge at about 0.7 km/s above 1.1 Hz is the fundamental mode of the basin. At 9.6 km the solid curve misses it and is much too fast.
+
+`log.txt` has two more warnings: the reference disagrees with the measured group velocities, and the positive and negative lags of the correlations differ. Most of the frequencies named are above 1 Hz, and the cause is again the basin. The number of cycles may be wrong there. With your own records, leave these frequencies out with `inv.band_hz` and see whether the result changes.
 
 ![Dispersion curves of all pairs](../figures/line/dispersion.svg)
 
@@ -88,6 +93,8 @@ The end of the summary in `log.txt` tells whether the inversion has converged. I
 ![True model and result along the line](../figures/line/true_sections.svg)
 
 *Vs along the line: the true model (top) and the result (bottom).*
+
+The true model is in `line/true_model.csv`, with the columns longitude, latitude, depth and Vs. This figure was drawn by a script of the website and is not in `line_output`.
 
 The basin and its steep western side are in the right place. Between 0.1 and 1 km the result differs from the true model by 8–17 % (root mean square).
 
@@ -117,7 +124,7 @@ Cells of 2 km are recovered between 0.2 and 2 km, and lost at 3 km. The test ass
 
 *Standard deviation of Vs.*
 
-The standard deviation is mostly 10–20 %, several times that of the dense array, because all paths run in the same direction.
+The standard deviation is mostly 10–20 %, several times that of the dense array. `log.txt` lists its parts: the random errors of the travel times are only 1–2 %, and the largest part is `linearization`. The velocities of basin and rock differ by a factor of several, so travel times are far from linear in Vs.
 
 ## Limits of a line
 

@@ -29,7 +29,7 @@ unknown key '…'
 ### 图没有画成
 
 ```text
-the results are complete, the figures are not (…): `swant figures --steps …` draws them without computing again
+the results are complete, the figures are not (…): `swant figures -c … --steps …` draws them without computing again
 ```
 
 **为什么。** 这一步的结果已全部写完，之后有一张或几张图画的时候出错，例如内存或磁盘空间不足。其余的图照常画出，没画成的在日志里逐张写明（`not drawn`）。命令以退出码 3 结束。
@@ -77,6 +77,16 @@ a worker process died: …
 **为什么。** `swant init` 不覆盖已有的配置。
 
 **怎么办。** 用 `-o` 换一个名字，或者直接编辑已有的文件。
+
+### 台站表的编码不对
+
+```text
+… is not in UTF-8: save it again in that encoding (Excel: CSV UTF-8)
+```
+
+**为什么。** 台站表用了其他编码，例如中文 Excel 默认的 CSV 格式（GBK）。
+
+**怎么办。** 在 Excel 中另存为“CSV UTF-8（逗号分隔）”，或运行 `iconv -f GBK -t UTF-8 旧文件 > 新文件`。
 
 ### 记录与台站表对不上
 
@@ -148,7 +158,7 @@ cc.segment_s … s is not longer than 2 x cc.maxlag_s
 
 **为什么。** 一段记录的互相关，时延最多只到段长的一半。
 
-**怎么办。** 加大 `cc.segment_s` 或减小 `cc.maxlag_s`。`swant init` 取时延的 2.5 倍（[规则](init_rules.zh.md#频带时延段长和子叠加)）。
+**怎么办。** 加大 `cc.segment_s` 或减小 `cc.maxlag_s`。`swant init` 取时延的 2.5 倍（[规则](init_rules.zh.md#时延与分段长度)）。
 
 ### 频带超出采样率的上限
 
@@ -240,7 +250,9 @@ WARNING: the positive and the negative lags differ by a quarter of a cycle or mo
 
 **为什么。** 其中一侧有与直达波一样强的其他波，或者没有直达波。
 
-**怎么办。** 看 `noise_direction.png`：噪声只来自一个方向时，属于后一种。前一种情况要[找台阵附近的源](features/correlation.zh.md#台阵附近的噪声源)，并用 `inv.band_hz` 去掉这些频率（[背景](limits.zh.md#速度的误差)）。
+**怎么办。** 面阵：看 `noise_direction.png`，噪声只来自一个方向时，属于后一种；前一种情况要[找台阵附近的源](features/correlation.zh.md#台阵附近的噪声源)。测线：比较 `ccf_image.png` 的左右两支，一支明显较弱时，属于后一种。
+
+两种情况都可以用 `inv.band_hz` 去掉这些频率。如果两段台对之和的检查（`two_leg_check.csv`）中相差半周以上的比例很小，可以先保留，再看反演的残差（[背景](limits.zh.md#速度的误差)）。
 
 ## `swant inv` 及以后各步
 

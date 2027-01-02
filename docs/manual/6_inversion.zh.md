@@ -48,9 +48,9 @@ t_{AB} = \int_{\text{path}} \frac{\mathrm{d}s}{c(\mathbf{x})}
 
 射线是没有宽度的线。波长为 λ 的波受射线周围一个带的影响，带宽约 √(λ × 距离)。半个波长宽的低速体对波的延迟只有射线预测的五分之一，因为波会绕过它；宽度达到约两个波长时，两者才一致。所以用射线反演时，小异常体会偏弱。
 
-![真模型、用射线和用波反演的模型](../figures/features/wave_travel_times.svg)
+![真实模型、用射线和用波反演的模型](../figures/features/wave_travel_times.svg)
 
-*0.4 km 深处 Vs 的变化：真模型、用射线反演、用波反演。圆圈：两个真实的异常体，宽 1.5 和 3 km，低速 15 %；小的与波长一样宽。*
+*0.4 km 深处 Vs 的变化：真实模型、用射线反演、用波反演。圆圈：两个真实的异常体，宽 1.5 和 3 km，低速 15 %；小的与波长一样宽。*
 
 设 `inv.travel_times: waves` 时，走时由各周期速度图上的波动方程得到（[Wielandt 1993](https://doi.org/10.1111/j.1365-246X.1993.tb02527.x)；[Tape et al. 2007](https://doi.org/10.1111/j.1365-246X.2006.03191.x)）：
 
@@ -162,7 +162,7 @@ Love 波也与 Vsv 有关。设 u 为位移，ρ 为密度，
 c(\psi) = c_0\left[1 + A\cos 2(\psi-\varphi)\right]
 ```
 
-φ 为快方向，A 为强度，即峰到峰变化的一半。`swant azimuthal` 由走时求出每个节点的 Vsv 以及 G<sub>c</sub>/L 和 G<sub>s</sub>/L 两个参数，方法依据 [Liu et al.（2019）](https://doi.org/10.1029/2018JB016920)：
+φ 为快波方向，A 为强度，即峰到峰变化的一半。`swant azimuthal` 由走时求出每个节点的 Vsv 以及 G<sub>c</sub>/L 和 G<sub>s</sub>/L 两个参数，方法依据 [Liu et al.（2019）](https://doi.org/10.1029/2018JB016920)：
 
 ```math
 A = \tfrac12\sqrt{(G_c/L)^2+(G_s/L)^2}, \qquad \varphi=\tfrac12\arctan\frac{G_s}{G_c}

@@ -17,7 +17,7 @@
 **新功能**
 
 - `swant example`：按已知模型合成虚构台阵的噪声记录，供试用（[密集台阵](tutorials/dense.zh.md)）。
-- `swant twostep`：由速度分布图逐点反演 Vs（[两步法反演](features/inversion.zh.md#两步法反演)）。
+- `swant twostep`：由速度图逐点反演 Vs（[两步法反演](features/inversion.zh.md#两步法反演)）。
 - `swant azimuthal`：区域台网的 Vsv 和方位各向异性（[方位各向异性](features/inversion.zh.md#方位各向异性)）。
 - `swant clock`：由互相关检查台站时钟误差（[台站时钟](features/data.zh.md#台站时钟)）。
 - `swant checker --only`、`--without` 和 `--recover`：检验模型中的单个异常（[单个异常](features/tests.zh.md#单个异常)）。
@@ -46,14 +46,14 @@
 **其他改动**
 
 - 所有图重新绘制，剖面沿台阵最长的方向和与之垂直的方向。
-- 处理大台阵时，清洗、叠加、频散和反演所需的时间或内存减少。
+- 处理大台阵时，预处理、叠加、频散和反演所需的时间或内存减少。
 - 数据中心限制请求时，`swant download` 不再继续请求，再次运行时接着下载。
 
 ## 更早的版本
 
 - **4.2.0**（2026-12-26）：改用 GMT 画图；`swant starts`。
 - **4.1.0**（2026-12-25）：按波计算的走时、地形、`swant orient`、第一高阶的改正、衰减。
-- **4.0.0**（2026-12-24）：程序由 `lant` 改名为 SWANT；Love 波、联合反演、速度分布图、噪声源、Python 函数。
+- **4.0.0**（2026-12-24）：程序由 `lant` 改名为 SWANT；Love 波、联合反演、速度图、噪声源、Python 函数。
 - **3.11**（2026-12-22）：`swant download`、`swant resolution`，以及沿测线变化的参考曲线。
 - **3.9**（2026-12-20）：剔除与同频率平滑速度图不符的速度。
 - **3.7**（2026-12-19）：平滑不再随网格间距变化。

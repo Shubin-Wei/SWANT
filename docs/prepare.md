@@ -61,7 +61,7 @@ Before the first run, open `my.yaml` and check these settings. The others can ke
 - **Dates** (`data.start_date`, `data.end_date`): most stations recorded in this period. Both days are included.
 - **Velocities** (`data.velocity_range_kms`): the surface waves of the area lie within the range. A narrower range makes the later steps faster.
 - **Sampling rate** (`clean.fs_hz`): every sampling rate of the records is a whole multiple of it.
-- **Band** (`cc.fmin_hz`, `cc.fmax_hz`): it holds the periods of interest and ends below 0.4 × `clean.fs_hz`.
+- **Band** (`cc.fmin_hz`, `cc.fmax_hz`): it holds the periods of interest and ends at or below 0.4 × `clean.fs_hz`.
 - **Sub-stacks** (`cc.substack_hours`): each pair has at least three; the screen shows the estimate.
 
 :::{tip}
