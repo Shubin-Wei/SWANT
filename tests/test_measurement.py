@@ -1425,7 +1425,9 @@ def test_a_wave_on_one_lag_side_shows_as_a_gap_between_the_sides():
     said = []
     disp_pairs.sides_differ(np.tile(apart, (20, 1)), np.ones((20, len(freqs)), bool), freqs, said.append)
     disp_pairs.sides_differ(np.zeros((20, len(freqs))), np.ones((20, len(freqs)), bool), freqs, said.append)
-    assert len(said) == 1 and "WARNING" in said[0]
+    assert len(said) == 1 and "WARNING" in said[0] and "swant sources" in said[0]
+    disp_pairs.sides_differ(np.tile(apart, (20, 1)), np.ones((20, len(freqs)), bool), freqs, said.append, line=True)
+    assert "swant sources" not in said[1] and "ccf_image.png" in said[1]
 
 
 def test_a_later_step_repeats_the_warning_of_the_lag_sides_for_its_periods(tmp_path):

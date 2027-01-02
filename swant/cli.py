@@ -74,7 +74,7 @@ def main(argv=None):
         "--channel",
         nargs="+",
         help="channels in order of preference; each station gives the first one it has (default: HHZ, BHZ, then others, "
-        "https://shubin-wei.github.io/SWANT/en/parameters.html); with --wave love patterns of both horizontals, e.g. HH[NE12]",
+        "https://shubin-wei.github.io/SWANT/en/commands.html); with --wave love patterns of both horizontals, e.g. HH[NE12]",
     )
     d.add_argument(
         "--provider",

@@ -8,7 +8,7 @@ A half-graben with a granite in its footwall, in an area of about 14 x 14 km and
   granite  2.80 km/s at 0.775 km and 3.25 km/s at 2.15 km, the log of the SAFOD pilot hole (Boness and Zoback 2004,
            doi:10.1029/2003GL019020)
   fault    a damage zone 1.5 km wide, 45 % slower in its middle at the surface and not slower below 3 km, as the
-           Calico fault (40-50 %; Cochran et al. 2009, doi:10.1130/G25460A.1; 3 km: Yang et al. 2011,
+           Calico fault (40-50 %; Cochran et al. 2009, doi:10.1130/G25306A.1; 3 km: Yang et al. 2011,
            doi:10.1111/j.1365-246X.2011.05055.x)
 """
 

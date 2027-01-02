@@ -40,7 +40,11 @@ class StationError(ValueError):
 
 def _rows(path):
     with open(path, newline="", encoding="utf-8-sig") as fh:
-        lines = [ln for ln in fh.read().splitlines() if ln.strip() and not ln.lstrip().startswith("#")]
+        try:
+            text = fh.read()
+        except UnicodeDecodeError as exc:
+            raise StationError("%s is not in UTF-8: save it again in that encoding (Excel: CSV UTF-8)" % path) from exc
+    lines = [ln for ln in text.splitlines() if ln.strip() and not ln.lstrip().startswith("#")]
     if not lines:
         raise StationError("%s is empty" % path)
     head = lines[0]

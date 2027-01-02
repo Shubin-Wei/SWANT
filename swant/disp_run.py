@@ -434,7 +434,7 @@ def run(cfg):
         os.replace(step.path("measurements.h5.tmp"), step.path("measurements.h5"))
         ok = D.accepted(m["reason"], m["c"])
         ok_u = D.accepted(m["reason_u"], m["u"])
-        disp_pairs.sides_differ(m["side_gap"], ok, freqs, step.say)
+        disp_pairs.sides_differ(m["side_gap"], ok, freqs, step.say, cfg["data"]["array"] == "line")
         change = against_previous(step.path("dispersion.csv"), ok, m["c"], freqs, sta1, sta2, dist_all)
         write_table(step.path("dispersion.csv"), ok, ok_u, m, freqs, sta1, sta2, coords, dist_all)
         med = write_medians(step.path("median_vs_reference.csv"), ok, ok_u, m, freqs, ref)

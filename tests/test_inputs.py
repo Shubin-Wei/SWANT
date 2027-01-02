@@ -42,6 +42,9 @@ def test_station_table_forms(tmp_path):
     p.write_text("sta lon lat\nA 1 2\nA 1 3\n")
     with pytest.raises(stations.StationError, match="twice"):
         stations.read_table(str(p))
+    p.write_bytes("station,longitude,latitude\nA,1,2\n# 测线\n".encode("gbk"))
+    with pytest.raises(stations.StationError, match="a.csv is not in UTF-8"):
+        stations.read_table(str(p))
 
 
 def _row(net, sta, cha="DPZ", fs=100.0, start=0.0, end=3600.0, loc=""):

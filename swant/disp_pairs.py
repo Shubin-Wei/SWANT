@@ -121,23 +121,25 @@ def sides_apart(gap, ok):
     return share, (share > SIDES_DIFFER) & (n >= 10)
 
 
-def sides_differ(gap, ok, freqs, log=print):
-    """Warns of the frequencies where the two lag sides of too many values are apart (sides_apart)."""
+def sides_differ(gap, ok, freqs, log=print, line=False):
+    """Warns of the frequencies where the two lag sides of too many values are apart (sides_apart).  line: of a line array,
+    for which swant sources and the directions of the noise do not exist."""
     share, bad = sides_apart(gap, ok)
     if bad.any():
         log(
             "WARNING: the positive and the negative lags differ by a quarter of a cycle or more for over %.0f %% of the "
             "accepted phase velocities at %d frequencies in %s; most, %.0f %%, at %s: on one side "
             "other waves are as strong as the direct wave, or the direct wave is missing. In the first case velocities can "
-            "be off by whole cycles, which SWANT cannot tell pair by pair: look for nearby sources (swant sources), or "
-            "leave these frequencies out (disp.fmax_hz, inv.band_hz). The second is noise from one direction "
-            "(noise_direction.png of swant cc)"
+            "be off by whole cycles, which SWANT cannot tell pair by pair: %sleave these frequencies out "
+            "(disp.fmax_hz, inv.band_hz). The second is noise from one %s of swant cc)"
             % (
                 100 * SIDES_DIFFER,
                 bad.sum(),
                 told_band(*freqs[bad][[0, -1]], by_period(freqs)),
                 100 * share[bad].max(),
                 told(freqs[np.argmax(np.where(bad, share, 0))], by_period(freqs)),
+                "" if line else "look for nearby sources (swant sources), or ",
+                "end of the line (the two sides of ccf_image.png" if line else "direction (noise_direction.png",
             )
         )
 
