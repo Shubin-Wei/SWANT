@@ -174,14 +174,6 @@ def main(argv=None):
         return getattr(exc, "exit_status", 1)
 
 
-def main_lant():
-    """The command `lant`, the name before SWANT, kept for one release."""
-    print(
-        "lant is now called swant: use the command `swant` (`lant` will be removed in a later release)", file=sys.stderr
-    )
-    return main()
-
-
 def _run(a):
     if a.cmd == "check":
         return check()

@@ -4,13 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "swant"
-version = "4.2.0"
+version = "1.0.0"
 description = "Surface-Wave Ambient Noise Tomography, from local dense arrays to regional networks (continuous records to 3-D Vs)"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{name = "SWANT contributors"}]
-requires-python = ">=3.12,<3.14"  # the versions tested (CI, environment.yml); 3.14 starts process pools by forkserver
+requires-python = ">=3.12"
 keywords = ["ambient noise", "surface-wave tomography", "seismology", "dense array", "nodal array",
             "phase velocity", "shear velocity", "DSurfTomo"]
 classifiers = [
@@ -22,6 +22,7 @@ classifiers = [
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Topic :: Scientific/Engineering :: Physics",
 ]
 dependencies = [
@@ -40,7 +41,6 @@ Changelog = "https://github.com/Shubin-Wei/SWANT/releases"
 
 [project.scripts]
 swant = "swant.cli:main"
-lant = "swant.cli:main_lant"  # the name before SWANT, kept for one release
 
 [tool.setuptools]
 packages = ["swant", "swant.inversion", "swant.plotting"]

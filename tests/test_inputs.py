@@ -1713,16 +1713,6 @@ def test_worker_exit_code_when_the_cleanup_comes_first(monkeypatch):
             ex.submit(os._exit, 17).result(timeout=10)
 
 
-def test_the_old_command_lant_runs_and_names_the_new_one(monkeypatch, capsys):
-    from swant import __version__, cli
-
-    monkeypatch.setattr("sys.argv", ["lant", "--version"])
-    with pytest.raises(SystemExit) as e:
-        cli.main_lant()
-    out, err = capsys.readouterr()
-    assert e.value.code == 0 and out == "swant %s\n" % __version__ and "use the command `swant`" in err
-
-
 def test_sigterm_stops_like_an_interrupt(monkeypatch, tmp_path):
     import os
     import signal

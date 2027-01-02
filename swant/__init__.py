@@ -9,4 +9,4 @@ Four steps, run one after the other and checked in between (docs/tutorial/downlo
 and the resolution test  swant checker.
 """
 
-__version__ = "4.2.0"
+__version__ = "1.0.0"
