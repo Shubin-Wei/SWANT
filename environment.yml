@@ -1,11 +1,10 @@
-# The environment of SWANT (Linux, macOS, WSL 2): conda env create -f environment.yml && conda activate swant
-# The lower bounds are those of pyproject.toml. On macOS use conda-forge with OpenBLAS (rather than Accelerate).
-# It installs SWANT itself from this checkout (pip -e .); then check the installation with: swant check
-name: swant
+# The environment to change SWANT in: conda env create -f environment.yml && conda activate swant-dev
+# It installs SWANT from this folder. To use SWANT see docs/installation.md: conda for PyGMT, then pip install swant.
+name: swant-dev
 channels:
   - conda-forge
 dependencies:
-  - python>=3.12,<3.14  # the versions the tests run on (3.14 starts process pools by forkserver)
+  - python>=3.12
   - numpy>=2.1
   - scipy>=1.14
   - numba>=0.61
@@ -13,11 +12,12 @@ dependencies:
   - obspy>=1.5
   - pyyaml>=6.0.1
   - threadpoolctl>=3.5
-  - gmt>=6.5          # the figures, through PyGMT
-  - pygmt>=0.19        # Figure.scalebar
-  - xarray>=2024.7    # the grids of the images
+  - gmt>=6.5
+  - pygmt>=0.19
+  - xarray>=2024.7
   - ghostscript
   - pytest>=8,<10
+  - ruff=0.14.0
   - pip
   - pip:
       - -e .
