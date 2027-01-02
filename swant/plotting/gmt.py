@@ -60,7 +60,16 @@ def colorbar_fonts(length_cm, annot=9, label=10):
     v = gmt_version()
     k = math.sqrt(length_cm / 15.0) if (6, 5) <= v < (6, 7) else 1.0
     fonts = dict(FONT_ANNOT_PRIMARY="%.3gp,%s" % (annot / k, FONT), FONT_LABEL="%.3gp,%s" % (label / k, FONT))
-    return fonts, ({"H": True} if v >= (6, 7) else {})
+    return fonts, ({_unscaled(): True} if v >= (6, 7) else {})
+
+
+def _unscaled():
+    """The name PyGMT gives the option -H of colorbar: since 0.20 a long one."""
+    import inspect
+
+    import pygmt
+
+    return "no_font_scaling" if "no_font_scaling" in inspect.signature(pygmt.Figure.colorbar).parameters else "H"
 
 
 class Canvas:

@@ -176,9 +176,9 @@
 
 | 键 | 默认 | 含义 |
 |---|---|---|
-| `plots.velocity_colours` | `lu2025` | 所有速度图的配色，红慢蓝快：`lu2025`（仿 Lü 等 2025）、`rdylbu`（ColorBrewer）、`birkey2025`（仿 Birkey 等 2025）、`soft_rainbow`，或一个 GMT 色标文件（`.cpt`），其范围会拉伸到图的范围（[四种配色对比](gallery/velocity_colours.zh.md)）。其他物理量的配色固定 |
 | `plots.relief` | `auto` | 平面图底下的地形和剖面上方的地形：`auto` 优先用环境变量 `SWANT_RELIEF` 指定的网格，未设置时用 GMT 的 `@earth_relief`，精度随图的范围选取，局部台阵为 3 角秒（需要联网，取不到时不画地形）；也可以给网格文件，或 `null` 表示不画 |
 | `plots.sections` | `true` | 面状台阵：沿台阵的两个主方向画两条垂直剖面，并在平面图上标出位置。测线总是沿线画剖面 |
+| `plots.section_lines` | `null` | 面阵：自己指定的剖面两端 `[[经度, 纬度, 经度, 纬度], ...]`，例如垂直和沿着构造走向；`null`：沿台阵的两个主方向，画到台站范围为止 |
 | `plots.contours` | `false` | `true`：在剖面上画带数值的等速度线 |
 | `plots.vs_range_kms` | `null` | 剖面的 Vs 色标范围（`null`：台站下方模型的 2–98 % 分位）；每张平面图各有色标 |
 | `plots.slice_depths_km` | `null` | Vs 平面图的深度（`null`：从反演的深度节点中取，最多 6 个） |

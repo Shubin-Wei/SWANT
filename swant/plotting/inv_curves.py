@@ -9,8 +9,8 @@ residuals.png    (4_inv) travel-time residuals of all periods, observed - predic
                  final one (red), of the travel times kept for both, with their means and standard deviations
 lcurve.png       (5_lcurve) rms roughness against rms residual of the final model for every weight of swant lcurve; red:
                  inv.weight, the one of swant inv
-starts.png       (5_starts) the starting models of swant starts (dashed) and the mean of the final model of each at every
-                 depth (solid), as in Hou et al. (2023) and Xie et al. (2021, fig. 12)
+starts.png       (5_starts) the starting models of swant starts (left) and the mean of the final model of each at every
+                 depth (right), as in Hou et al. (2023) and Xie et al. (2021, fig. 12)
 """
 
 import os
@@ -139,14 +139,15 @@ def starts(cfg, step):
 
     def make(cv, relief):
         fig = cv.fig
-        for k, (when, title, look) in enumerate((("start", "Starting models", ",5_3"), ("final", "Final models", ""))):
+        for k, (when, title) in enumerate((("start", "Starting models"), ("final", "Final models"))):
             cv.at(k * (w + gap), 0)  # the same velocities in both: how far they come together
             ax = Panel((v.min() - margin, v.max() + margin), (0, t["depth_km"].max()), w, h, down=True)
             for (name, _), colour in zip(names, colours.LINES):
-                fig.plot(x=t["%s_%s_kms" % (when, name)], y=t["depth_km"], pen="1.5p,%s%s" % (colour, look), **ax.at)
+                x, y = _layers(t["depth_km"], t["%s_%s_kms" % (when, name)])
+                fig.plot(x=x, y=y, pen="1.5p,%s" % colour, **ax.at)
             ax.frame(fig, "%s (km/s)" % VS[cfg["data"]["wave"]], "Depth (km)", left=k == 0)
             ax.title(fig, title)
-            if k == 1:  # the colours of both
+            if k == 0:  # the colours of both
                 legend(ax, fig, [line("1.5p,%s" % c, text) for (_, text), c in zip(names, colours.LINES)], "BL")
 
     with step.figure("starts"):

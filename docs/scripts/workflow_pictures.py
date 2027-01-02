@@ -134,7 +134,7 @@ lon, lat, depth, values = api.read_model(C.result(cfg, "4_inv", "vs_model.csv"))
 k = int(np.argmin(np.abs(depth - 0.12 * depth[-1])))
 v = values["vs_kms"][:, :, k]
 limits = np.nanpercentile(maps.image(lon, lat, v, maps.hull_ring(m.lon, m.lat)), (2, 98))
-picture("inversion", slice_of(v, lon, lat, colours.velocity(cfg), limits), m.region)
+picture("inversion", slice_of(v, lon, lat, colours.VELOCITY, limits), m.region)
 folder = sorted(p.name for p in Path(cfg["output_dir"]).glob("5_checker_*"))[0]
 t = np.genfromtxt(C.result(cfg, folder, "model.csv"), delimiter=",", names=True)
 t = t[t["depth_km"] == depth[k]]

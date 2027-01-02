@@ -42,13 +42,6 @@ def limits(*images):
     return np.floor(lo * 20) / 20, np.ceil(hi * 20) / 20
 
 
-def velocity_colours(out):
-    cfg, places, at, image = model("quick/config.yaml")
-    names = list(colours.VELOCITY)
-    maps.panels(cfg, [at(0.4)] * 4, names, places, out, [colours.VELOCITY[n] for n in names], limits(image(0.4)),
-                "Vs (km/s)", ncol=2)  # fmt: skip
-
-
 def group_velocity(out):
     models = [model(p) for p in ("quick/config.yaml", "group_velocity/group.yaml", "group_velocity/both.yaml")]
     layers, names, ranges = [], [], []
@@ -59,7 +52,7 @@ def group_velocity(out):
             names.append("%s, %g km" % (name, z))
             ranges.append(same)
     cfg, places = models[0][:2]
-    maps.panels(cfg, layers, names, places, out, colours.velocity(cfg), ranges, "Vs (km/s)", ncol=3)
+    maps.panels(cfg, layers, names, places, out, colours.VELOCITY, ranges, "Vs (km/s)", ncol=3)
 
 
 def wave_travel_times(out):
@@ -219,7 +212,7 @@ def python(out):
     subprocess.run([sys.executable, script, RUNS / "quick" / "config.yaml", out + ".pdf"], check=True)
 
 
-FIGURES = (velocity_colours, group_velocity, wave_travel_times, existing_correlations, noise_direction, topography,
+FIGURES = (group_velocity, wave_travel_times, existing_correlations, noise_direction, topography,
            attenuation, python)  # fmt: skip
 for figure in FIGURES:
     name = figure.__name__

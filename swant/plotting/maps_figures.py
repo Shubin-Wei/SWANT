@@ -39,7 +39,7 @@ def period_maps(cfg, step, table, kind, stations):
     for name, some in sheets("", periods):
         rows = [table[table["period_s"] == t] for t in some]
         for column, figure, look, label in (
-            ("v_kms", "velocity", colours.velocity(cfg), "%s velocity (km/s)" % kind.capitalize()),
+            ("v_kms", "velocity", colours.VELOCITY, "%s velocity (km/s)" % kind.capitalize()),
             ("resolution_km", "resolution", colours.RESOLUTION, "Resolution length (km)"),
         ):
             layers, limits = [], []
@@ -77,6 +77,6 @@ def period_section(cfg, step, table, kind, stations):
         {z: t.split()[0] for z, t in zip(down if len(periods) > 1 else [0.5], text)},
     )
     with step.figure("%s_velocity" % kind):
-        rows = [Section(line, (lon, lat, down, v), colours.velocity(cfg), limits, label)]
+        rows = [Section(line, (lon, lat, down, v), colours.VELOCITY, limits, label)]
         out = step.fig("%s_velocity" % kind)
         sections(cfg, rows, stations, out, where=False, axis=axis, log=step.say)

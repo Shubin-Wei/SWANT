@@ -43,13 +43,6 @@
 :link-type: doc
 :::
 
-:::{grid-item-card} 速度图的配色
-:img-top: ../figures/gallery/velocity_colours.svg
-:img-alt: 速度图的配色
-:link: velocity_colours.zh
-:link-type: doc
-:::
-
 :::{grid-item-card} 群速度
 :img-top: ../figures/gallery/group_velocity.svg
 :img-alt: 群速度
@@ -80,7 +73,6 @@ love.zh
 radial_anisotropy.zh
 line.zh
 dense_array.zh
-velocity_colours.zh
 group_velocity.zh
 wave_travel_times.zh
 python.zh

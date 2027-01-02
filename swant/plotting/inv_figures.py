@@ -2,8 +2,9 @@
 
 paths        the paths of a short, a middle and a long period (an areal array)
 slices       Vs at up to SLICES depths, each with its own colour range; more depths (plots.slice_depths_km): slices_2 ...
-sections     Vs along the two principal directions of the station distribution through its centre, below a map of them
-             and the ground with the stations near them; a line array: along the line
+sections     Vs along plots.section_lines, or the two principal directions of the station distribution through its
+             centre, beside a map of them, with the ground and the stations near them above; a line array: along the line
+sections_change  the same relative to the mean of each depth under the stations, in percent
 coverage     the derivative weight sum (DWS, the sum of the derivatives of all travel times with respect to a node: path
              density and depth kernels together) along the same sections
 (data.wave: love: the velocity is labelled Vsh)
@@ -102,16 +103,32 @@ def make(cfg, step):
         return
     with step.figure("sections"):
         limits = cfg["plots"]["vs_range_kms"] or velocity_range(model, sta, is_line)
-        rows = [Section(ln, model, colours.velocity(cfg), limits, "%s (km/s)" % name) for ln in tracks(cfg, sta, model)]
+        rows = [Section(ln, model, colours.VELOCITY, limits, "%s (km/s)" % name) for ln in tracks(cfg, sta, model)]
         sections(cfg, rows, sta, step.fig("sections"), log=step.say)
+    with step.figure("sections_change"):
+        changes(cfg, model, sta, name, step.fig("sections_change"), step.say)
     with step.figure("coverage"):
         coverage(cfg, grid_model(a[:, [0, 1, 2, 5]]), sta, step.fig("coverage"), step.say)
 
 
+def changes(cfg, model, sta, name, out, log=print):
+    """The sections of the model relative to its mean under the stations at each depth: the lateral differences, which the
+    increase with depth hides in the velocities."""
+    lon, lat, dep, v = model
+    is_line = cfg["data"]["array"] == "line"
+    under = _inside(sta, lon, lat, len(dep), is_line)
+    change = 100 * (v / np.array([v[:, :, k][under[:, :, k]].mean() for k in range(len(dep))]) - 1)
+    most = maps.rounded_range(0.0, max(0.1, float(np.percentile(np.abs(change[under]), 98))))[1]
+    label = "@~D@~%s (%%)" % name
+    rows = [
+        Section(ln, (lon, lat, dep, change), colours.CHANGE, (-most, most), label) for ln in tracks(cfg, sta, model)
+    ]
+    sections(cfg, rows, sta, out, where=not is_line, contours=False, log=log)
+
+
 def tracks(cfg, sta, model):
     """The section lines of the array inside the grid of the model (lon, lat, ...)."""
-    lines = maps.section_lines(sta, line=cfg["data"]["array"] == "line")
-    return [maps.clip_section_line(ln, *model[:2]) for ln in lines]
+    return [maps.clip_section_line(ln, *model[:2]) for ln in maps.lines_of(cfg, sta)]
 
 
 def velocity_range(model, sta, is_line):
@@ -134,7 +151,7 @@ def slices(cfg, step, model, sta, name="slices"):
                 ["%g km" % z for z in depths],
                 sta,
                 step.fig(figure),
-                [colours.velocity(cfg)] * len(layers),
+                [colours.VELOCITY] * len(layers),
                 [maps.velocity_range(layer[inside]) for layer in layers],
                 "%s (km/s)" % VS[cfg["data"]["wave"]],
                 log=step.say,
@@ -216,8 +233,8 @@ def paths(cfg, pdir, sta, out, log=print):
         with open(path, "w") as fh:  # one segment per path
             for r in rows:
                 fh.write(">\n%.6f %.6f\n%.6f %.6f\n" % tuple(r[1:]))
-        pen, clear = ("0.25p,gray35", 60) if len(rows) < 1000 else ("0.1p,gray50", 75)
+        pen, clear = ("0.3p,%s" % colours.BLUE, 50) if len(rows) < 1000 else ("0.15p,%s" % colours.BLUE, 65)
         cv.fig.plot(data=path, pen=pen, transparency=clear, **m.at)
 
     names = ["%g %s" % (float("%.3g" % values[k - 1]), "s" if long else "Hz") for k in pick]
-    maps.panels(cfg, [None] * len(pick), names, sta, out, ncol=3, overlay=overlay, log=log)
+    maps.panels(cfg, [None] * len(pick), names, sta, out, ncol=3, overlay=overlay, relief=True, log=log)

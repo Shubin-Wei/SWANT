@@ -77,7 +77,7 @@ def make(cfg, step):
     if not imported:
         with step.figure("dispersion"):
             near = np.argsort(dist, kind="stable")
-            curves(cfg, freqs, [(m[v][near], good[near], ref[v]) for v, good in (("c", ok), ("u", ok_u))],
+            curves(cfg, freqs, [(m[v][near], good[near], ref[v]) for v, good in (("u", ok_u), ("c", ok))],
                step.fig("dispersion"), step.say)  # fmt: skip
     n_ok = ok.sum(axis=1)
     have = np.where(n_ok >= 3)[0]
@@ -104,7 +104,7 @@ def imported_curves(cfg, step):
             (read_table(step.path("imported_dispersion.csv")), "steelblue", "Imported"),
         ]
     freqs = np.unique(combined["frequency_hz"])
-    kinds = [(v, title) for v, title in (("c_kms", "Phase"), ("u_kms", "Group")) if np.isfinite(combined[v]).any()]
+    kinds = [(v, title) for v, title in (("u_kms", "Group"), ("c_kms", "Phase")) if np.isfinite(combined[v]).any()]
     period_axis = style.by_period(freqs)
 
     def ordered(f, values):
@@ -207,7 +207,7 @@ def local_line(cfg, ref, out, log=print):
         fig = cv.fig
         cv.at(x0, y0 + 14.4)
         section = Panel((pos[0], pos[-1]), (f[0], f[-1]), total, 4.5, log="y")
-        velocity = cv.cpt("local_velocity", colours.velocity(cfg), *maps.rounded_range(np.nanmin(c), np.nanmax(c)))
+        velocity = cv.cpt("local_velocity", colours.VELOCITY, *maps.rounded_range(np.nanmin(c), np.nanmax(c)))
         section.image(fig, pos, f, c, velocity)
         for i in some:
             fig.plot(x=[pos[i]] * 2, y=section.y, pen="0.5p,gray30,2_3", **section.at)
@@ -273,7 +273,7 @@ def local_maps(cfg, ref, out, log=print):
         names,
         stations,
         out,
-        colours.velocity(cfg),
+        colours.VELOCITY,
         limits,
         "Reference phase velocity (km/s)",
         overlay=overlay,
@@ -282,10 +282,10 @@ def local_maps(cfg, ref, out, log=print):
 
 
 def curves(cfg, freqs, kinds, out, log=print):
-    """Side by side, for phase and group: (velocities [pair, frequency], accepted ones, reference)."""
+    """Side by side, for group and phase: (velocities [pair, frequency], accepted ones, reference)."""
     w, h, gap = 8.0, 6.5, 1.6
     names = ["%s%s velocity (km/s)" % ("Love " if cfg["data"]["wave"] == "love" else "", kind)
-             for kind in ("phase", "group")]  # fmt: skip
+             for kind in ("group", "phase")]  # fmt: skip
     slow, fast = (float(s) for s in cfg["data"]["velocity_range_kms"])
 
     def make(cv, relief):
@@ -314,7 +314,7 @@ def curves(cfg, freqs, kinds, out, log=print):
             if many.size:
                 fig.plot(data=table, style="c0.13c", fill="black", error_bar="y+p0.7p+w3p", **ax.at)
             ax.frame(fig, xlabel, name[0].upper() + name[1:])
-            if k == 0:
+            if k == 1:
                 entries = [line("0.6p,gray60", "Pairs"), line("1.5p,%s" % colours.RED, "Reference"),
                            symbol("c", 0.15, "black", "0.5p,black", "Median")]  # fmt: skip
                 legend(ax, fig, entries, "TL" if style.by_period(freqs) else "TR")

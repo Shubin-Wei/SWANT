@@ -42,7 +42,7 @@ Results of an earlier version can still be used; a step names them in its log. S
 
 - `swant starts`: repeats the inversion from other starting models and shows how much the result depends on them ([starting models](gallery/starting_models.md)).
 - `swant resolution --errors` draws the standard deviation of Vs on maps and sections ([averaging kernels and errors](gallery/averaging_kernels.md)).
-- `plots.velocity_colours`: four colour tables for velocities, or one of your own ([compared](gallery/velocity_colours.md)); `plots.contours`: lines of equal velocity on the sections.
+- `plots.velocity_colours`: four colour tables for velocities, or one of your own (compared); `plots.contours`: lines of equal velocity on the sections.
 - `swant clean` writes the power spectral density of every hour and draws it against time, and the spectrum before and after cleaning.
 - `swant checker --flip-depth` takes several depths. For a line array the sign of the pattern also changes with depth unless depths are given.
 

@@ -1,4 +1,10 @@
-"""GMT depth and period maps, and residuals of swant azimuthal, from its saved tables."""
+"""Figures of swant azimuthal (5_azimuthal/figures), from its saved tables:
+
+depth, period   maps of Vsv at the slice depths and of the phase velocity at every period, with sticks along the fast
+                direction, as long as the anisotropy is strong (half peak to peak, in percent; the scale is in the lower
+                right corner), at nodes where it is told from a false signal (as Kästle and Tilmann 2024, fig. 6)
+residuals       relative travel-time residuals of every period, without and with azimuthal anisotropy
+"""
 
 import numpy as np
 
@@ -8,7 +14,9 @@ from ..steps import STEPS
 from . import colours, maps
 from . import gmt as G
 from . import inv_figures as F
-from .axes import Panel, legend, line
+from .axes import Panel, legend, line, segments
+
+STICKS = 20  # along the longer side of a map, at most
 
 
 def make(cfg, step):
@@ -36,74 +44,55 @@ def draw_maps(cfg, step, table, name, level, velocity, label, unit, sta):
     amp, phi, mask = (grid(key)[3] for key in ("strength_percent", "fast_direction_deg", "interpretable"))
     inside = F._inside(sta, lon, lat, 1, False)[:, :, 0]
     mask = mask.astype(bool) & inside[:, :, None]
-    # Draw at most about 18 x 18 sticks per panel, with the same scale on all panels of a sheet.
-    stride = max(1, int(np.ceil(max(len(lon), len(lat)) / 18)))
+    stride = max(1, int(np.ceil(max(len(lon), len(lat)) / STICKS)))
+    strongest = max(1.0, float(np.ceil(np.nanpercentile(amp[mask], 95))))  # percent, one scale for all sheets
+    take = np.zeros(mask.shape[:2], bool)
+    take[::stride, ::stride] = True
     selected = F.slice_depths(cfg, levels) if name == "depth" else levels.tolist()
     for figure, values in F.sheets(name, selected):
         indices = [int(np.argmin(abs(levels - z))) for z in values]
-        layers = [(lon, lat, v[:, :, k]) for k in indices]
-        titles = ["%.4g %s" % (levels[k], unit) for k in indices]
-        limits = [maps.velocity_range(v[:, :, k][inside]) for k in indices]
-        strength_max = max(1.0, float(np.nanpercentile(amp[mask], 95))) if mask.any() else 1.0
 
         def overlay(i, cv, frame):
             k = indices[i]
             w, e, s, n = frame.region
-            # Mercator has a constant horizontal scale in longitude and
-            # a vertical scale proportional to sec(latitude).
-            length_deg = (e - w) * 0.05 / strength_max
+            full = (e - w) * 0.06 / strongest  # degrees of longitude for 1 %
             x, y = np.meshgrid(lon, lat, indexing="ij")
-            take = np.zeros(x.shape, bool)
-            take[::stride, ::stride] = True
-            take &= mask[:, :, k]
-            angle = np.radians(phi[:, :, k][take])
-            a = amp[:, :, k][take] * length_deg / 2
-            dx = a * np.sin(angle)
-            dy = a * np.cos(angle) * np.cos(np.radians(y[take]))
-            if a.size:
-                path = cv.tmp + "/azimuthal_sticks.txt"
-                with open(path, "w") as fh:
-                    for x0, y0, u, v0 in zip(x[take], y[take], dx, dy):
-                        fh.write(">\n%.9g %.9g\n%.9g %.9g\n" % (x0 - u, y0 - v0, x0 + u, y0 + v0))
-                cv.fig.plot(data=path, pen="0.8p,black", **frame.at)
-            if not mask[:, :, k].any():
+            shown = take & mask[:, :, k]
+            angle, half = np.radians(phi[:, :, k][shown]), amp[:, :, k][shown] * full / 2
+            # on a Mercator map a degree of latitude is 1 / cos(latitude) times as long as one of longitude
+            dx, dy = half * np.sin(angle), half * np.cos(angle) * np.cos(np.radians(y[shown]))
+            if not len(half):
                 cv.fig.text(
-                    position="TC",
-                    text="No interpretable node",
-                    justify="TC",
-                    offset="0c/-0.12c",
-                    font="8p,Helvetica,black",
-                    fill="white",
-                    **frame.at,
+                    position="MC", text="No interpretable node", font="8p,%s" % G.FONT, fill="white", **frame.at
                 )
                 return
-            # Near the bottom of the map, inside its frame.
-            y0 = s + 0.03 * (n - s)
-            x0 = w + 0.12 * (e - w)
-            half = length_deg / 2
-            cv.fig.plot(x=[x0 - half, x0 + half], y=[y0, y0], pen="1.3p,black", **frame.at)
+            lines = [([p - u, p + u], [q - t, q + t]) for p, q, u, t in zip(x[shown], y[shown], dx, dy)]
+            sticks = segments(cv, "sticks%d" % i, lines)
+            for pen in ("2.2p,white", "1p,black"):
+                cv.fig.plot(data=sticks, pen=pen, **frame.at)
+            length = strongest * full / (e - w) * frame.width  # cm
+            key = dict(
+                region=[0, frame.width, 0, frame.height], projection="X%.3fc/%.3fc" % (frame.width, frame.height)
+            )
+            right = frame.width - 0.95
+            cv.fig.plot(x=[right - length, right], y=[0.3, 0.3], pen="1.3p,black", **key)
             cv.fig.text(
-                x=x0 + half,
-                y=y0,
-                text="1% (half peak-to-peak)",
-                justify="ML",
-                offset="0.08c/0c",
-                font="7p,Helvetica,black",
-                fill="white",
-                **frame.at,
+                x=right, y=0.3, text="%g %%" % strongest, justify="ML", offset="0.08c/0c", font="8p,%s" % G.FONT, **key
             )
 
         with step.figure(figure):
             maps.panels(
                 cfg,
-                layers,
-                titles,
+                [(lon, lat, v[:, :, k]) for k in indices],
+                ["%.3g %s" % (levels[k], unit) for k in indices],
                 sta,
                 step.fig(figure),
-                colours.velocity(cfg),
-                limits,
+                colours.VELOCITY,
+                [maps.velocity_range(v[:, :, k][inside]) for k in indices],
                 label,
                 overlay=overlay,
+                show_stations=False,
+                relief=False,
                 log=step.say,
             )
 

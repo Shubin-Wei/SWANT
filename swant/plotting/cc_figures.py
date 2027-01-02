@@ -14,11 +14,13 @@ ccf_image.png       the same as an image of all pairs: averaged in distance bins
                     close to a sine).  Lags to PERIODS periods of the band's lowest frequency, but at least to the arrival
                     at the longest distance of the geometric mean of the two velocities below, so that the moveout stays
                     in the panel, and at most to 1.1 x that of the slowest; rounded up to geo.ROUND (at most cc.maxlag_s).
-                    Lines: the fastest and slowest velocity of data.velocity_range_kms.  Surface waves appear as a
-                    moveout between them, on both sides when the noise comes from all directions.
+                    Shaded below the wave forms: the lags between the fastest and the slowest velocity of
+                    data.velocity_range_kms.  Surface waves appear as a moveout there, on both sides when the noise
+                    comes from all directions.
 ccf_time_<pair>.png three pairs (short, middle, long path) in the same band: the correlation of every day (of every
-                    sub-stack when there are fewer than DAYS days), each normalised to its largest value, blank where the
-                    pair has no data; above it the stack of all (a stable arrival means a stable correlation; a day that
+                    sub-stack when there are fewer than DAYS days; of long records the running mean of AVERAGE days),
+                    each normalised to its largest value, blank where the pair has no data; dashed: the lags between the
+                    two velocities above; above it the stack of all (a stable arrival means a stable correlation; a day that
                     differs points at a problem of a station on that day or at a strong local source).
                     Not drawn for correlations read from files (correlations.folder), which have no sub-stacks.
 noise_direction.png where the noise comes from: the beam power of the correlations (swant.beam) per sub-band against
@@ -46,17 +48,17 @@ from ..periods import by_period, told_band
 from ..signal import branches
 from . import colours, style
 from . import gmt as G
-from .axes import Panel, dates, legend, line, segments
+from .axes import Panel, dates, legend, segments, symbol
 
 CHUNK = 2000  # pairs read and filtered at a time
 STEPS = (1.0, 2.0, 5.0)
 TRACES = 60  # distance bins of the wave forms, at most (display choice)
-TRACE = 1.3  # largest amplitude of a trace, in bins (display choice)
+TRACE = 1.05  # largest amplitude of a trace, in bins (display choice)
 SHORT_S = 0.5  # periods below this go into one band
 PERIODS = 20  # lag shown: about this many periods of a band's lowest frequency (display choice)
 DAYS = 10  # fewer days: a row for every sub-stack (display choice)
 DB = 12.0  # range of the beam power shown (dB below the largest)
-FAST, SLOW = colours.LINES[2], colours.LINES[1]  # lines of the two velocities, apart from black, red and blue
+AVERAGE = 9  # days averaged for a row of the correlation through time, when there are at least three times as many
 
 
 def bands(fmin, fmax):
@@ -192,6 +194,10 @@ def sections(cfg, parts, vel, band, out, image, log=print):
             cv.at(k * (w + gap), 0)
             t = s["t"]
             ax = Panel((t[0], t[-1]), (0, top), w, h)
+            if not image:
+                for side in (-1, 1):
+                    edges = [0, side * top / vel[0], side * top / vel[1]]
+                    fig.plot(x=edges, y=[0, top, top], fill=colours.ARRIVALS, close=True, **ax.at)
             if image:
                 y = s["width"] * (np.arange(len(s["image"])) + 0.5)
                 ax.image(fig, t, y, s["image"].T, red_blue)
@@ -202,12 +208,11 @@ def sections(cfg, parts, vel, band, out, image, log=print):
                 wiggles = segments(cv, "lines%d" % k, [(t, d + size * y) for d, y in zip(s["at"], s["traces"])])
                 fig.plot(data=filled, fill="black", **ax.at)
                 fig.plot(data=wiggles, pen="0.25p,black", **ax.at)
-            for v, colour in zip(vel, (FAST, SLOW)):
-                fig.plot(x=[-top / v, 0, top / v], y=[top, 0, top], pen="1.4p,%s" % colour, **ax.at)
             ax.frame(fig, "Lag time (s)", "Distance (km)", left=k == 0)
             ax.title(fig, "%s, %s" % (name, band))
-        lines = [line("1.4p,%s" % c, "%g km/s" % v) for v, c in zip(vel, (FAST, SLOW))]
-        legend(ax, fig, lines, "TR", ncol=2, inside=False)
+        if not image:
+            band_of = symbol("s", 0.3, colours.ARRIVALS, "0.3p,gray60", "%g\u2013%g km/s" % vel[::-1])
+            legend(ax, fig, [band_of], "TR", inside=False)
         if image:
             place = "JMR+o0.35c/0c+w5c/0.28c"
             cv.colorbar(5, 8, 9, cmap=red_blue, position=place, frame=["xa1f0.5+lNormalised amplitude"], **ax.at)
@@ -368,7 +373,7 @@ def through_time(cfg, step, p, name, d, fs, maxlag, band, vel, period):
     n = x.shape[1]
     up = max(1, math.ceil(12 * band[1] / fs))  # band-limited interpolation, for drawing
     t = (np.arange(up * n) / up - n // 2) / fs
-    tmax = min(maxlag, lag_window(d, vel[1], maxlag, extra=1.6) + 4 / band[0])
+    tmax = min(maxlag, lag_window(d, vel[1], maxlag, extra=1.2) + 2 / band[0])
     keep = np.abs(t) <= tmax
     sos = _sos(fs, band)
 
@@ -377,9 +382,14 @@ def through_time(cfg, step, p, name, d, fs, maxlag, band, vel, period):
         return y / (np.abs(y).max(axis=-1, keepdims=True) + 1e-30)
 
     k = np.round((start - start[0]) / length).astype(int)
+    total = w @ x / w.sum()
+    several = length == 86400.0 and k[-1] + 1 >= 3 * AVERAGE
+    if several:
+        near = np.abs(k[:, None] - k) <= AVERAGE // 2
+        x = (near * w) @ x / (near @ w)[:, None]
     image = np.full((k[-1] + 1, keep.sum()), np.nan)  # the rows without data stay blank
-    image[k] = drawn(x)
-    stack, t = drawn(w @ x / w.sum()), t[keep]
+    image[k], stack = drawn(x), drawn(total)
+    t = t[keep]
     y0, y1 = start[0], start[0] + (k[-1] + 1) * length
     width, height = 11.0, 8.0
 
@@ -392,6 +402,9 @@ def through_time(cfg, step, p, name, d, fs, maxlag, band, vel, period):
         middle = y0 + length * (np.arange(len(image)) + 0.5)
         grid = xr.DataArray(image, coords=dict(y=middle, x=t), dims=("y", "x"))
         fig.grdimage(grid, cmap=cpt, nan_transparent=True, **ax.at)
+        for lag in (d / vel[0], d / vel[1]):
+            for side in (-1, 1):
+                fig.plot(x=[side * lag] * 2, y=[y0, y1], pen="0.7p,black,4_3", **ax.at)
         marks, label, _ = dates(cv, "dates", y0, y1, 8)
         ax.frame(fig, "Lag time (s)", label, y=marks)
         cv.colorbar(4, 8, 9, cmap=cpt, position="JMR+o0.35c/0c+w4c/0.28c", frame=["xa1f0.5+lNormalised amplitude"],
@@ -401,5 +414,7 @@ def through_time(cfg, step, p, name, d, fs, maxlag, band, vel, period):
         fig.plot(x=t, y=stack, pen="0.8p,black", **top.at)
         top.frame(fig, left=False, bottom=False, y="f5")
         top.title(fig, "%s, %.4g km, %s" % (name.replace("_", "\u2013"), d, style.band_text(*band, period)))
+        if several:
+            top.title(fig, "%d-day mean" % AVERAGE, side="R")
 
     return G.draw(cfg, make, step.fig("ccf_time_" + name), step.say)

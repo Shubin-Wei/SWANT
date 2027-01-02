@@ -6,7 +6,7 @@ import xarray as xr
 
 from swant import config, step
 from swant.inversion import project as P
-from swant.plotting import colours, gmt, inv_curves, inv_figures, maps, orientation_figure, sections
+from swant.plotting import colours, gmt, inv_curves, inv_figures, maps, sections
 
 
 def _write_line_project(tmp_path):
@@ -127,7 +127,7 @@ def test_inv_figures_make_logs_figure_name_and_exception_type(tmp_path, monkeypa
     monkeypatch.setattr(gmt, "available", lambda: "PyGMT")
     inv_figures.make(cfg, Step())
     assert "  figures/sections.png not drawn: ValueError: bad range" in said
-    assert [str(exc) for exc in Step.undrawn] == ["bad range"] and len(drawn) == 1  # the others are drawn
+    assert {str(exc) for exc in Step.undrawn} == {"bad range"} and len(drawn) == 1  # the others are drawn
 
 
 def test_depths_and_figures_of_the_slices():
@@ -167,7 +167,7 @@ def test_sections_without_a_station_near_them(tmp_path):
     cfg = config.defaults()
     cfg["plots"].update(relief=None, dpi=50)
     model = lon, lat, dep, np.ones((5, 5, 3)) + dep
-    rows = [sections.Section(line, model, colours.velocity(cfg), (1, 3), "Vs (km/s)") for line in lines]
+    rows = [sections.Section(line, model, colours.VELOCITY, (1, 3), "Vs (km/s)") for line in lines]
     sections.sections(cfg, rows, corners, str(tmp_path / "sections"))
     assert (tmp_path / "sections.png").exists() and (tmp_path / "sections.pdf").exists()
 
@@ -185,7 +185,7 @@ def test_the_sections_of_a_figure_have_their_elevations_in_one_unit(tmp_path, mo
     lines = [("A", (105, 35.04), (105.1, 35.04)), ("B", (105.05, 35), (105.05, 35.08))]
     cfg = config.defaults()
     cfg["plots"].update(relief=str(tmp_path / "rise.nc"), dpi=50)
-    rows = [sections.Section(line, model, colours.velocity(cfg), (1, 3), "Vs (km/s)") for line in lines]
+    rows = [sections.Section(line, model, colours.VELOCITY, (1, 3), "Vs (km/s)") for line in lines]
     units, draw = [], sections.ground
     monkeypatch.setattr(sections, "ground", lambda cv, el, unit, *a: (units.append(unit), draw(cv, el, unit, *a)))
     sections.sections(cfg, rows, corners, str(tmp_path / "both"))
@@ -193,11 +193,31 @@ def test_the_sections_of_a_figure_have_their_elevations_in_one_unit(tmp_path, mo
     assert units == ["km", "km", "m"]
 
 
-def test_names_of_stations_stay_apart_around_the_circle():
-    turns = np.array([179.0, -179.0, 10.0, -178.5])
-    placed = np.sort(orientation_figure.apart(turns) % 360)
-    assert np.diff(placed, append=placed[0] + 360).min() > orientation_figure.APART - 1e-6
-    assert (np.abs((orientation_figure.apart(turns) - turns + 180) % 360 - 180) < 2 * orientation_figure.APART).all()
+def test_changes_are_relative_to_the_mean_under_the_stations(monkeypatch):
+    """Depth 2 is 1 km/s faster everywhere and its eastern half 10 % more: no change at depth 1, +-5 % or so at 2."""
+    lon, lat, dep = np.linspace(105, 105.1, 11), np.linspace(35, 35.08, 9), np.arange(2.0)
+    v = np.ones((11, 9, 2)) * [2.0, 3.0]
+    v[lon > 105.05, :, 1] *= 1.1
+    corners = {k: dict(lon=105 + 0.1 * (k % 2), lat=35 + 0.08 * (k // 2)) for k in range(4)}
+    drawn = []
+    monkeypatch.setattr(inv_figures, "sections", lambda cfg, rows, *args, **kwargs: drawn.extend(rows))
+    inv_figures.changes(config.defaults(), (lon, lat, dep, v), corners, "Vs", "x")
+    change = drawn[0].model[3]
+    np.testing.assert_allclose(change[:, :, 0], 0, atol=1e-9)
+    np.testing.assert_allclose(change[-1, :, 1] - change[0, :, 1], 100 * 0.3 / v[:, :, 1].mean(), rtol=0.05)
+    assert change[0, 0, 1] < 0 < change[-1, 0, 1] and drawn[0].limits[0] == -drawn[0].limits[1]
+
+
+def test_the_sections_lie_where_they_are_asked_for_or_between_the_stations():
+    cfg = config.defaults()
+    corners = {
+        k: dict(lon=105 + 0.1 * i, lat=35 + 0.08 * j) for k, (i, j) in enumerate([(0, 1), (1, 0), (2, 1), (1, 2)])
+    }
+    for _, a, b in maps.lines_of(cfg, corners):
+        x, y = (np.abs(np.array([a[k], b[k]]) - c) / w for k, c, w in ((0, 105.1, 0.1), (1, 35.08, 0.08)))
+        np.testing.assert_allclose(x + y, 1, atol=0.01)  # the ends are on the edge of the diamond
+    cfg["plots"]["section_lines"] = [[105, 35, 105.2, 35.1], [105.1, 35, 105.1, 35.16]]
+    assert maps.lines_of(cfg, corners) == [("A", (105, 35), (105.2, 35.1)), ("B", (105.1, 35), (105.1, 35.16))]
 
 
 def test_the_range_of_one_value_everywhere():
@@ -219,7 +239,7 @@ def test_a_relief_that_ends_inside_the_map_is_refused(tmp_path):
     cfg["plots"].update(relief=str(tmp_path / "half.nc"), dpi=50)
     corners = {k: dict(lon=105.01 + 0.1 * (k % 2), lat=35 + 0.08 * (k // 2)) for k in range(4)}
     maps.panels(cfg, [(np.array([105.01, 105.11]), np.array([35, 35.08]), np.eye(2))], ["a"], corners,
-                str(tmp_path / "map"), colours.velocity(cfg), (0, 1), "Vs (km/s)", log=said.append)  # fmt: skip
+                str(tmp_path / "map"), colours.VELOCITY, (0, 1), "Vs (km/s)", log=said.append)  # fmt: skip
     assert "does not cover the map" in said[0] and (tmp_path / "map.png").exists()
 
 

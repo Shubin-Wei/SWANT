@@ -39,12 +39,12 @@ def make(cfg, step):
     velocity = lambda model: cfg["plots"]["vs_range_kms"] or F.velocity_range(model, sta, is_line)
     if is_line:
         with step.figure("vs_model"):
-            rows = [Section(ln, vs, colours.velocity(cfg), velocity(vs), "Vs (km/s)") for ln in lines]
+            rows = [Section(ln, vs, colours.VELOCITY, velocity(vs), "Vs (km/s)") for ln in lines]
             sections(cfg, rows, sta, step.fig("vs_model"), log=step.say)
     else:
         F.slices(cfg, step, vs, sta, name="vs_model")
     inside = F._inside(sta, *anisotropy[:2], len(anisotropy[2]), is_line)
-    half = 5 * max(1, float(np.ceil(np.percentile(np.abs(anisotropy[3][inside]), 98) / 5 - 1e-9)))
+    half = maps.rounded_range(0.0, max(0.1, float(np.percentile(np.abs(anisotropy[3][inside]), 98))))[1]
     if not is_line:
         anisotropy_maps(cfg, step, vsv, anisotropy, half, sta)
     if is_line or cfg["plots"]["sections"]:
@@ -53,7 +53,7 @@ def make(cfg, step):
                 Section(ln, *look)
                 for ln in lines
                 for look in (
-                    (vsv, colours.velocity(cfg), velocity(vsv), "Vsv (km/s)"),
+                    (vsv, colours.VELOCITY, velocity(vsv), "Vsv (km/s)"),
                     (anisotropy, colours.ANISOTROPY, (-half, half), ANISOTROPY),
                 )
             ]
@@ -69,10 +69,12 @@ def anisotropy_maps(cfg, step, vsv, anisotropy, half, sta):
             k = int(np.argmin(np.abs(dep - z)))
             layers += [(lon, lat, v[:, :, k]), (lon, lat, anisotropy[3][:, :, k])]
             names += ["Vsv, %g km" % z, "Anisotropy, %g km" % z]
-            looks.append((colours.velocity(cfg), maps.velocity_range(v[:, :, k][inside]), "Vsv (km/s)"))
+            looks.append((colours.VELOCITY, maps.velocity_range(v[:, :, k][inside]), "Vsv (km/s)"))
             looks.append((colours.ANISOTROPY, (-half, half), ANISOTROPY))
         with step.figure(figure):
-            maps.panels(cfg, layers, names, sta, step.fig(figure), *map(list, zip(*looks)), ncol=2, log=step.say)
+            maps.panels(
+                cfg, layers, names, sta, step.fig(figure), *map(list, zip(*looks)), ncol=2, relief=False, log=step.say
+            )
 
 
 def checker(cfg, step):

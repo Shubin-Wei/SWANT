@@ -143,6 +143,7 @@ def test_cc_can_exclude_a_station_without_clean_data(tmp_path, monkeypatch):
     assert correlate.cleaned(cfg)[1] == ["A", "B"]
 
 
-def test_a_colour_list_is_a_configuration_error():
-    with pytest.raises(config.ConfigError, match="plots.velocity_colours"):
-        config.from_dict({"plots": {"velocity_colours": ["lu2025"]}})
+@pytest.mark.parametrize("lines", ["A", [[1, 2, 3]], [[1, 2, 1, 2]], [[1, 2, 3, "x"]]])
+def test_section_lines_need_two_ends(lines):
+    with pytest.raises(config.ConfigError, match="plots.section_lines"):
+        config.from_dict({"plots": {"section_lines": lines}})

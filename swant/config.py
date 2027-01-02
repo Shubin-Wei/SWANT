@@ -15,8 +15,6 @@ import os
 import numpy as np
 import yaml
 
-from .plotting.colours import VELOCITY
-
 TEMPLATE = os.path.join(os.path.dirname(__file__), "config_template.yaml")
 PATH_KEYS = [
     ("output_dir",),
@@ -59,7 +57,7 @@ NUMBERS = [
 ]  # fmt: skip
 NUMBER_LISTS = [
     "data.velocity_range_kms", "cc.notch_hz", "disp.fj_band_hz", "disp.fj_points", "inv.band_hz", "inv.depths_km",
-    "plots.vs_range_kms", "plots.slice_depths_km",
+    "plots.vs_range_kms", "plots.slice_depths_km", "plots.section_lines",
 ]  # fmt: skip
 
 
@@ -191,10 +189,11 @@ def complete(user, path):
     if cfg["plots"]["relief"] is not None and not isinstance(cfg["plots"]["relief"], str):
         raise ConfigError("plots.relief must be auto, a grid file or null")
     paths = PATH_KEYS + ([("plots", "relief")] if cfg["plots"]["relief"] != "auto" else [])  # auto: GMT's own
-    if str(cfg["plots"]["velocity_colours"]).endswith(".cpt"):
-        paths = [*paths, ("plots", "velocity_colours")]
-    elif str(cfg["plots"]["velocity_colours"]) not in VELOCITY:
-        raise ConfigError("plots.velocity_colours must be %s, or a .cpt file" % ", ".join(VELOCITY))
+    lines = cfg["plots"]["section_lines"]
+    if lines is not None and not (
+        isinstance(lines, list) and lines and all(isinstance(q, list) and len(q) == 4 and q[:2] != q[2:] for q in lines)
+    ):
+        raise ConfigError("plots.section_lines must be a list of [lon, lat, lon, lat], the two ends of each section")
     for key in paths:
         d = cfg
         for part in key[:-1]:

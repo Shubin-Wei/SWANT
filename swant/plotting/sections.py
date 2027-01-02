@@ -14,7 +14,7 @@ from . import colours, maps
 from . import gmt as G
 
 SAMPLES = (600, 240)  # along and down a section, for display
-WIDTH = 13.0  # cm, of the longest section
+WIDTH, BESIDE = 13.0, 10.5  # cm, of every section; beside the map of their lines
 GROUND = 0.95  # cm, height of the ground above a section
 
 
@@ -77,8 +77,8 @@ def height(length, zmax, width):
 
 
 def sections(cfg, rows, stations, out, zmax=None, *, where=True, contours=None, axis=None, log=print):
-    """The Sections rows from top to bottom, below a map of their lines (where); those of one line, one after the other,
-    share the ground above.  One colour bar below when all have the same colours, else one beside each.  contours: whether
+    """The Sections rows from top to bottom, all of one width, beside a map of their lines (where; above that of a line
+    array); those of one line, one after the other, share the ground above.  One colour bar below when all have the same colours, else one beside each.  contours: whether
     lines of equal value are drawn; None: plots.contours.  axis: the title of the vertical axis and the numbers
     on it {position: text}; None: the depth."""
     contours = cfg["plots"]["contours"] if contours is None else contours
@@ -89,13 +89,14 @@ def sections(cfg, rows, stations, out, zmax=None, *, where=True, contours=None, 
     lines = list({r.line[0]: r.line for r in rows}.values())
     is_line = cfg["data"]["array"] == "line"
     lengths = {ln[0]: maps.line_length(ln) for ln in lines}
-    longest = max(lengths.values())
-    tall = height(longest, zmax, WIDTH)
+    beside = where and not is_line
+    w = BESIDE if beside else WIDTH
+    tall = height(max(lengths.values()), zmax, w)
     first = [i == 0 or rows[i - 1].line[0] != r.line[0] for i, r in enumerate(rows)]
     last = [i == len(rows) - 1 or first[i + 1] for i in range(len(rows))]
     one_bar = len({(str(r.table), tuple(r.limits), r.label) for r in rows}) == 1
-    m = maps.Frame(stations, box=(9.0, 7.0))
-    x0 = 2.0
+    m = maps.Frame(stations, box=(7.2, 7.2) if beside else (9.0, 7.0))
+    x0 = 2.0 + (m.width + 2.2 if beside else 0)
 
     def make(cv, relief):
         y = 60.0  # cm: downwards from here
@@ -103,17 +104,17 @@ def sections(cfg, rows, stations, out, zmax=None, *, where=True, contours=None, 
         unit = "km" if relief and max(np.nanmax(el) - np.nanmin(el) for el in heights.values()) >= 1000 else "m"
         if where:
             y -= m.height
-            cv.at(x0 + (WIDTH - m.width) / 2, y)
+            cv.at(2.0 if beside else x0 + (w - m.width) / 2, y)
             m.ground(cv.fig, relief)
             if not is_line:
                 maps.section_marks(cv.fig, m, lines)
             m.finish(cv.fig)
             if not is_line:
                 maps.section_names(cv.fig, m, lines)
-            y -= 1.5
+            y = 60.7 if beside else y - 1.5
         for i, r in enumerate(rows):
             name, a, b = r.line
-            L, w = lengths[name], WIDTH * lengths[name] / longest
+            L = lengths[name]
             if first[i]:
                 y -= 0.7 + (GROUND if relief else 0.15)
                 cv.at(x0, y)
@@ -134,7 +135,7 @@ def sections(cfg, rows, stations, out, zmax=None, *, where=True, contours=None, 
         if one_bar:
             r = rows[0]
             cv.at(x0, y)
-            place = "x%.3fc/0c+w7c/0.28c+h+jTC%s" % (WIDTH / 2, _ends_of_bar(r.limits))
+            place = "x%.3fc/0c+w7c/0.28c+h+jTC%s" % (w / 2, _ends_of_bar(r.limits))
             cpt = cv.cpt("bar", r.table, *r.limits)
             cv.colorbar(7.0, 8, 9, cmap=cpt, position=place, frame=["x%s+l%s" % (G.ticks(*r.limits), r.label)])
 
@@ -180,7 +181,7 @@ def ground(cv, el, unit, L, w, at):
     # the title is longer than the axis: beside short numbers it is moved out, clear of those of the section below
     short = max(0, 4 - max(map(len, numbers), default=0))
     with pygmt.config(MAP_LABEL_OFFSET="%gp" % (4 + 4.5 * short)):  # a digit of 8 points is 4.5 points wide
-        fig.basemap(frame=["Wsn", "yc%s+lElev. (%s)" % (marks, unit)], **here)
+        fig.basemap(frame=["Wsen", "yc%s+lElev. (%s)" % (marks, unit)], **here)
     if len(at):
         fig.plot(x=at, y=np.interp(at, s, el), style="i0.18c", fill="black", offset="0c/0.08c", no_clip=True, **here)
 

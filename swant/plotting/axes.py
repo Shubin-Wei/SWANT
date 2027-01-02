@@ -118,13 +118,14 @@ def symbol(kind, size, fill, pen, text):
 def legend(panel, fig, entries, place="TR", ncol=1, inside=True):
     """The entries (line, symbol) in a corner of the panel, or above it at its left or right end (inside=False)."""
     import pygmt
+    from pygmt.helpers import non_ascii_to_octal
 
     longest = max(len(e.split(maxsplit=7)[-1]) for e in entries)
     width = ncol * (0.95 + PER_LETTER * longest)
     spec = "".join("%s\n" % e for e in (["N %d" % ncol] if ncol > 1 else []) + entries)
     anchor = "j%s+j%s+o0.1c/0.1c" % (place, place) if inside else "j%s+jB%s+o0c/0.02c" % (place, place[1])
     with pygmt.config(FONT_ANNOT_PRIMARY="8p,%s" % G.FONT):
-        fig.legend(io.StringIO(spec), position="%s+w%.2fc" % (anchor, width), box="+gwhite@20" if inside else False,
+        fig.legend(io.StringIO(non_ascii_to_octal(spec)), position="%s+w%.2fc" % (anchor, width), box="+gwhite@20" if inside else False,
                    **panel.at)  # fmt: skip
 
 

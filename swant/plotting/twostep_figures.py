@@ -39,10 +39,12 @@ def make(cfg, step):
         with step.figure("sections"):
             limits = cfg["plots"]["vs_range_kms"] or inv_figures.velocity_range(model, sta, False)
             rows = [
-                Section(ln, model, colours.velocity(cfg), limits, "%s (km/s)" % name)
+                Section(ln, model, colours.VELOCITY, limits, "%s (km/s)" % name)
                 for ln in inv_figures.tracks(cfg, sta, model)
             ]
             sections(cfg, rows, sta, step.fig("sections"), log=step.say)
+        with step.figure("sections_change"):
+            inv_figures.changes(cfg, model, sta, name, step.fig("sections_change"), step.say)
     with step.figure("residuals"):
         _residuals_map(cfg, step, model[:2], sta)
 

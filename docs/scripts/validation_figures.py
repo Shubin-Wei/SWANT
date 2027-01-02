@@ -128,7 +128,7 @@ def usant15():
         w = np.log(p / ours.period[k - 1]) / np.log(ours.period[k] / ours.period[k - 1])
         v = (1 - w) * ours.values["v_kms"][:, :, k - 1] + w * ours.values["v_kms"][:, :, k]
         rows.append(published_row("%d s" % p, (x[near[0]], y[near[1]], c[np.ix_(*near)]), (ours.lon, ours.lat, v), places,
-                                  colours.velocity(cfg), "Phase velocity (km/s)", difference=(-4, 4), relative=True))  # fmt: skip
+                                  colours.VELOCITY, "Phase velocity (km/s)", difference=(-4, 4), relative=True))  # fmt: skip
     return cfg, rows, places
 
 
@@ -155,7 +155,7 @@ def yellowstone():
         table.append((d, a.mean(), v[use].mean(), np.median(apart), 1.4826 * np.median(np.abs(apart - np.median(apart))),
                       np.corrcoef(a, v[use])[0, 1]))  # fmt: skip
         if d in (10, 20, 50):
-            rows.append(published_row("%g km" % d, (x, y, one), (lon, lat, v), places, colours.velocity(cfg), "Vs (km/s)",
+            rows.append(published_row("%g km" % d, (x, y, one), (lon, lat, v), places, colours.VELOCITY, "Vs (km/s)",
                                       difference=(-10, 10), relative=True))  # fmt: skip
     numbers("yellowstone: depth, Vs published and SWANT, difference median and spread (%), correlation", table)
     return cfg, rows, places
@@ -197,7 +197,7 @@ def tibet():
         vs = name == "vs_voigt_kms"
         rows.append(published_row(
             "%g km" % depth[k], (lon, lat, theirs[name][:, :, k]), (lon, lat, ours[name][:, :, k]), places,
-            colours.velocity(cfg) if vs else colours.ANISOTROPY, "Vs (km/s)" if vs else "Anisotropy (%)",
+            colours.VELOCITY if vs else colours.ANISOTROPY, "Vs (km/s)" if vs else "Anisotropy (%)",
             None if vs else (-10, 10), difference=(-10, 10), relative=vs))  # fmt: skip
     return cfg, rows, places
 

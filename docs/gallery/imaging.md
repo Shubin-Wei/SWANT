@@ -43,13 +43,6 @@ Results other than the 3-D Vs of the [tutorial](../tutorial/download.md), and ot
 :link-type: doc
 :::
 
-:::{grid-item-card} Velocity colours
-:img-top: ../figures/gallery/velocity_colours.svg
-:img-alt: Velocity colours
-:link: velocity_colours
-:link-type: doc
-:::
-
 :::{grid-item-card} Group velocities
 :img-top: ../figures/gallery/group_velocity.svg
 :img-alt: Group velocities
@@ -80,7 +73,6 @@ love
 radial_anisotropy
 line
 dense_array
-velocity_colours
 group_velocity
 wave_travel_times
 python

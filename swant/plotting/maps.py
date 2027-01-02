@@ -53,7 +53,7 @@ class Frame:
                 if not np.any((near > 0) & (near < box_w) & (y > 0) & (y < box_h)):
                     return km, corner, False
         name_cm = 0.19 * len(name) if name else 0.0
-        for part in (1 / 5, 1 / 6, 1 / 8, 1 / 10):
+        for part in (1 / 3, 1 / 4, 1 / 5, 1 / 6, 1 / 8, 1 / 10):
             km = G.scale_km(W, E, S, N, part)
             if km / km_per_cm + 0.95 + name_cm < self.width - 0.25:
                 break
@@ -237,11 +237,10 @@ def image(lon, lat, v, ring, n=IMAGE_NODES):
 
 
 def panels(cfg, layers, names, stations, out, table=None, limits=None, label=None, *, ncol=None, one_bar=False,
-           overlay=None, show_stations=True, ring=None, region=None, log=print):  # fmt: skip
+           overlay=None, show_stations=True, ring=None, region=None, relief=None, log=print):  # fmt: skip
     """Maps side by side, each with its name inside and a colour bar below it.
 
-    layers         one per map: (lon, lat, v [lon, lat]), or a grid ready to be drawn (xarray), or None: no colours, and
-                   no relief when there are none on any map
+    layers         one per map: (lon, lat, v [lon, lat]), or a grid ready to be drawn (xarray), or None: no colours
     table, limits, label
                    colours (a list of colours.py or a .cpt file), range (lo, hi) and title of the colour bar: one for all
                    maps, or a list with one for each
@@ -249,6 +248,7 @@ def panels(cfg, layers, names, stations, out, table=None, limits=None, label=Non
     overlay        overlay(k, canvas, frame) draws on map k, below the stations; its lines take **frame.at
     ring           the closed outline [n, 2] beyond which the layers are blank; None: the hull of the stations
     region         (W, E, S, N) of the maps; None: around the stations
+    relief         whether the relief is drawn; None: below colours
     """
     n = len(names)
     if ncol is None:  # wide maps: two in a row
@@ -267,12 +267,12 @@ def panels(cfg, layers, names, stations, out, table=None, limits=None, label=Non
     gx, gy = max(0.7 if own else 0.35, m.gap()), 2.85 if own else 0.85
     x0, y0 = 1.8, 2.8
 
-    def make(cv, relief):
+    def make(cv, ground):
         fig = cv.fig
         for k in range(n):
             col, row = k % ncol, k // ncol
             cv.at(x0 + col * (m.width + gx), y0 + (nrow - 1 - row) * (m.height + gy))
-            m.ground(fig, relief)
+            m.ground(fig, ground)
             cpt = None
             if layers[k] is not None:
                 cpt = cv.cpt("panel%d" % k, tables[k], *ranges[k])
@@ -280,7 +280,7 @@ def panels(cfg, layers, names, stations, out, table=None, limits=None, label=Non
                     image(*layers[k], ring) if isinstance(layers[k], tuple) else layers[k],
                     cmap=cpt,
                     nan_transparent=True,
-                    transparency=OVER_RELIEF if relief else None,
+                    transparency=OVER_RELIEF if ground else None,
                     **m.at,
                 )
             if overlay is not None:
@@ -294,7 +294,7 @@ def panels(cfg, layers, names, stations, out, table=None, limits=None, label=Non
             total = ncol * (m.width + gx) - gx
             _bar(cv, cv.cpt("bar", tables[0], *ranges[0]), ranges[0], labels[0], total / 2, min(8.0, 0.7 * total))
 
-    return G.draw(cfg, make, out, log, region=m.region if coloured else None)
+    return G.draw(cfg, make, out, log, region=m.region if (coloured if relief is None else relief) else None)
 
 
 def _bar(cv, cpt, limits, label, x, length):
@@ -353,6 +353,24 @@ def inside_ring(line, ring):
     if len(inside) < 2:
         return np.nan, np.nan
     return inside[0] * line_length(line), inside[-1] * line_length(line)
+
+
+def lines_of(cfg, stations):
+    """The section lines of the array: plots.section_lines, or those of section_lines cut where the stations end."""
+    line = cfg["data"]["array"] == "line"
+    given = cfg["plots"]["section_lines"]
+    if given and not line:
+        return [(chr(ord("A") + k), tuple(q[:2]), tuple(q[2:])) for k, q in enumerate(given)]
+    lines = section_lines(stations, line)
+    return lines if line else [inside_hull(ln, stations) for ln in lines]
+
+
+def inside_hull(line, stations):
+    """The part of the section line between the stations: inside their convex hull."""
+    name, a, b = line
+    ring = hull_ring(*(np.array([s[k] for s in stations.values()]) for k in ("lon", "lat")))
+    ends = np.array(inside_ring(line, ring)) / line_length(line)
+    return (name, *(tuple(float(p + t * (q - p)) for p, q in zip(a, b)) for t in ends))
 
 
 def section_lines(stations, line=False):
