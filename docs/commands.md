@@ -8,31 +8,34 @@ Each step of SWANT is one command: `swant COMMAND -c CONFIG`. `swant COMMAND --h
 
 | Command | What it does | Result folder |
 |---|---|---|
-| `swant download` | fetch records, responses and a station table from open data centres ([how](tutorial/download.md)) | chosen with `-o` |
+| `swant download` | fetch records, responses and a station table from open data centres ([how](tutorials/regional.md#download)) | chosen with `-o` |
+| `swant example` | make the noise records of an invented array over a known model ([how](tutorials/dense.md)) | chosen with `-o` |
 | `swant init` | write the configuration, with values suggested from the records ([how](prepare.md)) | – |
-| `swant clean` | match the stations, clean and decimate the daily records ([how](tutorial/clean.md)) | `1_clean` |
-| `swant cc` | correlate and stack the station pairs ([how](tutorial/correlate.md)) | `2_cc` |
-| `swant disp` | measure the phase and group velocities ([how](tutorial/dispersion.md)) | `3_disp` |
-| `swant maps` | velocity maps of single periods ([how](gallery/velocity_maps.md)) | `5_maps` |
-| `swant inv` | invert the travel times for a 3-D Vs model ([how](tutorial/inversion.md)) | `4_inv` |
-| `swant joint` | invert Rayleigh and Love waves together ([how](gallery/radial_anisotropy.md)) | `5_joint` |
+| `swant clean` | match the stations, clean and decimate the daily records ([how](tutorials/regional.md#cleaning)) | `1_clean` |
+| `swant cc` | correlate and stack the station pairs ([how](tutorials/regional.md#cross-correlation)) | `2_cc` |
+| `swant disp` | measure the phase and group velocities ([how](tutorials/regional.md#dispersion)) | `3_disp` |
+| `swant maps` | velocity maps of single periods ([how](features/dispersion.md#phase--and-group-velocity-maps)) | `5_maps` |
+| `swant inv` | invert the travel times for a 3-D Vs model ([how](tutorials/regional.md#inversion)) | `4_inv` |
+| `swant twostep` | Vs from the velocity maps, node by node ([how](features/inversion.md#two-step-inversion)) | `5_twostep` |
+| `swant joint` | invert Rayleigh and Love waves together: radial anisotropy ([how](features/inversion.md#radial-anisotropy)) | `5_joint` |
+| `swant azimuthal` | Vsv and azimuthal anisotropy of a regional network ([how](features/inversion.md#azimuthal-anisotropy)) | `5_azimuthal` |
 
 ## Tests of the model
 
 | Command | What it does | Result folder |
 |---|---|---|
-| `swant checker` | checkerboard test ([how](gallery/checkerboard.md)) | `5_checker_<size>km` |
-| `swant resolution` | averaging kernels ([how](gallery/averaging_kernels.md)) | `5_resolution` |
-| `swant lcurve` | compare smoothing weights ([how](gallery/smoothing_weight.md)) | `5_lcurve` |
-| `swant starts` | invert from other starting models ([how](gallery/starting_models.md)) | `5_starts` |
+| `swant checker` | checkerboard test ([how](features/tests.md#checkerboard)), or test of one anomaly ([how](features/tests.md#one-anomaly)) | `5_checker_<size>km`, `5_checker_only_…`, `5_checker_without_…` |
+| `swant resolution` | averaging kernels ([how](features/tests.md#averaging-kernels-and-errors)) | `5_resolution` |
+| `swant lcurve` | compare smoothing weights ([how](features/tests.md#smoothing-weight)) | `5_lcurve` |
+| `swant starts` | invert from other starting models ([how](features/tests.md#starting-models)) | `5_starts` |
 
 ## Others
 
 | Command | What it does | Result folder |
 |---|---|---|
-| `swant orient` | compare the azimuths of horizontal channels ([how](gallery/azimuths.md)) | `5_orientation` |
-| `swant clock` | check station clock errors ([how](gallery/clocks.md)) | `5_clock` |
-| `swant sources` | look for noise sources near the array ([how](gallery/noise_sources.md)) | `5_sources` |
+| `swant orient` | compare the azimuths of horizontal channels ([how](features/data.md#orientation-of-horizontal-channels)) | `5_orientation` |
+| `swant clock` | check station clock errors ([how](features/data.md#clock-errors)) | `5_clock` |
+| `swant sources` | look for noise sources near the array ([how](features/correlation.md#noise-sources-near-the-array)) | `5_sources` |
 | `swant figures` | draw the figures of finished steps again ([how](#export-and-redraw)) | – |
 | `swant export-sac` | write the stacked correlations as SAC files | chosen with `-o` |
 | `swant check` | test the installation ([how](installation.md)) | – |
@@ -54,23 +57,35 @@ Optional; given on the command line, not in the configuration.
 | `--provider` | EarthScope | data centres by [ObsPy name](https://docs.obspy.org/packages/obspy.clients.fdsn.html) or address, the preferred one first |
 | `--list` | off | only list the stations and the estimated size (stations recording all the time, compressed records of 2 bytes per sample; uncompressed ones, 4 or 8 bytes per sample, take 2–4 times as much, and the station services do not say which a centre holds) |
 
+When a data centre limits the requests (HTTP 429) or is out of service (HTTP 503), SWANT sends it no more, goes on with the other centres, writes the station table of what it has, and ends with a message. Run the same command again later to fetch the rest.
+
 Gaps are kept, and so are stations less than 1 km apart, which ObsPy drops by default. The response files hold every epoch of the channel.
 
 ### `swant lcurve`
 
-`swant lcurve` defaults to scanning seven weights: 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2. A custom `--weights` list must have at least three distinct positive weights. A sweep takes roughly the number of weights × an inversion and requires a completed inversion with matching settings. Compare `5_lcurve/figures/lcurve.png` and `5_lcurve/data/lcurve.csv`; revise the range if no corner is found. See the [manual](manual/6_inversion.md).
+`swant lcurve` defaults to scanning seven weights: 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2. A custom `--weights` list must have at least three distinct positive weights. A sweep takes roughly the number of weights × an inversion and requires a completed inversion with matching settings. Compare `5_lcurve/figures/lcurve.png` and `5_lcurve/data/lcurve.csv`; revise the range if no corner is found. See the [method](manual/6_inversion.md).
 
 ### `swant starts`
 
-`swant starts` repeats the inversion of `4_inv` from three other starting models: faster and slower by `--change` percent (default 10) and a straight line between the surface and the half-space. Everything else stays as in `4_inv`, so it takes about three inversions. No common value was found in the literature; 10 is a choice of SWANT. See [the guide](gallery/starting_models.md).
+`swant starts` repeats the inversion of `4_inv` from three other starting models: faster and slower by `--change` percent (default 10) and a straight line between the surface and the half-space. Everything else stays as in `4_inv`, so it takes about three inversions. No common value was found in the literature; 10 is a choice of SWANT. See [the guide](features/tests.md#starting-models).
 
 ### `swant resolution`
 
-`swant resolution` reads the finished `4_inv`. Options: `--nodes N` (default 500: the most nodes evaluated) and `--errors` (also the standard deviation of Vs and its parts, [manual](manual/7_resolution.md)). Every depth is kept and the nodes under the array are thinned evenly in the horizontal; more nodes hardly change the medians per depth or the time. It needs `inv.damping` > 0 and holds a matrix of (number of travel times)² × 8 bytes, 3.8 GB for 21 800. The two examples took 40 s (11 000 travel times) and 7 min (21 800, 81 000 nodes) on 10 cores. See the [manual](manual/7_resolution.md).
+`swant resolution` reads the finished `4_inv`. Options: `--nodes N` (default 500: the most nodes evaluated) and `--errors` (also the standard deviation of Vs and its parts, [method](manual/7_resolution.md)). Every depth is kept and the nodes under the array are thinned evenly in the horizontal; more nodes hardly change the medians per depth or the time. It needs `inv.damping` > 0 and holds a matrix of (number of travel times)² × 8 bytes, 3.8 GB for 21 800. On 10 cores, 11 000 travel times took 40 s, and 21 800 with 81 000 nodes 7 min. See the [method](manual/7_resolution.md).
 
 ### `swant checker`
 
-Options of the command: `--size KM` (required: a checkerboard only speaks for its own cell size, so test several; at least twice the grid spacing of `swant inv`), `--flip-depth KM [KM ...]` (the sign of the pattern reverses below each of these depths; without it an areal array keeps one sign, and for a line the depths follow from the depth nodes), `--waves` (phase travel times of waves through the checkerboard, whatever `inv.travel_times`; for cells narrower than about two wavelengths; results in `5_checker_<size>km_waves`) and `--joint` (test `swant joint` with patterns in Vsv and Vsh/Vsv, in one and in the other; run it with the Rayleigh waves' configuration after `swant inv` of both waves; results in `5_checker_joint_<size>km`). See the [manual](manual/7_resolution.md).
+Give one of the first four options.
+
+- `--size KM`: a checkerboard of this cell size, at least twice the grid spacing of `swant inv`. A checkerboard only speaks for its own cell size, so test several.
+- `--only WEST EAST SOUTH NORTH TOP BOTTOM`: the true model is the starting model with the anomaly of `swant inv` in this box (degrees, km). It shows how much of the anomaly comes back.
+- `--without WEST EAST SOUTH NORTH TOP BOTTOM`: the true model is that of `swant inv` with the starting model in this box. It shows whether an anomaly appears where there is none.
+- `--recover`: the true model is the whole model of `swant inv`.
+- `--flip-depth KM [KM ...]`, with `--size`: the sign of the pattern reverses below each of these depths. Without it an areal array keeps one sign, and for a line the depths follow from the depth nodes.
+- `--waves`: phase travel times of waves through the true model, whatever `inv.travel_times`, for cells narrower than about two wavelengths. `_waves` is added to the name of the folder.
+- `--joint`, with `--size`: test `swant joint` with patterns in Vsv and Vsh/Vsv, in one and in the other. Run it with the configuration of the Rayleigh waves after `swant inv` of both waves. Results in `5_checker_joint_<size>km`.
+
+See the [method](manual/7_resolution.md).
 
 ## From which step to rerun
 
@@ -109,12 +124,15 @@ Results of an earlier version can still be used. The [release notes](changelog.m
 
 ```bash
 swant export-sac -c my.yaml -o sac      # stacked correlations as SAC files
+swant export-sac -c my.yaml -o daily --daily --stations NET.A NET.B   # each sub-stack of these stations
 swant figures -c my.yaml                # redraw the figures of all steps
 swant figures -c my.yaml --steps inv    # only those of swant inv
 ```
 
-`plots.*` sets the depths of the slices, the colour range, the relief and the resolution of the figures. Models and measurements are plain tables and HDF5 files, described in [Files](files.md), and can be read with the [Python functions](api.md).
+With `--daily` every pair has a folder with one file per sub-stack, named by its start in UTC (`YYYY-MM-DDTHHMMSS.sac`). The start is the reference time of the file, `b` the first lag and `user0` the number of segments. Programs that measure changes of velocity with time, such as [SeisMIC](https://petermakus.github.io/SeisMIC/), can read them.
 
-### Existing dispersion
+`plots.*` sets the depths of the slices, the colour range, the relief and the resolution of the figures. Models and measurements are plain tables, NetCDF and HDF5 files, described in [Files](files.md), and can be read with the [Python functions](api.md).
 
-Set `dispersion.file` and `data.station_file` in a configuration. Run `swant disp -c my.yaml` then `swant inv -c my.yaml`. Set `dispersion.merge: true` to also measure from the correlations; run the usual upstream steps first. See [Existing dispersion](gallery/existing_dispersion.md).
+## Existing dispersion
+
+Set `dispersion.file` and `data.station_file` in a configuration. Run `swant disp -c my.yaml` then `swant inv -c my.yaml`. Set `dispersion.merge: true` to also measure from the correlations; run the usual upstream steps first. See [Existing dispersion](features/data.md#existing-dispersion).

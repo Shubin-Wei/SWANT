@@ -2,7 +2,7 @@
 
 [中文](8_array_design.zh.md) | English
 
-Before going to the field, three choices have to be made. Each sets one limit of the image.
+Three choices made before the deployment set the limits of the image.
 
 | You choose | It decides | Rule |
 |---|---|---|
@@ -12,11 +12,7 @@ Before going to the field, three choices have to be made. Each sets one limit of
 
 Start from the target, its depth and its size, and derive the rest.
 
-![What aperture, spacing and recording time decide](../figures/manual/array_design.svg)
-
-*(a) Share of the station pairs at least two wavelengths long, against a third of the wavelength, for square arrays of 49 stations that are 3, 6 and 12 km wide. (b) Amplitude recovered of checkerboards of different size for three station spacings; array 12 km wide, straight rays, errors of 1 %. (c) Signal-to-noise ratio of correlations of random noise against recording time.*
-
-## Aperture: how deep
+## Aperture and depth
 
 A phase velocity needs a path of about two wavelengths ([page 5](5_dispersion.md#errors-and-quality-control)), and a wave tells about a depth of about a third of its wavelength ([page 1](1_noise_and_surface_waves.md#how-deep-a-wave-sees)). With r<sub>max</sub> the longest distance,
 
@@ -24,20 +20,20 @@ A phase velocity needs a path of about two wavelengths ([page 5](5_dispersion.md
 \lambda_{\max} \approx \frac{r_{\max}}{2}, \qquad z_{\max} \approx \frac{\lambda_{\max}}{3} \approx \frac{r_{\max}}{6}
 ```
 
-Only a few pairs are that long, and few paths make a poor image. In (a), the array 12 km wide has a longest distance of 14.5 km. A tenth of its pairs reach a depth of 1.7 km, which is r<sub>max</sub>/8. For a target at 2 km, plan an aperture of 15 to 20 km.
+Only a few pairs are that long, and few paths make a poor image. In a square array of 49 stations, 12 km wide, the longest distance is 14.5 km. A tenth of its pairs reach a depth of 1.7 km, which is r<sub>max</sub>/8. For a target at 2 km, plan an aperture of 15 to 20 km.
 
-## Spacing: how small, and how shallow
+## Spacing and detail
 
-In (b), patterns twice as large as the spacing return almost completely. At half the spacing, about half of the amplitude is left. The wavelength sets a second limit: structures smaller than about one wavelength come out too weak ([page 7](7_resolution.md#checkerboards)). The coarser of the two limits holds. Closer stations therefore do not sharpen the deep part, because the waves that reach it are long.
+In checkerboard tests, patterns twice as large as the spacing return almost completely. At half the spacing, about half of the amplitude is left. The wavelength sets a second limit: structures smaller than about one wavelength come out too weak ([page 7](7_resolution.md#checkerboards)). The coarser of the two limits holds. Closer stations therefore do not sharpen the deep part, because the waves that reach it are long.
 
 The shallow part needs close stations for another reason. It is seen by high frequencies, which fade within a few wavelengths, and only close pairs record them.
 
 With a fixed number of stations, a large aperture means a wide spacing. Two habits help:
 
 - **Mix the distances.** Irregular positions give many different distances and directions. A regular grid repeats a few.
-- **Prefer an area to a line.** An areal array shows where the noise comes from and has crossing paths. A line needs fewer stations for one section, but noise from the side cannot be recognised.
+- **Prefer an area to a line.** An areal array shows where the noise comes from and has crossing paths. A line needs fewer stations for one section, but cannot show noise that comes from the side.
 
-## Recording time: how clear
+## Recording time
 
 The wave adds up with time, while random noise grows only with the square root. The signal-to-noise ratio is therefore proportional to the square root of the recording time t ([Sabra et al. 2005](https://doi.org/10.1121/1.2109059); [Weaver & Lobkis 2005](https://doi.org/10.1121/1.1898683)):
 
@@ -45,7 +41,7 @@ The wave adds up with time, while random noise grows only with the square root. 
 \mathrm{SNR} \propto \sqrt{t}
 ```
 
-The figure (c) shows this for ideal noise. How many days a real site needs depends on the strength of its noise, on the losses in the ground and on local disturbances. Longer paths and higher frequencies take longer. Two published examples:
+How many days a site needs depends on the strength of its noise, on the losses in the ground and on local disturbances. Longer paths and higher frequencies take longer. Two published examples:
 
 - 5200 stations about 100 m apart in a city: **three weeks** for Rayleigh waves of 0.5–4 Hz, which see the top kilometre ([Lin et al. 2013](https://doi.org/10.1190/geo2012-0453.1)).
 - A regional network in California: **one month** for waves of 7.5 and 15 s ([Shapiro et al. 2005](https://doi.org/10.1126/science.1108339)).
@@ -59,7 +55,7 @@ Correlate the first days while the array is still running. If the waves are clea
 - **Type:** the same at all stations, or else with response files.
 - **Love waves:** three components, with the azimuth of each sensor measured.
 
-## Try it
+## Check a layout
 
 Replace `xy` by the planned positions, and give the range of velocities expected:
 

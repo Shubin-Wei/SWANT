@@ -94,7 +94,7 @@ def test_records_to_sac_with_responses_a_changed_setting_and_a_stopped_step(tmp_
     narrow = _config(  # with a notch: the sub-stacks of the figures get it as well
         tmp_path, data=dict(data, exclude_stations=["XX.C"]), clean=dict(fs_hz=5), cc=dict(cc, notch_hz=[[1.0, 0.05]])
     )
-    correlate.run(narrow)  # a station left out without cleaning again (tutorial)
+    correlate.run(narrow)  # a station left out without cleaning again
     assert export.run(narrow, str(tmp_path / "sac_ab")) == 1
     assert figure_made(tmp_path / "out" / "2_cc" / "figures" / "ccf_image.png")
     with h5py.File(need(narrow, "2_cc", "stack.h5"), "r") as h:

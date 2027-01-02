@@ -350,7 +350,7 @@ def check_correlations(cfg):
     if e["convention"] not in CONVENTIONS:
         raise ConfigError(
             "correlations.convention must be one of %s: what was done to the cross-correlation C before it was written"
-            " (docs/parameters.md). A wrong one shifts every travel time by a quarter or half a period; it is not guessed"
+            " (https://shubin-wei.github.io/SWANT/en/parameters.html). A wrong one shifts every travel time by a quarter or half a period; it is not guessed"
             % ", ".join(CONVENTIONS)
         )
     if e["positive_lag"] not in ("evla_to_stla", "stla_to_evla"):

@@ -2,7 +2,7 @@
 
 [中文](index.zh.md) | English
 
-How surface waves are found in seismic noise, and how they become an image of the ground. One page follows each step of the program, with the formulas it uses, their sources, and what to look at in its figures.
+The principles and formulas that SWANT uses, with their sources: one page for each step of the program. How to run the steps and read their figures is in the [tutorials](../tutorials/regional.md).
 
 | Page | Step | Question |
 |---|---|---|
@@ -11,11 +11,11 @@ How surface waves are found in seismic noise, and how they become an image of th
 | [3. Cross-correlation and noise sources](3_correlation.md) | `swant cc`, `swant sources` | How does noise turn into a wave between two stations? |
 | [4. Array spectrum and reference curve](4_array_spectrum.md) | `swant disp` | How fast are the waves on average? |
 | [5. Phase and group velocity of a pair](5_dispersion.md) | `swant disp` | How fast are they between two given stations? |
-| [6. Inversion for Vs](6_inversion.md) | `swant inv`, `swant maps`, `swant joint` | Which ground explains all these velocities? |
+| [6. Inversion for Vs](6_inversion.md) | `swant inv`, `swant maps`, `swant twostep`, `swant joint`, `swant azimuthal` | Which ground explains all these velocities? |
 | [7. Resolution and errors](7_resolution.md) | `swant checker`, `swant resolution` | Which parts of the image can be interpreted? |
-| [8. Designing an array](8_array_design.md) | | How wide, how dense, how long? |
+| [8. Designing an array](8_array_design.md) | | How wide, how dense, and how many days? |
 
-New to the subject? Read pages 1, 3 and 5 first. For planning a deployment, page 8 is enough.
+Pages 1, 3 and 5 are an introduction to the subject. Page 8 helps to plan a deployment. What the results rest on, and how to recognise a departure from it, is listed under [Assumptions](../limits.md).
 
 ```{toctree}
 :hidden:
@@ -28,6 +28,8 @@ New to the subject? Read pages 1, 3 and 5 first. For planning a deployment, page
 6_inversion
 7_resolution
 8_array_design
+../limits
+../references
 ```
 
 ## Symbols

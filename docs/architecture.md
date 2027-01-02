@@ -1,12 +1,12 @@
-# How the program is organised
+# Program structure
 
 [中文](architecture.zh.md) | English
 
-For readers who want to follow the code or change it. How to use the program is in the [tutorials](tutorial/download.md), what each step computes in [Methods](manual/index.md), and the rules for a change in [Contributing](contributing.md).
+For readers who want to follow the code or change it. How to use the program is in the [tutorials](tutorials/regional.md), what each step computes in [Methods](manual/index.md), and the rules for a change in [Contributing](contributing.md).
 
 ## From a command to a result
 
-The steps and their order are in the [workflow on the home page](index.md#workflow). Each is a run of its own: it reads the files of the steps before it and writes its own folder. All go the same way through the code:
+Each step is a run of its own: it reads the files of the steps before it and writes its own folder. All go the same way through the code:
 
 1. `swant/cli.py` reads the command line, and `swant/config.py` the configuration file.
 2. The table `STEPS` in `swant/steps.py` names the function of the step, its folder, the step before it, its options and the settings it depends on. `api.run` calls that function, so a script and the command do the same.
@@ -21,7 +21,7 @@ The steps and their order are in the [workflow on the home page](index.md#workfl
 | `swant clean` | records, station table, responses | `1_clean`: `days/*.h5` | `clean.py` |
 | `swant cc` | `days/*.h5`, or correlation files | `2_cc`: `stack.h5` | `correlate.py`, `read_correlations.py` |
 | `swant disp` | `stack.h5`, `2_cc` `days/*.h5` for the errors | `3_disp`: `dispersion.csv`, `measurements.h5` | `disp_run.py` |
-| `swant inv` | `dispersion.csv` | `4_inv`: `vs_model.csv`, `dsurftomo/` | `inversion/run.py` |
+| `swant inv` | `dispersion.csv` | `4_inv`: `vs_model.csv`, `vs_model.nc`, `dsurftomo/` | `inversion/run.py` |
 
 The optional steps write folders that begin with `5_`; `STEPS` gives the module of each. All files and their columns are in [Input and output files](files.md).
 
@@ -33,11 +33,11 @@ swant/                    the steps up to dispersion, and what all steps share
   config_template.yaml    every setting with its default
   api.py                  the public Python functions
   resources.py  lock.py   cores, memory and worker processes; two runs on the same results
+  example.py              the invented arrays of swant example
   inversion/              swant inv and the steps after it, swant maps
     dsurf_*.py            travel times, kernels and iterations after DSurfTomo
   plotting/               one module of figures per step, drawn with GMT; colours in colours.py
 tests/                    unit tests, and short runs of the whole chain
-examples/                 runs with a known answer; examples/README.md lists them
 docs/                     this website, English and Chinese
 .github/workflows/        tests on every push, and the website
 ```
@@ -60,7 +60,7 @@ To add a step, write its function and its figure module, add one entry to `STEPS
 
 ## Tests and documents
 
-A test file bears the name of what it tests. `test_pipeline.py` runs the steps one after the other on small inputs; `test_docs.py` and `test_steps.py` compare the documents with the program. The files in `tests/data` were computed with the original programs and are not to be replaced by results of SWANT. After a change of the calculation, also run the [example of the installation page](installation.md#a-two-minute-example) and compare with the numbers given there.
+A test file bears the name of what it tests. `test_pipeline.py` runs the steps one after the other on small inputs; `test_docs.py` and `test_steps.py` compare the documents with the program. The files in `tests/data` were computed with the original programs and are not to be replaced by results of SWANT. After a change of the calculation, also run `swant example` with its steps ([first run](installation.md#a-first-example)) and compare the model with the true one.
 
 Where each kind of page belongs is in [Contributing](contributing.md#change-the-documents).
 

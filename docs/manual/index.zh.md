@@ -2,7 +2,7 @@
 
 中文 | [English](index.md)
 
-怎样从地震噪声里找到面波，又怎样把面波变成地下图像。每一步一页，写明程序所用的公式和出处，以及在程序画的图上看什么。
+SWANT 所用的原理和公式，并注明出处，程序的每一步一页。怎样运行各步、怎样看图，见[教程](../tutorials/regional.zh.md)。
 
 | 页 | 步骤 | 回答的问题 |
 |---|---|---|
@@ -11,11 +11,11 @@
 | [3. 互相关与噪声源](3_correlation.zh.md) | `swant cc`、`swant sources` | 噪声怎样变成两个台站之间的波？ |
 | [4. 台阵频散谱与参考曲线](4_array_spectrum.zh.md) | `swant disp` | 面波平均有多快？ |
 | [5. 台对的相速度和群速度](5_dispersion.zh.md) | `swant disp` | 某两个台站之间的面波有多快？ |
-| [6. 反演 Vs](6_inversion.zh.md) | `swant inv`、`swant maps`、`swant joint` | 什么样的地下结构能解释所有这些速度？ |
+| [6. 反演 Vs](6_inversion.zh.md) | `swant inv`、`swant maps`、`swant twostep`、`swant joint`、`swant azimuthal` | 什么样的地下结构能解释所有这些速度？ |
 | [7. 分辨率与误差](7_resolution.zh.md) | `swant checker`、`swant resolution` | 图像的哪些部分可以解释？ |
 | [8. 台阵设计](8_array_design.zh.md) | | 台阵要多大、多密，记录多久？ |
 
-第一次接触噪声成像，先读第 1、3、5 页。只是规划野外布设，读第 8 页即可。
+第 1、3、5 页可作为入门，第 8 页用于规划野外布设。结果以哪些假定为前提、怎样看出假定不成立，见[适用条件](../limits.zh.md)。
 
 ```{toctree}
 :hidden:
@@ -28,6 +28,8 @@
 6_inversion.zh
 7_resolution.zh
 8_array_design.zh
+../limits.zh
+../references.zh
 ```
 
 ## 符号

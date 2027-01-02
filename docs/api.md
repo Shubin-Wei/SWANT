@@ -2,7 +2,7 @@
 
 [中文](api.zh.md) | English
 
-The commands with a configuration file are the main way to use SWANT ([tutorial](tutorial/download.md)). The twelve functions of `swant.api` are for scripts and notebooks: run a step, read its results as NumPy arrays, or measure and compute single curves. They call the code of the commands, so they give the same numbers.
+The commands with a configuration file are the main way to use SWANT ([tutorials](tutorials/regional.md)). The twelve functions of `swant.api` are for scripts and notebooks: run a step, read its results as NumPy arrays, or measure and compute single curves. They call the code of the commands, so they give the same numbers.
 
 | Function | What it does |
 |---|---|
@@ -12,8 +12,8 @@ The commands with a configuration file are the main way to use SWANT ([tutorial]
 | `read_correlations(source)` | stacked correlations of `swant cc` |
 | `read_dispersion(source)` | accepted phase and group velocities of `swant disp` |
 | `read_reference(source)` | reference curve of `swant disp` |
-| `read_model(source, joint=False)` | 3-D model of `swant inv` or `swant joint` |
-| `read_maps(source, velocity="phase")` | velocity maps of `swant maps` |
+| `read_model(source, joint=False, azimuthal=False)` | 3-D model of `swant inv`, `swant twostep`, `swant joint` or `swant azimuthal` |
+| `read_maps(source, velocity="phase", azimuthal=False)` | velocity maps of `swant maps` or `swant azimuthal` |
 | `measure_dispersion(ccf, fs, distance, freqs, c_ref, ...)` | phase and group velocities of one station pair |
 | `fj_spectrum(ccf, fs, distance, freqs, velocities, ...)` | F-J spectrum of a set of correlations |
 | `phase_velocity(depth, vs, periods, ...)`, `group_velocity(...)` | Rayleigh or Love velocities of a 1-D model |
@@ -22,7 +22,7 @@ The commands with a configuration file are the main way to use SWANT ([tutorial]
 
 These functions keep their names, arguments and results between releases; a change is announced in the release notes. Every other function and module of the package is internal and may change at any time.
 
-The examples below run one after the other in the folder of a configuration file `config.yaml`; the printed numbers are those of part 2 of the [areal example](gallery/dense_array.md).
+The examples below run one after the other in the folder of a configuration file `config.yaml`; the printed numbers are those of the [dense array](tutorials/dense.md).
 
 ## Configuration and steps
 
@@ -35,7 +35,7 @@ print(cfg["data"]["velocity_range_kms"], cfg["disp"]["snr_min"])
 ```
 
 ```text
-[0.8, 3.4] 10.0
+[0.4, 3.4] 10.0
 ```
 
 `load_config` returns a dictionary with the defaults filled in and absolute paths. Every function that takes a configuration accepts the file name or this dictionary, whose values may be changed first. A changed dictionary is checked as the file is: a name that is not a setting, or a value of the wrong kind, is an error, and relative paths start from the folder of the file.
@@ -46,13 +46,13 @@ api.run("disp", cfg)
 api.run("inv", cfg)
 ```
 
-The steps are `clean`, `orient`, `cc`, `clock`, `disp`, `sources`, `maps`, `inv`, `joint`, `checker`, `resolution`, `lcurve` and `starts`. They write the same files, figures and log as the command, and replace the results of an earlier run; the steps after it must then be run again. The options of the commands are arguments:
+The steps are `clean`, `orient`, `cc`, `clock`, `disp`, `sources`, `maps`, `twostep`, `inv`, `lcurve`, `starts`, `resolution`, `checker`, `azimuthal` and `joint`. They write the same files, figures and log as the command, and replace the results of an earlier run; the steps after it must then be run again. The options of the commands are arguments:
 
 ```python
-api.run("checker", cfg, size=5)  # also flip_depth=0.5 or [0.5, 2], joint=True
+api.run("checker", cfg, size=4)  # also flip_depth=0.5 or [0.5, 2], joint=True
 ```
 
-`checker` also takes `waves`, `resolution` takes `nodes` and `errors`, `maps` takes `weight`, `lcurve` takes `weights`, `starts` takes `change`. Where the command prints a message and stops, `run` raises an error with this message (`swant.config.ConfigError`, `swant.step.StepError`, `RuntimeError`).
+`checker` also takes `waves`, `recover`, `only` and `without`, `resolution` takes `nodes` and `errors`, `maps` takes `weight`, `lcurve` takes `weights`, `starts` takes `change`. Where the command prints a message and stops, `run` raises an error with this message (`swant.config.ConfigError`, `swant.step.StepError`, `RuntimeError`).
 
 ## Results
 
@@ -65,8 +65,8 @@ print(pairs["sta1"][0], pairs["sta2"][0], pairs["dist_km"][0].round(3))
 ```
 
 ```text
-(4851, 3001) -75.0 75.0 20.0
-SY.S001 SY.S002 1.17
+(4950, 2001) -100.0 100.0 10.0
+SY.D001 SY.D002 1.17
 ```
 
 - `ccf[i]` is the correlation of `pairs[i]` at the lags `lag` (s). **Positive lags are waves travelling from station 1 (`sta1`) to station 2 (`sta2`)**, negative lags from station 2 to station 1.
@@ -81,7 +81,7 @@ print(len(table), at.sum(), np.median(table["c_kms"][at]).round(3))
 ```
 
 ```text
-142261 2947 1.882
+56698 2596 2.004
 ```
 
 One row per pair and frequency with an accepted phase (`c_kms`) or group velocity (`u_kms`); the one not accepted is NaN. Rejected values and their reasons are in `measurements.h5` ([files](files.md)).
@@ -105,14 +105,16 @@ print(depth[k], vs[:, :, k][seen].min(), vs[:, :, k][seen].max())
 ```
 
 ```text
-(79, 79, 14) ['vs_kms', 'dvs_percent', 'dws']
-1.0 2.32847 2.79573
+(36, 36, 13) ['vs_kms', 'dvs_percent', 'dws']
+1.0 1.63032 2.85642
 ```
 
 - The arrays are indexed `[longitude, latitude, depth]`, each axis increasing; for a map at one depth: `plt.pcolormesh(lon, lat, vs[:, :, k].T)`.
 - `dws` is 0 at nodes without data, where the model is only the starting model and the smoothing. The last depth is the fixed half-space.
 - From Love waves `vs_kms` is Vsh.
 - `api.read_model(cfg, joint=True)`, with the configuration of the Rayleigh waves, reads the model of `swant joint` instead: `vsv_kms`, `vsh_kms`, their ratio `vsh_vsv`, `vs_voigt_kms`, `anisotropy_percent`, `dws_rayleigh`, `dws_love`, and `ratio_share`, `ratio_depth_centre_km` and `ratio_depth_thickness_km` ([how deep the ratio can be read](manual/6_inversion.md)). A warning says when one of the two waves was inverted again after `swant joint`.
+- `api.read_model(cfg, azimuthal=True)` reads the Vsv, strength and fast direction of `swant azimuthal`, and `api.read_maps(cfg, azimuthal=True)` the same per period.
+- To read the model of `swant twostep`, give the file: `api.read_model("output/5_twostep/data/vs_model.csv")`.
 
 ## One pair, one array
 
@@ -126,7 +128,7 @@ print(ok.sum(), m.frequency[ok][:3], m.c[ok][:3].round(3))
 ```
 
 ```text
-36 [0.55 0.6  0.65] [2.413 2.346 2.282]
+22 [0.55 0.6  0.65] [2.286 2.225 2.174]
 ```
 
 - `ccf` is two-sided with zero lag in the middle, with the convention above. A correlation of another program that is a derivative, or has the opposite sign, must be turned to C first: a wrong convention shifts the phase velocities.
@@ -138,12 +140,12 @@ print(ok.sum(), m.frequency[ok][:3], m.c[ok][:3].round(3))
 ```python
 c = np.arange(0.5, 4, 0.01)
 have = pairs["count"] > 0
-image = api.fj_spectrum(ccf[have], fs, pairs["dist_km"][have], [0.5, 2.0, 4.0], c)
+image = api.fj_spectrum(ccf[have], fs, pairs["dist_km"][have], [0.5, 1.0, 2.0], c)
 print(image.shape, c[image.argmax(axis=1)].round(2))
 ```
 
 ```text
-(3, 350) [2.5  1.4  1.06]
+(3, 350) [2.38 2.13 1.7 ]
 ```
 
 One row per frequency, one column per velocity, large along the dispersion curves; where a higher mode is stronger, the largest value is on its curve. The values are not normalised. For Love waves give the transverse correlations and `ccf_rr=` the radial ones. The transform needs many pairs at different distances.

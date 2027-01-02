@@ -2,17 +2,21 @@
 
 [中文](citing.zh.md) | English
 
-Cite the methods you used, and the program.
+If you use SWANT in a publication, please cite the software with its version (`swant --version`):
 
-**The program.** The entry is in [CITATION.cff](../CITATION.cff); on GitHub, "Cite this repository" gives it as BibTeX or APA. State the version (`swant --version`; every `params.yaml` records it too).
+> Wei, S. SWANT: Surface-Wave Ambient Noise Tomography [software]. https://github.com/Shubin-Wei/SWANT
 
-**The methods.** Those that nearly every result rests on:
+```bibtex
+@software{swant,
+  author = {Wei, Shubin},
+  title  = {{SWANT}: Surface-Wave Ambient Noise Tomography},
+  url    = {https://github.com/Shubin-Wei/SWANT},
+  note   = {Version 1.0.0}
+}
+```
 
-| What you used | Cite |
-|---|---|
-| Correlation and two-station measurement | Bensen et al. (2007); Lin et al. (2008) |
-| Reference curve from the F-J spectrum (`disp.reference: fj`) | Wang et al. (2019); Xi et al. (2021) for `disp.fj_method: mfj`, the default |
-| 3-D inversion | Fang et al. (2015); Rawlinson & Sambridge (2005) for the travel times; Herrmann (2013) for the dispersion calculation |
-| Vp and density from Vs (unless `inv.vp_vs_ratio` is set) | Brocher (2005) |
+The three-dimensional inversion (`swant inv`, `swant joint`, `swant azimuthal`) is based on DSurfTomo. If you use it, please also cite:
 
-The [manual](manual/index.md) names the papers of the other functions. All publications with their DOI are in the [References](references.md).
+> Fang, H., Yao, H., Zhang, H., Huang, Y.-C., & van der Hilst, R. D. (2015). Direct inversion of surface wave dispersion for three-dimensional shallow crustal structure based on ray tracing: methodology and application. *Geophysical Journal International*, 201, 1251–1263. [doi:10.1093/gji/ggv080](https://doi.org/10.1093/gji/ggv080)
+
+The papers behind the other methods are named in the [manual](manual/index.md) and listed in the [References](references.md).

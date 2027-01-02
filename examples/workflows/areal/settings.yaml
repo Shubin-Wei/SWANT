@@ -1,5 +1,0 @@
-# Settings of this example that differ from the suggestions of swant init (written into config.yaml by run.sh).
-plots:
-  relief: null          # synthetic coordinates: no terrain
-inv:
-  weight: 1.0           # the sharpest bend of the L-curve (swant lcurve; about 163 degrees, too blunt to be marked)

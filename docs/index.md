@@ -2,50 +2,96 @@
 
 [中文](index.zh.md) | English
 
-**SWANT** (*Surface-Wave Ambient Noise Tomography*) is a Python program that images the ground with the surface waves in ambient seismic noise: from continuous seismic records to a three-dimensional shear-velocity model.
-
-Correlating the noise recorded at two stations gives the surface wave that travels between them. Its speed changes with period, because waves of longer period reach deeper. SWANT measures these speeds for every pair of stations and inverts them for the shear velocity (Vs) below the array. Each step is one command, writes its results to its own folder and draws figures to check them.
+SWANT (*Surface-Wave Ambient Noise Tomography*) is open-source software for imaging with the surface waves in ambient seismic noise. It covers all steps from continuous seismic records to a three-dimensional shear-velocity model: cleaning, cross-correlation, dispersion measurement, inversion and resolution tests. It is suited to dense arrays, lines of stations and regional networks.
 
 ## Workflow
 
-![The steps of SWANT, from continuous records to a tested velocity model](figures/workflow.svg)
+::::{grid} 2 3 6 6
+:gutter: 4
+:class-container: steps
 
-The [tutorial](tutorial/download.md) goes through these steps with open records from the region around Yellowstone.
+:::{grid-item-card} Data
+:img-top: figures/home/data.png
+:img-alt: Map of the stations
+:link: tutorials/regional
+:link-type: doc
+
+`swant download`
+:::
+:::{grid-item-card} Cleaning
+:img-top: figures/home/clean.png
+:img-alt: Spectrogram of a record
+:link: tutorials/regional
+:link-type: doc
+
+`swant clean`
+:::
+:::{grid-item-card} Correlation
+:img-top: figures/home/cc.png
+:img-alt: Correlations against distance
+:link: tutorials/regional
+:link-type: doc
+
+`swant cc`
+:::
+:::{grid-item-card} Dispersion
+:img-top: figures/home/disp.png
+:img-alt: Phase velocity of a pair
+:link: tutorials/regional
+:link-type: doc
+
+`swant disp`
+:::
+:::{grid-item-card} Inversion
+:img-top: figures/home/inv.png
+:img-alt: Map of Vs at 40 km
+:link: tutorials/regional
+:link-type: doc
+
+`swant inv`
+:::
+:::{grid-item-card} Tests
+:img-top: figures/home/checker.png
+:img-alt: Recovered checkerboard
+:link: features/tests
+:link-type: doc
+
+`swant checker`
+:::
+::::
+
+The tutorial [Regional network](tutorials/regional.md) goes through these steps with records of the USArray.
 
 ## Features
 
-| | |
-|---|---|
-| **Arrays** | [areal arrays](gallery/dense_array.md) and [lines](gallery/line.md), from dense arrays a few kilometres wide to [networks of hundreds of kilometres](tutorial/download.md) and more |
-| **Input** | [local continuous records](prepare.md) in any format ObsPy reads, such as miniSEED and SAC; [download from FDSN data centres](tutorial/download.md); [existing correlations](gallery/existing_correlations.md) in SAC files; [existing dispersion](gallery/existing_dispersion.md) |
-| **Waves** | [Rayleigh waves](tutorial/dispersion.md) (vertical component) and [Love waves](gallery/love.md) (two horizontal components) |
-| **Dispersion** | [a reference curve](gallery/reference_curve.md) from the frequency–Bessel (F-J) spectrum of the array; [phase and group velocities](tutorial/dispersion.md) of each pair of stations |
-| **Imaging** | [phase- and group-velocity maps](gallery/velocity_maps.md) of each period; [direct inversion of travel times](tutorial/inversion.md) for 3-D Vsv or Vsh; [joint inversion](gallery/radial_anisotropy.md) of both waves for radial anisotropy |
-| **Travel times** | [bent rays](tutorial/inversion.md), or [the wave equation](gallery/wave_travel_times.md) for structures about as wide as the wavelength |
-| **Corrections** | [uneven noise directions](gallery/noise_direction.md), [the first higher mode](gallery/higher_mode.md), [topography](gallery/topography.md), [attenuation](gallery/attenuation.md) |
-| **Noise sources** | [direction of the noise](tutorial/correlate.md#direction-of-the-noise); [position of sources near the array](gallery/noise_sources.md) |
-| **Tests of the model** | [checkerboard](gallery/checkerboard.md), [resolution length and errors](gallery/averaging_kernels.md), [smoothing weight](gallery/smoothing_weight.md) (L-curve), [starting model](gallery/starting_models.md) |
-| **Use** | [one command per step](commands.md), one [configuration file](parameters.md); results as CSV and HDF5, [read from Python](api.md); [figures drawn with GMT](gallery/imaging.md) |
+::::{div} features
 
-Azimuthal anisotropy, monitoring of velocity changes with time and body-wave imaging are not included.
+Three-dimensional shear velocity
+: Direct inversion of the travel times of Rayleigh or Love waves, or velocity maps of each period followed by an inversion at every point.
+
+Radial anisotropy
+: Joint inversion of Rayleigh and Love waves for Vsv and Vsh/Vsv.
+
+Azimuthal anisotropy
+: Direction and strength of fast velocity at each depth below regional networks.
+
+Resolution and errors
+: Checkerboards, averaging kernels, resolution length and the standard deviation of the shear velocity.
+
+Noise sources and station checks
+: Direction of the noise, sources near the array, orientation of horizontal channels and station clocks.
+
+::::
 
 ## Installation
 
-On Linux, with conda and git:
-
 ```bash
-git clone https://github.com/Shubin-Wei/SWANT.git
-cd SWANT
-conda env create -f environment.yml
+conda create -n swant -c conda-forge python gmt pygmt obspy numba h5py
 conda activate swant
-swant check
+pip install swant
 ```
 
-[Installation](installation.md) also has an example that runs in two minutes.
-
-## Citation
-
-If you use SWANT in a publication, please cite the program and the methods you used. [How to cite](citing.md) lists the papers. Questions and bug reports are welcome as [issues on GitHub](https://github.com/Shubin-Wei/SWANT/issues).
+See [Installation](installation.md) for the supported systems and a first example. Functions that are planned are listed in the [roadmap](roadmap.md).
 
 ```{toctree}
 :hidden:
@@ -57,41 +103,31 @@ prepare
 
 ```{toctree}
 :hidden:
-:caption: Tutorial
+:caption: Tutorials
 
-tutorial/download
-tutorial/clean
-tutorial/correlate
-tutorial/dispersion
-tutorial/inversion
-tutorial/checks
+tutorials/regional
+tutorials/dense
+tutorials/line
+tutorials/anisotropy
 ```
 
 ```{toctree}
 :hidden:
-:caption: Gallery
+:caption: Features
 
-Imaging <gallery/imaging>
-Data <gallery/data>
-Corrections <gallery/corrections>
-Checks <gallery/checks>
+features/data
+features/correlation
+features/dispersion
+features/inversion
+features/tests
 ```
 
 ```{toctree}
 :hidden:
-:caption: Validation
+:caption: Reference
 
-validation/synthetic
-validation/published
-validation/steps
-```
-
-```{toctree}
-:hidden:
-:caption: Manual
-
+validation
 manual/index
-limits
 commands
 parameters
 files
@@ -103,8 +139,7 @@ api
 :hidden:
 :caption: About
 
+roadmap
 citing
-references
 changelog
-contributing
 ```

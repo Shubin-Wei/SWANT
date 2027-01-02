@@ -2,61 +2,63 @@
 
 [中文](installation.zh.md) | English
 
-SWANT runs on Linux with Python 3.12 or 3.13. Conda installs everything it needs, including GMT and PyGMT, which draw the figures.
+SWANT runs on Linux, macOS and Windows with WSL 2, and needs Python 3.12 or newer. Install the packages it uses with [conda](https://conda-forge.org/download/), among them GMT and PyGMT, which draw the figures, and SWANT itself with pip:
 
 ```bash
-git clone https://github.com/Shubin-Wei/SWANT.git
-cd SWANT
-conda env create -f environment.yml
+conda create -n swant -c conda-forge python gmt pygmt obspy numba h5py
 conda activate swant
+pip install swant
 swant check
 ```
 
-This takes about ten minutes. `swant check` lists the packages found and names any that are missing. SWANT runs from the cloned folder, so keep it.
+`swant check` lists the packages and reports missing ones. Activate the environment in every new terminal with `conda activate swant`.
 
-## A two-minute example
+## A first example
 
-The example makes one day of synthetic noise at 36 stations and takes it through all steps:
+`swant example` computes one day of synthetic noise at 36 stations over a known model. The steps below turn the records into a model of the shear velocity; on 6 cores they take about 5 minutes.
 
 ```bash
-bash examples/quick/run.sh ../swant_quick 8
+swant example quick -o quick
+swant init -o quick.yaml --raw quick/raw --stations quick/stations.txt \
+    --out quick_output --velocity 0.4 3.4
+swant clean -c quick.yaml
+swant cc -c quick.yaml
+swant disp -c quick.yaml
+swant inv -c quick.yaml
 ```
 
-`../swant_quick` is a new folder for data and results (0.3 GB), and 8 is the number of cores. The figures are in `../swant_quick/output/<step>/figures/`. The last lines on the screen compare the model with the true one: down to 1 km depth the correlation should be 0.71–0.83.
+Each step writes its results to a folder of its own in `quick_output/`, with the figures in `figures/`. The maps of the model are in `quick_output/4_inv/figures/slices.png`:
 
-![Vs at six depths in the example](figures/gallery/quick.svg)
+![Vs at six depths in the example](figures/installation/quick.svg)
 
-*Vs of the example at six depths. The [true model](validation/synthetic.md#the-true-model) has a slow basin in the south-west, a slow fault zone and, from 0.6 km down, a fast body in the north.*
+*Vs at six depths. Slow (red): a sedimentary basin beside a fault zone; fast (blue): a granite body.*
 
-Keep the folder: many examples of the gallery continue from it.
+The [tutorials](tutorials/regional.md) explain every step and figure. To start with your own records, see [Preparing data](prepare.md).
 
 ## Update
 
-In the cloned folder:
-
 ```bash
-git pull
-conda env update -f environment.yml
+pip install --upgrade swant
 swant --version
 ```
 
 The [changelog](changelog.md) says what is new and which steps to repeat.
 
-## Fixed package versions
-
-`environment.yml` installs the newest versions of the packages. To repeat a result later with exactly the same versions (Linux, x86-64), use the full list:
+## Development version
 
 ```bash
-conda create -n swant --file conda-linux-64.lock
-conda activate swant
-pip install --no-deps -e .
+git clone https://github.com/Shubin-Wei/SWANT.git
+cd SWANT
+conda env create -f environment.yml
+conda activate swant-dev
 ```
 
 ## Common problems
 
-| Problem | Solution |
-|---|---|
-| Conda searches for packages for a long time | conda before 23.10 is slow (`conda --version`): update it, or use `mamba env create -f environment.yml` |
-| `swant: command not found` | `conda activate swant` in every new terminal |
-| `swant check` reports `pygmt MISSING` | `conda install -c conda-forge gmt pygmt`; pip alone does not install the GMT library |
-| Maps are drawn without relief | GMT downloads the elevations when it first needs them; without internet access give a grid file in `plots.relief` |
+**Conda searches for packages for a long time.** Versions before 23.10 are slow (`conda --version`). Update conda, or use `mamba` with the same options.
+
+**`swant: command not found`.** The environment is not active: `conda activate swant`.
+
+**`swant check` reports `pygmt MISSING`.** pip alone does not install the GMT library: `conda install -c conda-forge gmt pygmt`.
+
+**Maps are drawn without relief.** GMT downloads the elevations when it first needs them. Without internet access, name a grid file in `plots.relief`.

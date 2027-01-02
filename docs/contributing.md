@@ -8,7 +8,7 @@ Open an [issue](https://github.com/Shubin-Wei/SWANT/issues). For a problem use t
 
 ## Change the code
 
-[How the program is organised](architecture.md) shows which module does what and how a step runs.
+[Program structure](architecture.md) shows which module does what and how a step runs.
 
 - One purpose per commit; formatting in its own commit.
 - One responsibility per module; about 500 lines is the point to check whether a module holds several.
@@ -31,11 +31,10 @@ Every page exists twice, `page.md` in English and `page.zh.md` in Chinese, with 
 
 | Folder | Holds |
 |---|---|
-| `docs/tutorial` | one run from the download to the tested model: for each step a sentence, the command, the figure and how to read it |
-| `docs/gallery` | one page for each result, kind of data, correction and test: the figure, the complete commands, and what is particular |
-| `docs/validation` | results against the truth, published models and other programs, as numbers |
+| `docs/tutorials` | one page for each kind of array, from the records to the tested model: for each step a sentence, the command, the figure and how to read it |
+| `docs/features` | one page for each group of functions: what it is for, the commands, the figure |
+| `docs/validation.md` | comparison with known models and published results |
 | `docs/manual` | principles, formulas and sources, one page for each step |
-| `examples` | the code of the examples |
 | `docs/scripts` | the scripts that draw the figures of the documents |
 
 A page that moves gets a line in `docs/moved.txt`, so that its old address still leads to it.

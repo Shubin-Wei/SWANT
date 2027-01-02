@@ -1,18 +1,22 @@
-# 怎样引用
+# 引用
 
 中文 | [English](citing.md)
 
-引用用到的方法，以及这个程序。
+发表的成果用到 SWANT 时，请引用本软件并写明版本（`swant --version`）：
 
-**程序。** 条目在 [CITATION.cff](../CITATION.cff)；在 GitHub 上点 “Cite this repository” 可得到 BibTeX 或 APA 格式。请写明版本（`swant --version`；每个 `params.yaml` 里也有记录）。
+> Wei, S. SWANT: Surface-Wave Ambient Noise Tomography [software]. https://github.com/Shubin-Wei/SWANT
 
-**方法。** 几乎每个结果都用到的：
+```bibtex
+@software{swant,
+  author = {Wei, Shubin},
+  title  = {{SWANT}: Surface-Wave Ambient Noise Tomography},
+  url    = {https://github.com/Shubin-Wei/SWANT},
+  note   = {Version 1.0.0}
+}
+```
 
-| 用到什么 | 引用 |
-|---|---|
-| 互相关和两台法测量 | Bensen et al.（2007）；Lin et al.（2008） |
-| 用 F-J 谱取参考曲线（`disp.reference: fj`） | Wang et al.（2019）；默认的 `disp.fj_method: mfj` 另加 Xi et al.（2021） |
-| 三维反演 | Fang et al.（2015）；走时计算 Rawlinson & Sambridge（2005）；频散计算 Herrmann（2013） |
-| 由 Vs 求 Vp 和密度（没有设 `inv.vp_vs_ratio` 时） | Brocher（2005） |
+三维反演（`swant inv`、`swant joint`、`swant azimuthal`）以 DSurfTomo 为基础，用到时请同时引用：
 
-其他功能的文献见[手册](manual/index.zh.md)。全部文献及其 DOI 见[参考文献](references.zh.md)。
+> Fang, H., Yao, H., Zhang, H., Huang, Y.-C., & van der Hilst, R. D. (2015). Direct inversion of surface wave dispersion for three-dimensional shallow crustal structure based on ray tracing: methodology and application. *Geophysical Journal International*, 201, 1251–1263. [doi:10.1093/gji/ggv080](https://doi.org/10.1093/gji/ggv080)
+
+其他方法的论文在[方法](manual/index.zh.md)各页中注明，全部列在[参考文献](references.zh.md)中。

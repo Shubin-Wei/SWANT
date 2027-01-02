@@ -455,7 +455,7 @@ def run(
                 "3.5 km/s); " % (("", "") if love else ("0.9 x ", "0.9 x "))
             )
             + "refine the range after inspecting 2_cc/figures/ccf_image.png and dispersion results; "
-            "review cc.maxlag_s and cc.segment_s before shortening the window (docs/init_rules.md)",
+            "review cc.maxlag_s and cc.segment_s before shortening the window (https://shubin-wei.github.io/SWANT/en/init_rules.html)",
         )
     sug["data.start_date"] = (
         R.day_name(first * R.DAY),
@@ -496,13 +496,13 @@ def run(
     print(
         "the cleaned days will take about %.3g GB (%d station-days x 86400 s x %g Hz x %d bytes); a lower "
         "clean.fs_hz, with cc.fmax_hz at most 0.4 x it, takes proportionally less. Frequencies far above v / (3 z), "
-        "with z the shallowest depth of interest and v the velocity there, are not needed (docs/prepare.md)"
+        "with z the shallowest depth of interest and v the velocity there, are not needed"
         % (nsd * 86400 * fs * 4 * (1 + love) / 1e9, nsd, fs, 4 * (1 + love))
     )
     print("written: %s" % path)
     print(
         "Review the REQUIRED inputs and REVIEW settings, especially the velocity range, dates, response, sampling rate\n"
         "and band.\n"
-        "Keep the ADVANCED defaults for the first run. See docs/parameters.md or docs/parameters.zh.md.\n"
+        "Keep the ADVANCED defaults for the first run. All settings: https://shubin-wei.github.io/SWANT/en/parameters.html\n"
         "When ready: swant clean -c %s" % path
     )

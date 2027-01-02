@@ -178,7 +178,7 @@ WARNING: correlations.convention is … but the data look like …
 
 **为什么。** 只在读入别的程序算的互相关时出现：文件里存的似乎不是你写明的那一种。
 
-**怎么办。** 核对文件是怎样算出来的，改正 `correlations.convention`，重跑 `swant cc`（[详见](gallery/existing_correlations.zh.md)）。
+**怎么办。** 核对文件是怎样算出来的，改正 `correlations.convention`，重跑 `swant cc`（[详见](features/data.zh.md#现成的互相关)）。
 
 ## `swant disp`
 
@@ -200,7 +200,7 @@ the F-J spectrum gave … picks; at least 3 are needed for a reference curve
 
 **为什么。** 在给定的速度范围和频带里看不到脊。
 
-**怎么办。** 先看[互相关随距离的图](tutorial/correlate.zh.md)：图上没有到时，就需要更多天的记录或换频带；有到时，就放宽 `data.velocity_range_kms` 或 `disp.fj_band_hz`，或[自己给参考曲线](gallery/reference_curve.zh.md)。
+**怎么办。** 先看[互相关随距离的图](tutorials/regional.zh.md#互相关)：图上没有到时，就需要更多天的记录或换频带；有到时，就放宽 `data.velocity_range_kms` 或 `disp.fj_band_hz`，或[自己给参考曲线](features/dispersion.zh.md#参考曲线)。
 
 ### 参考曲线随频率上升
 
@@ -210,7 +210,7 @@ WARNING: the reference phase velocity rises with frequency at …
 
 **为什么。** 真实地层的相速度很少这样。多半是脊不清楚的地方拾取到了零散的峰，或者跳到了高阶模式。
 
-**怎么办。** 看 [F-J 谱](tutorial/dispersion.zh.md#参考曲线)。把 `disp.fj_band_hz` 限制在脊清楚的频段，或在脊上给[引导点](gallery/reference_curve.zh.md)。脊在哪个频率结束，就测到哪个频率：再往上，整周数无从确定。
+**怎么办。** 看 [F-J 谱](features/dispersion.zh.md#参考曲线)。把 `disp.fj_band_hz` 限制在脊清楚的频段，或在脊上给[引导点](features/dispersion.zh.md#参考曲线)。脊在哪个频率结束，就测到哪个频率：再往上，整周数无从确定。
 
 ### 参考曲线与群速度不符
 
@@ -240,7 +240,7 @@ WARNING: the positive and the negative lags differ by a quarter of a cycle or mo
 
 **为什么。** 其中一侧有与直达波一样强的其他波，或者没有直达波。
 
-**怎么办。** 看 `noise_direction.png`：噪声只来自一个方向时，属于后一种。前一种情况要[找台阵附近的源](gallery/noise_sources.zh.md)，并用 `inv.band_hz` 去掉这些频率（[背景](limits.zh.md#速度的误差)）。
+**怎么办。** 看 `noise_direction.png`：噪声只来自一个方向时，属于后一种。前一种情况要[找台阵附近的源](features/correlation.zh.md#台阵附近的噪声源)，并用 `inv.band_hz` 去掉这些频率（[背景](limits.zh.md#速度的误差)）。
 
 ## `swant inv` 及以后各步
 

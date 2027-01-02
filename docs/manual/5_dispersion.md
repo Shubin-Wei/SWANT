@@ -46,7 +46,7 @@ The π/4 comes from the far-field form of the Bessel function on [page 3](3_corr
 
 ## The number of cycles
 
-The phase does not contain N. The grey curves in (f) and (g) of the figure show the choices: neighbouring values of N differ in velocity by about the fraction λ/r. At 2 wavelengths this is 50 %, and the right curve is obvious. At 10 wavelengths it is 10 %, and it is not.
+The phase does not contain N. The grey curves in (f) and (g) of the figure show the choices: neighbouring values of N differ in velocity by about the fraction λ/r. At 2 wavelengths this is 50 %, and the right curve is easy to choose. At 10 wavelengths it is only 10 %.
 
 SWANT therefore fixes N at the lowest frequency of a pair, where the waves are longest, by choosing the value closest to the reference. This choice is safe as long as the reference is off by less than half a cycle. With e the relative error of the reference, this means
 
@@ -72,7 +72,7 @@ The cycle nearest to the prediction is taken. When the phase misses the predicti
 \sigma^2 = \frac{g-1}{g}\sum_{i=1}^{g}\left(c_i-\bar c\right)^2
 ```
 
-c<sub>i</sub> is the velocity without day i and c̄ the mean of all c<sub>i</sub>. For days of different length the form of [Busing et al. (1999)](https://doi.org/10.1023/A:1008800423698) is used. This error measures how well the velocity repeats in time.
+c<sub>i</sub> is the velocity without day i and c̄ the mean of all c<sub>i</sub>. For days of different length the form of [Busing et al. (1999)](https://doi.org/10.1023/A:1008800423698) is used. This error measures how well the velocity repeats in time. It does not contain errors that are the same on all days ([assumptions](../limits.md#errors-of-the-velocities)).
 
 **Quality control.** A value is kept when it meets all of these:
 
@@ -86,6 +86,8 @@ c<sub>i</sub> is the velocity without day i and c̄ the mean of all c<sub>i</sub
 | Difference from a smooth map fitted to all pairs, for c | ≤ 3 standard deviations | [Bensen et al. (2008)](https://doi.org/10.1029/2007JB005248) |
 
 Values that fail stay in `measurements.h5` with the reason and are left out of `dispersion.csv`.
+
+**Steep group velocities.** Where the group velocity falls steeply with frequency, as on soft sediments, the wide filters of short paths make the phase velocity slightly too low. In a synthetic line, paths of 2–5 wavelengths were about 2 % too slow where U fell by more than 10 % for a frequency increase of 10 %, and paths of more than 7 wavelengths less than 1 %. The median of U at each frequency is in `median_vs_reference.csv`.
 
 ## Love waves
 
@@ -112,7 +114,7 @@ The second term of TT is a remainder of Rayleigh waves. It fades quickly with di
 I(\omega,c) = \int\left[\mathrm{TT}\,J_1'(kr) + \mathrm{RR}\,\frac{J_1(kr)}{kr}\right] r\,\mathrm{d}r
 ```
 
-The measurement of a pair is the one above, applied to TT, with H₀⁽²⁾ − H₂⁽²⁾ in place of H₀⁽²⁾. How to run it: [Love waves in the gallery](../gallery/love.md).
+The measurement of a pair is the one above, applied to TT, with H₀⁽²⁾ − H₂⁽²⁾ in place of H₀⁽²⁾. How to run it: [Love waves](../features/inversion.md#love-waves).
 
 ### Azimuths of the horizontal channels
 
@@ -132,11 +134,11 @@ The following corrections are off by default. Each is switched on by one setting
 
 When the noise comes from all sides, the phase of a pair gives the true velocity. When it does not, the velocity is biased.
 
-![Bias of the phase velocity for two distributions of the noise](../figures/manual/noise_direction.svg)
+![Energy of the noise by azimuth, and velocity errors before and after the correction](../figures/features/noise_direction.svg)
 
-*Noise energy against the direction it comes from: (a) varying smoothly, (b) 80 % from a sector of 45°. (c) Error of the phase velocity against the azimuth of the path, for paths of 4 wavelengths, measured by SWANT on exact correlations. Where the energy of (b) leaves no direct wave, there is no value.*
+*Synthetic records with noise mostly from 240°. Left: energy of the noise by azimuth, true and estimated. Right: errors of the phase velocity against the azimuth of the path, for paths of 2–3 wavelengths, before and after the correction.*
 
-A smooth variation as in (a) does almost no harm, even though the east is 4.5 times as strong as the west. A narrow beam as in (b) gives errors of up to 14 % for paths at 40–65° from the middle of the beam. Paths within 25° of it remain within 1 %.
+A smooth variation of the energy does little harm: with the east 4.5 times as strong as the west, the errors of paths of 4 wavelengths stay near zero. A narrow beam does more. With 80 % of the energy from a sector of 45°, paths at 40–65° from the middle of the beam are off by up to 14 %, those within 25° of it by less than 1 %.
 
 With E(θ) the noise energy from the direction θ, the correlation of a pair at the azimuth φ is
 
@@ -160,7 +162,7 @@ Sometimes the first higher mode travels with nearly the same group velocity as t
 C(f)=\frac{J_0(k_0 r)+q\,J_0(k_1 r)}{1+q}
 ```
 
-Given a model from a first inversion (`disp.higher_mode_model`), SWANT computes the wavenumbers k₀ and k₁ of both modes, estimates q from the correlations of all pairs, measures this C(f) like the data, and subtracts the phase error. Comparing data and synthetics through the same filters follows [Gee & Jordan (1992)](https://doi.org/10.1111/j.1365-246X.1992.tb00584.x).
+Given a model from a first inversion (`disp.higher_mode_model`), SWANT computes the wavenumbers k₀ and k₁ of both modes, estimates q from the correlations of all pairs, measures this C(f) like the data, and subtracts the phase error. The frequency at which the higher mode begins is taken from the correlations and not from the model, whose deep part may be wrong. Near the lowest frequency compare the velocities with and without the correction; the correction of every value is `mode_delay` in `measurements.h5`. Comparing data and synthetics through the same filters follows [Gee & Jordan (1992)](https://doi.org/10.1111/j.1365-246X.1992.tb00584.x).
 
 ### Topography
 
@@ -181,14 +183,6 @@ V(f) = V(f_0)\,(1+e), \qquad e = \frac{\ln(f/f_0)}{\pi Q}
 ```
 
 Given Q in `inv.qs`, the inversion takes this effect out. If all speeds change by the factor 1 + e, the wave of frequency f is the wave that elastic ground would carry at f′ = f/(1 + e), and c(f) = (1 + e) c₀(f′), where c₀ is the elastic velocity. The resulting Vs refers to the frequency f₀ (`inv.qs_reference_hz`, 1 Hz). The effect matters in soft ground with Q of a few tens.
-
-## In the figures of the program
-
-- **One pair.** Top: the correlation; the lines mark the arrivals of the fastest and the slowest velocity expected. The surface wave lies between them. Bottom: U and c against the reference. Both are smooth, and c is above U where c falls with frequency.
-- **All curves.** The grey curves of the pairs form one bundle around the reference (red). A separate bundle, shifted by a constant step, is a wrong number of cycles: improve the reference at the low frequencies.
-- **Path coverage.** Paths cross in many directions at the periods you want to invert.
-
-How to run the step: [tutorial, dispersion](../tutorial/dispersion.md).
 
 ## Literature
 

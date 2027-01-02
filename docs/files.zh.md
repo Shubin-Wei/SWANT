@@ -30,7 +30,7 @@ Inventory(networks).write("azimuths.xml", format="STATIONXML")
 
 ### 现成的互相关
 
-只用于[从文件读入互相关](gallery/existing_correlations.zh.md)（`correlations.folder`）。对文件的要求：
+只用于[从文件读入互相关](features/data.zh.md#现成的互相关)（`correlations.folder`）。对文件的要求：
 
 - 每个台对一个文件，一个目录只放一种分量。同一台对的相同文件只用一份；同一台对有两个不同的互相关时停止。
 - `evla evlo stla stlo`：程序按位置在 `data.station_file` 中找台站，允许偏差为该台到最近邻台距离的十分之一；不用文件头里的台名。台站不在表中的文件不用，个数写入日志。表中应保留文件涉及的全部台站，不用的写进 `data.exclude_stations`：表里台站少，允许的偏差就大，缺少的台站可能被认成旁边的台站。
@@ -58,21 +58,23 @@ output/<步骤>/log.txt      进度、警告、汇总
 output/<步骤>/data/        结果：
   1_clean             days/*.h5, psd/*.h5, spectra.csv, station_noise.csv, stations_used.csv, availability.csv,
                       record_index.csv, input_files.csv
-  2_cc                stack.h5, days/*.h5, spectrum.csv, spectral_lines.csv
+  2_cc                stack.h5, days/*.h5, spectrum.csv, spectral_lines.csv, station_days.csv
   3_disp              dispersion.csv, measurements.h5, reference.csv, reference_check.csv,
-                      median_vs_reference.csv, rejections.csv, fj.h5
-  4_inv               vs_model.csv, start_model.csv, start_fit.csv, residuals.csv, dsurftomo/
+                      median_vs_reference.csv, two_leg_check.csv, rejections.csv, fj.h5
+  4_inv               vs_model.csv, vs_model.nc, start_model.csv, start_fit.csv, residuals.csv, dsurftomo/
   5_orientation       orientation.csv, bands.csv, products.h5
   5_clock             clocks.csv, stations.csv, bands.csv
   5_sources           bands.csv, sources.csv, affected_paths.csv, maps.h5
   5_maps              maps.csv, fit.csv, stations.csv
-  5_twostep           vs_model.csv, start_model.csv, start_fit.csv, point_residuals.csv, stations.csv
+  5_twostep           vs_model.csv, vs_model.nc, start_model.csv, start_fit.csv, point_residuals.csv, stations.csv
   5_lcurve            lcurve.csv
   5_starts            starts.csv, fits.csv
   5_resolution        resolution.csv, depth_kernels.csv, centre_kernels.h5
   5_checker_<size>km[_waves]  model.csv, recovery.csv
-  5_azimuthal         model.csv, model.nc, depths.csv, period_maps.csv, residuals.csv, noise.csv
-  5_joint             vs_model.csv, anisotropic_model.csv, fit.csv
+  5_checker_only_<box>, 5_checker_without_<box>  model.csv, recovery.csv, box.csv
+  5_azimuthal         model.csv, model.nc, depths.csv, period_maps.csv, residuals.csv, noise.csv,
+                      start_model.csv, start_fit.csv, dsurftomo/
+  5_joint             vs_model.csv, vs_model.nc, anisotropic_model.csv, anisotropic_model.nc, fit.csv
   5_checker_joint_<size>km  recovery.csv, model_<case>.csv
 ```
 
@@ -84,13 +86,50 @@ output/<步骤>/data/        结果：
 
 `station_noise.csv` 每个匹配台站一行：有效数据小时数、可算噪声谱的小时数、每日相关频带内噪声水平的中位数（dB）、与全阵中位数的差、跨天的稳健标准差（1.4826 倍中位绝对差，dB，少于两天时留空）。日志最多列出五个偏离全阵中位数超过三倍稳健标准差的台站。不自动剔除台站。
 
+### `2_cc`
+
+`station_days.csv` 把每个台每天的互相关与该台其余各天的叠加在面波窗内比较：`similarity` 为各台对的中位数，波形相同时为 1。程序不剔除任何一天。数值低可能是台站移动、仪器停记、时钟误差或当地噪声变化（[用法](features/data.zh.md#有问题的日期)）。从文件读入互相关或不足两天时不写这个文件。台站移动的距离远小于波长，或大部分时间都在移动后的位置时，看不出来。
+
+### `3_disp`
+
+`two_leg_check.csv` 每个频率一行，给出台对的相位走时与经过中间台的两段走时之和相差多少周（中间台从两端看偏离连线都不超过 1°）。`values` 为接受的速度个数，`checked` 为其中有中间台的个数，不足 10 个时后三列为空；`half_cycle_percent` 为相差半周以上的比例（[方法](manual/4_array_spectrum.zh.md)）。
+
+`fj.h5` 保存参考曲线的谱和拾取。测线的参考沿线变化，或面阵分区取参考时，`local/` 中保存各个位置的谱、拾取和窗长。
+
 ### `4_inv`
 
-日志中的纬度 × 经度节点数包括固定的外圈边界。每层 `vs_model.csv` 只输出内部水平节点（如 38 × 38 对应每层 36 × 36 行）；最后深度为固定半空间。
+日志中的纬度 × 经度节点数包括固定的外圈边界。每层 `vs_model.csv` 只输出内部水平节点（如 38 × 38 对应每层 36 × 36 行）；最后深度为固定半空间。反演 Love 波时 `vs_kms` 为 Vsh。
+
+同一个模型另存为 `vs_model.nc`（NetCDF），坐标轴为 `depth`、`latitude`、`longitude`：
+
+```python
+import xarray as xr
+
+model = xr.open_dataset("output/4_inv/data/vs_model.nc")
+print(model["vs"].sel(depth=1.0, method="nearest"))
+```
+
+GMT 按序号取一个深度，从 0 数起：`gmt grdimage "vs_model.nc?vs[1]" …`。`swant twostep`、`swant joint` 和 `swant azimuthal` 写出同样格式的 NetCDF 文件。
+
+### `5_maps`
+
+`maps.csv` 每个周期、每个节点一行。`sigma_kms` 为由走时离散估计的速度随机误差，估计时以整个台站和台对为单位；其中不含平滑造成的偏差，实际误差更大。
+
+### `5_twostep`
+
+`vs_model.csv` 的列与 `4_inv` 相同。没有反演的节点（在台阵之外，或不足三个周期）Vs 为 `nan`，DWS 为 0。`point_residuals.csv` 给出每个节点的拟合。
+
+### `5_azimuthal`
+
+`model.csv` 和 `model.nc` 保存 Vsv、各向异性强度（相速度峰到峰变化的一半，%）和快方向（从北顺时针，0–180°）。`noise.csv` 为没有各向异性的数据反演出的强度，`depths.csv` 为各深度上两者的比较，`period_maps.csv` 为各周期的相速度和各向异性。
+
+### `5_checker_only`、`5_checker_without`
+
+`box.csv` 给出所选范围、其中的节点数和有数据的节点数，以及后者在真模型和恢复模型中的 Vs 平均变化。
 
 ### `5_resolution`
 
-`resolution.csv` 每行一个节点；加 `--errors` 时还有 Vs 的标准差 `sd_percent` 及其组成部分。图的看法见[平均核](gallery/averaging_kernels.zh.md)。
+`resolution.csv` 每行一个节点；加 `--errors` 时还有 Vs 的标准差 `sd_percent` 及其组成部分。图的看法见[平均核](features/tests.zh.md#平均核与误差)。
 
 ### `5_joint`
 

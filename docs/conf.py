@@ -25,7 +25,7 @@ extensions = ["myst_parser", "sphinx_copybutton", "sphinx_design", "sphinx.ext.a
 root_doc = "index.zh" if zh else "index"
 include_patterns = ["**.zh.md"] if zh else ["**.md"]
 exclude_patterns = ["README.md"] if zh else ["README.md", "**.zh.md"]
-myst_enable_extensions = ["colon_fence"]  # ::: blocks: the thumbnails of the gallery
+myst_enable_extensions = ["colon_fence", "deflist"]  # ::: blocks: notes and the cards of the home page; lists of terms
 myst_heading_anchors = 4  # links to headings as on GitHub
 myst_fence_as_directive = ["math"]  # ```math, the block formulas of GitHub
 

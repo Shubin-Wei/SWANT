@@ -30,7 +30,7 @@ Inventory(networks).write("azimuths.xml", format="STATIONXML")
 
 ### Correlations computed elsewhere
 
-Only for [correlations read from files](gallery/existing_correlations.md) (`correlations.folder`). What the files need:
+Only for [correlations read from files](features/data.md#existing-correlations) (`correlations.folder`). What the files need:
 
 - One file per pair and one component per folder. Copies of a pair count once; two different correlations of one pair stop the step.
 - `evla evlo stla stlo`: a station is recognised by its position in `data.station_file`, within a tenth of the distance to its nearest neighbour; names in the header are not used. Files of stations not in the table are left out and counted in the log. Keep all stations of the files in the table and name those not wanted in `data.exclude_stations`: with few stations in the table this distance is large, and a missing station could be taken for its neighbour.
@@ -58,21 +58,23 @@ output/<step>/log.txt      progress, warnings and summaries
 output/<step>/data/        results:
   1_clean             days/*.h5, psd/*.h5, spectra.csv, station_noise.csv, stations_used.csv, availability.csv,
                       record_index.csv, input_files.csv
-  2_cc                stack.h5, days/*.h5, spectrum.csv, spectral_lines.csv
+  2_cc                stack.h5, days/*.h5, spectrum.csv, spectral_lines.csv, station_days.csv
   3_disp              dispersion.csv, measurements.h5, reference.csv, reference_check.csv,
-                      median_vs_reference.csv, rejections.csv, fj.h5
-  4_inv               vs_model.csv, start_model.csv, start_fit.csv, residuals.csv, dsurftomo/
+                      median_vs_reference.csv, two_leg_check.csv, rejections.csv, fj.h5
+  4_inv               vs_model.csv, vs_model.nc, start_model.csv, start_fit.csv, residuals.csv, dsurftomo/
   5_orientation       orientation.csv, bands.csv, products.h5
   5_clock             clocks.csv, stations.csv, bands.csv
   5_sources           bands.csv, sources.csv, affected_paths.csv, maps.h5
   5_maps              maps.csv, fit.csv, stations.csv
-  5_twostep           vs_model.csv, start_model.csv, start_fit.csv, point_residuals.csv, stations.csv
+  5_twostep           vs_model.csv, vs_model.nc, start_model.csv, start_fit.csv, point_residuals.csv, stations.csv
   5_lcurve            lcurve.csv
   5_starts            starts.csv, fits.csv
   5_resolution        resolution.csv, depth_kernels.csv, centre_kernels.h5
   5_checker_<size>km[_waves]  model.csv, recovery.csv
-  5_azimuthal         model.csv, model.nc, depths.csv, period_maps.csv, residuals.csv, noise.csv
-  5_joint             vs_model.csv, anisotropic_model.csv, fit.csv
+  5_checker_only_<box>, 5_checker_without_<box>  model.csv, recovery.csv, box.csv
+  5_azimuthal         model.csv, model.nc, depths.csv, period_maps.csv, residuals.csv, noise.csv,
+                      start_model.csv, start_fit.csv, dsurftomo/
+  5_joint             vs_model.csv, vs_model.nc, anisotropic_model.csv, anisotropic_model.nc, fit.csv
   5_checker_joint_<size>km  recovery.csv, model_<case>.csv
 ```
 
@@ -84,13 +86,50 @@ With a model/file reference, `3_disp/data/reference_input_*` stores a copy of th
 
 `station_noise.csv` has one row per matched station: valid data hours, hours with a noise spectrum, the median of daily noise levels (dB over the correlation band), its difference from the array median, and the robust daily scatter (1.4826 times the median absolute deviation in dB, blank for fewer than two days). The log lists up to five stations more than three robust standard deviations from the array median. No stations are automatically excluded.
 
+### `2_cc`
+
+`station_days.csv` compares the correlations of each station on each day with the stack of its other days, in the window of the surface waves: `similarity` is the median over the pairs, 1 for the same waveform. Nothing is left out. A low value can mean a moved station, a stopped sensor, a clock error or changing local noise ([how to use it](features/data.md#days-with-faulty-records)). The file is not written for correlations read from files or for fewer than two days. A station moved by much less than a wavelength, or moved for most of the time, does not stand out.
+
+### `3_disp`
+
+`two_leg_check.csv` has one row per frequency: the difference, in cycles, between the phase travel time of a pair and the sum over a station between them (within 1° of the line seen from both ends). `values` is the number of accepted velocities, `checked` how many have such a station; the last three columns are empty below ten. `half_cycle_percent` is the share that differs by half a cycle or more ([method](manual/4_array_spectrum.md)).
+
+`fj.h5` holds the spectrum and the picks of the reference curve. With references along a line or in parts of an areal array, the group `local/` holds the same for each position, with the length of the window.
+
 ### `4_inv`
 
-Grid dimensions in the log (latitude × longitude) include the fixed outer ring. `vs_model.csv` contains interior horizontal nodes at each depth (a logged 38 × 38 grid yields 36 × 36 rows per depth); the last depth is the fixed half-space.
+Grid dimensions in the log (latitude × longitude) include the fixed outer ring. `vs_model.csv` contains interior horizontal nodes at each depth (a logged 38 × 38 grid yields 36 × 36 rows per depth); the last depth is the fixed half-space. `vs_kms` is Vsh after an inversion of Love waves.
+
+The same model is in `vs_model.nc` (NetCDF), with the axes `depth`, `latitude` and `longitude`:
+
+```python
+import xarray as xr
+
+model = xr.open_dataset("output/4_inv/data/vs_model.nc")
+print(model["vs"].sel(depth=1.0, method="nearest"))
+```
+
+GMT takes one depth by its number, counted from 0: `gmt grdimage "vs_model.nc?vs[1]" …`. `swant twostep`, `swant joint` and `swant azimuthal` write NetCDF files of the same form.
+
+### `5_maps`
+
+`maps.csv` has one row per period and node. `sigma_kms` is the random error of the velocity from the scatter of the travel times, estimated with whole stations and pairs; it does not contain the bias of the smoothing, so the true error is larger.
+
+### `5_twostep`
+
+`vs_model.csv` has the columns of `4_inv`. Nodes that are not inverted, outside the array or with fewer than three periods, have `nan` for Vs and a DWS of 0. `point_residuals.csv` gives the fit at each node.
+
+### `5_azimuthal`
+
+`model.csv` and `model.nc` hold Vsv, the strength of the anisotropy (half the peak-to-peak variation of the phase velocity, in percent) and the fast direction (degrees clockwise from north, 0–180). `noise.csv` holds the strength that the inversion gives for data without anisotropy, `depths.csv` the comparison of the two at each depth, and `period_maps.csv` the phase velocity and the anisotropy of each period.
+
+### `5_checker_only`, `5_checker_without`
+
+`box.csv` gives the box, the number of its nodes, of those with data, and the mean change of Vs over the latter in the true and in the recovered model.
 
 ### `5_resolution`
 
-One row of `resolution.csv` is one node; with `--errors` it also has `sd_percent`, the standard deviation of Vs, and its parts. How to read the figures: [Averaging kernels](gallery/averaging_kernels.md).
+One row of `resolution.csv` is one node; with `--errors` it also has `sd_percent`, the standard deviation of Vs, and its parts. How to read the figures: [Averaging kernels](features/tests.md#averaging-kernels-and-errors).
 
 ### `5_joint`
 

@@ -178,7 +178,7 @@ WARNING: correlations.convention is … but the data look like …
 
 **Why.** Only with correlations from other programs: the files seem to hold something else than you stated.
 
-**What to do.** Check how the files were made, correct `correlations.convention` and run `swant cc` again ([more](gallery/existing_correlations.md)).
+**What to do.** Check how the files were made, correct `correlations.convention` and run `swant cc` again ([more](features/data.md#existing-correlations)).
 
 ## `swant disp`
 
@@ -200,7 +200,7 @@ the F-J spectrum gave … picks; at least 3 are needed for a reference curve
 
 **Why.** No ridge is visible in the velocity range and band given.
 
-**What to do.** Look at the [correlations against distance](tutorial/correlate.md): without arrivals there, more days or another band are needed. With arrivals, widen `data.velocity_range_kms` or `disp.fj_band_hz`, or [give a reference](gallery/reference_curve.md).
+**What to do.** Look at the [correlations against distance](tutorials/regional.md#cross-correlation): without arrivals there, more days or another band are needed. With arrivals, widen `data.velocity_range_kms` or `disp.fj_band_hz`, or [give a reference](features/dispersion.md#reference-curve).
 
 ### The reference rises with frequency
 
@@ -210,7 +210,7 @@ WARNING: the reference phase velocity rises with frequency at …
 
 **Why.** Phase velocities of real ground rarely do this. The picks usually follow scattered peaks where the ridge is not clear, or change to a higher mode.
 
-**What to do.** Look at the [F-J spectrum](tutorial/dispersion.md#reference-curve). Limit `disp.fj_band_hz` to the clear ridge, or put [guide points](gallery/reference_curve.md) on it. Above the last frequency with a ridge the number of cycles is not known: do not measure there.
+**What to do.** Look at the [F-J spectrum](features/dispersion.md#reference-curve). Limit `disp.fj_band_hz` to the clear ridge, or put [guide points](features/dispersion.md#reference-curve) on it. Above the last frequency with a ridge the number of cycles is not known: do not measure there.
 
 ### The reference and the group velocities disagree
 
@@ -240,7 +240,7 @@ WARNING: the positive and the negative lags differ by a quarter of a cycle or mo
 
 **Why.** On one side other waves are as strong as the direct wave, or the direct wave is missing.
 
-**What to do.** Look at `noise_direction.png` of `swant cc`: noise from one direction explains the second case. For the first, [look for sources near the array](gallery/noise_sources.md) (both need an areal array) and leave the frequencies out with `inv.band_hz` ([background](limits.md#errors-of-the-velocities)).
+**What to do.** Look at `noise_direction.png` of `swant cc`: noise from one direction explains the second case. For the first, [look for sources near the array](features/correlation.md#noise-sources-near-the-array) (both need an areal array) and leave the frequencies out with `inv.band_hz` ([background](limits.md#errors-of-the-velocities)).
 
 ## `swant inv` and the steps after it
 

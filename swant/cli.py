@@ -1,6 +1,6 @@
 """Command line: swant download | example | init | the steps of swant.steps | figures | export-sac | check.
 
-Run the steps one at a time and look at each step's log and figures before the next one (docs/tutorial/download.md).
+Run the steps one at a time and look at each step's log and figures before the next one (docs/tutorials/regional.md).
 """
 
 import argparse
@@ -16,7 +16,7 @@ def required(info):
     return ["%s %s" % (flag, a["metavar"]) for flag, a in info.options if flag in info.one_of[:1]]
 
 
-EPILOG = """steps (inspect each step's log and figures; see docs/tutorial/download.md):
+EPILOG = """steps (inspect each step's log and figures; see https://shubin-wei.github.io/SWANT/en/):
   swant download -o DIR --start DAY --end DAY --network NET     (optional) open records from data centres
   swant example KIND -o DIR           (optional) records of an invented array, to try SWANT with
   swant init -o CONFIG --raw DIR --stations FILE --out DIR [--velocity SLOW FAST]
@@ -74,7 +74,7 @@ def main(argv=None):
         "--channel",
         nargs="+",
         help="channels in order of preference; each station gives the first one it has (default: HHZ, BHZ, then others, "
-        "docs/parameters.md); with --wave love patterns of both horizontals, e.g. HH[NE12]",
+        "https://shubin-wei.github.io/SWANT/en/parameters.html); with --wave love patterns of both horizontals, e.g. HH[NE12]",
     )
     d.add_argument(
         "--provider",
@@ -111,7 +111,7 @@ def main(argv=None):
         metavar=("SLOW", "FAST"),
         help="slowest and fastest phase velocity expected (km/s); default 0.15 3.2 (Love waves 0.15 3.5), from stiff "
         "soil to crystalline upper crust, or 2.5 4.5 (Love waves 2.5 4.8) when the longest pair exceeds 100 km "
-        "(docs/init_rules.md); refine after examining CC and dispersion results",
+        "(https://shubin-wei.github.io/SWANT/en/init_rules.html); refine after examining CC and dispersion results",
     )
     i.add_argument("--channel", default="*Z", help="channel codes of the vertical component (default *Z)")
     i.add_argument(

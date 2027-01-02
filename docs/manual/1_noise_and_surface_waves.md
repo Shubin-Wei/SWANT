@@ -2,7 +2,7 @@
 
 [中文](1_noise_and_surface_waves.zh.md) | English
 
-The ground is never at rest. Ocean waves, wind, traffic and machines shake it all the time, and most of this motion travels as surface waves. Their speed depends on the ground they pass through. Ambient noise tomography measures this speed between many pairs of stations and turns it into an image of the shear velocity Vs.
+Ocean waves, wind, traffic and machines shake the ground all the time, and most of this motion travels as surface waves. Their speed depends on the ground they pass through. Ambient noise tomography measures this speed between many pairs of stations and derives the shear velocity Vs from it.
 
 ## Where the noise comes from
 
@@ -10,10 +10,10 @@ The ground is never at rest. Ocean waves, wind, traffic and machines shake it al
 
 *Thirteen days of noise at a station in Barcelona. Red box: ocean waves. Blue box: traffic. Green boxes: underground trains. Dates in bold are weekends. Figure 2 of [Díaz et al. (2017)](https://doi.org/10.1038/s41598-017-15499-y), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).*
 
-The frequency tells the source:
+The frequency indicates the source:
 
-- **Below about 1 Hz: the ocean.** Ocean waves press on the sea floor day and night. The two strongest bands, the *microseisms*, lie near 0.07 Hz and 0.15 Hz. Regional studies use them.
-- **Above about 1 Hz: people.** Traffic and industry are strong by day and weak at night and on weekends, as the blue box shows. Studies of the upper hundreds of metres use them.
+- **Below about 1 Hz: the ocean.** Ocean waves act on the sea floor day and night. The two strongest bands, the *microseisms*, lie near 0.07 Hz and 0.15 Hz. Regional studies use them.
+- **Above about 1 Hz: human activity.** Traffic and industry are strong by day and weak at night and on weekends, as the blue box shows. Studies of the upper hundreds of metres use them.
 
 ## Rayleigh and Love waves
 
@@ -64,11 +64,7 @@ Where c falls with frequency, which is the usual case, U is smaller than c. The 
 
 ## Modes
 
-For one frequency several speeds are possible, as a string has several tones. The slowest is the *fundamental mode*, the others are *higher modes*. SWANT measures the fundamental mode. Where soft layers lie on hard rock, a higher mode can be as strong, and the array spectrum of [page 4](4_array_spectrum.md) shows both.
-
-## In the figures of the program
-
-`swant clean` draws the spectrograms of the stations with the lowest, the middle and the highest noise level. Look for the two sources above: bands that stay through day and night, and bands that follow working hours. Thin horizontal lines at one frequency come from machines. The band with steady energy is the one to use in the next steps.
+Several speeds are possible at one frequency. The slowest is the *fundamental mode*, the others are *higher modes*. SWANT measures the fundamental mode. Where soft layers lie on hard rock, a higher mode can be as strong, and the array spectrum of [page 4](4_array_spectrum.md) shows both.
 
 ## Literature
 

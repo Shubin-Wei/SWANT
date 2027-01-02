@@ -1,5 +1,4 @@
 include LICENSE README.md README.zh.md CITATION.cff CONTRIBUTING.md CONTRIBUTING.zh.md environment.yml
-recursive-include examples *.yaml *.md *.py *.txt *.csv *.sh *.npz *.png
 include swant/config_template.yaml
 recursive-include docs *.md *.css *.png *.svg *.py *.txt *.html
-recursive-include tests *.py *.npz *.csv *.txt
+recursive-include tests *.py *.npz *.csv *.txt *.yaml *.sh

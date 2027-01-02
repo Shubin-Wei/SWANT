@@ -5,7 +5,8 @@
 # swant init fills in REQUIRED values and suggests processing settings marked REVIEW.
 # Other null values are automatic or unused as specified per key. Paths are relative
 # to this file or absolute.
-# See docs/parameters.md (English) / docs/parameters.zh.md (中文) for defaults and their basis.
+# All settings and their defaults: https://shubin-wei.github.io/SWANT/en/parameters.html
+# 中文: https://shubin-wei.github.io/SWANT/zh/parameters.zh.html
 
 # Input and output
 output_dir: null                # REQUIRED: results folder (one subfolder per step)

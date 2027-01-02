@@ -2,11 +2,11 @@
 
 [中文](7_resolution.zh.md) | English
 
-An inversion always returns an image. Two questions decide what can be read from it: *How small a structure can it show?* That is the resolution. *How far off can a value be?* That is the error. SWANT answers the first with checkerboards and averaging kernels, and the second with an estimate of the standard deviation of Vs.
+Two questions decide what can be read from a model: how small a structure it can show (*resolution*), and how far off a value can be (*error*). SWANT answers the first with checkerboards and averaging kernels, and the second with an estimate of the standard deviation of Vs.
 
 ## Checkerboards
 
-`swant checker` asks: if the ground were a checkerboard, would we see it? It takes the starting model V₀ and adds a pattern with squares of the size s:
+`swant checker` tests whether a checkerboard in the ground would be recovered. It takes the starting model V₀ and adds a pattern with squares of the size s:
 
 ```math
 V(x,y) = V_0\left[1 + a\,\sin\frac{\pi x}{s}\,\sin\frac{\pi y}{s}\right], \qquad a = 0.1
@@ -14,17 +14,19 @@ V(x,y) = V_0\left[1 + a\,\sin\frac{\pi x}{s}\,\sin\frac{\pi y}{s}\right], \qquad
 
 The travel times of this model are computed for your stations and periods. Random errors as large as the residuals of your data are added, and the result is inverted with your settings. Where the pattern comes back, structures of the size s can be seen.
 
-![Checkerboards of three sizes recovered with rays and with waves](../figures/manual/checkerboards.svg)
+![Input pattern and recovered pattern at six depths](../figures/dense/checker.svg)
 
-*Array of 64 stations about 2 km apart, waves 2 km long, errors of 1 %. (a–c) Input. (d–f) Recovered from travel times along rays. (g–i) Recovered along rays from travel times of waves. Percentages: amplitude recovered.*
+*Checkerboard of 3 km cells for the [dense array](../tutorials/dense.md): input and result at six depths, with the share of the amplitude that is recovered.*
 
-The largest squares, twice the wavelength, return almost completely. Squares of one wavelength return with 65 % of their amplitude when the travel times are those of rays (e), but only with 30 % when they are those of real waves (h). Squares of half a wavelength are lost.
+The result also depends on how the travel times of the checkerboard are computed. In a test with 64 stations about 2 km apart and waves 2 km long, squares twice the wavelength returned almost completely. Squares of one wavelength returned with 65 % of their amplitude when the travel times were those of rays, but only with 30 % when they were those of waves. Squares of half a wavelength were lost.
 
-This shows the limit of the usual test. It computes and inverts its data in the same way, with rays, and is too favourable for structures of about a wavelength and below. **Whatever the checkerboard shows, do not interpret structures smaller than about one wavelength** in a model made with rays. With `inv.travel_times: waves` the test uses waves too.
+The usual test computes and inverts its data in the same way, with rays, and is too favourable for structures of about a wavelength and below. **Whatever the checkerboard shows, do not interpret structures smaller than about one wavelength** in a model made with rays. With `inv.travel_times: waves` or `swant checker --waves` the test uses waves.
 
 **How to use the test.** Run several sizes. Deep layers need larger squares, because the waves that reach them are longer. `recovery.csv` gives two numbers for each depth: the correlation between input and result (1: the same pattern) and the slope (1: the full amplitude). With `--flip-depth` the pattern changes sign at a given depth, which tests the vertical resolution. For a line of stations the squares alternate along the line and with depth.
 
 `swant checker --joint` tests the joint inversion. It puts the pattern into both unknowns, into Vsv only, and into γ only. The last two show how much of one unknown leaks into the other.
+
+`--only` and `--without` test one anomaly of the model instead of a regular pattern: whether it comes back if it exists, and whether the inversion creates it if it does not ([one anomaly](../features/tests.md#one-anomaly)).
 
 A checkerboard tests one kind of structure. It is good at showing where paths are missing. It does not tell the resolution at a single point ([Lévêque et al. 1993](https://doi.org/10.1111/j.1365-246X.1993.tb05605.x); [Rawlinson & Spakman 2016](https://doi.org/10.1093/gji/ggw084)). That is the task of the averaging kernel.
 
@@ -95,15 +97,6 @@ Over most depths `vp` and `random` are the largest. At the deepest nodes `half_s
 3. The change of Vs is larger than two standard deviations.
 4. The structure appears in the maps of several neighbouring periods.
 5. It stays when the starting model or the smoothing weight changes.
-
-## In the figures of the program
-
-- **Checkerboard.** The first panel shows the input, the others the result at each depth. Compare position first, then strength.
-- **Resolution maps and sections.** Warm colours mean fine resolution. It is best in the middle of the array and coarser with depth and towards the edge.
-- **Averaging kernels.** A map and a section for each depth. A compact dark spot at the node is good. A long tail shows from where structure leaks in.
-- **Error maps.** Compare them with the anomalies of Vs at the same depth.
-
-How to run the tests: [tutorial, checks](../tutorial/checks.md).
 
 ## Literature
 

@@ -2,13 +2,15 @@
 
 [中文](6_inversion.zh.md) | English
 
-The measurements are travel times between pairs of stations, one for each frequency. The inversion looks for the ground that explains them all. SWANT offers three forms:
+The measurements are travel times between pairs of stations, one for each frequency. The inversion looks for the ground that explains them all. SWANT offers five forms:
 
 | Command | Unknown | Use |
 |---|---|---|
 | `swant maps` | c or U on a map, one map per period | a first look at the data, without any assumption on depth |
 | `swant inv` | Vs in three dimensions | the main result |
-| `swant joint` | Vsv and Vsh/Vsv in three dimensions | Rayleigh and Love waves together |
+| `swant twostep` | Vs below each point of the maps | comparison with models made in two steps |
+| `swant joint` | Vsv and Vsh/Vsv in three dimensions | radial anisotropy, from Rayleigh and Love waves |
+| `swant azimuthal` | Vsv and its change with direction | azimuthal anisotropy of regional networks |
 
 `swant inv` goes directly from the travel times to Vs, without maps in between ([Fang et al. 2015](https://doi.org/10.1093/gji/ggv080)). Rays bend towards fast regions, and in a direct inversion they are traced anew after every change of the model.
 
@@ -22,11 +24,11 @@ The profiles differ, above all at depth, yet their curves can hardly be told apa
 
 ## How smooth?
 
-![Smoothing: too little, in between, too much](../figures/manual/smoothing.svg)
+![Roughness of the model against the misfit for several weights](../figures/features/smoothing_weight.svg)
 
-*Synthetic dispersion curve, 0.4–5 Hz, with errors of 1 %. (a–c) True (black) and inverted (red) Vs for three weights of the smoothing. (d) Roughness of the model against the misfit; numbers: weights, red the one of (b).*
+*L-curve of the [dense array](../tutorials/dense.md). The numbers are the weights of the smoothing.*
 
-With too little smoothing (a) the model follows the errors of the data and oscillates. With too much (c) it no longer fits. In between (b) it recovers the true profile. Panel (d) is the *L-curve* ([Hansen 1992](https://doi.org/10.1137/1034115)). At large weights a smaller weight improves the fit a lot. At small weights it only makes the model rougher. The corner is a good choice, and here it fits the data to 1 %, which is their error. `swant lcurve` draws this curve for your data, with the weight in use in red.
+With too little smoothing the model follows the errors of the data and oscillates. With too much it no longer fits them. The figure is the *L-curve* ([Hansen 1992](https://doi.org/10.1137/1034115)): at large weights a smaller weight improves the fit a lot, at small weights it only makes the model rougher. The corner lies between the two. `swant lcurve` draws this curve for your data ([smoothing weight](../features/tests.md#smoothing-weight)).
 
 ## Forward calculation
 
@@ -44,13 +46,11 @@ The path is found by the *fast-marching method*, which follows the wave front th
 
 ### Rays and waves
 
-A ray is a line without width. A wave of wavelength λ feels a zone around it, about √(λ × distance) wide.
+A ray is a line without width. A wave of wavelength λ senses a zone around it, about √(λ × distance) wide. A slow body half a wavelength wide delays the wave by only a fifth of what a ray predicts, because the wave bends around it. From about two wavelengths on, the two agree. An inversion with rays therefore shows small bodies too weak.
 
-![What a wave feels beside the ray](../figures/manual/rays_and_waves.svg)
+![True model, model with rays and model with waves](../figures/features/wave_travel_times.svg)
 
-*(a) Effect of a slow spot on the phase travel time between two stations 8 wavelengths apart, against the position of the spot. Red: the wave arrives later. (b) Delay by a slow disc halfway along the path, as a percentage of the delay of the ray through its centre.*
-
-A slow body half a wavelength wide delays the wave by only a fifth of what a ray predicts, because the wave bends around it. From about two wavelengths on, the two agree. An inversion with rays shows small bodies too weak.
+*Change of Vs at 0.4 km: true, from an inversion with rays, and with waves. Circles: the two true bodies, 1.5 and 3 km wide and 15 % slower. The small one is as wide as the wavelength.*
 
 With `inv.travel_times: waves` the travel times come from the wave equation on the map of each period ([Wielandt 1993](https://doi.org/10.1111/j.1365-246X.1993.tb02527.x); [Tape et al. 2007](https://doi.org/10.1111/j.1365-246X.2006.03191.x)):
 
@@ -58,13 +58,13 @@ With `inv.travel_times: waves` the travel times come from the wave equation on t
 \nabla^2 G + \frac{\omega^2}{c^2(\mathbf{x})}\,G = -\delta(\mathbf{x}-\mathbf{x}_A)
 ```
 
-G is the field of a source at station A, and its phase at station B gives the travel time. The fields of A and B together give the derivative with respect to the map, which for a uniform map is the pattern in (a):
+G is the field of a source at station A, and its phase at station B gives the travel time. The fields of A and B together give the derivative with respect to the map, as a product of the two:
 
 ```math
 \frac{\partial \ln G_{AB}}{\partial c(\mathbf{x})} = -\frac{2\omega^2}{c^3}\,\frac{G_A(\mathbf{x})\,G_B(\mathbf{x})}{G_{AB}}
 ```
 
-This option takes more time and memory. It is worth it when the targets are one to two wavelengths wide.
+This option takes more time and memory. It suits targets of one to two wavelengths.
 
 ## Grid and data
 
@@ -75,16 +75,20 @@ The unknowns are the values of Vs at the nodes of a grid. The program derives th
 | Horizontal spacing `inv.grid_km` | a third of the median wavelength | surface waves resolve about one wavelength |
 | First depth step | a quarter of the shortest wavelength | nothing thinner is seen |
 | Deeper steps | a quarter of the depth | the resolution falls with depth |
-| Deepest node | half of the longest wavelength | usual estimate of the depth reached ([Foti et al. 2018](https://doi.org/10.1007/s10518-017-0206-7)) |
+| Deepest node | just below the longest wavelength | the waves hardly sense the uniform half-space that begins there ([Koch et al. 2020](https://doi.org/10.1093/gji/ggaa237)) |
 | Periods | about seven per factor of ten in frequency | neighbouring frequencies share the same filter and add little |
 
-All values are rounded to simple numbers. Below the deepest node the ground is a uniform half-space.
+All values are rounded to simple numbers. Below the deepest node the ground is a uniform half-space that the inversion does not change.
+
+The model is deeper than the figures. These end at half the longest wavelength, the usual estimate of the depth that surface waves reach ([Foti et al. 2018](https://doi.org/10.1007/s10518-017-0206-7)). The deeper nodes are hardly constrained by the data.
 
 ## Starting model
 
-The inversion starts from a 1-D model that fits the average dispersion curve. Its first guess places 1.1 times each measured velocity at the depth λ/3; for Love waves, the velocity itself at λ/4. The model is then improved step by step until it fits, with smoothing over depth. A profile of your own can be given in `inv.start_model_file`. To see how much the result depends on this choice, run the inversion from different profiles: [Starting models](../gallery/starting_models.md).
+The inversion starts from a 1-D model that fits the average dispersion curve. Different pairs are measured at different periods, and on a line across a basin the long periods may come from other ground than the short ones. Each velocity is therefore taken as the average at its period times a factor of its pair, and both are found by least squares. The result is the average of all pairs at every period.
 
-Depth smoothing keeps errors in the average curve from making the starting model oscillate, at the cost of weakening thin low-velocity layers. Different profiles can fit the same curve within its error ([Foti et al. 2018](https://doi.org/10.1007/s10518-017-0206-7)), so the curve alone may not tell whether such a layer is there. If boreholes or geology suggest a low-velocity layer, supply a profile that includes it via `inv.start_model_file` and compare with `swant starts`: [If you suspect a low-velocity layer](../gallery/starting_models.md#if-you-suspect-a-low-velocity-layer).
+The first guess of the model places 1.1 times each measured velocity at the depth λ/3; for Love waves, the velocity itself at λ/4. The model is then improved step by step until it fits, with smoothing over depth. A profile of your own can be given in `inv.start_model_file`. To see how much the result depends on this choice, run the inversion from different profiles: [Starting models](../features/tests.md#starting-models).
+
+Depth smoothing keeps errors in the average curve from making the starting model oscillate, at the cost of weakening thin low-velocity layers. Different profiles can fit the same curve within its error ([Foti et al. 2018](https://doi.org/10.1007/s10518-017-0206-7)), so the curve alone may not tell whether such a layer is there. The log therefore compares two fits, with and without a decrease of Vs, and the error of the average curve, estimated by drawing the stations at random again and again. It calls the decrease supported when only the first fit reaches this error and the second misses it by more than 1.5 times (convention). `NOT supported` does not mean that the layer is absent: [low-velocity layers](../features/tests.md#low-velocity-layers).
 
 ## The 3-D inversion
 
@@ -100,7 +104,7 @@ Let m be Vs at a node, m₀ its starting value and u = (m − m₀)/m₀ the rel
 - **Smoothness.** D<sub>h</sub> takes the horizontal difference of u over a third of a wavelength (and, like B, reduces its weight where depth steps are small), and D<sub>z</sub> takes its curvature with depth; n is the number of unknowns. The weight w is `inv.weight`, 0.15 by default. Because the difference is taken over a fixed fraction of the wavelength, one weight acts alike on fine and coarse grids.
 - **Closeness.** It holds the nodes that no wave reaches at their starting value. The weight d is `inv.damping`, 0.03 by default. B reduces the damping where depth steps are small.
 
-The travel times are not linear in Vs, because rays move when the model changes. The program therefore iterates: it traces the rays, computes the derivatives G = ∂t/∂m, solves the linear least-squares problem for the change of the model, and starts again. No change exceeds 0.5 km/s in one iteration, and a change that does not lower the sum is shortened. The iterations end when the sum falls by less than 0.1 %, or after 20 iterations (`inv.iterations`).
+The travel times are not linear in Vs, because rays move when the model changes. The program therefore iterates: it traces the rays, computes the derivatives G = ∂t/∂m, solves the linear least-squares problem for the change of the model, and starts again. No change exceeds 0.5 km/s in one iteration, and a change that does not lower the sum is shortened. The iterations end when the sum falls by less than 0.1 % (`converged` in the log), or after 20 iterations (`inv.iterations`; `NOT CONVERGED`). For a line that has not converged, the log lists the last change of the model at each depth.
 
 `swant inv` uses phase velocities, group velocities or both (`inv.data`). Group velocities see a little shallower than phase velocities at the same frequency.
 
@@ -114,9 +118,15 @@ The travel times are not linear in Vs, because rays move when the model changes.
 
 v₀ is the median velocity of the period and D takes horizontal differences over a third of its wavelength. This is the common tomography of surface waves ([Barmin et al. 2001](https://doi.org/10.1007/PL00001225); [Lin et al. 2008](https://doi.org/10.1111/j.1365-246X.2008.03720.x)), here with bent rays. The maps are close to the data and are a good first check. A feature that appears in the maps of several neighbouring periods is supported by independent measurements.
 
+`sigma_kms` in `maps.csv` is the random error of the velocity. It follows from the residuals of the travel times, with the values of one station or one pair kept together. The bias by the smoothing is not in it, so it must not be read as the total error.
+
+## Two-step inversion
+
+`swant twostep` takes the velocities of all maps at one node as a dispersion curve and inverts it for a profile of Vs, with the forward calculation, depth nodes and starting model of `swant inv`. The error of each velocity is √(σ² + (1 %)²) with σ from `sigma_kms`; the 1 % stands for what σ does not contain. The change from the starting model is smoothed over depth. Nodes outside the array or with fewer than three periods are left empty. Structure is smoothed twice, in the maps and over depth, and each node is inverted without its neighbours.
+
 ## Rayleigh and Love waves together
 
-Rayleigh waves feel the velocity Vsv of shear waves that vibrate vertically, Love waves mainly the velocity Vsh of those that vibrate horizontally. In layered rock or aligned minerals the two differ. This is *radial anisotropy*, expressed by the ratio
+Rayleigh waves feel the velocity Vsv of shear waves that vibrate vertically, Love waves mainly the velocity Vsh of those that vibrate horizontally. In layered rock or aligned minerals the two differ. This is *radial anisotropy*, which is expressed by the ratio
 
 ```math
 \gamma = \frac{V_{sh}}{V_{sv}}
@@ -144,14 +154,21 @@ Both terms are kept in the calculation.
 
 γ needs both waves, and Love waves see less deep. `anisotropic_model.csv` gives, for every node, the depth from which its γ comes (`ratio_depth_centre_km`) and the share of the true ratio that is recovered (`ratio_share`). Where this depth is clearly above the node, the value repeats the γ of the layers above. Longer periods of both waves, and so a wider array, extend the depth.
 
-## In the figures of the program
+## Azimuthal anisotropy
 
-- **1-D model.** The starting model (dashed) and the median of the final model (black) with the profiles of all places in colour.
-- **Residuals.** The histogram of the final model is narrower than that of the start and centred on zero. A shifted centre means a systematic error, for example a wrong reference.
-- **Vs maps and sections.** Look for structures larger than the resolution of [page 7](7_resolution.md). Stripes along single paths or spots around single stations are signs of bad data or too little smoothing.
-- **Log.** The last lines say how the iterations ended. `converged` means that the objective fell, or was expected to fall, by less than 0.1 %. If a line inversion ends with `NOT CONVERGED`, the log also gives the RMS relative velocity change of the last accepted update at each depth, near the stations (within half a horizontal grid spacing), at the other nodes and at nodes with no data sensitivity (DWS = 0 in the final model). A small last update can coexist with further changes, especially at depth. Use the resolution tests to decide what can be interpreted.
+Aligned cracks or minerals also make the velocity depend on the direction of travel. For a path of azimuth ψ, clockwise from north, the phase velocity of Rayleigh waves is
 
-How to run the step: [tutorial, inversion](../tutorial/inversion.md).
+```math
+c(\psi) = c_0\left[1 + A\cos 2(\psi-\varphi)\right]
+```
+
+with the fast direction φ and the strength A, half of the variation from peak to peak. `swant azimuthal` finds Vsv and the two parameters G<sub>c</sub>/L and G<sub>s</sub>/L at every node from the travel times, after [Liu et al. (2019)](https://doi.org/10.1029/2018JB016920):
+
+```math
+A = \tfrac12\sqrt{(G_c/L)^2+(G_s/L)^2}, \qquad \varphi=\tfrac12\arctan\frac{G_s}{G_c}
+```
+
+Velocity structure that the isotropic model does not resolve can look like anisotropy. The command therefore computes travel times through its isotropic model, adds random errors as large as the residuals, and inverts them in the same way. Any anisotropy in this result is false. A node is drawn when its paths cover more than 10 of 12 azimuth ranges ([Kästle et al. 2022](https://doi.org/10.1093/gji/ggab453)) and its strength exceeds 95 % of the false values at its depth. Periods below 5 s are refused: for dense arrays at short periods the test finds only about half of the false signal.
 
 ## Literature
 

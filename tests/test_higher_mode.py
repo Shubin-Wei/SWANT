@@ -174,7 +174,7 @@ def test_config_refuses_what_the_correction_cannot_use(tmp_path, change, said):
 
     model = tmp_path / "model.txt"
     model.write_text("0 1.0\n1 2.0\n")
-    cfg = config.load(os.path.join(DATA, "..", "..", "examples", "example.yaml"))
+    cfg = config.load(os.path.join(DATA, "example.yaml"))
     cfg["output_dir"] = str(tmp_path / "out")
     cfg["disp"]["higher_mode_model"] = str(model)
     for section, values in change.items():

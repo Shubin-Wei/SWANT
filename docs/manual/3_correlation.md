@@ -38,7 +38,7 @@ The next two pages rest on this relation. The array spectrum uses the left form,
 
 Each day is cut into segments of `cc.segment_s` that overlap by half. Averaging many short overlapping segments gives a clear correlation sooner than one long record ([Seats et al. 2012](https://doi.org/10.1111/j.1365-246X.2011.05263.x)). A straight line is removed from every segment and its ends are tapered over 5 %.
 
-A segment is left out when it has a gap, or when its peak exceeds 20 times the usual level of that station and day (`cc.max_over_std`; convention). The usual level is the median of the root-mean-square amplitudes of the segments. An earthquake or a passing truck is thus dropped without affecting the rest of the day.
+A segment is left out when it has a gap, or when its peak exceeds 20 times the usual level of that station and day (`cc.max_over_std`; convention). The usual level is the median of the root-mean-square amplitudes of the segments. An earthquake thus removes only the segments it falls in.
 
 ## Whitening
 
@@ -70,6 +70,10 @@ d_0 = \mathrm{median}(d) + 2\,\max\left(1.4826\,\mathrm{MAD}(d),\ 0.25\,\mathrm{
 
 MAD is the median absolute deviation. A sub-stack with dᵢ > d₀ gets the weight (d₀/dᵢ)², all others 1. The stack is formed again with these weights, five times. The weight is one number per sub-stack, so the waveform itself is not altered. `cc.stack_method: linear` gives the plain mean.
 
+## Days of a station that do not fit
+
+`swant cc` compares the correlations of a station on one day with the stack of its other days. In the window of the surface waves it takes the cosine of the angle between the two waveforms, 1 for the same shape, and the median over the pairs of the station. The values are in `station_days.csv`. Low values mean that the waves of that day arrive at other times: the station was moved, its clock was wrong, or it recorded only the noise of the instrument.
+
 ## Noise direction
 
 The relation above assumes noise from all sides. An array can check this. For a wave with the slowness vector **p** (length 1/c, pointing along the direction of travel), the correlations C<sub>ij</sub> of the stations at x<sub>i</sub> and x<sub>j</sub> add up to the *beam power* ([Ruigrok et al. 2017](https://doi.org/10.1007/s10950-016-9612-6))
@@ -81,14 +85,14 @@ B(\mathbf{p},f) = \mathrm{Re}\sum_{ij} C_{ij}(f)\,\exp\left[i2\pi f\,\mathbf{p}\
 The figure of the noise direction shows B against the direction the waves come *from* and the slowness.
 
 - **A ring** at the slowness of the surface waves, evenly filled, means noise from all sides.
-- **A ring filled on one side** means that the noise comes mostly from there. How this acts on the velocities, and how to correct it, is on [page 5](5_dispersion.md#noise-from-one-side).
+- **A ring filled on one side** means that the noise comes mostly from there. The effect on the velocities and its correction are on [page 5](5_dispersion.md#noise-from-one-side).
 - **A spot near the centre** is a wave from below (a body wave) or a signal common to all stations.
 
 Two waves can be told apart when their slownesses differ by about 1/(f × width of the array). A line of stations sees only the slowness along itself and has no such figure.
 
 ## Noise sources near the array
 
-A pump, a wind farm or a road close to the stations sends waves that are not in line with most pairs. They arrive in the correlation at a wrong time.
+Waves from a pump, a wind farm or a road close to the stations are not in line with most pairs, and arrive in the correlation at a wrong time.
 
 ![Correlations in the presence of one strong source](../figures/manual/schippkus2022_fig2.png)
 
@@ -112,7 +116,7 @@ Machines that turn at a constant rate give narrow lines in the spectrum. The log
 
 ## Correlations computed elsewhere
 
-Published data sets often contain correlations and not records. With `correlations.folder`, `swant cc` reads them from SAC files, and the later steps are the same: [Start from existing correlations](../gallery/existing_correlations.md).
+Published data sets often contain correlations and not records. With `correlations.folder`, `swant cc` reads them from SAC files, and the later steps are the same: [Start from existing correlations](../features/data.md#existing-correlations).
 
 Such files follow different conventions. Some hold C, some −C, dC/dt or −dC/dt, and these differ in phase by 180° or 90°. A phase error of 90° changes the velocity of a path of two wavelengths by 12 %. State the convention in `correlations.convention`; SWANT converts the files to C.
 
@@ -123,14 +127,6 @@ S(c) = \sum_j e^{\,i\varphi_j}\,\frac{\overline{H(\omega r_j/c)}}{|H(\omega r_j/
 ```
 
 is largest at the true phase velocity (φ<sub>j</sub>: phase of pair j; H = H₀⁽²⁾, the outgoing wave). The phase of S at this maximum is the phase that all files share: 0 for C, ±90° or 180° for the others. When it disagrees with your setting, the log warns.
-
-## In the figures of the program
-
-- **Correlations against distance.** Arrivals move away from zero lag as the distance grows, along straight lines. The two guide lines mark the fastest and the slowest velocity expected. The waves should lie between them.
-- **Correlation through time.** The arrival stays at the same lag from day to day. A signal present on a few days only is a passing disturbance.
-- **Noise direction and noise sources**, as described above.
-
-How to run the step: [tutorial, correlation](../tutorial/correlate.md). Noise from one side and sources near the array have their own examples in the [gallery](../gallery/data.md).
 
 ## Literature
 

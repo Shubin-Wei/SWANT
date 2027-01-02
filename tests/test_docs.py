@@ -5,8 +5,7 @@ import re
 from pathlib import Path
 
 import pytest
-
-from swant import config
+import yaml
 
 ROOT = Path(__file__).parents[1]
 DOCS = ROOT / "docs"
@@ -30,10 +29,14 @@ def test_the_quoted_messages_are_those_of_the_program():
 
 
 @pytest.mark.parametrize("page", ["parameters.md", "parameters.zh.md"])
-def test_the_page_on_the_parameters_lists_every_setting(page):
-    text = (DOCS / page).read_text()
-    names = [key for section in config.defaults().values() if isinstance(section, dict) for key in section]
-    assert [name for name in names if not re.search(r"`(\w+\.)?%s`" % name, text)] == []
+def test_the_page_on_the_parameters_shows_the_defaults(page):
+    blocks = re.findall(r"```yaml\n(.*?)```", (DOCS / page).read_text(), re.S)
+    shown = {}
+    for block in blocks:
+        for section, values in yaml.safe_load(block).items():
+            assert section not in shown
+            shown[section] = values
+    assert shown == yaml.safe_load((ROOT / "swant" / "config_template.yaml").read_text())
 
 
 def test_every_page_has_its_translation_with_the_same_headings():
@@ -62,7 +65,9 @@ def test_the_old_addresses_lead_to_pages():
 
 def test_the_pages_named_by_the_program_exist():
     template = (ROOT / "swant" / "config_template.yaml").read_text()
-    named = {m for source in [*SOURCES, template] for m in re.findall(r"docs/([\w/.]+?)\.md", source)}
+    named = {
+        m for source in [*SOURCES, template] for m in re.findall(r"(?:docs|SWANT/\w\w)/([\w/.]+?)\.(?:md|html)", source)
+    }
     assert named and [name for name in sorted(named) if not (DOCS / (name + ".md")).exists()] == []
 
 
