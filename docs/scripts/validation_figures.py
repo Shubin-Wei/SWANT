@@ -2,11 +2,11 @@
 
     python docs/scripts/validation_figures.py RUNS PUBLISHED OUT [NAME ...]
 
-RUNS holds the configurations of the runs: dense.yaml and yellowstone.yaml of the tutorials (swant maps done for the
-second), joint.yaml (synthetic correlations over anisotropic ground), alaska.yaml (186 stations, swant azimuthal) and
-tibet.yaml with tibet_love.yaml (the correlations of doi:10.5281/zenodo.18767697, swant joint).  PUBLISHED holds the
-published results: the maps R??_USANT15.pix.gz, AK_Ray_azimap_8_85s_update.txt of Liu et al. (2022), and Model_Vs and
-Model_RA of Wang et al. (2026).  OUT keeps the figures as PDF and PNG; docs/figures/validation gets them as SVG.
+RUNS holds the configurations of the runs: yellowstone.yaml of the guide (swant maps done), joint.yaml (synthetic
+correlations over anisotropic ground), alaska.yaml (186 stations, swant azimuthal) and tibet.yaml with tibet_love.yaml
+(the correlations of doi:10.5281/zenodo.18767697, swant joint).  PUBLISHED holds the published results: the maps
+R??_USANT15.pix.gz, AK_Ray_azimap_8_85s_update.txt of Liu et al. (2022), and Model_Vs and Model_RA of Wang et al. (2026).
+OUT keeps the figures as PDF and PNG; docs/figures/validation gets them as SVG.
 """
 
 import gzip
@@ -18,7 +18,7 @@ import numpy as np
 from scipy.interpolate import LinearNDInterpolator, RegularGridInterpolator
 from scipy.spatial import Delaunay
 
-from swant import api, example, example_model
+from swant import api, example
 from swant.inversion.project import grid_model
 from swant.inversion.run import read_table
 from swant.plotting import colours, inv_figures
@@ -54,29 +54,6 @@ def limits(grids, places, step=0.05):
     ring = M.hull_ring([s["lon"] for s in places.values()], [s["lat"] for s in places.values()])
     lo, hi = np.nanpercentile(np.concatenate([np.ravel(M.image(*g, ring)) for g in grids]), (1, 99))
     return np.floor(lo / step) * step, np.ceil(hi / step) * step
-
-
-def dense():
-    """Vs of the dense array of swant example against its true model, averaged over the same depths."""
-    cfg, places = C.run(RUNS / "dense.yaml")
-    lon, lat, depth, values = api.read_model(cfg)
-    middle = np.r_[0, 0.5 * (depth[1:] + depth[:-1])]  # the value of a node holds from one to the next
-    use, rows, table = between(places, lon, lat), [], []
-
-    def true(a, b, k):
-        x, y = example.km(a, b)
-        z = np.linspace(middle[k], middle[k + 1], 9)
-        return example_model.vs(x[..., None], y[..., None], z).mean(-1)
-
-    for k, d in enumerate(depth[:-1]):
-        t, v = true(*nodes(lon, lat), k), values["vs_kms"][:, :, k]
-        apart = 100 * (v[use] / t[use] - 1)
-        table.append((d, np.corrcoef(t[use], v[use])[0, 1], np.median(apart), spread(apart)))
-        if np.isclose(d, (0.4, 1.0, 2.0)).any():
-            rows.append(C.Row("%g km" % d, lambda a, b, k=k: true(a, b, k), (lon, lat, v), colours.VELOCITY,
-                              limits([(lon, lat, t), (lon, lat, v)], places, 0.1), "Vs (km/s)", relative=True))  # fmt: skip
-    show("dense: depth, correlation, difference median and spread (%)", table)
-    return cfg, rows, places
 
 
 def two_areas(lon, lat, z):
@@ -233,11 +210,11 @@ def alaska():
              show_stations=False, relief=False)  # fmt: skip
 
 
-FIGURES = {"dense": dense, "joint": joint, "usant15": usant15, "alaska": alaska, "tibet": tibet}
+FIGURES = {"joint": joint, "usant15": usant15, "alaska": alaska, "tibet": tibet}
 for name in sys.argv[4:] or FIGURES:
     made = FIGURES[name]()
     if made:
         cfg, rows, places = made
-        first = "True" if name in ("dense", "joint") else "Published"
+        first = "True" if name == "joint" else "Published"
         C.compare(cfg, rows, places, str(OUT / name), (first, "SWANT", "Difference"))
     C.svg(str(OUT / name), "validation/%s.svg" % name)

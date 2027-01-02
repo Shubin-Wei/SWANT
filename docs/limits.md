@@ -4,7 +4,7 @@
 
 SWANT images the ground from the fundamental mode of surface waves in ambient noise. This page lists what the results rest on, how a departure shows, and what to do about it.
 
-## At a glance
+## Main assumptions
 
 | Assumption | How a departure shows | What to do |
 |---|---|---|

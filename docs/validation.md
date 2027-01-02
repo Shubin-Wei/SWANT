@@ -2,27 +2,9 @@
 
 [中文](validation.zh.md) | English
 
-Results of SWANT are compared here with known models and with published results from the same region. Except for Alaska, each figure shows the reference, the result of SWANT and the difference between them.
+Results of SWANT are compared here with published results from the same region, and for radial anisotropy with a known model. The examples [Vs below a basin and a fault zone](examples/basin_fault.md#model-and-comparison) and [Vs section along a line](examples/line_section.md#model-and-comparison) compare Vs with the true model. Except for Alaska, each figure shows the reference, the result of SWANT and the difference between them.
 
-## Synthetic data
-
-### Dense array
-
-The records of the example [Vs below a basin and a fault zone](examples/basin_fault.md) are computed for a known model with a basin, a fault zone and a granite body.
-
-![Vs at three depths: true, SWANT, difference](figures/validation/dense.svg)
-
-*Vs at 0.4, 1 and 2 km.*
-
-The median difference is 11 % at 0.2 km and at most 6 % between 0.4 and 2 km. The correlation of the maps is 0.66–0.95. The large differences have three causes:
-
-- at the surface the result is too fast, because the shortest waves average over the upper 0.2–0.3 km;
-- in and below the basin it is too slow, because its sharp bottom is smoothed over depth;
-- beside the fault zone the slow strip is wider and weaker than the true one.
-
-The [example](examples/basin_fault.md#model-and-comparison) shows sections through both models, and [Vs section along a line](examples/line_section.md#model-and-comparison) the same comparison for a line.
-
-### Radial anisotropy
+## Synthetic data: radial anisotropy
 
 The model has two areas in which Vsh is 10 % higher or 10 % lower than Vsv, from the surface to 1 km. The correlations of 36 stations are computed from theory, with 2 % noise.
 
