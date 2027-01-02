@@ -108,7 +108,8 @@ def residuals(pdir, out, dpi):
 def lcurve(cfg, step):
     a = np.loadtxt(step.path("lcurve.csv"), delimiter=",", skiprows=1, ndmin=2)
     weight, x, y = a[:, 0], 100 * a[:, 1], 100 * a[:, 2]
-    used = np.isclose(weight, float(cfg["inv"]["weight"]))
+    in_use = float(cfg["inv"]["weight"])
+    used = np.isclose(weight, in_use)
 
     def make(cv, relief):
         fig = cv.fig
@@ -122,7 +123,7 @@ def lcurve(cfg, step):
             fig.text(x=p, y=q, text="%g" % w, font="9p,%s,%s" % (G.BOLD if chosen else G.FONT, colour), justify="LM",
                      angle=45, offset="0.14c/0.14c", no_clip=True, **ax.at)  # fmt: skip
         ax.frame(fig, "rms travel-time residual (%)", "rms model roughness (%)")
-        ax.title(fig, "red: weight in use (inv.weight)")
+        ax.title(fig, "%s (inv.weight)" % ("red: weight in use" if used.any() else "weight in use: %g" % in_use))
 
     with step.figure("lcurve"):
         G.draw(cfg, make, step.fig("lcurve"), step.say)
