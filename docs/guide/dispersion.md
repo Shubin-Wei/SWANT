@@ -58,7 +58,7 @@ The reference may be wrong by up to 10 % (`disp.reference_error`). Signs of a la
 
 ![Dispersion curves of all pairs](../figures/regional/dispersion.svg)
 
-*Group velocity (left) and phase velocity (right) of all pairs, the reference (red), and the median with one standard deviation (black).*
+*Group velocity (left) and phase velocity (right) of all pairs (grey), with the median and one standard deviation (black). Red: the reference.*
 
 The phase velocities should form one bundle around the reference curve. A second, parallel bundle means wrong cycle counts.
 

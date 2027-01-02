@@ -283,7 +283,11 @@ def local_maps(cfg, ref, out, log=print):
 
 
 def curves(cfg, freqs, kinds, out, log=print):
-    """Side by side, for group and phase: (velocities [pair, frequency], accepted ones, reference)."""
+    """Side by side, for group and phase: (velocities [pair, frequency], accepted ones, reference).
+
+    Only the phase velocity has its reference drawn: that of the group velocity is the derivative of the same curve,
+    which enlarges its small bends, and only places the search window.
+    """
     w, h, gap = 8.0, 6.5, 1.6
     names = ["%s%s velocity (km/s)" % ("Love " if cfg["data"]["wave"] == "love" else "", kind)
              for kind in ("group", "phase")]  # fmt: skip
@@ -298,7 +302,9 @@ def curves(cfg, freqs, kinds, out, log=print):
             table = np.array(
                 [(style.abscissa(freqs)[j], np.median(v[ok[:, j], j]), v[ok[:, j], j].std()) for j in many]
             )
-            drawn = ref[(ref >= slow) & (ref <= fast)]  # a reference gone astray does not set the axis
+            drawn = (
+                ref[(ref >= slow) & (ref <= fast)] if k else ref[:0]
+            )  # a reference gone astray does not set the axis
             if shown.size or not drawn.size:
                 drawn = np.r_[drawn, np.percentile(v[ok] if shown.size else ref[np.isfinite(ref)], (0.5, 99.5))]
             lo, hi = drawn.min(), drawn.max()
@@ -311,14 +317,15 @@ def curves(cfg, freqs, kinds, out, log=print):
                 some = shown[np.unique(np.linspace(0, shown.size - 1, min(shown.size, CURVES)).astype(int))]
                 grey = [(x[good], v[q, order][good]) for q in some for good in [ok[q, order]]]
                 fig.plot(data=segments(cv, "curves%d" % k, grey), pen="0.2p,gray70", **ax.at)
-            fig.plot(x=x, y=ref[order], pen="1.5p,%s" % colours.RED, **ax.at)
+            if k:
+                fig.plot(x=x, y=ref[order], pen="1.5p,%s" % colours.RED, **ax.at)
             if many.size:
                 fig.plot(data=table, style="c0.13c", fill="black", error_bar="y+p0.7p+w3p", **ax.at)
             ax.frame(fig, xlabel, name[0].upper() + name[1:])
-            if k == 1:
-                entries = [line("0.6p,gray60", "Pairs"), line("1.5p,%s" % colours.RED, "Reference"),
-                           symbol("c", 0.15, "black", "0.5p,black", "Median")]  # fmt: skip
-                legend(ax, fig, entries, "TL" if style.by_period(freqs) else "TR")
+            entries = [line("0.6p,gray60", "Pairs"), symbol("c", 0.15, "black", "0.5p,black", "Median")]
+            if k:
+                entries.append(line("1.5p,%s" % colours.RED, "Reference"))
+            legend(ax, fig, entries, ("TL" if k else "BR") if style.by_period(freqs) else "TR")
 
     return G.draw(cfg, make, out, log)
 
