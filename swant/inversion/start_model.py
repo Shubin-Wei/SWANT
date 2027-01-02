@@ -90,24 +90,33 @@ def average_curve(period, velocity, min_pairs):
     return np.array(rows).reshape(-1, 3)
 
 
-def coverage_bias(period, velocity, pairs, avg):
-    """Largest change (%) of the longer-period median when restricted to pairs also at the shorter period.
+def by_pair(period, velocity, pairs, periods):
+    """The velocities as a table [pair, period], NaN without one, and the pairs [n, 2]."""
+    names, row = np.unique(pairs, axis=0, return_inverse=True)
+    table, column = np.full((len(names), len(periods)), np.nan), np.searchsorted(periods, period)
+    use = np.isfinite(velocity) & np.isin(period, periods)
+    table[row.ravel()[use], column[use]] = velocity[use]
+    return table, names
 
-    avg contains only the periods of the inversion; pairs identifies each row's station pair.
-    -> (shorter period, longer period, signed percentage difference, number of common pairs), or None.
-    """
-    largest = None
-    shorter, previous = None, set()
-    for t, med, _ in avg:
-        use = (period == t) & np.isfinite(velocity)
-        names = [tuple(p) for p in pairs[use]]
-        common = np.array([p in previous for p in names], dtype=bool)
-        if common.any():
-            difference = 100 * (np.median(velocity[use][common]) / med - 1)
-            if largest is None or abs(difference) > abs(largest[2]):
-                largest = (shorter, t, difference, int(common.sum()))
-        shorter, previous = t, set(names)
-    return largest
+
+def same_pairs(table, weight=None):
+    """The average curve of by_pair's table without the steps that come from other pairs at other periods: each velocity
+    is taken as that of its period times a factor of its pair, and both are found by least squares in logarithms (the
+    two-way layout of statistics).  A pair without a value at some period still counts there, through its factor.
+
+    On a line that crosses a basin the long and the short periods can be measured on different ground; the mean or the
+    median of the pairs of each period then makes a curve that no ground has.  With the same pairs at all periods the
+    curve is their geometric mean, and a wrong value shifts its own period only.  weight: how often each pair counts."""
+    weight = np.ones(len(table)) if weight is None else weight
+    has = np.isfinite(table)
+    log = np.where(has, np.log(np.where(has, table, 1)), 0)
+    # RIDGE keeps the mean factor at 1, also apart for periods that no pair connects with the others
+    share = weight / (has.sum(axis=1) + RIDGE)
+    a = np.diag(weight @ has) - (has.T * share) @ has
+    return np.exp(np.linalg.solve(a, weight @ log - (has.T * share) @ log.sum(axis=1)))
+
+
+RIDGE = 1e-3  # values of 1 that a pair's factor is held by
 
 
 def depth_nodes(avg):

@@ -1,7 +1,8 @@
 """Step 4 (swant inv): 1-D starting model and 3-D direct inversion of the travel times.
 
   0. data (data.wave: Rayleigh waves, or Love waves for Vsh): inv.data = phase (the phase travel times), group (the group travel times) or both; within inv.band_hz;
-  1. average curves: the median velocity of each inversion period over the pairs (the measured frequencies on every
+  1. average curves: the geometric mean velocity of all pairs at each inversion period, by least squares also where a
+     pair has no value (start_model.same_pairs), so that no step comes from other pairs at other periods.  The inversion periods: the measured frequencies on every
      fifth point of the 1-2-5 measurement grid, project.INV_EVERY; a period needs max(5, min(50, a quarter of the
      pairs)) pairs by default (inv.min_pairs), in the average curves and in the 3-D inversion);
   2. depth nodes (inv.depths_km, or the rule of start_model.depth_nodes) and the 1-D starting model (inv.
@@ -22,7 +23,7 @@ Results in OUTPUT/4_inv/data (the figures in OUTPUT/4_inv/figures):
                       residuals, final model, DWS); the same files run with the original DSurfTomo once
                       weight, damp and threshold of DSurfTomo.in are set on its scale (they hold SWANT's)
   start_model.csv     depth, Vs of the starting model
-  start_fit.csv       period, velocity, pairs, median velocity, and starting-model prediction
+  start_fit.csv       period, velocity, pairs, average velocity (1.), and starting-model prediction
   vs_model.csv        lon, lat, depth, Vs, dVs (% of the starting model), DWS (data sensitivity; 0: no data); the
                       last depth is the fixed half-space (data.wave: love: the velocity in every file is Vsh)
   residuals.csv       per period and velocity: travel times, kept, rms (start/final, of the travel times kept for
@@ -113,25 +114,36 @@ def inversion_curve(tab, kind, need_pairs):
 
 
 def average_curve_error(tab, T, d, draws=100):
-    """Relative error (rms over the periods) of the average phase curve d: the spread of the median when the stations
-    are drawn again with replacement (bootstrap; 50-200 draws are enough for a standard error, Efron & Tibshirani 1993).
-    Stations, not pairs, because the pairs of one station share its errors; a pair counts as often as both of its
-    stations together were drawn.  It does not see an error common to all pairs."""
-    names, station = np.unique(np.column_stack((tab["sta1"], tab["sta2"])), return_inverse=True)
-    station = station.reshape(-1, 2)
-    drawn = np.random.default_rng(0).multinomial(len(names), np.full(len(names), 1 / len(names)), size=draws)
-    period = np.round(tab["period_s"], 6)
-    errors = []
-    for t, average in zip(T, d):
-        take = np.flatnonzero((period == t) & np.isfinite(tab["c_kms"]))
-        take = take[np.argsort(tab["c_kms"][take])]
-        c, medians = tab["c_kms"][take], []
-        for times in drawn:
-            total = np.cumsum(times[station[take, 0]] * times[station[take, 1]])
-            if total[-1]:
-                medians.append(c[np.searchsorted(total, total[-1] / 2)])
-        errors.append(np.std(medians) / average)
-    return float(np.sqrt(np.mean(np.square(errors))))
+    """Relative error (rms over the periods) of the average phase curve d: its spread when the stations are drawn again
+    with replacement (bootstrap; 50-200 draws are enough for a standard error, Efron & Tibshirani 1993).  Stations, not
+    pairs, because the pairs of one station share its errors; a pair counts as often as both of its stations together
+    were drawn.  It does not see an error common to all pairs."""
+    table, pairs = S.by_pair(np.round(tab["period_s"], 6), tab["c_kms"], np.c_[tab["sta1"], tab["sta2"]], T)
+    names, station = np.unique(pairs, return_inverse=True)
+    station, has = station.reshape(-1, 2), np.isfinite(table)
+    curves = []
+    for times in np.random.default_rng(0).multinomial(len(names), np.full(len(names), 1 / len(names)), size=draws):
+        weight = (times[station[:, 0]] * times[station[:, 1]]).astype(float)
+        if all(weight[has[:, k]].any() for k in range(len(T))):
+            curves.append(S.same_pairs(table, weight))
+    return float(np.sqrt(np.mean((np.std(curves, axis=0) / d) ** 2)))
+
+
+def smooth_steps(tab, avgs, need_pairs, say):
+    """Replaces the medians in avgs (inversion_curve of each kind) by the curves of start_model.same_pairs, phase and
+    group velocities together so that both are of the same ground, and says so."""
+    pairs, period = np.column_stack((tab["sta1"], tab["sta2"])), np.round(tab["period_s"], 6)
+    table = np.hstack([S.by_pair(period, tab[P.KINDS[kind][0]], pairs, avg[:, 0])[0] for kind, avg in avgs.items()])
+    curves = np.split(S.same_pairs(table), np.cumsum([len(avg) for avg in avgs.values()])[:-1])
+    for (kind, avg), curve in zip(avgs.items(), curves):
+        change = 100 * (curve / avg[:, 1] - 1)
+        most = int(np.argmax(np.abs(change)))
+        say(
+            "average %s velocities: periods with >= %d pairs; the mean of all pairs, by least squares also where a pair "
+            "has no value; furthest from the median of the values at %.4g s, %+.1f %%"
+            % (kind, need_pairs, avg[most, 0], change[most])
+        )
+        avg[:, 1] = curve
 
 
 def too_few(problem, tab, avgs, need_pairs, inv, imported=False):
@@ -268,21 +280,7 @@ def prepare(cfg, step, disp):
         )
     if "phase" in periods:
         sides_differ_at(os.path.join(os.path.dirname(disp), "measurements.h5"), periods["phase"], step.say)
-    step.say("average curves: median over the pairs, periods with >= %d pairs" % need_pairs)
-    pairs = np.column_stack((tab["sta1"], tab["sta2"]))
-    biases = []
-    for kind, avg in avgs.items():
-        bias = S.coverage_bias(np.round(tab["period_s"], 6), tab[P.KINDS[kind][0]], pairs, avg)
-        if bias is not None:
-            biases.append((kind, *bias))
-    if biases:
-        kind, short, long, difference, common = max(biases, key=lambda b: abs(b[3]))
-        step.say(
-            "average curves: largest change of the longer-period median from changing pair coverage: "
-            "%s velocity at %.6g and %.6g s, %+.2f %% (%d common pairs)" % (kind, short, long, difference, common)
-        )
-    else:
-        step.say("average curves: no common pairs between adjacent inversion periods")
+    smooth_steps(tab, avgs, need_pairs, step.say)
     lam_kind = "phase" if "phase" in avgs and len(avgs["phase"]) else "group"
     lam_min = float((avgs[lam_kind][:, 0] * avgs[lam_kind][:, 1]).min())
     hi, lo = (2, 3) if wave == "rayleigh" else (4, 6)  # Love: half of the sensitivity lies above 0.14-0.23 lambda

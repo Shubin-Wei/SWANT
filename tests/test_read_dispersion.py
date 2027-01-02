@@ -213,14 +213,56 @@ def test_dsurftomo_love_phase_and_group(tmp_path):
         R.read(cfg)
 
 
-def test_average_curve_coverage_bias():
-    from swant.inversion import start_model
+def test_average_curve_of_ground_measured_at_different_periods():
+    """Two kinds of ground; the short periods come from one, the long ones mostly from the other."""
+    from swant.inversion import start_model as S
 
-    # At 1 s only the two slow paths; at 2 s, two slow and three fast paths.
-    period = np.array([1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3])
-    velocity = np.array([2, 2, 2, 2, 4, 4, 4, 3, 3, 5, 5, 5], float)
-    pairs = np.array([["A", "B%d" % q] for q in [0, 1, 0, 1, 2, 3, 4, 0, 1, 2, 3, 4]])
-    avg = start_model.average_curve(period, velocity, 1)
-    assert start_model.coverage_bias(period, velocity, pairs, avg) == (1, 2, -50, 2)
-    assert start_model.coverage_bias(period, velocity, pairs, avg[1:]) == (2, 3, 0, 5)
-    assert start_model.coverage_bias(period, velocity, pairs, avg[:1]) is None
+    periods = np.array([1.0, 2.0, 3.0, 4.0])
+    slow, fast = np.array([1.0, 1.1, 1.3, 1.6]), np.array([2.0, 2.2, 2.6, 3.2])  # curves of one shape
+    table = np.vstack([np.tile(slow, (10, 1)), np.tile(fast, (20, 1))])
+    table[10:, 0] = table[2:10, 3] = np.nan  # at 1 s no fast path, at 4 s hardly a slow one
+    np.testing.assert_allclose(S.same_pairs(table), slow * 2 ** (2 / 3), rtol=1e-3)  # the mean of all, at every period
+    use = np.isfinite(table)
+    pairs = np.array([["A", "B%02d" % k] for k in range(30)])[np.nonzero(use)[0]]
+    order = np.random.default_rng(0).permutation(use.sum())
+    again, names = S.by_pair(periods[np.nonzero(use)[1]][order], table[use][order], pairs[order], periods)
+    np.testing.assert_array_equal(again, table)
+    times = np.arange(30) % 3
+    np.testing.assert_allclose(S.same_pairs(table, times), S.same_pairs(np.repeat(table, times, axis=0)))
+    table[10:, 0] = table[:10, 1:] = np.nan  # no pair connects 1 s with the others: the means
+    np.testing.assert_allclose(S.same_pairs(table), np.r_[slow[0], fast[1:]])
+
+
+def test_average_curve_of_the_same_pairs_is_their_mean():
+    """Nothing adds up from period to period where all pairs have all periods, in noisy data of two kinds of ground."""
+    from swant.inversion import start_model as S
+
+    grow = np.linspace(0, 1, 15)
+    table = np.vstack([np.tile(1 + grow, (45, 1)), np.tile(2.5 + 0.5 * grow, (55, 1))])
+    table *= 1 + 0.02 * np.random.default_rng(0).normal(size=table.shape)
+    np.testing.assert_allclose(S.same_pairs(table), np.exp(np.log(table).mean(axis=0)))
+
+
+def test_a_wrong_last_value_does_not_shift_the_other_periods():
+    from swant.inversion import start_model as S
+
+    curve = np.linspace(2, 3, 11)
+    table = np.tile(curve, (100, 1))
+    table[:5, 6:] = np.nan
+    table[:5, 5] *= 1.25  # a cycle skipped by 5 pairs at the last period they have
+    change = S.same_pairs(table) / curve - 1
+    assert 0.005 < change[5] < 0.012 and np.abs(np.delete(change, 5)).max() < 0.003
+
+
+def test_group_and_phase_curves_are_of_the_same_ground():
+    from swant.inversion import run as R
+
+    phase = np.vstack([np.tile([1.0, 1.2, 1.4], (10, 1)), np.tile([2.0, 2.4, 2.8], (10, 1))])
+    group = 0.8 * phase
+    group[12:, 1:] = np.nan  # the group velocities of the fast ground are missing
+    tab = np.zeros(60, [("sta1", "U2"), ("sta2", "U3"), ("period_s", float), ("c_kms", float), ("u_kms", float)])
+    tab["sta1"], tab["sta2"] = "A", np.repeat(["B%02d" % k for k in range(20)], 3)
+    tab["period_s"], tab["c_kms"], tab["u_kms"] = np.tile([1.0, 2.0, 3.0], 20), phase.ravel(), group.ravel()
+    avgs = {kind: np.column_stack(([1.0, 2.0, 3.0], np.ones(3), np.ones(3))) for kind in ("phase", "group")}
+    R.smooth_steps(tab, avgs, 5, lambda text: None)
+    np.testing.assert_allclose(avgs["group"][:, 1], 0.8 * avgs["phase"][:, 1], rtol=1e-3)
