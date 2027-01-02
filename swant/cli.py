@@ -1,4 +1,4 @@
-"""Command line: swant download | init | the steps of swant.steps | figures | export-sac | check.
+"""Command line: swant download | example | init | the steps of swant.steps | figures | export-sac | check.
 
 Run the steps one at a time and look at each step's log and figures before the next one (docs/tutorial/download.md).
 """
@@ -18,6 +18,7 @@ def required(info):
 
 EPILOG = """steps (inspect each step's log and figures; see docs/tutorial/download.md):
   swant download -o DIR --start DAY --end DAY --network NET     (optional) open records from data centres
+  swant example KIND -o DIR           (optional) records of an invented array, to try SWANT with
   swant init -o CONFIG --raw DIR --stations FILE --out DIR [--velocity SLOW FAST]
              (--correlations DIR instead of --raw: correlations computed elsewhere, then swant cc without swant clean)
 %s
@@ -81,6 +82,17 @@ def main(argv=None):
         help="data centres by ObsPy name (e.g. SCEDC GEOFON) or address, the preferred one first (default: EarthScope)",
     )
     d.add_argument("--list", action="store_true", help="only list the stations and the estimated size")
+    x = sub.add_parser(
+        "example", help="make the noise records of an invented array over a known model, to try SWANT with"
+    )
+    x.add_argument(
+        "kind",
+        choices=("quick", "dense", "line"),
+        help="quick: 36 stations 2 km apart, one day; dense: 100 stations 1.5 km apart, two days; line: 81 stations "
+        "0.2 km apart, two days",
+    )
+    x.add_argument("-o", "--out", required=True, help="new folder for the records and the station table")
+    x.add_argument("--cores", type=int, default=None, help="cores (default: auto)")
     i = sub.add_parser("init", help="write a configuration with the values suggested for an array")
     i.add_argument("-o", "--config", required=True, help="new configuration file to write")
     source = i.add_mutually_exclusive_group(required=True)
@@ -180,6 +192,11 @@ def _run(a):
 
         download.run(a.out, a.start, a.end, a.network, a.station, a.region, a.channel, a.provider, list_only=a.list,
             wave=a.wave)  # fmt: skip
+        return 0
+    if a.cmd == "example":
+        from . import example
+
+        example.run(a.kind, a.out, a.cores)
         return 0
     if a.cmd == "init":
         from . import init
