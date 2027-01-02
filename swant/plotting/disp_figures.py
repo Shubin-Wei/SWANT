@@ -179,7 +179,8 @@ def fj_reference(cfg, ref, longest, out, log=print):
             edge = np.geomspace(*ax.x, 200)
             f = 1 / edge if style.by_period(ref["freqs"]) else edge
             fig.plot(x=edge, y=longest * f, pen="1.2p,#1414ff,6_4", **ax.at)
-        fig.plot(x=x, y=rows(ref["freqs"], ref["c"])[1], pen="0.7p,black", **ax.at)
+        for pen in ("2p,white", "0.8p,black"):
+            fig.plot(x=x, y=rows(ref["freqs"], ref["c"])[1], pen=pen, **ax.at)
         ax.frame(fig, xlabel, "%s velocity (km/s)" % ("Love phase" if love else "Phase"))
         ax.title(fig, "ZR-RZ" if ref.get("fj_correlations") == "ZR-RZ" else ("TT" if love else "ZZ"))
         cv.colorbar(5, 8, 9, cmap=cpt, position="JMR+o0.35c/0c+w5c/0.28c", frame=["xa0.2+lNormalised amplitude"],
