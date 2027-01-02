@@ -8,34 +8,34 @@ SWANT 的每一步是一条命令：`swant 命令 -c 配置文件`。`swant 命�
 
 | 命令 | 作用 | 结果目录 |
 |---|---|---|
-| `swant download` | 从公开数据中心下载记录、响应和台站表（[做法](tutorials/regional.zh.md#下载)） | 由 `-o` 指定 |
-| `swant example` | 按已知模型合成一个虚构台阵的噪声记录（[做法](tutorials/dense.zh.md)） | 由 `-o` 指定 |
-| `swant init` | 写配置文件，并按记录给出推荐值（[做法](prepare.zh.md)） | – |
-| `swant clean` | 匹配台站，预处理每日记录并降采样（[做法](tutorials/regional.zh.md#预处理)） | `1_clean` |
-| `swant cc` | 计算并叠加台对的互相关（[做法](tutorials/regional.zh.md#互相关)） | `2_cc` |
-| `swant disp` | 测量相速度和群速度（[做法](tutorials/regional.zh.md#频散测量)） | `3_disp` |
-| `swant maps` | 单个周期的速度图（[做法](features/dispersion.zh.md#相速度图与群速度图)） | `5_maps` |
-| `swant inv` | 由走时反演三维 Vs 模型（[做法](tutorials/regional.zh.md#反演)） | `4_inv` |
-| `swant twostep` | 由速度图逐点反演 Vs（[做法](features/inversion.zh.md#两步法反演)） | `5_twostep` |
-| `swant joint` | 瑞雷波和 Love 波联合反演，得到径向各向异性（[做法](features/inversion.zh.md#径向各向异性)） | `5_joint` |
-| `swant azimuthal` | 区域台网的 Vsv 和方位各向异性（[做法](features/inversion.zh.md#方位各向异性)） | `5_azimuthal` |
+| `swant download` | 从公开数据中心下载记录、响应和台站表（[做法](guide/data.zh.md#下载)） | 由 `-o` 指定 |
+| `swant example` | 按已知模型合成一个虚构台阵的噪声记录（[做法](examples/basin_fault.zh.md)） | 由 `-o` 指定 |
+| `swant init` | 写配置文件，并按记录给出推荐值（[做法](guide/data.zh.md)） | – |
+| `swant clean` | 匹配台站，预处理每日记录并降采样（[做法](guide/cleaning.zh.md)） | `1_clean` |
+| `swant cc` | 计算并叠加台对的互相关（[做法](guide/correlation.zh.md)） | `2_cc` |
+| `swant disp` | 测量相速度和群速度（[做法](guide/dispersion.zh.md)） | `3_disp` |
+| `swant maps` | 单个周期的速度图（[做法](guide/inversion.zh.md#速度图)） | `5_maps` |
+| `swant inv` | 由走时反演三维 Vs 模型（[做法](guide/inversion.zh.md)） | `4_inv` |
+| `swant twostep` | 由速度图逐点反演 Vs（[做法](guide/inversion.zh.md#两步法反演)） | `5_twostep` |
+| `swant joint` | 瑞雷波和 Love 波联合反演，得到径向各向异性（[做法](guide/radial_anisotropy.zh.md)） | `5_joint` |
+| `swant azimuthal` | 区域台网的 Vsv 和方位各向异性（[做法](guide/azimuthal_anisotropy.zh.md)） | `5_azimuthal` |
 
 ## 检验模型
 
 | 命令 | 作用 | 结果目录 |
 |---|---|---|
-| `swant checker` | 棋盘检验（[做法](features/tests.zh.md#棋盘检验)），或检验单个异常（[做法](features/tests.zh.md#单个异常)） | `5_checker_<尺寸>km`、`5_checker_only_…`、`5_checker_without_…` |
-| `swant resolution` | 平均核（[做法](features/tests.zh.md#平均核与误差)） | `5_resolution` |
-| `swant lcurve` | 比较不同的平滑权重（[做法](features/tests.zh.md#平滑权重)） | `5_lcurve` |
-| `swant starts` | 换起始模型再反演（[做法](features/tests.zh.md#起始模型)） | `5_starts` |
+| `swant checker` | 棋盘检验（[做法](guide/resolution.zh.md#棋盘检验)），或检验单个异常（[做法](guide/resolution.zh.md#单个异常)） | `5_checker_<尺寸>km`、`5_checker_only_…`、`5_checker_without_…` |
+| `swant resolution` | 平均核（[做法](guide/resolution.zh.md#平均核)） | `5_resolution` |
+| `swant lcurve` | 比较不同的平滑权重（[做法](guide/resolution.zh.md#平滑权重)） | `5_lcurve` |
+| `swant starts` | 换起始模型再反演（[做法](guide/resolution.zh.md#起始模型)） | `5_starts` |
 
 ## 其他
 
 | 命令 | 作用 | 结果目录 |
 |---|---|---|
-| `swant orient` | 核对水平通道的方位角（[做法](features/data.zh.md#水平分量的方位)） | `5_orientation` |
-| `swant clock` | 检查台站时钟误差（[做法](features/data.zh.md#台站时钟)） | `5_clock` |
-| `swant sources` | 找台阵附近的噪声源（[做法](features/correlation.zh.md#台阵附近的噪声源)） | `5_sources` |
+| `swant orient` | 核对水平通道的方位角（[做法](guide/cleaning.zh.md#水平分量的方位)） | `5_orientation` |
+| `swant clock` | 检查台站时钟误差（[做法](guide/correlation.zh.md#台站时钟)） | `5_clock` |
+| `swant sources` | 找台阵附近的噪声源（[做法](guide/correlation.zh.md#台阵附近的噪声源)） | `5_sources` |
 | `swant figures` | 重画已完成步骤的图（[做法](#导出与重画)） | – |
 | `swant export-sac` | 把叠加后的互相关写成 SAC 文件 | 由 `-o` 指定 |
 | `swant check` | 检查安装（[做法](installation.zh.md)） | – |
@@ -49,12 +49,12 @@ SWANT 的每一步是一条命令：`swant 命令 -c 配置文件`。`swant 命�
 `swant example 名称 -o 文件夹` 计算合成噪声记录和台站表，并写出真实模型 `true_model.csv`。
 
 - `quick`：36 个台站，台间距 2 km，一天。用于[第一个例子](installation.zh.md#第一个例子)。
-- `dense`：100 个台站，台间距 1.5 km，两天。用于教程[密集台阵](tutorials/dense.zh.md)。
-- `line`：81 个台站排成一条线，台间距 0.2 km，两天。用于教程[测线](tutorials/line.zh.md)。
+- `dense`：100 个台站，台间距 1.5 km，两天。用于算例[盆地和断裂带的三维 Vs](examples/basin_fault.zh.md)。
+- `line`：81 个台站排成一条线，台间距 0.2 km，两天。用于算例[沿测线的 Vs 剖面](examples/line_section.zh.md)。
 
 ### `swant init`
 
-必须给出 `-o`（要写的配置文件）、`--raw`（记录所在的文件夹）、`--stations`（台站表）和 `--out`（结果文件夹）。用其他程序的互相关函数时，以 `--correlations` 代替 `--raw`。其他选项见[准备数据](prepare.zh.md#配置文件)。
+必须给出 `-o`（要写的配置文件）、`--raw`（记录所在的文件夹）、`--stations`（台站表）和 `--out`（结果文件夹）。用其他程序的互相关函数时，以 `--correlations` 代替 `--raw`。其他选项见[准备数据](guide/data.zh.md#配置文件)。
 
 ### `swant maps`
 
@@ -87,7 +87,7 @@ SWANT 的每一步是一条命令：`swant 命令 -c 配置文件`。`swant 命�
 
 ### `swant starts`
 
-从另外三个起始模型重复 `swant inv`：整体加快、整体减慢，以及随深度线性增大（[做法](features/tests.zh.md#起始模型)）。用时约为三次反演。
+从另外三个起始模型重复 `swant inv`：整体加快、整体减慢，以及随深度线性增大（[做法](guide/resolution.zh.md#起始模型)）。用时约为三次反演。
 
 `--change`：加快和减慢的百分数，默认 10。文献中没有统一的取值，这个值是约定的。
 
@@ -162,4 +162,4 @@ swant figures -c my.yaml --steps inv    # 只重画 swant inv 的图
 
 ## 现成频散
 
-在配置中填 `dispersion.file` 和 `data.station_file`。运行 `swant disp -c my.yaml` 再运行 `swant inv -c my.yaml`。还需从互相关测量时，设 `dispersion.merge: true`，先运行上游步骤。见[现成频散](features/data.zh.md#现成的频散)。
+在配置中填 `dispersion.file` 和 `data.station_file`。运行 `swant disp -c my.yaml` 再运行 `swant inv -c my.yaml`。还需从互相关测量时，设 `dispersion.merge: true`，先运行上游步骤。见[现成频散](guide/data.zh.md#现成的频散)。

@@ -34,7 +34,7 @@ Inventory(networks).write("azimuths.xml", format="STATIONXML")
 
 ### Correlations computed elsewhere
 
-Only for [correlations read from files](features/data.md#existing-correlations) (`correlations.folder`). What the files need:
+Only for [correlations read from files](guide/data.md#existing-correlations) (`correlations.folder`). What the files need:
 
 - One file per pair and one component per folder. Copies of a pair count once; two different correlations of one pair stop the step.
 - `evla evlo stla stlo`: a station is recognised by its position in `data.station_file`, within a tenth of the distance to its nearest neighbour; names in the header are not used. Files of stations not in the table are left out and counted in the log. Keep all stations of the files in the table and name those not wanted in `data.exclude_stations`: with few stations in the table this distance is large, and a missing station could be taken for its neighbour.
@@ -98,7 +98,7 @@ In some cases there are more files:
 
 ### `2_cc`
 
-`station_days.csv` compares the correlations of each station on each day with the stack of its other days, in the window of the surface waves: `similarity` is the median over the pairs, 1 for the same waveform. Nothing is left out. A low value can mean a moved station, a stopped sensor, a clock error or changing local noise ([how to use it](features/data.md#days-with-faulty-records)). With fewer than two days the file has only its header; for correlations read from files it is not written. A station moved by much less than a wavelength, or moved for most of the time, does not stand out.
+`station_days.csv` compares the correlations of each station on each day with the stack of its other days, in the window of the surface waves: `similarity` is the median over the pairs, 1 for the same waveform. Nothing is left out. A low value can mean a moved station, a stopped sensor, a clock error or changing local noise ([how to use it](guide/correlation.md#days-with-faulty-records)). With fewer than two days the file has only its header; for correlations read from files it is not written. A station moved by much less than a wavelength, or moved for most of the time, does not stand out.
 
 ### `3_disp`
 
@@ -139,7 +139,7 @@ GMT takes one depth by its number, counted from 0: `gmt grdimage "vs_model.nc?vs
 
 ### `5_resolution`
 
-One row of `resolution.csv` is one node; with `--errors` it also has `sd_percent`, the standard deviation of Vs, and its parts. How to read the figures: [Averaging kernels](features/tests.md#averaging-kernels-and-errors).
+One row of `resolution.csv` is one node; with `--errors` it also has `sd_percent`, the standard deviation of Vs, and its parts. How to read the figures: [Averaging kernels](guide/resolution.md#averaging-kernels).
 
 ### `5_joint`
 

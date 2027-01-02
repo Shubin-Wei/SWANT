@@ -16,7 +16,7 @@ The travel times of this model are computed for your stations and periods. Rando
 
 ![Input pattern and recovered pattern at six depths](../figures/dense/checker.svg)
 
-*Checkerboard of 3 km cells for the [dense array](../tutorials/dense.md): input and result at six depths, with the share of the amplitude that is recovered.*
+*Checkerboard of 3 km cells for the [dense array](../examples/basin_fault.md): input and result at six depths, with the share of the amplitude that is recovered.*
 
 The result also depends on how the travel times of the checkerboard are computed. In a test with 64 stations about 2 km apart and waves 2 km long, squares twice the wavelength returned almost completely. Squares of one wavelength returned with 65 % of their amplitude when the travel times were those of rays, but only with 30 % when they were those of waves. Squares of half a wavelength were lost.
 
@@ -26,7 +26,7 @@ The usual test computes and inverts its data in the same way, with rays, and is 
 
 `swant checker --joint` tests the joint inversion. It puts the pattern into both unknowns, into Vsv only, and into γ only. The last two show how much of one unknown leaks into the other.
 
-`--only` and `--without` test one anomaly of the model instead of a regular pattern: whether it comes back if it exists, and whether the inversion creates it if it does not ([one anomaly](../features/tests.md#one-anomaly)).
+`--only` and `--without` test one anomaly of the model instead of a regular pattern: whether it comes back if it exists, and whether the inversion creates it if it does not ([one anomaly](../guide/resolution.md#one-anomaly)).
 
 A checkerboard tests one kind of structure. It is good at showing where paths are missing. It does not tell the resolution at a single point ([Lévêque et al. 1993](https://doi.org/10.1111/j.1365-246X.1993.tb05605.x); [Rawlinson & Spakman 2016](https://doi.org/10.1093/gji/ggw084)). That is the task of the averaging kernel.
 

@@ -38,7 +38,7 @@ body, h1, h2, .rst-content .toctree-wrapper > p.caption, h3, h4, h5, h6, legend 
 /* Figures with the line below them as caption */
 :lang(zh) :is(em, .highlight span) { font-style: normal; }  /* Chinese has no italics */
 .rst-content section > p:has(> img):not(.x) { max-width: none; }
-.rst-content section > p > img { display: block; margin: 0; width: min(100%, 1150px); max-height: 85vh; object-fit: contain; object-position: left; }
+.rst-content section > p > img { display: block; margin: 0; width: auto; height: auto; max-width: min(100%, 62rem); max-height: 75vh; cursor: zoom-in; }  /* seen at once, with its caption */
 .rst-content section > p:has(> img) { margin-bottom: 0.6rem; }
 .rst-content section > p:has(> img) + p:has(> em:first-child) { font-size: 0.9rem; line-height: 1.5; color: #444; margin: 0 0 1.6rem; }
 
@@ -50,24 +50,15 @@ body, h1, h2, .rst-content .toctree-wrapper > p.caption, h3, h4, h5, h6, legend 
 .rst-content table.docutils thead:has(th.head:first-child > p:empty):not(:has(th.head > p:not(:empty))) { display: none; }
 .rst-content div.math, .rst-content mjx-container[display="true"] { overflow-x: auto; overflow-y: hidden; max-width: 100%; }
 
-/* Home page: the steps with an arrow between them, and the list of features */
-.steps.sd-container-fluid { padding: 0 !important; }
-.steps > .sd-row { margin: 0 -12px !important; }
-.steps .sd-card { border: 0; box-shadow: none !important; background: none; overflow: visible; }
-.steps .sd-card-img-top { width: 100%; aspect-ratio: 4 / 3; height: auto; object-fit: contain; background: #fff; border: 1px solid #cfd4da; border-radius: 0; }
-.steps .sd-card:hover .sd-card-img-top { border-color: var(--link); }
-.steps .sd-card-body { padding: 0.6rem 0 0; text-align: center; }
-.steps .sd-card-title { color: var(--blue); font-weight: 700 !important; font-size: 1.1rem; margin-bottom: 0.2rem; }
-.steps .sd-card-text { margin: 0; }
-.steps .sd-card-text code.literal { background: none; border: 0; padding: 0; color: #222; font-weight: 700; white-space: nowrap; }
-@media (min-width: 1200px) {
-  .steps .sd-col:not(:last-child) .sd-card::after { content: ""; position: absolute; right: -19px; top: calc(37.5% - 11px); border: 11px solid transparent; border-left: 14px solid var(--blue); border-right: 0; }
-}
-.features dl { display: grid; grid-template-columns: 15rem 1fr; gap: 0.7rem 1.2rem; max-width: 72rem; }
-.rst-content .features dl dt { color: var(--link); font-weight: 700; margin: 0; }
-.rst-content .features dl dd { margin: 0; }
-.rst-content .features dl dd p { margin: 0; }
-@media (max-width: 768px) { .features dl { grid-template-columns: 1fr; gap: 0.2rem; } .rst-content .features dl dd { margin-bottom: 0.7rem; } }
+/* Home page: the steps, each with a figure and what it does */
+.steps.sd-container-fluid { padding: 0 !important; max-width: 76rem; margin-left: 0 !important; }
+.steps img { display: block; height: 11rem; width: auto; max-width: 100%; background: #fff; border: 1px solid #cfd4da; }
+.steps a:hover img { border-color: var(--link); }
+.steps p { margin: 0 0 0.35rem; }
+.steps p > strong a { color: var(--blue); font-size: 1.1rem; }
+.rst-content .steps ul { margin: 0; }
+.rst-content .steps ul li { margin: 0 0 0.1rem 1.2rem; }
+.rst-content .steps ul li p { margin: 0; }
 
 .site-footer { font-size: 0.85rem; color: #57606a; }
 .rst-content dl.py dt, .rst-content dl.py dd { overflow-wrap: anywhere; }  /* long names on a phone */

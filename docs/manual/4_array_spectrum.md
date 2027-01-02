@@ -53,7 +53,7 @@ At each frequency the spectrum has several peaks. The peak on the fundamental mo
 
 over all possible paths (dynamic programming; `disp.fj_smoothness`, convention). The curve is then smoothed over period by a robust local fit.
 
-When the curve follows the wrong ridge, give one or more points on the right one in `disp.fj_points`. The path is then led through them ([reference curve](../features/dispersion.md#reference-curve)).
+When the curve follows the wrong ridge, give one or more points on the right one in `disp.fj_points`. The path is then led through them ([reference curve](../guide/dispersion.md#reference-curve)).
 
 The log warns in two cases: the strongest ridge is cut off by a limit of `data.velocity_range_kms`, or the reference passes through a part of the spectrum without a clear ridge. A reference on another ridge that is equally clear is not recognised. Check on the figure that the curve follows the slowest continuous ridge, because a reference on another mode spoils all later measurements.
 

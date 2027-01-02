@@ -37,7 +37,7 @@ swant inv -c quick.yaml
 
 `swant disp` 会给出两条关于参考曲线的警告。台阵下方一半是岩石，一半是盆地，一条平均曲线不能同时适合两边，所以在这个例子中可以继续。处理自己的数据时，要按[常见报错](troubleshooting.zh.md#参考曲线随频率上升)检查。
 
-各个步骤和各张图的说明见[教程](tutorials/regional.zh.md)。处理自己的数据，从[准备数据](prepare.zh.md)开始。
+各个步骤和各张图的说明，以及怎样处理自己的数据，见[使用指南](guide/data.zh.md)。
 
 ## 更新
 

@@ -2,7 +2,7 @@
 
 [中文](architecture.zh.md) | English
 
-For readers who want to follow the code or change it. How to use the program is in the [tutorials](tutorials/regional.md), what each step computes in [Methods](manual/index.md), and the rules for a change in [Contributing](contributing.md).
+For readers who want to follow the code or change it. How to use the program is in the [guide](guide/data.md), what each step computes in [Methods](manual/index.md), and the rules for a change in [Contributing](contributing.md).
 
 ## From a command to a result
 

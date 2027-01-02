@@ -2,7 +2,7 @@
 
 [中文](index.zh.md) | English
 
-The principles and formulas that SWANT uses, with their sources: one page for each step of the program. How to run the steps and read their figures is in the [tutorials](../tutorials/regional.md).
+The principles and formulas that SWANT uses, with their sources: one page for each step of the program. How to run the steps and read their figures is in the [guide](../guide/data.md).
 
 | Page | Step | Question |
 |---|---|---|
@@ -28,8 +28,6 @@ Pages 1, 3 and 5 are an introduction to the subject. Page 8 helps to plan a depl
 6_inversion
 7_resolution
 8_array_design
-../limits
-../references
 ```
 
 ## Symbols

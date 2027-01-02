@@ -23,7 +23,7 @@ SWANT 是用背景噪声中的面波成像的开源软件，涵盖从连续地�
 
 ![由 USArray 记录得到的六个深度上的 Vs](https://raw.githubusercontent.com/Shubin-Wei/SWANT/main/docs/figures/regional/slices.svg)
 
-*由三个月 USArray 记录得到的横波速度（[教程](https://shubin-wei.github.io/SWANT/zh/tutorials/regional.zh.html)）。*
+*由三个月 USArray 记录得到的横波速度（[使用指南](https://shubin-wei.github.io/SWANT/zh/guide/inversion.zh.html)）。*
 
 ## 安装
 
@@ -35,7 +35,7 @@ conda activate swant
 pip install swant
 ```
 
-[安装](https://shubin-wei.github.io/SWANT/zh/installation.zh.html)页有第一个例子，用自己的记录见[准备数据](https://shubin-wei.github.io/SWANT/zh/prepare.zh.html)。
+[安装](https://shubin-wei.github.io/SWANT/zh/installation.zh.html)页有第一个例子，用自己的记录见[数据准备](https://shubin-wei.github.io/SWANT/zh/guide/data.zh.html)。
 
 ## 引用
 

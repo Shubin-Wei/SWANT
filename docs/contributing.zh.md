@@ -31,8 +31,8 @@ python -m pytest tests
 
 | 文件夹 | 内容 |
 |---|---|
-| `docs/tutorials` | 每类台阵一页，从记录到检验模型：每步一句说明、命令、图和怎样看图 |
-| `docs/features` | 每组功能一页：用途、命令和图 |
+| `docs/guide` | 每步一页，用同一套数据：这一步做什么、命令、结果图和怎样看图，再讲其他数据需要的设置 |
+| `docs/examples` | 每个真实模型已知的算例一页：与指南不同的设置、结果和对比 |
 | `docs/validation.zh.md` | 与已知模型、已发表结果的对比 |
 | `docs/manual` | 原理、公式和出处，每步一页 |
 | `docs/scripts` | 画文档插图的脚本 |

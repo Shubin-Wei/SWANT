@@ -116,7 +116,7 @@ Machines that turn at a constant rate give narrow lines in the spectrum. The log
 
 ## Correlations computed elsewhere
 
-Published data sets often contain correlations and not records. With `correlations.folder`, `swant cc` reads them from SAC files, and the later steps are the same: [Start from existing correlations](../features/data.md#existing-correlations).
+Published data sets often contain correlations and not records. With `correlations.folder`, `swant cc` reads them from SAC files, and the later steps are the same: [Start from existing correlations](../guide/data.md#existing-correlations).
 
 Such files follow different conventions. Some hold C, some −C, dC/dt or −dC/dt, and these differ in phase by 180° or 90°. A phase error of 90° changes the velocity of a path of two wavelengths by 12 %. State the convention in `correlations.convention`; SWANT converts the files to C.
 

@@ -38,5 +38,5 @@ def rows(cfg, places):
 if __name__ == "__main__":
     config, out, name = sys.argv[1:]
     cfg, places = compare.run(config)
-    sections.sections(cfg, rows(cfg, places), places, out, contours=False)
+    sections.sections(cfg, rows(cfg, places), places, out, where=cfg["data"]["array"] != "line", contours=False)
     compare.svg(out, name + ".svg")

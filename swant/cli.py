@@ -1,6 +1,6 @@
 """Command line: swant download | example | init | the steps of swant.steps | figures | export-sac | check.
 
-Run the steps one at a time and look at each step's log and figures before the next one (docs/tutorials/regional.md).
+Run the steps one at a time and look at each step's log and figures before the next one (docs/guide/data.md).
 """
 
 import argparse

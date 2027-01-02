@@ -2,7 +2,7 @@
 
 中文 | [English](index.md)
 
-SWANT 所用的原理和公式，并注明出处，程序的每一步一页。怎样运行各步、怎样看图，见[教程](../tutorials/regional.zh.md)。
+SWANT 所用的原理和公式，并注明出处，程序的每一步一页。怎样运行各步、怎样看图，见[使用指南](../guide/data.zh.md)。
 
 | 页 | 步骤 | 回答的问题 |
 |---|---|---|
@@ -28,8 +28,6 @@ SWANT 所用的原理和公式，并注明出处，程序的每一步一页。�
 6_inversion.zh
 7_resolution.zh
 8_array_design.zh
-../limits.zh
-../references.zh
 ```
 
 ## 符号

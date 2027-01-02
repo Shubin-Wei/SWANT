@@ -2,7 +2,7 @@
 
 中文 | [English](architecture.md)
 
-写给想读懂或修改代码的人。怎么用程序见[教程](tutorials/regional.zh.md)，每一步算什么见[方法原理](manual/index.zh.md)，修改代码的约定见[参与](contributing.zh.md)。
+写给想读懂或修改代码的人。怎么用程序见[使用指南](guide/data.zh.md)，每一步算什么见[方法原理](manual/index.zh.md)，修改代码的约定见[参与](contributing.zh.md)。
 
 ## 从命令到结果
 

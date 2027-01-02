@@ -31,8 +31,8 @@ Every page exists twice, `page.md` in English and `page.zh.md` in Chinese, with 
 
 | Folder | Holds |
 |---|---|
-| `docs/tutorials` | one page for each kind of array, from the records to the tested model: for each step a sentence, the command, the figure and how to read it |
-| `docs/features` | one page for each group of functions: what it is for, the commands, the figure |
+| `docs/guide` | one page for each step, with the same records throughout: what the step does, the command, its figures and how to read them, then the settings for other data |
+| `docs/examples` | one page for each example with a known model: the settings that differ from the guide, the result and the comparison |
 | `docs/validation.md` | comparison with known models and published results |
 | `docs/manual` | principles, formulas and sources, one page for each step |
 | `docs/scripts` | the scripts that draw the figures of the documents |

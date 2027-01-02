@@ -2,7 +2,7 @@
 
 [中文](parameters.zh.md) | English
 
-`swant init` writes this file with suggested values for your data, and [Preparing data](prepare.md#settings-to-check) tells which ones to check before the first run. This page shows all settings with their defaults, in the order of the file.
+`swant init` writes this file with suggested values for your data, and [Preparing data](guide/data.md#settings-to-check) tells which ones to check before the first run. This page shows all settings with their defaults, in the order of the file.
 
 - **REQUIRED**: the file must name it.
 - **REVIEW**: depends on your data; `swant init` suggests a value.
@@ -49,7 +49,7 @@ data:
 
 - `channel`: when several channels of a station match, the one with the longest records is taken.
 - `horizontal_channels`: codes ending in 1 and 2 need azimuths, from a StationXML file or the SAC header `cmpaz`, see [Azimuths without responses](files.md#azimuths-without-responses).
-- `topography`: for slopes above about 0.1, see [Topography](features/dispersion.md#topography).
+- `topography`: for slopes above about 0.1, see [Topography](guide/dispersion.md#topography).
 
 ## Correlations of another program
 
@@ -65,7 +65,7 @@ correlations:
   positive_lag: evla_to_stla
 ```
 
-See [Existing correlations](features/data.md#existing-correlations).
+See [Existing correlations](guide/data.md#existing-correlations).
 
 ## Cleaning
 
@@ -118,7 +118,7 @@ dispersion:
   control_file: null
 ```
 
-See [Existing dispersion](features/data.md#existing-dispersion).
+See [Existing dispersion](guide/data.md#existing-dispersion).
 
 ## Dispersion
 
@@ -180,7 +180,7 @@ disp:
   min_points: 6
 ```
 
-- `reference` and the settings `fj_…`: see [Reference curve](features/dispersion.md#reference-curve). `fj_method: mfj` is that of Xi et al. (2021), `fj` that of Wang et al. (2019).
+- `reference` and the settings `fj_…`: see [Reference curve](guide/dispersion.md#reference-curve). `fj_method: mfj` is that of Xi et al. (2021), `fj` that of Wang et al. (2019).
 - `fj_correlations: ZR-RZ` (Hu et al. 2020) needs `cc.horizontal_config` and `fj_areal_window_wavelengths`. Do not use it on soft cover over hard rock, where the fundamental mode is prograde.
 - `snr_min`, `group_min_wavelengths`: Bensen et al. (2007). On a line, `snr_min: 5` is worth trying.
 - `min_wavelengths`: between the 1–2 of Luo et al. (2015) and the 3 of Bensen et al. (2007).
@@ -226,7 +226,7 @@ inv:
 
 - `vp_vs_ratio`: for soft ground Brocher's relations give Vp/Vs of 4–6, as in water-saturated sediments. For dry ground set a constant, for example 1.8.
 - `depths_km`: from the surface to the longest wavelength. The last node is a half-space that is not inverted. Figures show fewer depths than the model has, see [Inversion for Vs](manual/6_inversion.md#grid-and-data).
-- `weight`: choose it with [`swant lcurve`](features/tests.md#smoothing-weight).
+- `weight`: choose it with [`swant lcurve`](guide/resolution.md#smoothing-weight).
 - `vs_min_kms`, `vs_max_kms`: `log.txt` tells how many nodes end at a limit.
 
 ## Joint inversion for radial anisotropy
@@ -241,7 +241,7 @@ joint:
   gamma_damping: 0.03
 ```
 
-These settings belong in the configuration of the Rayleigh waves, whose grid, depths and starting model are used. See [Radial anisotropy](features/inversion.md#radial-anisotropy).
+These settings belong in the configuration of the Rayleigh waves, whose grid, depths and starting model are used. See [Radial anisotropy](guide/radial_anisotropy.md).
 
 ## Azimuthal anisotropy
 
@@ -253,7 +253,7 @@ azimuthal:
   damping: 0.03
 ```
 
-See [Azimuthal anisotropy](features/inversion.md#azimuthal-anisotropy).
+See [Azimuthal anisotropy](guide/azimuthal_anisotropy.md).
 
 ## Checkerboard
 
@@ -295,3 +295,9 @@ plots:
 ```
 
 After a change of these settings, `swant figures -c my.yaml` draws the figures again without any computation.
+
+```{toctree}
+:hidden:
+
+init_rules
+```

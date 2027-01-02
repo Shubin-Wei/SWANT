@@ -1,7 +1,7 @@
 """SWANT, Surface-Wave Ambient Noise Tomography: from continuous records to a 3-D Vs model, for local dense arrays to
 regional networks.
 
-Four steps, run one after the other and checked in between (docs/tutorials/regional.md):
+Four steps, run one after the other and checked in between (docs/guide/data.md):
     swant clean  station-days cut from the records, cleaned and decimated
     swant cc     cross-correlation of every station pair and its stack
     swant disp   reference curve and two-station phase velocities of Rayleigh or Love waves

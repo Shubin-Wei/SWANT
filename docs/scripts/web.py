@@ -10,8 +10,21 @@ import numpy as np
 from PIL import Image
 
 PAGE = 800  # width of a figure on a page, pixels
+SCALE = 1.6  # pixels of the page for a point of the figure: its text is then a little smaller than that of the page
 
 IMAGE = re.compile(r'<image id="([^"]+)"([^>]*?)xlink:href="data:image/[a-z]+;base64,([^"]*)"')
+
+
+def sized(text):
+    """An SVG with its size in pixels; one that has it already is left as it is."""
+    return re.sub(
+        r"<svg[^>]*>",
+        lambda m: re.sub(
+            r'((?:width|height)=")([\d.]+)(?:pt)?"', lambda n: '%s%.0fpx"' % (n[1], SCALE * float(n[2])), m[0]
+        ),
+        text,
+        count=1,
+    )
 
 
 def svg(pdf, to):
@@ -38,5 +51,5 @@ def svg(pdf, to):
             name, rest, kind, base64.b64encode(out.getvalue()).decode())  # fmt: skip
 
     text = re.sub(r' d="[^"]*"', lambda m: re.sub(r"(\.\d\d)\d+", r"\1", m[0]), text)  # 0.01 point is enough
-    to.write_text(IMAGE.sub(smaller, text))
+    to.write_text(sized(IMAGE.sub(smaller, text)))
     print("%s  %d kB" % (to, to.stat().st_size // 1000))

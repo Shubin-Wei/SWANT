@@ -2,7 +2,7 @@
 
 中文 | [English](parameters.md)
 
-`swant init` 按数据给出建议值，写出这个文件；第一次运行前要核对的几项见[准备数据](prepare.zh.md#要核对的设置)。本页按文件中的顺序列出全部设置和默认值。
+`swant init` 按数据给出建议值，写出这个文件；第一次运行前要核对的几项见[数据准备](guide/data.zh.md#要核对的设置)。本页按文件中的顺序列出全部设置和默认值。
 
 `swant init` 写出的文件、屏幕提示和日志都是英文，其中的标记对应如下：
 
@@ -51,7 +51,7 @@ data:
 
 - `channel`：一个台站有多个通道符合时，使用记录最长的一个。
 - `horizontal_channels`：以 1 和 2 结尾的代码需要方位角，由 StationXML 文件或 SAC 头段 `cmpaz` 给出，见[只有方位角、没有响应](files.zh.md#只有方位角没有响应)。
-- `topography`：坡度超过约 0.1 时使用，见[地形](features/dispersion.zh.md#地形)。
+- `topography`：坡度超过约 0.1 时使用，见[地形](guide/dispersion.zh.md#地形)。
 
 ## 其他程序的互相关函数
 
@@ -67,7 +67,7 @@ correlations:
   positive_lag: evla_to_stla
 ```
 
-见[现成的互相关](features/data.zh.md#现成的互相关)。
+见[现成的互相关](guide/data.zh.md#现成的互相关)。
 
 ## 预处理
 
@@ -120,7 +120,7 @@ dispersion:
   control_file: null
 ```
 
-见[现成的频散](features/data.zh.md#现成的频散)。
+见[现成的频散](guide/data.zh.md#现成的频散)。
 
 ## 频散测量
 
@@ -182,7 +182,7 @@ disp:
   min_points: 6
 ```
 
-- `reference` 和各项 `fj_…`：见[参考曲线](features/dispersion.zh.md#参考曲线)。`fj_method: mfj` 为 Xi 等（2021）的方法，`fj` 为 Wang 等（2019）的方法。
+- `reference` 和各项 `fj_…`：见[参考曲线](guide/dispersion.zh.md#参考曲线)。`fj_method: mfj` 为 Xi 等（2021）的方法，`fj` 为 Wang 等（2019）的方法。
 - `fj_correlations: ZR-RZ`（Hu 等，2020）需要 `cc.horizontal_config` 和 `fj_areal_window_wavelengths`。软层覆盖在硬岩上时基阶模式为顺进运动，不能使用。
 - `snr_min`、`group_min_wavelengths`：Bensen 等（2007）。测线可以试用 `snr_min: 5`。
 - `min_wavelengths`：介于 Luo 等（2015）的 1–2 和 Bensen 等（2007）的 3 之间。
@@ -228,7 +228,7 @@ inv:
 
 - `vp_vs_ratio`：对于松软地层，Brocher 的关系给出 4–6 的 Vp/Vs，相当于饱水沉积物。干燥地层应给出固定值，例如 1.8。
 - `depths_km`：从地表到最长的波长。最后一个节点是不参加反演的半空间。图上画出的深度比模型的节点少，见[反演 Vs](manual/6_inversion.zh.md#网格与数据)。
-- `weight`：用 [`swant lcurve`](features/tests.zh.md#平滑权重) 选取。
+- `weight`：用 [`swant lcurve`](guide/resolution.zh.md#平滑权重) 选取。
 - `vs_min_kms`、`vs_max_kms`：`log.txt` 会列出有多少节点达到上、下限。
 
 ## 径向各向异性联合反演
@@ -243,7 +243,7 @@ joint:
   gamma_damping: 0.03
 ```
 
-这些设置写在瑞雷波的配置文件中，联合反演使用瑞雷波的网格、深度和起始模型。见[径向各向异性](features/inversion.zh.md#径向各向异性)。
+这些设置写在瑞雷波的配置文件中，联合反演使用瑞雷波的网格、深度和起始模型。见[径向各向异性](guide/radial_anisotropy.zh.md)。
 
 ## 方位各向异性
 
@@ -255,7 +255,7 @@ azimuthal:
   damping: 0.03
 ```
 
-见[方位各向异性](features/inversion.zh.md#方位各向异性)。
+见[方位各向异性](guide/azimuthal_anisotropy.zh.md)。
 
 ## 棋盘检验
 
@@ -297,3 +297,9 @@ plots:
 ```
 
 修改这些设置后，运行 `swant figures -c my.yaml` 就能重画，不需要重新计算。
+
+```{toctree}
+:hidden:
+
+init_rules.zh
+```

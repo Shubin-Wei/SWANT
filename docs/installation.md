@@ -37,7 +37,7 @@ Each step writes its results to a folder of its own in `quick_output/`, with the
 
 `swant disp` prints two warnings about the reference curve. Half of the array stands on rock and half on a basin, and one average curve cannot fit both, so you can go on in this example. With your own records, check them as described in [Troubleshooting](troubleshooting.md#the-reference-rises-with-frequency).
 
-The [tutorials](tutorials/regional.md) explain every step and figure. To start with your own records, see [Preparing data](prepare.md).
+The [guide](guide/data.md) explains every step and figure, and how to start with your own records.
 
 ## Update
 

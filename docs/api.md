@@ -2,7 +2,7 @@
 
 [中文](api.zh.md) | English
 
-The commands with a configuration file are the main way to use SWANT ([tutorials](tutorials/regional.md)). The twelve functions of `swant.api` are for scripts and notebooks: run a step, read its results as NumPy arrays, or measure and compute single curves. They call the code of the commands, so they give the same numbers.
+The commands with a configuration file are the main way to use SWANT ([guide](guide/data.md)). The twelve functions of `swant.api` are for scripts and notebooks: run a step, read its results as NumPy arrays, or measure and compute single curves. They call the code of the commands, so they give the same numbers.
 
 | Function | What it does |
 |---|---|
@@ -22,7 +22,7 @@ The commands with a configuration file are the main way to use SWANT ([tutorials
 
 These functions keep their names, arguments and results between releases; a change is announced in the release notes. Every other function and module of the package is internal and may change at any time.
 
-The examples below run one after the other in the folder of a configuration file `config.yaml`; the printed numbers are those of the [dense array](tutorials/dense.md).
+The examples below run one after the other in the folder of a configuration file `config.yaml`; the printed numbers are those of the example [Vs below a basin and a fault zone](examples/basin_fault.md).
 
 ## Configuration and steps
 

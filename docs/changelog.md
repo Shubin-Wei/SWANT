@@ -16,13 +16,13 @@ The numbering of the versions starts again with this release; it follows version
 
 **New functions**
 
-- `swant example`: noise records of an invented array over a known model, to try the program with ([dense array](tutorials/dense.md)).
-- `swant twostep`: Vs from the velocity maps, node by node ([two-step inversion](features/inversion.md#two-step-inversion)).
-- `swant azimuthal`: Vsv and azimuthal anisotropy of regional networks ([azimuthal anisotropy](features/inversion.md#azimuthal-anisotropy)).
-- `swant clock`: clock errors of the stations from the correlations ([clock errors](features/data.md#clock-errors)).
-- `swant checker --only`, `--without` and `--recover`: test of one anomaly of the model ([one anomaly](features/tests.md#one-anomaly)).
-- Measured station-pair dispersion as input, alone or together with the measurements of SWANT ([existing dispersion](features/data.md#existing-dispersion)).
-- Reference curves for parts of an areal array, and from the ZR and RZ correlations ([local references](features/dispersion.md#reference-for-parts-of-an-array)).
+- `swant example`: noise records of an invented array over a known model, to try the program with ([example](examples/basin_fault.md)).
+- `swant twostep`: Vs from the velocity maps, node by node ([two-step inversion](guide/inversion.md#two-step-inversion)).
+- `swant azimuthal`: Vsv and azimuthal anisotropy of regional networks ([azimuthal anisotropy](guide/azimuthal_anisotropy.md)).
+- `swant clock`: clock errors of the stations from the correlations ([clock errors](guide/correlation.md#clock-errors)).
+- `swant checker --only`, `--without` and `--recover`: test of one anomaly of the model ([one anomaly](guide/resolution.md#one-anomaly)).
+- Measured station-pair dispersion as input, alone or together with the measurements of SWANT ([existing dispersion](guide/data.md#existing-dispersion)).
+- Reference curves for parts of an areal array, and from the ZR and RZ correlations ([local references](guide/dispersion.md#reference-for-parts-of-an-array)).
 - `disp.exclude_pairs` leaves out single station pairs, and `inv.min_pairs` sets the number of pairs a period needs.
 - Models are also written as NetCDF files ([files](files.md#4_inv)), and daily correlations as SAC files (`swant export-sac --daily`).
 

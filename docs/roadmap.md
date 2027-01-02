@@ -12,7 +12,7 @@ Functions that may be added to SWANT. Suggestions and questions are welcome as [
 
 **Ratio of horizontal to vertical amplitude.** Ellipticity of Rayleigh waves, which constrains the upper few kilometres below regional networks ([Lin et al. 2014](https://doi.org/10.1093/gji/ggu160); [Berg et al. 2018](https://doi.org/10.1029/2018JB016269)).
 
-**Changes of velocity with time.** Monitoring with daily correlations. SWANT already exports them as SAC files for other programs, see [Correlation](features/correlation.md#export-to-sac).
+**Changes of velocity with time.** Monitoring with daily correlations. SWANT already exports them as SAC files for other programs, see [Correlation](guide/correlation.md#export-to-sac).
 
 **Higher modes in the inversion.** Joint inversion of the fundamental and the first higher mode for dense arrays ([Wu et al. 2020](https://doi.org/10.1029/2019JB018213)).
 

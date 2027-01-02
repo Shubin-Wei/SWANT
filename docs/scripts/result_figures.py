@@ -1,8 +1,9 @@
-"""The figures of the tutorials and of the features, from the PDF files that the steps wrote.
+"""The figures of the guide and of the examples, from the PDF files that the steps wrote.
 
-python docs/scripts/result_figures.py REGIONAL LOVE DENSE LINE QUICK [NAME...]
+python docs/scripts/result_figures.py REGIONAL LOVE DENSE LINE QUICK CLOCKS SOURCES [NAME...]
 
-REGIONAL, LOVE, DENSE, LINE: the output folders of the tutorials; QUICK: that of the example on the page Installation.  NAME: only the figures whose file names contain it.
+REGIONAL, LOVE, DENSE, LINE: the output folders of the guide and of the examples; QUICK: that of the example on the page
+Installation; CLOCKS, SOURCES: runs on synthetic records with clock errors and with a source inside the array.  NAME: only the figures whose file names contain it.
 """
 
 import sys
@@ -11,7 +12,7 @@ from pathlib import Path
 from web import svg
 
 HERE = Path(__file__).resolve().parents[1] / "figures"
-FIGURES = {  # figure of the website: tutorial, its PDF
+FIGURES = {  # figure of the website: run, its PDF
     "regional/stations": ("regional", "1_clean/stations"),
     "manual/spectra": ("regional", "1_clean/spectra"),
     "regional/spectrogram": ("regional", "1_clean/spectrogram"),
@@ -33,22 +34,13 @@ FIGURES = {  # figure of the website: tutorial, its PDF
     "regional/resolution_length": ("regional", "5_resolution/resolution_length"),
     "regional/errors": ("regional", "5_resolution/errors"),
     "dense/stations": ("dense", "1_clean/stations"),
-    "dense/ccf_image": ("dense", "2_cc/ccf_image"),
-    "dense/noise_direction": ("dense", "2_cc/noise_direction"),
     "dense/fj_reference": ("dense", "3_disp/fj_reference"),
     "dense/dispersion": ("dense", "3_disp/dispersion"),
-    "dense/vs_model_1d": ("dense", "4_inv/vs_model_1d"),
     "dense/slices": ("dense", "4_inv/slices"),
     "dense/checker": ("dense", "5_checker_3km/checker"),
-    "dense/errors": ("dense", "5_resolution/errors"),
     "line/stations": ("line", "1_clean/stations"),
-    "line/ccf_image": ("line", "2_cc/ccf_image"),
     "line/fj_reference_local": ("line", "3_disp/fj_reference_local"),
-    "line/dispersion": ("line", "3_disp/dispersion"),
-    "line/sections": ("line", "4_inv/sections"),
-    "line/sections_change": ("line", "4_inv/sections_change"),
     "line/checker": ("line", "5_checker_2km/checker"),
-    "line/errors_sections": ("line", "5_resolution/errors_sections"),
     "installation/quick": ("quick", "4_inv/slices"),
     "anisotropy/orientation": ("love", "5_orientation/orientation"),
     "anisotropy/ccf_image": ("love", "2_cc/ccf_image"),
@@ -62,14 +54,18 @@ FIGURES = {  # figure of the website: tutorial, its PDF
     "features/smoothing_weight": ("dense", "5_lcurve/lcurve"),
     "features/starting_models": ("dense", "5_starts/starts"),
     "features/averaging_kernels": ("dense", "5_resolution/averaging_kernels"),
-    "features/recovery": ("dense", "5_checker_only_lon104.945to105_lat34.975to35.045_1.5to4km/checker_2"),
+    "features/recovery": ("dense", "5_checker_only_lon104.945to105_lat34.975to35.045_1.5to4km/checker"),
     "features/twostep": ("dense", "5_twostep/slices"),
+    "features/clocks": ("clocks", "5_clock/clocks"),
+    "features/noise_sources": ("sources", "5_sources/sources"),
 }
 
 
 if __name__ == "__main__":
-    folders = dict(zip(("regional", "love", "dense", "line", "quick"), map(Path, sys.argv[1:6]), strict=True))
-    for name, (tutorial, pdf) in FIGURES.items():
-        if not sys.argv[6:] or any(part in name for part in sys.argv[6:]):
+    folders = dict(
+        zip(("regional", "love", "dense", "line", "quick", "clocks", "sources"), map(Path, sys.argv[1:8]), strict=True)
+    )
+    for name, (run, pdf) in FIGURES.items():
+        if not sys.argv[8:] or any(part in name for part in sys.argv[8:]):
             step, file = pdf.split("/")
-            svg(folders[tutorial] / step / "figures" / (file + ".pdf"), HERE / (name + ".svg"))
+            svg(folders[run] / step / "figures" / (file + ".pdf"), HERE / (name + ".svg"))

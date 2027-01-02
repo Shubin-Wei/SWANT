@@ -16,13 +16,13 @@
 
 **新功能**
 
-- `swant example`：按已知模型合成虚构台阵的噪声记录，供试用（[密集台阵](tutorials/dense.zh.md)）。
-- `swant twostep`：由速度图逐点反演 Vs（[两步法反演](features/inversion.zh.md#两步法反演)）。
-- `swant azimuthal`：区域台网的 Vsv 和方位各向异性（[方位各向异性](features/inversion.zh.md#方位各向异性)）。
-- `swant clock`：由互相关检查台站时钟误差（[台站时钟](features/data.zh.md#台站时钟)）。
-- `swant checker --only`、`--without` 和 `--recover`：检验模型中的单个异常（[单个异常](features/tests.zh.md#单个异常)）。
-- 可读入已测好的台对频散，单独使用或与 SWANT 的测量合并（[现成的频散](features/data.zh.md#现成的频散)）。
-- 面阵可分区取参考曲线，也可用 ZR、RZ 互相关取（[分区参考](features/dispersion.zh.md#分区参考)）。
+- `swant example`：按已知模型合成虚构台阵的噪声记录，供试用（[算例](examples/basin_fault.zh.md)）。
+- `swant twostep`：由速度图逐点反演 Vs（[两步法反演](guide/inversion.zh.md#两步法反演)）。
+- `swant azimuthal`：区域台网的 Vsv 和方位各向异性（[方位各向异性](guide/azimuthal_anisotropy.zh.md)）。
+- `swant clock`：由互相关检查台站时钟误差（[台站时钟](guide/correlation.zh.md#台站时钟)）。
+- `swant checker --only`、`--without` 和 `--recover`：检验模型中的单个异常（[单个异常](guide/resolution.zh.md#单个异常)）。
+- 可读入已测好的台对频散，单独使用或与 SWANT 的测量合并（[现成的频散](guide/data.zh.md#现成的频散)）。
+- 面阵可分区取参考曲线，也可用 ZR、RZ 互相关取（[分区参考](guide/dispersion.zh.md#分区参考)）。
 - `disp.exclude_pairs` 去掉个别台对，`inv.min_pairs` 设置每个周期至少需要的台对数。
 - 模型另存为 NetCDF 文件（[文件](files.zh.md#4_inv)），逐日互相关可导出为 SAC 文件（`swant export-sac --daily`）。
 

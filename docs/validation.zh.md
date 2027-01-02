@@ -8,7 +8,7 @@
 
 ### 密集台阵
 
-教程[密集台阵](tutorials/dense.zh.md)的记录由已知模型计算，模型中有盆地、断裂带和花岗岩体。
+算例[盆地和断裂带的三维 Vs](examples/basin_fault.zh.md)的记录由已知模型计算，模型中有盆地、断裂带和花岗岩体。
 
 ![三个深度的 Vs：真实模型、SWANT、差值](figures/validation/dense.svg)
 
@@ -20,7 +20,7 @@
 - 盆地内部和下方偏慢，因为盆地清晰的底面在深度方向上被平滑；
 - 断裂带处的低速带比真实的宽，幅度也较弱。
 
-[教程](tutorials/dense.zh.md#与真实模型对比)给出了两个模型的剖面，[测线](tutorials/line.zh.md#与真实模型对比)给出了同样的对比。
+[算例](examples/basin_fault.zh.md#结果与真实模型对比)给出了两个模型的剖面，[沿测线的 Vs 剖面](examples/line_section.zh.md#结果与真实模型对比)给出了同样的对比。
 
 ### 径向各向异性
 
@@ -36,7 +36,7 @@
 
 ## 美国西部：相速度
 
-**数据。** USArray 流动台阵（台网 [TA](https://doi.org/10.7914/SN/TA)）92 个台站的垂直分量记录，2008 年 10–12 月，即教程[区域台网](tutorials/regional.zh.md)的数据。
+**数据。** USArray 流动台阵（台网 [TA](https://doi.org/10.7914/SN/TA)）92 个台站的垂直分量记录，2008 年 10–12 月，即[使用指南](guide/data.zh.md)的数据。
 
 **参考。** Ekström（2017，[doi:10.1016/j.pepi.2017.07.010](https://doi.org/10.1016/j.pepi.2017.07.010)）用整个台网的背景噪声得到的相速度图 [USANT15](https://www.ldeo.columbia.edu/~ekstrom/Projects/ANT/USANT15/)。
 

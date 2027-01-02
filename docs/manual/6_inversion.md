@@ -26,9 +26,9 @@ The profiles differ, above all at depth, yet their curves can hardly be told apa
 
 ![Roughness of the model against the misfit for several weights](../figures/features/smoothing_weight.svg)
 
-*L-curve of the [dense array](../tutorials/dense.md). The numbers are the weights of the smoothing.*
+*L-curve of the [dense array](../examples/basin_fault.md). The numbers are the weights of the smoothing. Red: the corner.*
 
-With too little smoothing the model follows the errors of the data and oscillates. With too much it no longer fits them. The figure is the *L-curve* ([Hansen 1992](https://doi.org/10.1137/1034115)): at large weights a smaller weight improves the fit a lot, at small weights it only makes the model rougher. The corner lies between the two. `swant lcurve` draws this curve for your data ([smoothing weight](../features/tests.md#smoothing-weight)).
+With too little smoothing the model follows the errors of the data and oscillates. With too much it no longer fits them. The figure is the *L-curve* ([Hansen 1992](https://doi.org/10.1137/1034115)): at large weights a smaller weight improves the fit a lot, at small weights it only makes the model rougher. The corner lies between the two. `swant lcurve` draws this curve for your data ([smoothing weight](../guide/resolution.md#smoothing-weight)).
 
 ## Forward calculation
 
@@ -86,9 +86,9 @@ The model is deeper than the figures. These end at half the longest wavelength, 
 
 The inversion starts from a 1-D model that fits the average dispersion curve. Different pairs are measured at different periods, and on a line across a basin the long periods may come from other ground than the short ones. Each velocity is therefore taken as the average at its period times a factor of its pair, and both are found by least squares. The result is the average of all pairs at every period.
 
-The first guess of the model places 1.1 times each measured velocity at the depth λ/3; for Love waves, the velocity itself at λ/4. The model is then improved step by step until it fits, with smoothing over depth. A profile of your own can be given in `inv.start_model_file`. To see how much the result depends on this choice, run the inversion from different profiles: [Starting models](../features/tests.md#starting-models).
+The first guess of the model places 1.1 times each measured velocity at the depth λ/3; for Love waves, the velocity itself at λ/4. The model is then improved step by step until it fits, with smoothing over depth. A profile of your own can be given in `inv.start_model_file`. To see how much the result depends on this choice, run the inversion from different profiles: [Starting models](../guide/resolution.md#starting-models).
 
-Depth smoothing keeps errors in the average curve from making the starting model oscillate, at the cost of weakening thin low-velocity layers. Different profiles can fit the same curve within its error ([Foti et al. 2018](https://doi.org/10.1007/s10518-017-0206-7)), so the curve alone may not tell whether such a layer is there. The log therefore compares two fits, with and without a decrease of Vs, and the error of the average curve, estimated by drawing the stations at random again and again. It calls the decrease supported when only the first fit reaches this error and the second misses it by more than 1.5 times (convention). `NOT supported` does not mean that the layer is absent: [low-velocity layers](../features/tests.md#low-velocity-layers).
+Depth smoothing keeps errors in the average curve from making the starting model oscillate, at the cost of weakening thin low-velocity layers. Different profiles can fit the same curve within its error ([Foti et al. 2018](https://doi.org/10.1007/s10518-017-0206-7)), so the curve alone may not tell whether such a layer is there. The log therefore compares two fits, with and without a decrease of Vs, and the error of the average curve, estimated by drawing the stations at random again and again. It calls the decrease supported when only the first fit reaches this error and the second misses it by more than 1.5 times (convention). `NOT supported` does not mean that the layer is absent: [low-velocity layers](../guide/resolution.md#low-velocity-layers).
 
 ## The 3-D inversion
 

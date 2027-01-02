@@ -34,7 +34,7 @@ Inventory(networks).write("azimuths.xml", format="STATIONXML")
 
 ### 现成的互相关
 
-只用于[从文件读入互相关](features/data.zh.md#现成的互相关)（`correlations.folder`）。对文件的要求：
+只用于[从文件读入互相关](guide/data.zh.md#现成的互相关)（`correlations.folder`）。对文件的要求：
 
 - 每个台对一个文件，一个目录只放一种分量。同一台对的相同文件只用一份；同一台对有两个不同的互相关时停止。
 - `evla evlo stla stlo`：程序按位置在 `data.station_file` 中找台站，允许偏差为该台到最近邻台间距离的十分之一；不用文件头里的台名。台站不在表中的文件不用，个数写入日志。表中应保留文件涉及的全部台站，不用的写进 `data.exclude_stations`：表里台站少，允许的偏差就大，缺少的台站可能被认成旁边的台站。
@@ -98,7 +98,7 @@ output/<步骤>/data/        结果：
 
 ### `2_cc`
 
-`station_days.csv` 把每个台每天的互相关与该台其余各天的叠加在面波窗内比较：`similarity` 为各台对的中位数，波形相同时为 1。程序不剔除任何一天。数值低可能是台站移动、仪器停记、时钟误差或当地噪声变化（[用法](features/data.zh.md#有问题的日期)）。不足两天时，文件中只有表头；从文件读入互相关时，不写这个文件。台站移动的距离远小于波长，或大部分时间都在移动后的位置时，看不出来。
+`station_days.csv` 把每个台每天的互相关与该台其余各天的叠加在面波窗内比较：`similarity` 为各台对的中位数，波形相同时为 1。程序不剔除任何一天。数值低可能是台站移动、仪器停记、时钟误差或当地噪声变化（[用法](guide/correlation.zh.md#有问题的日期)）。不足两天时，文件中只有表头；从文件读入互相关时，不写这个文件。台站移动的距离远小于波长，或大部分时间都在移动后的位置时，看不出来。
 
 ### `3_disp`
 
@@ -139,7 +139,7 @@ GMT 按序号取一个深度，从 0 数起：`gmt grdimage "vs_model.nc?vs[1]" 
 
 ### `5_resolution`
 
-`resolution.csv` 每行一个节点；加 `--errors` 时还有 Vs 的标准差 `sd_percent` 及其组成部分。图的看法见[平均核](features/tests.zh.md#平均核与误差)。
+`resolution.csv` 每行一个节点；加 `--errors` 时还有 Vs 的标准差 `sd_percent` 及其组成部分。图的看法见[平均核](guide/resolution.zh.md#平均核)。
 
 ### `5_joint`
 

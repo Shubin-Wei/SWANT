@@ -116,7 +116,7 @@ B = \frac{\sum_{f}\sum_{ij}\mathrm{Re}\left[C_{ij}(f)\,e^{\,ik(D_j-D_i)}\right]}
 
 ## 读入现成的互相关
 
-公开的数据集常常只提供互相关，不提供记录。设置 `correlations.folder` 后，`swant cc` 从 SAC 文件读入互相关，后面的步骤不变：[从现成的互相关开始](../features/data.zh.md#现成的互相关)。
+公开的数据集常常只提供互相关，不提供记录。设置 `correlations.folder` 后，`swant cc` 从 SAC 文件读入互相关，后面的步骤不变：[从现成的互相关开始](../guide/data.zh.md#现成的互相关)。
 
 这类文件的约定各不相同，有的存 C，有的存 −C、dC/dt 或 −dC/dt，相位相差 180° 或 90°。路径为两个波长时，90° 的相位误差使速度改变 12 %。在 `correlations.convention` 中写明所用的约定，SWANT 会统一换算成 C。
 

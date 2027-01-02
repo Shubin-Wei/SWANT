@@ -57,7 +57,9 @@ class Row:
 
 def compare(cfg, rows, places, out, names=("True", "SWANT", "Difference")):
     """One Row below the other, with a colour bar for the first two maps and one for the difference."""
-    m = maps.Frame(places, box=(5.0, 5.0))
+    m = maps.Frame(places, box=(5.0, 4.0))
+    if m.dx * m.width / (m.region[1] - m.region[0]) < 1.5:  # cm between two coordinates: their numbers would touch
+        m.dx *= 2
     ring = maps.hull_ring(m.lon, m.lat)
     gap, bar = 0.9, 2.1  # cm
     left = (1.8, 1.8 + m.width + gap, 1.8 + 2 * m.width + gap + bar)

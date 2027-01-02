@@ -16,7 +16,7 @@ V(x,y) = V_0\left[1 + a\,\sin\frac{\pi x}{s}\,\sin\frac{\pi y}{s}\right], \qquad
 
 ![输入图案和六个深度上恢复的图案](../figures/dense/checker.svg)
 
-*[密集台阵](../tutorials/dense.zh.md)的 3 km 棋盘：输入图案，以及六个深度上的结果和恢复的振幅比例。*
+*[密集台阵](../examples/basin_fault.zh.md)的 3 km 棋盘：输入图案，以及六个深度上的结果和恢复的振幅比例。*
 
 结果还取决于棋盘的走时怎样计算。在一次试验中，64 个台站，间距约 2 km，波长 2 km：格子为波长的两倍时几乎完全恢复；等于一个波长时，走时按射线计算恢复 65 % 的振幅，按波计算只恢复 30 %；半个波长的格子不能恢复。
 
@@ -26,7 +26,7 @@ V(x,y) = V_0\left[1 + a\,\sin\frac{\pi x}{s}\,\sin\frac{\pi y}{s}\right], \qquad
 
 `swant checker --joint` 检验联合反演：分别把图案放进两个未知量、只放进 Vsv、只放进 γ。后两种给出一个未知量有多少混入了另一个。
 
-`--only` 和 `--without` 检验模型中的单个异常：异常存在时能否恢复，不存在时反演会不会产生（[单个异常](../features/tests.zh.md#单个异常)）。
+`--only` 和 `--without` 检验模型中的单个异常：异常存在时能否恢复，不存在时反演会不会产生（[单个异常](../guide/resolution.zh.md#单个异常)）。
 
 棋盘只检验一种结构，能指出哪里缺少路径，但给不出某一点的分辨率（[Lévêque et al. 1993](https://doi.org/10.1111/j.1365-246X.1993.tb05605.x)；[Rawlinson & Spakman 2016](https://doi.org/10.1093/gji/ggw084)）。这要由平均核来回答。
 

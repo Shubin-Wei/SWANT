@@ -114,7 +114,7 @@ The second term of TT is a remainder of Rayleigh waves. It fades quickly with di
 I(\omega,c) = \int\left[\mathrm{TT}\,J_1'(kr) + \mathrm{RR}\,\frac{J_1(kr)}{kr}\right] r\,\mathrm{d}r
 ```
 
-The measurement of a pair is the one above, applied to TT, with H₀⁽²⁾ − H₂⁽²⁾ in place of H₀⁽²⁾. How to run it: [Love waves](../features/inversion.md#love-waves).
+The measurement of a pair is the one above, applied to TT, with H₀⁽²⁾ − H₂⁽²⁾ in place of H₀⁽²⁾. How to run it: [Love waves](../guide/radial_anisotropy.md#love-waves).
 
 ### Azimuths of the horizontal channels
 
@@ -136,7 +136,7 @@ When the noise comes from all sides, the phase of a pair gives the true velocity
 
 ![Energy of the noise by azimuth, and velocity errors before and after the correction](../figures/features/noise_direction.svg)
 
-*Synthetic records with noise mostly from 240°. Left: energy of the noise by azimuth, true and estimated. Right: errors of the phase velocity against the azimuth of the path, for paths of 2–3 wavelengths, before and after the correction.*
+*Synthetic records with noise mostly from 240°. Left: energy of the noise by azimuth, true (colours) and estimated (line). Right: median error of the phase velocity against the azimuth of the path, for paths of 2–3 wavelengths, before and after the correction.*
 
 A smooth variation of the energy does little harm: with the east 4.5 times as strong as the west, the errors of paths of 4 wavelengths stay near zero. A narrow beam does more. With 80 % of the energy from a sector of 45°, paths at 40–65° from the middle of the beam are off by up to 14 %, those within 25° of it by less than 1 %.
 

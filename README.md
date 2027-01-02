@@ -23,7 +23,7 @@ SWANT is open-source software for imaging with the surface waves in ambient seis
 
 ![Vs at six depths from records of the USArray](https://raw.githubusercontent.com/Shubin-Wei/SWANT/main/docs/figures/regional/slices.svg)
 
-*Shear velocity from three months of USArray records ([tutorial](https://shubin-wei.github.io/SWANT/en/tutorials/regional.html)).*
+*Shear velocity from three months of USArray records ([guide](https://shubin-wei.github.io/SWANT/en/guide/inversion.html)).*
 
 ## Installation
 
@@ -35,7 +35,7 @@ conda activate swant
 pip install swant
 ```
 
-The page [Installation](https://shubin-wei.github.io/SWANT/en/installation.html) has a first example; [Preparing data](https://shubin-wei.github.io/SWANT/en/prepare.html) shows how to start with your own records.
+The page [Installation](https://shubin-wei.github.io/SWANT/en/installation.html) has a first example; [Preparing data](https://shubin-wei.github.io/SWANT/en/guide/data.html) shows how to start with your own records.
 
 ## Citation
 

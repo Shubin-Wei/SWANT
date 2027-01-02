@@ -8,7 +8,7 @@ Results of SWANT are compared here with known models and with published results 
 
 ### Dense array
 
-The records of the tutorial [Dense array](tutorials/dense.md) are computed for a known model with a basin, a fault zone and a granite body.
+The records of the example [Vs below a basin and a fault zone](examples/basin_fault.md) are computed for a known model with a basin, a fault zone and a granite body.
 
 ![Vs at three depths: true, SWANT, difference](figures/validation/dense.svg)
 
@@ -20,7 +20,7 @@ The median difference is 11 % at 0.2 km and at most 6 % between 0.4 and 2 km. Th
 - in and below the basin it is too slow, because its sharp bottom is smoothed over depth;
 - beside the fault zone the slow strip is wider and weaker than the true one.
 
-The [tutorial](tutorials/dense.md#comparison-with-the-true-model) shows sections through both models, and [Line of stations](tutorials/line.md#comparison-with-the-true-model) the same comparison for a line.
+The [example](examples/basin_fault.md#model-and-comparison) shows sections through both models, and [Vs section along a line](examples/line_section.md#model-and-comparison) the same comparison for a line.
 
 ### Radial anisotropy
 
@@ -36,7 +36,7 @@ Outside the two areas the true value is zero. There 90 % of the nodes lie betwee
 
 ## Western United States: phase velocities
 
-**Data.** Vertical records of 92 stations of the USArray Transportable Array (network [TA](https://doi.org/10.7914/SN/TA)), October to December 2008; the records of the tutorial [Regional network](tutorials/regional.md).
+**Data.** Vertical records of 92 stations of the USArray Transportable Array (network [TA](https://doi.org/10.7914/SN/TA)), October to December 2008; the records of the [guide](guide/data.md).
 
 **Reference.** The phase-velocity maps [USANT15](https://www.ldeo.columbia.edu/~ekstrom/Projects/ANT/USANT15/) of Ekström (2017, [doi:10.1016/j.pepi.2017.07.010](https://doi.org/10.1016/j.pepi.2017.07.010)), from the ambient noise recorded by the whole network.
 
