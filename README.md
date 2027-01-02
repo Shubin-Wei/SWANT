@@ -1,51 +1,46 @@
 <h1><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/_static/logo/logo-dark.svg">
-    <img src="docs/_static/logo/logo-light.svg" alt="SWANT" height="72">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Shubin-Wei/SWANT/main/docs/_static/logo/logo-dark.svg">
+    <img src="https://raw.githubusercontent.com/Shubin-Wei/SWANT/main/docs/_static/logo/logo-light.svg" alt="SWANT" height="72">
 </picture></h1>
 
-**Surface-Wave Ambient Noise Tomography, from local dense arrays to regional networks.**
+**Surface-Wave Ambient Noise Tomography**
 
 [![tests](https://github.com/Shubin-Wei/SWANT/actions/workflows/tests.yml/badge.svg)](https://github.com/Shubin-Wei/SWANT/actions/workflows/tests.yml)
 [![docs](https://img.shields.io/badge/docs-website-blue)](https://shubin-wei.github.io/SWANT/en/)
-[![Python](https://img.shields.io/badge/python-3.12%20%7C%203.13-blue)](pyproject.toml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![Python](https://img.shields.io/badge/python-3.12%2B-blue)](https://github.com/Shubin-Wei/SWANT/blob/main/pyproject.toml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](https://github.com/Shubin-Wei/SWANT/blob/main/LICENSE)
 
-[中文](README.zh.md) | English
+[中文](https://github.com/Shubin-Wei/SWANT/blob/main/README.zh.md) | English
 
-SWANT is a Python program that images the ground with the surface waves in ambient seismic noise: from continuous seismic records to a three-dimensional shear-velocity model. Each step is one command. It takes areal arrays and lines, records or existing correlations, Rayleigh and Love waves; besides Vs and Vsh it gives radial anisotropy and maps of phase and group velocity.
+SWANT is open-source software for imaging with the surface waves in ambient seismic noise. It covers all steps from continuous seismic records to a three-dimensional shear-velocity model: cleaning, cross-correlation, dispersion measurement, inversion and resolution tests. It is suited to dense arrays, lines of stations and regional networks.
 
-**Documentation: [shubin-wei.github.io/SWANT](https://shubin-wei.github.io/SWANT/en/)**, with a [tutorial](https://shubin-wei.github.io/SWANT/en/tutorial/download.html), a [gallery](https://shubin-wei.github.io/SWANT/en/gallery/imaging.html) with the commands of every example, and [comparisons with true](https://shubin-wei.github.io/SWANT/en/validation/synthetic.html) and [published models](https://shubin-wei.github.io/SWANT/en/validation/published.html)
+- Shear velocity from Rayleigh or Love waves, by direct inversion or by velocity maps
+- Radial and azimuthal anisotropy
+- Checkerboards, averaging kernels and the standard deviation of the model
+- Direction of the noise, sources near the array, orientation of sensors and station clocks
 
-![The steps of SWANT, from continuous records to a tested velocity model](docs/figures/workflow.svg)
+**Documentation: [shubin-wei.github.io/SWANT](https://shubin-wei.github.io/SWANT/en/)**
 
-## Install
+![Vs at six depths from records of the USArray](https://raw.githubusercontent.com/Shubin-Wei/SWANT/main/docs/figures/regional/slices.svg)
 
-Linux, with conda (or mamba) and git:
+*Shear velocity from three months of USArray records ([tutorial](https://shubin-wei.github.io/SWANT/en/tutorials/regional.html)).*
+
+## Installation
+
+On Linux, macOS, or Windows with WSL 2:
 
 ```bash
-git clone https://github.com/Shubin-Wei/SWANT.git
-cd SWANT
-conda env create -f environment.yml
+conda create -n swant -c conda-forge python gmt pygmt obspy numba h5py
 conda activate swant
-swant check
+pip install swant
 ```
 
-Conda also installs GMT and PyGMT, which draw the figures.
-
-## A two-minute example
-
-One day of synthetic noise at 36 stations, from records to a 3-D Vs model on 8 cores:
-
-```bash
-bash examples/quick/run.sh ../swant_quick 8
-```
-
-The figures are in `../swant_quick/output/<step>/figures/`. To start with your own records, see [Preparing data](https://shubin-wei.github.io/SWANT/en/prepare.html).
+The page [Installation](https://shubin-wei.github.io/SWANT/en/installation.html) has a first example; [Preparing data](https://shubin-wei.github.io/SWANT/en/prepare.html) shows how to start with your own records.
 
 ## Citation
 
-Please cite the methods you use, in particular Fang et al. (2015) for the 3-D inversion, and this software ([how](https://shubin-wei.github.io/SWANT/en/citing.html)).
+Please cite this software, and Fang et al. (2015) if you use the three-dimensional inversion ([how to cite](https://shubin-wei.github.io/SWANT/en/citing.html)).
 
 ## License
 
-MIT. The inversion (`swant/inversion/dsurf_*.py`) is a Python port of DSurfTomo (Fang et al. 2015; MIT licence), including its fast-marching travel times from FMST (Rawlinson & Sambridge 2005) and surfdisp96 of Computer Programs in Seismology (Herrmann 2013; MIT licence); their notices are in [LICENSE](LICENSE).
+MIT. The inversion (`swant/inversion/dsurf_*.py`) is a Python port of DSurfTomo (Fang et al. 2015; MIT licence), including its fast-marching travel times from FMST (Rawlinson & Sambridge 2005) and surfdisp96 of Computer Programs in Seismology (Herrmann 2013; MIT licence); their notices are in [LICENSE](https://github.com/Shubin-Wei/SWANT/blob/main/LICENSE).
