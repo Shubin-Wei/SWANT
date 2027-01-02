@@ -122,6 +122,26 @@ def test_failed_remote_relief_is_tried_once(tmp_path, monkeypatch):
 
 
 @pytest.mark.skipif(not gmt.available(), reason="needs PyGMT")
+def test_a_mistake_in_a_figure_is_not_taken_for_missing_relief(tmp_path, monkeypatch):
+    monkeypatch.setattr(gmt, "relief", lambda *a: {})
+
+    def make(canvas, ground):
+        raise ValueError("no finite values")
+
+    messages = []
+    with pytest.raises(ValueError, match="no finite values"):
+        gmt.draw({"plots": {"relief": "@here", "dpi": 50}}, make, str(tmp_path / "x"), messages.append, (0, 1, 0, 1))
+    assert not messages
+
+
+@pytest.mark.skipif(not gmt.available(), reason="needs PyGMT")
+def test_the_colour_of_no_value_is_in_no_table(tmp_path):
+    path = gmt.Canvas(str(tmp_path)).cpt("grey", ["#000000", "#ffffff"], 0, 1)
+    nan = [ln.split()[1] for ln in open(path) if ln.startswith("N")]
+    assert nan == ["255/0/254"]  # drawn transparent, as every node of that colour
+
+
+@pytest.mark.skipif(not gmt.available(), reason="needs PyGMT")
 def test_imported_curves_use_the_same_axis_for_each_pair(tmp_path, monkeypatch):
     from types import SimpleNamespace
 

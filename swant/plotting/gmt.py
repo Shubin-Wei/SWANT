@@ -96,7 +96,10 @@ class Canvas:
             table = os.path.join(self.tmp, name + "_colours.cpt")
             with open(table, "w") as fh:
                 fh.writelines("%s %s\n" % pair for pair in zip(nodes[:-1], nodes[1:]))
-        pygmt.makecpt(cmap=table, series=[lo, hi], background=True, output=path)
+        # nodes without a value are drawn transparent, and with them all of the same colour: none of the tables has this
+        # one, while the grey of GMT, 128/128/128, lies in those of greys
+        with pygmt.config(COLOR_NAN="255/0/254"):
+            pygmt.makecpt(cmap=table, series=[lo, hi], background=True, output=path)
         return path
 
     def at(self, x, y):
@@ -184,8 +187,9 @@ def draw(cfg, make, out, log=print, region=None):
                     for ending in (".png", ".pdf"):  # margin: descenders
                         canvas.fig.savefig(out + ending, dpi=int(cfg["plots"]["dpi"]), crop="+m0.1c")
                 return out + ".png"
-            except (pygmt.exceptions.GMTError, ValueError) as exc:  # ValueError: a tile that is no grid
-                if attempt is None:
+            except (pygmt.exceptions.GMTError, ValueError) as exc:
+                # ValueError: a tile that is no grid, or, with the relief read, a mistake in the figure itself
+                if attempt is None or (ground is not None and not isinstance(exc, pygmt.exceptions.GMTError)):
                     raise
                 if ground is None and attempt.startswith(("@", "http://", "https://")):
                     _failed_relief.add(attempt)
