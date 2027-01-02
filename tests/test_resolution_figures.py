@@ -43,7 +43,9 @@ def write(folder, line=False, errors=True, apart=1):
 
 
 def config(array):
-    plots = dict(slice_depths_km=None, vs_range_kms=None, sections=True, contours=False, dpi=60, relief=None)
+    plots = dict(
+        slice_depths_km=None, vs_range_kms=None, sections=True, section_lines=None, contours=False, dpi=60, relief=None
+    )
     return dict(data=dict(array=array, wave="rayleigh"), plots=plots)
 
 
@@ -83,7 +85,8 @@ def test_errors_are_drawn_only_when_calculated(tmp_path, monkeypatch, drawn, arr
 
 
 def test_no_colour_where_a_depth_has_no_value(tmp_path, monkeypatch, drawn):
-    """One depth without the values of the northern half of the nodes: blank there, on its map and in the sections."""
+    """One depth without the values of the northern half of the nodes: blank there, from halfway to the
+    nearest nodes with a value (0.005 degrees) on, on its map and in the sections."""
     monkeypatch.setattr(resolution_figure, "inversion_stations", lambda cfg: STATIONS)
     write(tmp_path)
     table = np.genfromtxt(tmp_path / "resolution.csv", delimiter=",", names=True)
@@ -92,22 +95,29 @@ def test_no_colour_where_a_depth_has_no_value(tmp_path, monkeypatch, drawn):
     table["horizontal_resolution_km"][(table["depth_km"] == depths[1]) & (table["lat"] > middle)] = np.nan
     np.savetxt(tmp_path / "resolution.csv", table, delimiter=",", header=",".join(names), comments="")
     resolution_figure.make(config("areal"), Results(tmp_path))
-    north = [bool(np.isfinite(g.sel(lat=slice(middle + 0.001, None))).any()) for g in drawn["resolution_length"]]
+    north = [bool(np.isfinite(g.sel(lat=slice(middle + 0.006, None))).any()) for g in drawn["resolution_length"]]
     assert north == [True, False, True]
     for row in drawn["resolution_length_sections"]:
         length = np.nan_to_num(np.diff(row.shown).ravel())
-        assert length[1] < 0.9 * length[0] and length[0] == length[2]
+        assert length[0] == length[2]
+        _, (_, south), (_, north) = row.line
+        if abs(north - south) > 0.01:
+            assert length[1] < 0.9 * length[0]
+        else:  # along the last nodes with a value
+            assert length[1] == length[0]
 
 
-def test_values_between_the_nodes_and_nothing_beyond_them():
+def test_values_as_far_as_the_stations_but_not_around_a_node_without_one():
     x, y = (q.ravel() for q in np.meshgrid(np.arange(6.0), np.arange(6.0), indexing="ij"))
     keep = x + y > 0  # without the first corner
     table = np.rec.fromarrays([x[keep], y[keep], x[keep]], names="lon,lat,v")
-    lon, lat, v = resolution_figure.surface(table, "v", np.c_[x, y])
-    outside = np.add.outer(lon, lat) < 1 - 1e-9
-    assert np.isnan(v[outside]).all() and np.isfinite(v[np.add.outer(lon, lat) > 1 + 1e-9]).all()
-    middle = slice(40, 120)
-    np.testing.assert_allclose(v[middle, middle], np.repeat(lon[middle, None], 80, axis=1), atol=1e-3)
+    lon, lat, v = resolution_figure.surface(table, "v", np.c_[x, y], np.array([(-1, -1), (6, -1), (6, 6), (-1, 6)]))
+    assert (lon[0], lon[-1], lat[0], lat[-1]) == (-1, 6, -1, 6)
+    beside = (lon[:, None] < 0.49) & (lat < 0.49)
+    assert np.isnan(v[beside]).all() and np.isfinite(v[(lon[:, None] > 0.51) | (lat > 0.51)]).all()
+    middle = (lon > 1.5) & (lon < 3.5)
+    np.testing.assert_allclose(v[middle][:, middle], np.repeat(lon[middle, None], middle.sum(), axis=1), atol=1e-2)
+    assert np.allclose(v[lon > 5.8][:, middle], 5, atol=0.1)  # beyond the nodes: the nearest value
 
 
 def test_one_evaluated_node_is_no_map(tmp_path, monkeypatch, drawn):

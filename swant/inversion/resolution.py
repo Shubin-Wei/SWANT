@@ -257,16 +257,25 @@ def depth_centre_and_thickness(kernel, thickness):
 
 
 def select_nodes(lon, lat, nz, stations, line, most):
-    """Parameter indices of nodes under the array (a line: within half a node spacing of a station), at every depth,
-    every s-th node in both directions with the smallest s that leaves at most `most` -> (indices [k], s)."""
+    """Parameter indices of nodes under the array (a line: within half a node spacing of a station), at every depth:
+    every s-th node in both directions and every s-th along the edge of the array (a line: and the last one), with the
+    smallest s that leaves at most `most` -> (indices [k], s)."""
     from ..plotting import inv_figures
 
     inside = (
         inv_figures._inside(stations, lon, lat, 1, False)[:, :, 0] if not line else near_stations(lon, lat, stations)
     )
     j, i = np.nonzero(inside)
-    for s in range(1, max(len(lon), len(lat)) + 1):
-        keep = np.arange(len(j)) % s == 0 if line else (j % s == s // 2) & (i % s == s // 2)
+    n = np.arange(len(j))
+    around = np.pad(inside, 1)
+    edge = ~(around[:-2, 1:-1] & around[2:, 1:-1] & around[1:-1, :-2] & around[1:-1, 2:])[j, i]
+    turn = np.full(len(j), -1)  # the place of a node on the way around the edge
+    turn[edge] = np.argsort(np.argsort(np.arctan2(i[edge] - i.mean(), j[edge] - j.mean()), kind="stable"))
+    for s in range(1, max(len(lon), len(lat), len(j)) + 1):
+        if line:
+            keep = (n % s == 0) | (n == len(n) - 1)
+        else:
+            keep = (j % s == s // 2) & (i % s == s // 2) | edge & (turn % s == 0)
         if 0 < keep.sum() * nz <= most:
             return (np.arange(nz)[:, None] * inside.size + j[keep] * len(lat) + i[keep]).ravel(), s
     raise ValueError("swant resolution --nodes %d: at least one node per depth is needed (%d depths)" % (most, nz))
@@ -324,7 +333,10 @@ def run(cfg, nodes=NODES, errors=False):
         lat = float(c.goxd) - np.arange(nx) * float(c.dvxd)
         stations = inv_figures.surfdata_stations(src)
         chosen, stride = select_nodes(lon, lat, nz, stations, cfg["data"]["array"] == "line", nodes)
-        step.say("%d of %d nodes: every depth, one in %d horizontally under the array" % (len(chosen), m0.size, stride))
+        step.say(
+            "%d of %d nodes: every depth, one in %d horizontally under the array and along its edge"
+            % (len(chosen), m0.size, stride)
+        )
         spacing = float(c.dvxd) * P.KM_PER_DEG
         ky, kx = P.KM_PER_DEG, P.KM_PER_DEG * np.cos(np.radians(lat.mean()))
         xy = np.c_[np.repeat(lon, nx) * kx, np.tile(lat, ny) * ky]
