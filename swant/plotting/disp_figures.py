@@ -197,7 +197,7 @@ def local_line(cfg, ref, out, log=print):
     alias = local["alias_hz"]
     fallback = ~local["picked"]
     local_pen, array_pen, alias_pen = "0.9p,black", "1.1p,#1f4e9c,5_3", "1p,#8e44ad,2_3"
-    w, h, gap, row = 6.2, 4.8, 1.8, 6.7
+    w, h, gap, row = 6.2, 3.2, 1.8, 4.2
     total = 3 * w + 2 * gap
     x0, y0 = 1.8, 1.6
     xlabel, ylabel = "Frequency (Hz)", "Phase velocity (km/s)"
@@ -206,8 +206,8 @@ def local_line(cfg, ref, out, log=print):
 
     def make(cv, relief):
         fig = cv.fig
-        cv.at(x0, y0 + 14.4)
-        section = Panel((pos[0], pos[-1]), (f[0], f[-1]), total, 4.5, log="y")
+        cv.at(x0, y0 + 10.3)
+        section = Panel((pos[0], pos[-1]), (f[0], f[-1]), total, 2.8, log="y")
         velocity = cv.cpt("local_velocity", colours.VELOCITY, *maps.rounded_range(np.nanmin(c), np.nanmax(c)))
         section.image(fig, pos, f, c, velocity)
         for i in some:
@@ -218,7 +218,7 @@ def local_line(cfg, ref, out, log=print):
         section.title(fig, "Local reference")
         section.title(fig, "Endpoints (lon, lat): (%.4f, %.4f) to (%.4f, %.4f)" % (
             local["lon"][0], local["lat"][0], local["lon"][-1], local["lat"][-1]), side="R")  # fmt: skip
-        cv.colorbar(4, 8, 9, cmap=velocity, position="JMR+o0.3c/0c+w4c/0.28c",
+        cv.colorbar(4, 8, 9, cmap=velocity, position="JMR+o0.3c/0c+w2.7c/0.28c",
                     frame=["xaf+l" + ylabel], **section.at)  # fmt: skip
 
         spectrum = cv.cpt("local_spectrum", colours.SPECTRUM, 0, 1)
@@ -233,10 +233,10 @@ def local_line(cfg, ref, out, log=print):
                 fig.plot(x=[alias] * 2, y=ax.y, pen=alias_pen, **ax.at)
             if fallback[i].any():
                 fig.plot(x=f[fallback[i]], y=c[i, fallback[i]], style="c0.13c", pen="0.7p,black", fill="white", **ax.at)
-            ax.frame(fig, xlabel, ylabel if j % 3 == 0 else "")
+            ax.frame(fig, xlabel if j + 3 >= len(some) else "", ylabel if j % 3 == 0 else "")
             ax.title(fig, "%.2f km (%.4f, %.4f)" % (pos[i], local["lon"][i], local["lat"][i]))
             if j == min(2, len(some) - 1):
-                cv.colorbar(4, 8, 9, cmap=spectrum, position="JMR+o0.3c/0c+w4c/0.28c",
+                cv.colorbar(4, 8, 9, cmap=spectrum, position="JMR+o0.3c/0c+w3c/0.28c",
                             frame=["xa0.2+lNormalised amplitude"], **ax.at)  # fmt: skip
 
         entries = [line(local_pen, "Local reference"), line(array_pen, "Whole-array reference")]
@@ -244,7 +244,7 @@ def local_line(cfg, ref, out, log=print):
             entries.append(line(alias_pen, "Spatial alias onset"))
         if fallback.any():
             entries.append(symbol("c", 0.13, "white", "0.7p,black", "Fallback"))
-        cv.at(x0, y0 + 12.4)
+        cv.at(x0, y0 + 8.4)
         legend(Panel((0, 1), (0, 1), total, 0.1), fig, entries, "TC", ncol=len(entries), inside=False)
 
     return G.draw(cfg, make, out, log)
