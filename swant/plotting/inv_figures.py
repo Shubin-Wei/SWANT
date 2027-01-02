@@ -233,8 +233,11 @@ def paths(cfg, pdir, sta, out, log=print):
         with open(path, "w") as fh:  # one segment per path
             for r in rows:
                 fh.write(">\n%.6f %.6f\n%.6f %.6f\n" % tuple(r[1:]))
-        pen, clear = ("0.3p,%s" % colours.BLUE, 50) if len(rows) < 1000 else ("0.15p,%s" % colours.BLUE, 65)
+        pen, clear = ("0.25p,gray15", 50) if len(rows) < 1000 else ("0.1p,gray15", 70)
         cv.fig.plot(data=path, pen=pen, transparency=clear, **m.at)
+        m.stations(cv.fig, colours.RED)
 
     names = ["%g %s" % (float("%.3g" % values[k - 1]), "s" if long else "Hz") for k in pick]
-    maps.panels(cfg, [None] * len(pick), names, sta, out, ncol=3, overlay=overlay, relief=True, log=log)
+    maps.panels(
+        cfg, [None] * len(pick), names, sta, out, ncol=3, overlay=overlay, show_stations=False, relief=True, log=log
+    )

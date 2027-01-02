@@ -8,7 +8,7 @@ vs_model_1d.png  (4_inv) Vs against depth: the starting model (grey, dashed), th
 residuals.png    (4_inv) travel-time residuals of all periods, observed - predicted, for the starting model (grey) and the
                  final one (red), of the travel times kept for both, with their means and standard deviations
 lcurve.png       (5_lcurve) rms roughness against rms residual of the final model for every weight of swant lcurve; red:
-                 inv.weight, the one of swant inv
+                 the corner (none when no bend is sharp enough); above: inv.weight, the one of swant inv
 starts.png       (5_starts) the starting models of swant starts (left) and the mean of the final model of each at every
                  depth (right), as in Hou et al. (2023) and Xie et al. (2021, fig. 12)
 """
@@ -18,6 +18,7 @@ import os
 import numpy as np
 
 from .. import geo
+from ..inversion.lcurve import corner
 from ..inversion.project import VS
 from . import colours
 from . import gmt as G
@@ -109,7 +110,7 @@ def lcurve(cfg, step):
     a = np.loadtxt(step.path("lcurve.csv"), delimiter=",", skiprows=1, ndmin=2)
     weight, x, y = a[:, 0], 100 * a[:, 1], 100 * a[:, 2]
     in_use = float(cfg["inv"]["weight"])
-    used = np.isclose(weight, in_use)
+    bend = corner(a[:, 4])
 
     def make(cv, relief):
         fig = cv.fig
@@ -117,13 +118,15 @@ def lcurve(cfg, step):
         dx, dy = x1 - x0, y1 - y0
         ax = Panel((x0 - 0.08 * dx, x1 + 0.14 * dx), (max(0, y0 - 0.1 * dy), y1 + 0.17 * dy), 9.0, 7.0)
         fig.plot(x=x, y=y, pen="0.8p,black,4_2", **ax.at)
-        fig.plot(x=x, y=y, style="c0.2c", fill="white", pen="0.9p,black", **ax.at)
-        for w, p, q, chosen in zip(weight, x, y, used):
-            colour = colours.RED if chosen else "black"
-            fig.text(x=p, y=q, text="%g" % w, font="9p,%s,%s" % (G.BOLD if chosen else G.FONT, colour), justify="LM",
+        for k, (w, p, q) in enumerate(zip(weight, x, y)):
+            colour = colours.RED if k == bend else "black"
+            fig.plot(
+                x=[p], y=[q], style="c0.2c", fill="white", pen="%gp,%s" % (1.6 if k == bend else 0.9, colour), **ax.at
+            )
+            fig.text(x=p, y=q, text="%g" % w, font="9p,%s,%s" % (G.FONT, colour), justify="LM",
                      angle=45, offset="0.14c/0.14c", no_clip=True, **ax.at)  # fmt: skip
         ax.frame(fig, "rms travel-time residual (%)", "rms model roughness (%)")
-        ax.title(fig, "%s (inv.weight)" % ("red: weight in use" if used.any() else "weight in use: %g" % in_use))
+        ax.title(fig, "weight in use: %g (inv.weight)%s" % (in_use, "; red: corner" if bend is not None else ""))
 
     with step.figure("lcurve"):
         G.draw(cfg, make, step.fig("lcurve"), step.say)
@@ -132,8 +135,8 @@ def lcurve(cfg, step):
 def starts(cfg, step):
     t = np.genfromtxt(step.path("starts.csv"), delimiter=",", names=True, ndmin=1)
     change = 100 * (t["start_faster_kms"].sum() / t["start_own_kms"].sum() - 1)
-    names = (("own", "of swant inv"), ("faster", "%.3g %% faster" % change), ("slower", "%.3g %% slower" % change),
-             ("linear", "linear"))  # fmt: skip
+    names = (("own", "of swant inv", "black"), ("faster", "%.3g %% faster" % change, "#c0392b"),
+             ("slower", "%.3g %% slower" % change, "#2c6fbb"), ("linear", "linear", "gray60"))  # fmt: skip
     v = np.array([t[n] for n in t.dtype.names if n.endswith("_kms")])
     margin = 0.05 * np.ptp(v)
     w, h, gap = 6.0, 9.0, 0.6
@@ -143,13 +146,13 @@ def starts(cfg, step):
         for k, (when, title) in enumerate((("start", "Starting models"), ("final", "Final models"))):
             cv.at(k * (w + gap), 0)  # the same velocities in both: how far they come together
             ax = Panel((v.min() - margin, v.max() + margin), (0, t["depth_km"].max()), w, h, down=True)
-            for (name, _), colour in zip(names, colours.LINES):
+            for name, _, colour in names[::-1]:
                 x, y = _layers(t["depth_km"], t["%s_%s_kms" % (when, name)])
-                fig.plot(x=x, y=y, pen="1.5p,%s" % colour, **ax.at)
+                fig.plot(x=x, y=y, pen="1.6p,%s" % colour, **ax.at)
             ax.frame(fig, "%s (km/s)" % VS[cfg["data"]["wave"]], "Depth (km)", left=k == 0)
             ax.title(fig, title)
             if k == 0:  # the colours of both
-                legend(ax, fig, [line("1.5p,%s" % c, text) for (_, text), c in zip(names, colours.LINES)], "BL")
+                legend(ax, fig, [line("1.6p,%s" % c, text) for _, text, c in names], "BL")
 
     with step.figure("starts"):
         G.draw(cfg, make, step.fig("starts"), step.say)

@@ -674,7 +674,7 @@ def test_correlations_through_time_a_row_for_every_day_of_a_long_record(tmp_path
     step = SimpleNamespace(path=lambda name: str(tmp_path / name), fig=lambda name: str(tmp_path / name), say=print)
     with h5py.File(step.path("stack.h5"), "w") as h:
         h.attrs["notches_hz"] = "[]"
-    monkeypatch.setattr(cc_figures, "_pair_rows", lambda *args: (x[keep], np.ones(len(keep)), start[keep], 28800.0))
+    monkeypatch.setattr(cc_figures, "pair_rows", lambda *args: (x[keep], np.ones(len(keep)), start[keep], 28800.0))
     drawn = []
 
     def draw(cfg, make, out, log):

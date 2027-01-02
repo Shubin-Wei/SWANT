@@ -91,7 +91,9 @@ def test_kernel_sections_reach_the_bottom_of_the_last_layer(tmp_path, monkeypatc
     panels, frames = [], []
     monkeypatch.setattr(gmt, "draw", lambda cfg, make, *args, **kwargs: make(Mock(), None))
     monkeypatch.setattr(
-        sections, "picture", lambda cv, r, cpt, length, wide, tall, zmax, *args: panels.append((r.model[-2][-1], zmax))
+        sections,
+        "picture",
+        lambda cv, r, cpt, length, wide, tall, zmax, *args, **kw: panels.append((r.model[-2][-1], zmax)),
     )
     monkeypatch.setattr(sections, "ends", lambda *args, **kwargs: None)
     monkeypatch.setattr(kernels_figure, "outline", lambda fig, ellipse, node, frame: frames.append(frame["region"][-1]))

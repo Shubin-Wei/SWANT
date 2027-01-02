@@ -73,6 +73,9 @@ class Frame:
         elif relief:
             fig.grdimage(relief["shade"], cmap=relief["grey"], **self.at)
 
+    def stations(self, fig, colour="black"):
+        fig.plot(x=self.lon, y=self.lat, style="t%.3fc" % self.symbol(), fill=colour, pen="0.3p,white", **self.at)
+
     def finish(self, fig, stations=True, scale=True, left=True, bottom=True, name=None):
         """What lies on top: the stations, the frame with its coordinates, the scale bar, the name of the map above
         its upper left corner."""
@@ -80,7 +83,7 @@ class Frame:
         from pygmt.params import Position
 
         if stations:
-            fig.plot(x=self.lon, y=self.lat, style="t%.3fc" % self.symbol(), fill="black", pen="0.3p,white", **self.at)
+            self.stations(fig)
         with pygmt.config(**G.MAP_FRAME, **G.geo_format(self.dx, self.dy)):
             sides = ("W" if left else "w") + ("S" if bottom else "s") + "ne"
             steps = ["xa%gf%g" % (self.dx, self.dx), "ya%gf%g" % (self.dy, self.dy)]
@@ -124,6 +127,12 @@ def _coordinates(lo, hi, n):
         n *= 1.5
 
 
+def terrain(cv, relief):
+    """The colour table of the elevations."""
+    lo, hi = np.nanpercentile(relief["topo"], (0.5, 99.9))
+    return cv.cpt("terrain", colours.TERRAIN, float(lo), float(hi))
+
+
 def station_map(cfg, stations, out, log=print, *, unused=None):
     """The stations with cleaned data as black triangles, unused ones of the station table as open circles, on coloured
     relief; each {name: dict(lon, lat)}."""
@@ -134,8 +143,7 @@ def station_map(cfg, stations, out, log=print, *, unused=None):
     def make(cv, relief):
         fig = cv.fig
         if relief:
-            lo, hi = np.nanpercentile(relief["topo"], (0.5, 99.9))
-            table = cv.cpt("terrain", colours.TERRAIN, float(lo), float(hi))
+            table = terrain(cv, relief)
             m.ground(fig, relief, table)
         if unused:
             fig.plot(

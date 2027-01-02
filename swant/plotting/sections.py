@@ -31,7 +31,6 @@ class Section:
     label: str
     name: str = ""
     shown: object = (-np.inf, np.inf)  # distances (km) between which it is drawn, or a row of them for each depth
-    box: tuple | None = None  # outlined: distances (km) of its ends, depths of its top and bottom
 
 
 def along(model, a, b, zmax):
@@ -119,7 +118,7 @@ def sections(cfg, rows, stations, out, zmax=None, *, where=True, contours=None, 
                 y -= 0.7 + (GROUND if relief else 0.15)
                 cv.at(x0, y)
                 ground(cv, heights[name], unit, L, w, near(stations, a, b, is_line))
-                named = directions(a, b) if is_line else (name, name + "'")
+                named = (name, name + "'") if where and not is_line else directions(a, b)
                 ends(cv.fig, w, *named, above=(GROUND if relief else 0.3) + 0.12)
             y -= tall + (0 if first[i] else 0.25)
             cv.at(x0, y)
@@ -193,8 +192,8 @@ def ends(fig, w, start, end, above=GROUND + 0.12):
                  offset="0c/%.2fc" % above, region=[0, 1, 0, 1], projection="X%.3fc/1c" % w)  # fmt: skip
 
 
-def picture(cv, r, cpt, L, w, tall, zmax, contours, bottom, axis=None):
-    """The section r in a frame of w x tall cm; bottom: with the numbers of the distance."""
+def picture(cv, r, cpt, L, w, tall, zmax, contours, bottom, axis=None, left=True):
+    """The section r in a frame of w x tall cm; bottom, left: with the numbers of the distance, of the depth."""
     import xarray as xr
 
     fig = cv.fig
@@ -212,17 +211,20 @@ def picture(cv, r, cpt, L, w, tall, zmax, contours, bottom, axis=None):
         fig.grdcontour(grid, levels=step, annotation="%g+f7p,%s" % (2 * step, G.FONT), pen="0.35p,gray20",
                        label_placement="d4c", **here)  # fmt: skip
     x = "xa%gf%g" % ((G.nice_step(L, 6),) * 2)
-    depth = "ya%gf%g+lDepth (km)" % ((G.nice_step(zmax, 4),) * 2)
+    depth = "ya%gf%g" % ((G.nice_step(zmax, 4),) * 2) + ("+lDepth (km)" if left else "")
     if axis:
         numbers = os.path.join(cv.tmp, "axis.txt")
         with open(numbers, "w") as fh:
             fh.writelines("%g a %s\n" % pair for pair in axis[1].items())
         depth = "yc%s+l%s" % (numbers, axis[0])
-    fig.basemap(frame=["WSen" if bottom else "Wsen", x + ("+lDistance (km)" if bottom else ""), depth], **here)
-    if r.box is not None:
-        x0, x1, top, bottom_km = r.box
-        for pen in ("2.6p,white", "1.2p,black"):
-            fig.plot(x=[x0, x1, x1, x0, x0], y=[top, top, bottom_km, bottom_km, top], pen=pen, **here)
+    fig.basemap(
+        frame=[
+            ("W" if left else "w") + ("S" if bottom else "s") + "en",
+            x + ("+lDistance (km)" if bottom else ""),
+            depth,
+        ],
+        **here,
+    )
     if r.name:
         fig.text(position="BL", text=r.name, font="9p,%s" % G.BOLD, offset="0.15c/0.15c", fill="white@15",
                  clearance="0.08c", **here)  # fmt: skip

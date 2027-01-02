@@ -1,6 +1,8 @@
 """Figures of swant checker --recover, --only and --without (5_checker_*/figures/checker), from data/model.csv and
-box.csv: the true model above what came back of it, at ROW depths in each figure (checker_2 ...), or as sections along a
-line array, in the same colours; the box is outlined."""
+box.csv, in the same colours: the true model above what came back of it.
+
+checker   sections: along a line array, or from west to east through the middle of the box
+maps      an areal array: both at ROW depths in each figure (maps_2 ...); without a box (--recover) they are in checker"""
 
 import os
 
@@ -25,27 +27,22 @@ def make(cfg, step):
     sta = inversion_stations(cfg)
     look = colours.CHANGE, change_range(models, box)
     label = "@~D@~%s (%%)" % VS[cfg["data"]["wave"]]
-    if cfg["data"]["array"] == "line":
-        (line,) = tracks(cfg, sta, models[0])
-        shown = None if box is None else (*maps.inside_ring(line, outline(box)), *box[4:])
-        rows = [Section(line, v, *look, label, name, box=shown) for v, name in zip(models, NAMES)]
+    is_line = cfg["data"]["array"] == "line"
+    if is_line or box is not None:
+        line = tracks(cfg, sta, models[0])[0] if is_line else through(box, sta)
+        rows = [Section(line, v, *look, label, name) for v, name in zip(models, NAMES)]
         with step.figure("checker"):
             sections(cfg, rows, sta, step.fig("checker"), where=False, contours=False, log=step.say)
+    if is_line:
         return
     lon, lat, dep, _ = models[0]
-    for file, depths in sheets("checker", depths_shown(cfg, dep, box), ROW):
+    for file, depths in sheets("checker" if box is None else "maps", depths_shown(cfg, dep, box), ROW):
         panels = [(what, model[3], z) for what, model in zip(NAMES, models) for z in depths]
-
-        def overlay(k, cv, frame):
-            if box is not None and box[4] <= panels[k][2] <= box[5]:
-                for pen in ("2.6p,white", "1.2p,black"):
-                    cv.fig.plot(x=outline(box)[:, 0], y=outline(box)[:, 1], pen=pen, **frame.at)
-
         layers = [(lon, lat, v[:, :, int(np.argmin(np.abs(dep - z)))]) for _, v, z in panels]
         names = ["%s, %g km" % (what, z) for what, _, z in panels]
         with step.figure(file):
             maps.panels(cfg, layers, names, sta, step.fig(file), *look, label, ncol=len(depths), one_bar=True,
-                        overlay=overlay, log=step.say)  # fmt: skip
+                        log=step.say)  # fmt: skip
 
 
 def read_box(path):
@@ -53,9 +50,10 @@ def read_box(path):
     return np.loadtxt(path, delimiter=",", skiprows=1)[: len(BOX_COLUMNS[:6])] if os.path.exists(path) else None
 
 
-def outline(box):
-    west, east, south, north = box[:4]
-    return np.array([(west, south), (east, south), (east, north), (west, north), (west, south)])
+def through(box, sta):
+    """The line from west to east through the middle of the box, as long as the stations reach."""
+    lon, lat = [s["lon"] for s in sta.values()], (box[2] + box[3]) / 2
+    return maps.inside_hull(("A", (min(lon), lat), (max(lon), lat)), sta)
 
 
 def change_range(models, box):

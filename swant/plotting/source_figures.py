@@ -1,5 +1,5 @@
 """Figure of swant sources (5_sources/figures/sources), from the files in its data/, a map for every band: how well the
-correlations fit a source at each point, relative to the best one (dB), blank below -6 dB; star: a source or scatterer above
+correlations fit a source at each point, relative to the best one (0 to 1); star: a source or scatterer above
 the limit; line around it: its focal spot, where a single source there would fit half as well; arrow: only the direction of
 the source is resolved.  The fits, their limits and the plane waves are in bands.csv and sources.csv."""
 
@@ -12,8 +12,7 @@ from ..inversion.run import read_table
 from . import colours, maps, style
 from . import gmt as G
 
-FLOOR = -6.0  # dB
-AROUND = 0.35  # of the extent of the stations, beyond them on each side
+AROUND = 0.2  # of the extent of the stations, beyond them on each side
 
 
 def make(cfg, step):
@@ -40,13 +39,13 @@ def make(cfg, step):
         names = [band_name(row["fmin_hz"], row["fmax_hz"], long) for row in bands]
         maps.panels(
             cfg,
-            [grids[b].decibels() for b in bands["band"]],
+            [grids[b].relative() for b in bands["band"]],
             names,
             stations,
             step.fig("sources"),
             colours.SPECTRUM,
-            (FLOOR, 0.0),
-            "Relative fit (dB)",
+            (0.0, 1.0),
+            "Relative fit",
             one_bar=True,
             overlay=overlay,
             region=region,
@@ -68,10 +67,8 @@ class Fields:
         v[np.maximum(np.abs(self.x), np.abs(self.y)) > axis[-1]] = np.nan
         return xr.DataArray(v, coords=dict(lat=self.lat, lon=self.lon), dims=("lat", "lon"))
 
-    def decibels(self):
-        relative = self.grid("b") / float(self.band["b"][:].max())
-        v = 10 * np.log10(relative.where(relative > 0))
-        return v.where(v >= FLOOR)
+    def relative(self):
+        return self.grid("b") / float(self.band["b"][:].max())
 
 
 def arrow(fig, m, azimuth):

@@ -336,11 +336,11 @@ def polar(canvas, s, v, top, size, cpt, peak):
     fig.text(x=270, y=top / 2, text="slowness (s/km)", font="7p,%s" % G.FONT, offset="0c/0.2c", **at)
 
 
-def _pair_rows(step, p):
-    """Sub-stacks of pair p in time order -> (rows, segment counts, start times (s since 1970), length (s))."""
+def pair_rows(days, p):
+    """Sub-stacks of pair p, from the files of the folder days, in time order -> (rows, segment counts, start times (s since 1970), length (s))."""
     rows, w, start, length = [], [], [], 86400.0
-    for f in sorted(f for f in os.listdir(step.path("days")) if f.endswith(".h5")):
-        with h5py.File(step.path("days", f), "r") as h:
+    for f in sorted(f for f in os.listdir(days) if f.endswith(".h5")):
+        with h5py.File(os.path.join(days, f), "r") as h:
             gp = h["pair"][:]
             k = np.searchsorted(gp, p)
             if k >= gp.size or gp[k] != p:
@@ -357,7 +357,7 @@ def _pair_rows(step, p):
 
 
 def through_time(cfg, step, p, name, d, fs, maxlag, band, vel, period):
-    x, w, start, length = _pair_rows(step, p)
+    x, w, start, length = pair_rows(step.path("days"), p)
     if len(x) < 2:
         return
     from ..spectral_lines import apply_notches

@@ -1,8 +1,8 @@
 """Figures of swant joint (5_joint/figures), from the files in its data/:
 
 vs_model             the one Vs for both waves: depth slices, or the section along a line array, drawn as those of swant inv
-anisotropy           an areal array: maps of Vsv (left) and of the radial anisotropy (right), a row for each depth, up to
-                     three in a figure (anisotropy_2 ...)
+anisotropy           an areal array: maps of Vsv (above) and of the radial anisotropy (below), a column for each depth, up
+                     to three in a figure (anisotropy_2 ...)
 anisotropy_sections  the same along the sections of swant inv, the anisotropy below Vsv
 
 The radial anisotropy is 200 (Vsh - Vsv) / (Vsh + Vsv) in percent (anisotropy_percent of anisotropic_model.csv): positive,
@@ -22,7 +22,7 @@ from . import checker_figures, colours, maps
 from . import inv_figures as F
 from .sections import Section, sections
 
-ROWS = 3  # depths in one figure of maps
+COLUMNS = 3  # depths in one figure of maps
 ANISOTROPY = "Radial anisotropy (%)"
 
 
@@ -63,17 +63,23 @@ def make(cfg, step):
 def anisotropy_maps(cfg, step, vsv, anisotropy, half, sta):
     lon, lat, dep, v = vsv
     inside = F._inside(sta, lon, lat, 1, False)[:, :, 0]
-    for figure, depths in F.sheets("anisotropy", F.slice_depths(cfg, dep), ROWS):
-        layers, names, looks = [], [], []
-        for z in depths:
-            k = int(np.argmin(np.abs(dep - z)))
-            layers += [(lon, lat, v[:, :, k]), (lon, lat, anisotropy[3][:, :, k])]
-            names += ["Vsv, %g km" % z, "Anisotropy, %g km" % z]
-            looks.append((colours.VELOCITY, maps.velocity_range(v[:, :, k][inside]), "Vsv (km/s)"))
-            looks.append((colours.ANISOTROPY, (-half, half), ANISOTROPY))
+    for figure, depths in F.sheets("anisotropy", F.slice_depths(cfg, dep), COLUMNS):
+        ks = [int(np.argmin(np.abs(dep - z))) for z in depths]
+        layers = [(lon, lat, values[:, :, k]) for values in (v, anisotropy[3]) for k in ks]
+        names = ["%s, %g km" % (quantity, z) for quantity in ("Vsv", "Anisotropy") for z in depths]
+        looks = [(colours.VELOCITY, maps.velocity_range(v[:, :, k][inside]), "Vsv (km/s)") for k in ks]
+        looks += [(colours.ANISOTROPY, (-half, half), ANISOTROPY)] * len(ks)
         with step.figure(figure):
             maps.panels(
-                cfg, layers, names, sta, step.fig(figure), *map(list, zip(*looks)), ncol=2, relief=False, log=step.say
+                cfg,
+                layers,
+                names,
+                sta,
+                step.fig(figure),
+                *map(list, zip(*looks)),
+                ncol=len(ks),
+                relief=False,
+                log=step.say,
             )
 
 

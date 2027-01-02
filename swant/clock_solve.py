@@ -12,7 +12,7 @@ from .plotting.maps import hull_ring, inside_polygon
 
 SIGMA_MULT = 3.0  # 3-sigma significance threshold (standard Gaussian / disp_qc.py)
 HUBER_K = 1.345  # 95 % asymptotic efficiency constant for Huber IRLS (Huber 1964)
-BEAM_DB = 6.0  # peak-to-median contrast on surface-wave slowness ring (4x power; matches source_figures.py FLOOR)
+BEAM_DB = 6.0  # peak-to-median contrast on surface-wave slowness ring (4x power)
 LOCAL_SOURCE_RATIO = 2.0  # Bartlett local-to-plane-wave limit (matches noise_sources.Search.beside plane_fit < 0.5)
 
 
