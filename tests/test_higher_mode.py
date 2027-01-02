@@ -12,14 +12,14 @@ from swant.dispersion import empty_result
 from swant.inversion.dsurf_overtone import overtone
 from swant.signal import grid_freqs
 
-SCRIPTS = os.path.join(os.path.dirname(__file__), "..", "examples", "scripts")
+DATA = os.path.join(os.path.dirname(__file__), "data")
 
 
 def test_overtone_of_a_layered_model_is_that_of_cps():
-    """examples/scripts/modes_layered.csv: the modes of models.txt from Computer Programs in Seismology."""
-    rows = [s.split("#")[0].split() for s in open(os.path.join(SCRIPTS, "models.txt"))]
+    """data/modes_layered.csv: the modes of data/models.txt from Computer Programs in Seismology."""
+    rows = [s.split("#")[0].split() for s in open(os.path.join(DATA, "models.txt"))]
     h, a, b, r = np.array([v for v in rows if len(v) == 4], np.float32).T
-    mode, f, c = np.loadtxt(os.path.join(SCRIPTS, "modes_layered.csv"), delimiter=",", skiprows=1, usecols=(0, 1, 2)).T
+    mode, f, c = np.loadtxt(os.path.join(DATA, "modes_layered.csv"), delimiter=",", skiprows=1, usecols=(0, 1, 2)).T
     f1, c1 = f[mode == 1], c[mode == 1]
     above = lambda x: 1.002 * np.interp(x, f[mode == 0], c[mode == 0])  # noqa: E731  (the table is rounded to 1 m/s)
     got = overtone(len(h), h, a, b, r, 1 / f1, above(f1))
@@ -45,7 +45,7 @@ P = dict(
 )
 
 
-TABLE = np.loadtxt(os.path.join(SCRIPTS, "modes_layered.csv"), delimiter=",", skiprows=1, usecols=(0, 1, 2)).T
+TABLE = np.loadtxt(os.path.join(DATA, "modes_layered.csv"), delimiter=",", skiprows=1, usecols=(0, 1, 2)).T
 
 
 def mode(m, f):
@@ -174,7 +174,7 @@ def test_config_refuses_what_the_correction_cannot_use(tmp_path, change, said):
 
     model = tmp_path / "model.txt"
     model.write_text("0 1.0\n1 2.0\n")
-    cfg = config.load(os.path.join(SCRIPTS, "..", "example.yaml"))
+    cfg = config.load(os.path.join(DATA, "..", "..", "examples", "example.yaml"))
     cfg["output_dir"] = str(tmp_path / "out")
     cfg["disp"]["higher_mode_model"] = str(model)
     for section, values in change.items():
