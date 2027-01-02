@@ -183,7 +183,7 @@ disp:
 ```
 
 - `reference` 和各项 `fj_…`：见[参考曲线](guide/dispersion.zh.md#参考曲线)。`fj_method: mfj` 为 Xi 等（2021）的方法，`fj` 为 Wang 等（2019）的方法。
-- `fj_correlations: ZR-RZ`（Hu 等，2020）需要 `cc.horizontal_config` 和 `fj_areal_window_wavelengths`。软层覆盖在硬岩上时基阶模式为顺进运动，不能使用。
+- `fj_correlations: ZR-RZ`（Hu 等，2020）需要 `cc.horizontal_config` 和 `fj_areal_window_wavelengths`。基阶本身为顺进时不能使用，例如在很软很厚的覆盖层上（[说明](manual/4_array_spectrum.zh.md#由-zr-和-rz-互相关取参考)）。
 - `snr_min`、`group_min_wavelengths`：Bensen 等（2007）。测线可以试用 `snr_min: 5`。
 - `min_wavelengths`：介于 Luo 等（2015）的 1–2 和 Bensen 等（2007）的 3 之间。
 - 值被剔除的各种原因见[输出文件](files.zh.md#值被剔除的原因)。
@@ -229,7 +229,7 @@ inv:
 - `vp_vs_ratio`：对于松软地层，Brocher 的关系给出 4–6 的 Vp/Vs，相当于饱水沉积物。干燥地层应给出固定值，例如 1.8。
 - `depths_km`：从地表到最长的波长。最后一个节点是不参加反演的半空间。图上画出的深度比模型的节点少，见[反演 Vs](manual/6_inversion.zh.md#网格与数据)。
 - `weight`：用 [`swant lcurve`](guide/resolution.zh.md#平滑权重) 选取。
-- `vs_min_kms`、`vs_max_kms`：`log.txt` 会列出有多少节点达到上、下限。
+- `vs_min_kms`、`vs_max_kms`：上限不能超过 6.8 km/s，即 Brocher（2005）关系的适用范围。`log.txt` 会列出有多少节点达到上、下限。
 
 ## 径向各向异性联合反演
 

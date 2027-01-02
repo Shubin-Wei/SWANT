@@ -2,7 +2,7 @@
 
 中文 | [English](architecture.md)
 
-写给想读懂或修改代码的人。怎么用程序见[使用指南](guide/data.zh.md)，每一步算什么见[方法原理](manual/index.zh.md)，修改代码的约定见[参与](contributing.zh.md)。
+写给想读懂或修改代码的人。怎么用程序见[使用指南](guide/data.zh.md)，每一步算什么见[方法原理](manual/index.zh.md)，修改代码的约定见[参与开发](contributing.zh.md)。
 
 ## 从命令到结果
 
@@ -62,12 +62,12 @@ docs/                     本网站，中英两种语言
 
 测试文件按所测的内容命名。`test_pipeline.py` 用小数据把各步依次跑一遍，`test_docs.py` 和 `test_steps.py` 核对文档与程序是否一致。`tests/data` 里的数值由原版程序算出，不能换成 SWANT 自己的结果。改了计算以后，还要用 `swant example` 合成的记录把各步跑一遍（[第一个例子](installation.zh.md#第一个例子)），与真实模型对照。
 
-各类页面放在哪里，见[参与](contributing.zh.md#修改文档)。
+各类页面放在哪里，见[参与开发](contributing.zh.md#修改文档)。
 
 ## 注意事项
 
 - **旧的编译结果。** Numba 把编译好的函数存在模块旁边。改了一个被别的模块调用的编译函数，调用它的模块可能仍在用旧代码。删掉 `swant/` 下的 `*.nbi` 和 `*.nbc`，或把 `NUMBA_CACHE_DIR` 设成一个新文件夹。
 - **与 DSurfTomo 一致的数值。** `dsurf_*.py` 的求和次序和单精度都照原版，整理代码时可能改变结果。
-- **时移的正负。** 台对里的台站按名称排序，正时移是从台站 1 传到台站 2 的能量。
+- **时延的正负。** 台对里的台站按名称排序，正时延是从台站 1 传到台站 2 的能量。
 - **工作进程。** 用 `resources.processes` 启动，步骤停下时它们也跟着停。每个进程里要用 `limit_threads` 限制 BLAS 的线程数，否则每个进程都会占用所有的核。
 - **画图。** 画图模块只根据结果文件画图，否则 `swant figures` 没法重画。

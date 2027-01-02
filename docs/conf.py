@@ -73,6 +73,7 @@ def other_language(app, pagename, templatename, context, doctree):
         page = pagename.removesuffix(".zh") if zh else pagename + ".zh"
     context["other_language"] = "%s%s/%s.html" % ("../" * (pagename.count("/") + 1), "en" if zh else "zh", page)
     context["page_suffix"] = ".zh" if zh else ""
+    context["display_vcs_links"] = pagename in app.env.found_docs  # no link to edit the index, which has no source
 
 
 def moved_pages(app, exception):

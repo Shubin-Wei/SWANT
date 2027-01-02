@@ -76,7 +76,7 @@ With other data, add the options that fit:
 
 ## Settings to check
 
-Before the first run, open `my.yaml` and check these settings. The others can keep their values.
+Before the first run, open the configuration and check these settings. The others can keep their values.
 
 - **Dates** (`data.start_date`, `data.end_date`): most stations recorded in this period. Both days are included.
 - **Velocities** (`data.velocity_range_kms`): the surface waves of the area lie within the range. A narrower range makes the later steps faster.

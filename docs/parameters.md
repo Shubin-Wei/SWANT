@@ -6,7 +6,7 @@
 
 - **REQUIRED**: the file must name it.
 - **REVIEW**: depends on your data; `swant init` suggests a value.
-- All others can stay as they are for a first run. `null` means automatic or not used.
+- All others (**ADVANCED**) can stay as they are for a first run. `null` means automatic or not used.
 
 Relative paths count from the folder of the configuration file. After a change, run the step of that section and the following ones again.
 
@@ -181,7 +181,7 @@ disp:
 ```
 
 - `reference` and the settings `fj_…`: see [Reference curve](guide/dispersion.md#reference-curve). `fj_method: mfj` is that of Xi et al. (2021), `fj` that of Wang et al. (2019).
-- `fj_correlations: ZR-RZ` (Hu et al. 2020) needs `cc.horizontal_config` and `fj_areal_window_wavelengths`. Do not use it on soft cover over hard rock, where the fundamental mode is prograde.
+- `fj_correlations: ZR-RZ` (Hu et al. 2020) needs `cc.horizontal_config` and `fj_areal_window_wavelengths`. It cannot be used where the fundamental mode itself is prograde, as under a very soft thick cover ([details](manual/4_array_spectrum.md#the-reference-from-the-zr-and-rz-correlations)).
 - `snr_min`, `group_min_wavelengths`: Bensen et al. (2007). On a line, `snr_min: 5` is worth trying.
 - `min_wavelengths`: between the 1–2 of Luo et al. (2015) and the 3 of Bensen et al. (2007).
 - The reasons for which values are rejected are in [Output files](files.md#why-a-value-was-rejected).
@@ -227,7 +227,7 @@ inv:
 - `vp_vs_ratio`: for soft ground Brocher's relations give Vp/Vs of 4–6, as in water-saturated sediments. For dry ground set a constant, for example 1.8.
 - `depths_km`: from the surface to the longest wavelength. The last node is a half-space that is not inverted. Figures show fewer depths than the model has, see [Inversion for Vs](manual/6_inversion.md#grid-and-data).
 - `weight`: choose it with [`swant lcurve`](guide/resolution.md#smoothing-weight).
-- `vs_min_kms`, `vs_max_kms`: `log.txt` tells how many nodes end at a limit.
+- `vs_min_kms`, `vs_max_kms`: the upper limit cannot be above 6.8 km/s, where the relations of Brocher (2005) end. `log.txt` tells how many nodes end at a limit.
 
 ## Joint inversion for radial anisotropy
 

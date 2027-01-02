@@ -74,15 +74,15 @@ swant resolution -c yellowstone.yaml --errors
 异常体的范围用一个长方体给出：西、东、南、北边界（度），顶面和底面深度（km）。
 
 ```bash
-swant checker -c my.yaml --only    104.945 105.0 34.975 35.045 1.5 4
-swant checker -c my.yaml --without 104.945 105.0 34.975 35.045 1.5 4
+swant checker -c my.yaml --only    104.945 105.0 34.975 35.045 0.3 4
+swant checker -c my.yaml --without 104.945 105.0 34.975 35.045 0.3 4
 ```
 
 ![只含一个异常的真实模型和恢复结果](../figures/features/recovery.svg)
 
-*1.5–4 km 之间的花岗岩体，东西向剖面：检验用的模型（上）和反演得到的结果（下）。*
+*[算例](../examples/basin_fault.zh.md)中的花岗岩体（0.3–4 km），东西向剖面：检验用的模型（上）和反演得到的结果（下）。*
 
-岩体的位置正确，上部的强度基本保持，下部减弱，边缘变得模糊。几个深度的平面图在 `maps.png` 中。
+岩体的位置正确，约 2 km 以浅强度基本保持，边缘变得模糊。几个深度的平面图在 `maps.png` 中。
 
 `--without` 正好相反，只去掉这个异常体，保留其余部分。如果反演后那里仍然出现异常，说明它是由周围的结构造成的，不能解释。
 

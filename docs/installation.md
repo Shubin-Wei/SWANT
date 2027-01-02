@@ -35,7 +35,7 @@ Each step writes its results to a folder of its own in `quick_output/`, with the
 
 *Vs at six depths. Slow (red): a sedimentary basin beside a fault zone; fast (blue): a granite body. The grey background is the real relief of the area and has nothing to do with the model.*
 
-`swant disp` prints a warning about the reference curve. Half of the array stands on rock and half on a basin, and one average curve cannot fit both, so you can go on in this example. With your own records, check it as described in [Troubleshooting](troubleshooting.md#the-reference-and-the-group-velocities-disagree).
+`swant disp` prints a warning about the reference curve. Part of the array stands on rock and part on a slow basin, and one average curve cannot fit both, so you can go on in this example. With your own records, check it as described in [Troubleshooting](troubleshooting.md#the-reference-and-the-group-velocities-disagree).
 
 The [guide](guide/data.md) explains every step and figure, and how to start with your own records.
 

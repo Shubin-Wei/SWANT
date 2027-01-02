@@ -38,7 +38,7 @@
 
 ## 面波的探测深度
 
-![瑞雷波和 Love 波对各深度 Vs 的敏感度](../figures/manual/kennedy2022_fig3.png)
+![瑞雷波和 Love 波对各深度 Vs 的灵敏度](../figures/manual/kennedy2022_fig3.png)
 
 *八个频率上，各深度的 Vs 变化引起的相速度 c 的变化。(a) 瑞雷波。(b) Love 波。[Kennedy et al.（2022）](https://doi.org/10.5194/se-13-1843-2022)图 3，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。*
 

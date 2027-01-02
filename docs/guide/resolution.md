@@ -74,15 +74,15 @@ Use this test when the model shows a body and you want to know whether the data 
 Give the body as a box: west, east, south and north in degrees, top and bottom in km.
 
 ```bash
-swant checker -c my.yaml --only    104.945 105.0 34.975 35.045 1.5 4
-swant checker -c my.yaml --without 104.945 105.0 34.975 35.045 1.5 4
+swant checker -c my.yaml --only    104.945 105.0 34.975 35.045 0.3 4
+swant checker -c my.yaml --without 104.945 105.0 34.975 35.045 0.3 4
 ```
 
 ![True and recovered model with one anomaly](../figures/features/recovery.svg)
 
-*A granite body between 1.5 and 4 km, along a section from west to east: the model of the test (top) and what the inversion makes of it (bottom).*
+*The granite of the [example](../examples/basin_fault.md), 0.3–4 km deep, along a section from west to east: the model of the test (top) and what the inversion makes of it (bottom).*
 
-The body comes back at the right place. Its upper part keeps its strength, its lower part is weaker, and its edges are blurred. The maps at several depths are in `maps.png`.
+The body comes back at the right place. It keeps its strength down to about 2 km; its edges are blurred. The maps at several depths are in `maps.png`.
 
 `--without` is the opposite test: it removes the body and keeps everything else. If a body still appears there, the structures around it produce it, and it must not be interpreted.
 

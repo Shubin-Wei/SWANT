@@ -176,7 +176,7 @@ from swant.dispersion import reason_names
 
 with h5py.File("output/3_disp/data/measurements.h5", "r") as h:
     pairs = list(zip(h["sta1"][:].astype(str), h["sta2"][:].astype(str)))
-    q = pairs.index(("SY.S001", "SY.S012"))
+    q = pairs.index(("SY.Q001", "SY.Q020"))
     for f, c, r, u, ru in zip(h["freqs"][:], h["c"][q], h["reason"][q], h["u"][q], h["reason_u"][q]):
         print("%5.2f Hz  c %.3f %-24s U %.3f %s" % (f, c, " ".join(reason_names(r)), u, " ".join(reason_names(ru))))
 ```

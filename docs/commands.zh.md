@@ -10,7 +10,7 @@ SWANT 的每一步是一条命令：`swant 命令 -c 配置文件`。`swant 命�
 |---|---|---|
 | `swant download` | 从公开数据中心下载记录、响应和台站表（[做法](guide/data.zh.md#下载)） | 由 `-o` 指定 |
 | `swant example` | 按已知模型合成一个虚构台阵的噪声记录（[做法](examples/basin_fault.zh.md)） | 由 `-o` 指定 |
-| `swant init` | 写配置文件，并按记录给出推荐值（[做法](guide/data.zh.md)） | – |
+| `swant init` | 写配置文件，并按记录给出建议值（[做法](guide/data.zh.md)） | – |
 | `swant clean` | 匹配台站，预处理每日记录并降采样（[做法](guide/cleaning.zh.md)） | `1_clean` |
 | `swant cc` | 计算并叠加台对的互相关（[做法](guide/correlation.zh.md)） | `2_cc` |
 | `swant disp` | 测量相速度和群速度（[做法](guide/dispersion.zh.md)） | `3_disp` |

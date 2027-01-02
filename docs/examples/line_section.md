@@ -47,9 +47,9 @@ swant inv -c line.yaml
 The solid curve should follow the ridge of the fundamental mode at each place:
 
 - **Over the rock and the granite (0–8.5 km)** it does, and lies within about 20 % of the true phase velocity. The differences are largest at 0.6–0.8 Hz, where the curve passes between two ridges.
-- **Over the basin (9–12 km)** the ridge of the basin is narrow: 0.6–0.7 km/s above 1.2 Hz. At 11–12 km the curve follows it. At 9.6 km, at the edge of the basin, it is at least 30 % too fast above 1 Hz.
+- **Over the basin (9–12 km)** the ridge of the basin is narrow: 0.6–0.7 km/s above 1.2 Hz. The curve follows it at some places, such as 11.2 km. At others, such as 9.6, 10 and 10.8 km, it lies between this ridge and the faster ones, and is 30 % to several times too fast above 1 Hz.
 
-`log.txt` lists the places without a clear ridge and warns that the reference disagrees with the measured group velocities, mostly at 0.9–1.8 Hz. Most measurements with a doubtful number of cycles are rejected there, so few paths cross the basin above 1.5 Hz. Those that are kept agree with the true model within 2 % (median). With your own records, leave such frequencies out with `inv.band_hz` and see whether the result changes.
+`log.txt` lists 9.2–9.6, 10.4–10.8 and 11.2–12 km as places without a clear ridge, where nothing supports the reference, and warns that the reference disagrees with the measured group velocities, mostly at 0.9–1.8 Hz. Most measurements with a doubtful number of cycles are rejected there, so few paths cross the basin above 1.5 Hz. Those that are kept differ from the true model by less than 4 % (median at each frequency). With your own records, leave such frequencies out with `inv.band_hz` and see whether the result changes.
 
 ## Model and comparison
 
@@ -61,7 +61,7 @@ The true model is in `line/true_model.csv`, with the columns longitude, latitude
 
 The basin, its steep western side and the top of the granite are in the right place. Between 0.1 and 1 km the result differs from the true model by 9–20 % (root mean square).
 
-Below about 1.2 km the result shows patches that are not in the true model. The clearest are the fast one below the basin at 9.5–12 km, up to 40 % too fast, and the slow one inside the granite at 6–7 km. Two causes act together:
+Below about 1.2 km the result shows patches that are not in the true model. The clearest are the fast one below the basin at 9.5–12 km, in places more than 40 % too fast, and the slow one inside the granite at 6–7 km. Two causes act together:
 
 - **Few paths across the basin at high frequencies.** The velocity in the basin is poorly known, and its error is balanced by one of the opposite sign below.
 - **Long waves.** The waves that reach 2 km depth are about 5 km long, as wide as the basin and the granite.
@@ -81,7 +81,7 @@ swant resolution -c line.yaml --errors
 
 *Input pattern (top) and recovered pattern (bottom). For a line the pattern also reverses with depth.*
 
-Cells of 2 km are recovered between 0.3 and 2 km, and lost at 3 km. The test only shows what the paths can resolve, so the patches described above do not appear in it. The standard deviation is mostly 5–12 % outside the basin and 20–90 % inside above 0.75 km.
+Cells of 2 km are recovered between 0.3 and 2 km, and lost at 3 km. The test only shows what the paths can resolve, so the patches described above do not appear in it. The standard deviation is mostly 5–12 % outside the basin, with up to 30 % at 0.75–1.5 km depth, and 20–90 % inside above 0.75 km (median at each depth).
 
 ## Limits of a line
 

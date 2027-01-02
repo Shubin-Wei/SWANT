@@ -18,7 +18,7 @@ The model has the shapes of such an area: a winding fault that dips at 65°, a b
 
 - rock: the generic rock profile of [Boore and Joyner (1997)](https://doi.org/10.1785/BSSA0870020327), 2.2 km/s at 0.5 km and 3.1 km/s at 3 km;
 - basin: 0.5 km/s at the surface, increasing by 1 km/s per kilometre, up to 0.6 km deep ([Yoshimoto and Takemura, 2014](https://doi.org/10.1186/1880-5981-66-100));
-- granite: 2.8–3.5 km/s, its highest point at 0.3 km ([Boness and Zoback, 2004](https://doi.org/10.1029/2003GL019020));
+- granite: 2.8 km/s at 0.8 km and 3.25 km/s at 2.15 km, its highest point at 0.3 km ([Boness and Zoback, 2004](https://doi.org/10.1029/2003GL019020));
 - fault zone: up to 45 % slower than the rock and 1.5 km wide at the surface ([Cochran et al., 2009](https://doi.org/10.1130/G25306A.1)), narrower below ([Finzi et al., 2009](https://doi.org/10.1007/s00024-009-0522-1)) and uneven along the fault ([Yang et al., 2014](https://doi.org/10.1002/2014JB011548));
 - everywhere: small random variations of 5 %, with the statistics of borehole logs ([Savran and Olsen, 2019](https://doi.org/10.1093/gji/ggz399)).
 
@@ -76,9 +76,9 @@ The maps show the basin and the fault zone (slow) and the granite (fast). The wi
 
 The true model is in `dense/true_model.csv`, with the columns longitude, latitude, depth and Vs. This figure was drawn by a script of the website and is not in `dense_output`.
 
-The basin, the fault zone and the granite appear at the right places. Between 0.2 and 1 km the result differs from the true model by 5–14 % outside the basin and by 15–31 % inside (root mean square); between 1.5 and 3 km the difference is 3–7 %. Three differences are typical of surface waves:
+The basin, the fault zone and the granite appear at the right places. Between 0.2 and 1 km the result differs from the true model by 5–14 % outside the basin and by 15–31 % inside, where the sediments are thicker than 0.15 km (root mean square at each depth). Between 1.5 and 3 km the difference is 3–7 %. Three differences are typical of surface waves:
 
-- **Near the surface.** The shortest wavelength is 0.6 km, so the data only give an average above about 0.2–0.3 km. The true velocity rises steeply there, and the result is too fast at the surface.
+- **Near the surface.** The shortest wavelength is 0.6 km, so the data only give an average above about 0.2–0.3 km. The true velocity rises steeply there, and the result is about 50 % too fast in the top layer.
 - **Sharp boundaries become gradual.** The bottom of the basin is smoothed over depth, so the velocity just below it is too low. The step in its floor and the small random variations cannot be seen.
 - **Weaker at depth.** The fault zone fades below about 2 km, where the waves are much longer than it is wide.
 
@@ -93,4 +93,4 @@ swant resolution -c dense.yaml --errors
 
 *Input pattern and the recovered pattern at six depths, with the share of the amplitude that is recovered.*
 
-Cells of 3 km, twice the station spacing, are recovered with 83 % of their amplitude down to 0.6 km and with 35 % at 3 km. The standard deviation is 2–5 % outside the basin and 30–50 % in its upper 0.6 km: few paths cross it at short periods, because the fastest path between two stations goes around it.
+Cells of 3 km, twice the station spacing, are recovered with 83 % of their amplitude down to 0.6 km and with 35 % at 3 km. The standard deviation is 2–5 % outside the basin and 30–50 % in its upper 0.6 km (median at each depth): few paths cross it at short periods, because the fastest path between two stations goes around it.

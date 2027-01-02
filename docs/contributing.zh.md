@@ -1,4 +1,4 @@
-# 参与
+# 参与开发
 
 中文 | [English](contributing.md)
 

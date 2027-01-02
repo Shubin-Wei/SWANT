@@ -81,7 +81,7 @@ print(len(table), at.sum(), np.median(table["c_kms"][at]).round(3))
 ```
 
 ```text
-56698 2596 2.004
+65185 3126 2.007
 ```
 
 One row per pair and frequency with an accepted phase (`c_kms`) or group velocity (`u_kms`); the one not accepted is NaN. Rejected values and their reasons are in `measurements.h5` ([files](files.md)).
@@ -105,8 +105,8 @@ print(depth[k], vs[:, :, k][seen].min(), vs[:, :, k][seen].max())
 ```
 
 ```text
-(36, 36, 13) ['vs_kms', 'dvs_percent', 'dws']
-1.0 1.63032 2.85642
+(36, 36, 12) ['vs_kms', 'dvs_percent', 'dws']
+1.0 1.71359 2.91931
 ```
 
 - The arrays are indexed `[longitude, latitude, depth]`, each axis increasing; for a map at one depth: `plt.pcolormesh(lon, lat, vs[:, :, k].T)`.
@@ -128,7 +128,7 @@ print(ok.sum(), m.frequency[ok][:3], m.c[ok][:3].round(3))
 ```
 
 ```text
-22 [0.55 0.6  0.65] [2.286 2.225 2.174]
+21 [0.55 0.6  0.65] [2.33  2.274 2.224]
 ```
 
 - `ccf` is two-sided with zero lag in the middle, with the convention above. A correlation of another program that is a derivative, or has the opposite sign, must be turned to C first: a wrong convention shifts the phase velocities.
@@ -145,7 +145,7 @@ print(image.shape, c[image.argmax(axis=1)].round(2))
 ```
 
 ```text
-(3, 350) [2.38 2.13 1.7 ]
+(3, 350) [2.42 2.05 1.78]
 ```
 
 One row per frequency, one column per velocity, large along the dispersion curves; where a higher mode is stronger, the largest value is on its curve. The values are not normalised. For Love waves give the transverse correlations and `ccf_rr=` the radial ones. The transform needs many pairs at different distances.

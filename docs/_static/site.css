@@ -43,6 +43,7 @@ body, h1, h2, .rst-content .toctree-wrapper > p.caption, h3, h4, h5, h6, legend 
 /* Tables: their text wraps, wide ones scroll in their own box */
 .wy-table-responsive table :is(td, th) { white-space: normal; }
 .rst-content table.docutils td:not(:last-child) code { white-space: nowrap; }
+@media (max-width: 600px) { .wy-table-responsive table:has(td:nth-child(3)) { min-width: 36rem; } }
 .rst-content table.docutils :is(td, th) { font-size: 0.9rem; vertical-align: top; padding: 6px 12px; }
 .rst-content table.docutils :is(td, th) p { font-size: inherit; margin: 0; }
 .rst-content table.docutils thead:has(th.head:first-child > p:empty):not(:has(th.head > p:not(:empty))) { display: none; }

@@ -54,7 +54,7 @@ FIGURES = {  # figure of the website: run, its PDF
     "features/smoothing_weight": ("dense", "5_lcurve/lcurve"),
     "features/starting_models": ("dense", "5_starts/starts"),
     "features/averaging_kernels": ("dense", "5_resolution/averaging_kernels"),
-    "features/recovery": ("dense", "5_checker_only_lon104.945to105_lat34.975to35.045_1.5to4km/checker"),
+    "features/recovery": ("dense", "5_checker_only_lon104.945to105_lat34.975to35.045_0.3to4km/checker"),
     "features/twostep": ("dense", "5_twostep/slices"),
     "features/clocks": ("clocks", "5_clock/clocks"),
     "features/noise_sources": ("sources", "5_sources/sources"),
