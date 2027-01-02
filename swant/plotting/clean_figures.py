@@ -2,8 +2,8 @@
 
 stations.png      all table stations, distinguishing those with cleaned data
 spectrogram.png   the power spectral density of the cleaned records (swant.psd) against time and frequency (or period, swant.periods), a row with its
-                  own colours for each of three stations: those with the lowest, the middle and the highest median level in
-                  the correlation band.  A column for every hour, or the median of every day beyond HOURS hours; blank: no
+                  own colours for each of three stations: of those recorded longest, the ones with the lowest, the middle and
+                  the highest median level in the correlation band, over the days they recorded.  A column for every hour, or the median of every day beyond HOURS hours; blank: no
                   data
 spectra.png       the power spectral density of one day of a station before and after swant clean (data/spectra.csv), each
                   relative to its median in the correlation band: the raw records are in counts, and the cleaned ones in
@@ -22,6 +22,7 @@ from . import gmt as G
 from .axes import Panel, dates, legend, line
 
 HOURS = 2400  # columns of the image at most, for display
+LONG = 0.9  # of the hours of the station recorded longest: those of the spectrogram
 
 
 def make(cfg, step):
@@ -44,10 +45,13 @@ def make(cfg, step):
 
 def spectrogram(cfg, step):
     band = psd.band(cfg)
-    level, _ = psd.levels(step.path("psd"), band)
+    level = psd.levels_of_longest(step.path("psd"), band, LONG)
     order = sorted(level, key=level.get)
     names = list(dict.fromkeys([order[0], psd.middle(level), order[-1]]))
     t0, f, v = psd.read(step.path("psd"), names)
+    there = np.flatnonzero(np.isfinite(v).any(axis=(0, 2)))
+    first, last = there[0] // 24 * 24, (there[-1] // 24 + 1) * 24  # whole days
+    t0, v = t0 + 3600.0 * first, v[:, first:last]
     hours = 1
     if v.shape[1] > HOURS:
         hours, v = 24, np.array([[_median(d) for d in np.split(s, s.shape[0] // 24)] for s in v])

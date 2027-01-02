@@ -104,6 +104,12 @@ def levels(folder, band):
     return {s: float(np.median(v)) for s, v in of_days.items()}, {s: day for s, (_, day) in best.items()}
 
 
+def levels_of_longest(folder, band, share):
+    """levels of the stations with at least this share of the hours of the one recorded longest."""
+    daily, _, hours = _daily_levels(folder, band)
+    return {s: float(np.median(v)) for s, v in daily.items() if hours[s] >= share * max(hours.values())}
+
+
 def write_station_summary(path, folder, band, hours, log):
     """One row per station, with the median of daily levels and its scatter in dB."""
     daily, _, counts = _daily_levels(folder, band)
