@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.12", "3.13"]
+        python-version: ["3.12", "3.13", "3.14"]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -62,7 +62,7 @@ jobs:
       - uses: conda-incubator/setup-miniconda@v3
         with:
           environment-file: environment.yml
-          activate-environment: swant
+          activate-environment: swant-dev
           miniforge-version: latest
       - name: swant check, GMT present
         run: |
@@ -92,7 +92,7 @@ jobs:
       - uses: conda-incubator/setup-miniconda@v3
         with:
           environment-file: environment.yml
-          activate-environment: swant
+          activate-environment: swant-dev
           miniforge-version: latest
       - name: swant check, GMT present
         run: |
@@ -105,14 +105,7 @@ jobs:
       - name: run the example
         if: ${{ !cancelled() }}
         run: |
-          set -o pipefail
-          bash examples/quick/run.sh "$RUNNER_TEMP/quick" "$(sysctl -n hw.logicalcpu)" | tee "$RUNNER_TEMP/quick.txt"
-      - name: correlation with the true model at the six depths down to 1 km
-        if: ${{ !cancelled() }}
-        run: |
-          awk '/^recovered against true/ {table = 1; next}
-               table && $1 <= 1 {n++; if ($2 < 0.66 || $2 > 0.88) bad = 1}
-               END {exit bad || n != 6}' "$RUNNER_TEMP/quick.txt"
+          bash tests/quick.sh "$RUNNER_TEMP/quick" $(sysctl -n hw.logicalcpu)
 
   wsl:
     runs-on: windows-2025
@@ -137,14 +130,11 @@ jobs:
           set +u  # conda activation scripts may reference unset environment variables
           source "$HOME/miniforge3/etc/profile.d/conda.sh"
           conda env create -f environment.yml
-          conda activate swant
+          conda activate swant-dev
           export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 GMT_DATA_UPDATE_INTERVAL=off
           swant check
           python -c "from swant.plotting import gmt; assert gmt.available(), 'PyGMT or GMT missing'"
-          bash examples/quick/run.sh "$HOME/quick" 2 | tee "$HOME/quick.txt"
-          awk '/^recovered against true/ {table = 1; next}
-               table && $1 <= 1 {n++; if ($2 < 0.66 || $2 > 0.88) bad = 1}
-               END {exit bad || n != 6}' "$HOME/quick.txt"
+          bash tests/quick.sh "$HOME/quick" 2
 
   quick:  # the example of docs/installation.md, from records to a model; without GMT, so without figures
     runs-on: ubuntu-22.04
@@ -159,13 +149,8 @@ jobs:
           python-version: "3.13"
       - run: pip install -e .
       - name: run the example
-        run: bash examples/quick/run.sh "$RUNNER_TEMP/quick" "$(nproc)" | tee "$RUNNER_TEMP/quick.txt"
-      # docs/installation.md gives 0.71-0.83; 0.05 more on both sides for other processors and versions of the libraries
-      - name: correlation with the true model at the six depths down to 1 km
         run: |
-          awk '/^recovered against true/ {table = 1; next}
-               table && $1 <= 1 {n++; if ($2 < 0.66 || $2 > 0.88) bad = 1}
-               END {exit bad || n != 6}' "$RUNNER_TEMP/quick.txt"
+          bash tests/quick.sh "$RUNNER_TEMP/quick" $(nproc)
 
   package:
     runs-on: ubuntu-22.04
