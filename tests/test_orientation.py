@@ -118,6 +118,7 @@ def test_the_figure_marks_only_the_stations_that_need_a_look(tmp_path):
     for check in ("", "turned"):
         rows = "A,1,2,0.5,1,0,1,0,\nB,1,2,40,1,0,1,0,%s\nC,1,2,nan,nan,nan,nan,nan,too few stations near\n" % check
         table.write_text(head + rows)
-        station, turn, listed = orientation_figure.read(table)
-        assert station.tolist() == ["A", "B"] and turn.tolist() == [0.5, 40]
-        assert listed.tolist() == [False, check != ""]
+        station, at, turn, listed = orientation_figure.read(table)
+        assert station.tolist() == ["A", "B", "C"] and at.tolist() == [[1, 2]] * 3
+        assert turn[:2].tolist() == [0.5, 40] and np.isnan(turn[2])
+        assert listed.tolist() == [False, check != "", True]
