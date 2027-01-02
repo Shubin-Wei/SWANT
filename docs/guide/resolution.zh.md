@@ -58,7 +58,7 @@ swant resolution -c yellowstone.yaml --errors
 
 *同一位置三个深度的平均核：平面图（上）和剖面图（下）。十字处的值是彩色范围内的平均。蓝线：水平分辨长度和厚度。*
 
-本例中，0.4 km 处的值来自该深度附近的薄层，4 km 处的值主要来自 2–4 km。
+本例中，0.4 km 处的值来自该深度附近的薄层，3 km 处的值主要来自 1.5–4 km。
 
 `output/5_resolution/data/resolution.csv` 给出每个节点的分辨长度、平均核的深度和厚度，以及标准差。
 

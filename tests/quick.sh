@@ -9,4 +9,4 @@ swant init -o quick.yaml --raw data/raw --stations data/stations.txt --out outpu
 for step in clean cc disp inv; do
     swant $step -c quick.yaml --cores "$2"
 done
-python "$HERE/against_truth.py" quick.yaml --least 0.58 # correlations of 0.63-0.90 down to 2 km
+python "$HERE/against_truth.py" quick.yaml --least 0.58 # correlations of 0.63-0.91 down to 2 km

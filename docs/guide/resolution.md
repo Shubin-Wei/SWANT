@@ -58,7 +58,7 @@ Every value of a model is an average over some width and depth. The averaging ke
 
 *Averaging kernels of one place at three depths, on a map (top) and in a section (bottom). The value at the cross is an average over the coloured volume. Blue: horizontal resolution length and thickness.*
 
-In this example the value at 0.4 km comes from a thin layer around that depth, and the value at 4 km mostly from 2–4 km.
+In this example the value at 0.4 km comes from a thin layer around that depth, and the value at 3 km mostly from 1.5–4 km.
 
 `output/5_resolution/data/resolution.csv` gives for each node the resolution length, the depth and the thickness of the kernel, and the standard deviation.
 

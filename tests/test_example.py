@@ -34,9 +34,27 @@ def test_the_fastest_path_goes_around_slow_ground():
 def test_the_model_has_the_measured_velocities():
     p, q = M.GRANITE_CENTRE
     x, y = M.TRACE + p * np.cos(M.STRIKE) + q * np.sin(M.STRIKE), -p * np.sin(M.STRIKE) + q * np.cos(M.STRIKE)
-    np.testing.assert_allclose(M.vs(x, y, np.array([0.775, 2.15])), [2.80, 3.25], atol=0.01)  # granite
-    np.testing.assert_allclose(M.vs(2.0, 0.0, np.array([0.0, 0.2])), [0.5, 0.7], atol=0.01)  # basin
-    np.testing.assert_allclose(M.vs(13.0, 0.0, np.array([0.19, 1.0, 4.0])), [1.80, 2.505, 3.30], atol=0.01)  # rock
+    np.testing.assert_allclose(M.structures(x, y, np.array([0.775, 2.15])), [2.80, 3.25], atol=0.01)  # granite
+    np.testing.assert_allclose(M.structures(2.0, 0.0, np.array([0.0, 0.2])), [0.5, 0.7], atol=0.01)  # basin
+    np.testing.assert_allclose(
+        M.structures(13.0, 0.0, np.array([0.19, 1.0, 4.0])), [1.80, 2.505, 3.30], atol=0.01
+    )  # rock
+
+
+def test_the_small_scales_have_the_spectrum_of_borehole_logs():
+    """The correlation at r correlation lengths is the integral of k^2 S(k) sin(k r) / (k r), S the spectrum."""
+    k = np.linspace(1e-3, M.LARGEST_K, 4000)
+    spectrum = k**2 * (1 + k**2) ** -1.55
+    waves = M._waves(40000)[0]
+    for r in (0.25, 0.5, 1.0, 2.0):
+        expected = (spectrum * np.sinc(k * r / np.pi)).sum() / spectrum.sum()
+        for shift in np.diag([0.75, 0.75, 0.15]) * r:  # km
+            assert np.cos(waves @ shift).mean() == pytest.approx(expected, abs=0.015)
+    rng = np.random.default_rng(0)
+    x, y, z = rng.uniform(-15, 15, 40000), rng.uniform(-15, 15, 40000), rng.uniform(0, 8, 40000)
+    small = M.small_scales(x, y, z)
+    assert small.std() == pytest.approx(0.05, rel=0.05) and abs(small.mean()) < 0.002
+    np.testing.assert_allclose(M.vs(x, y, z), M.structures(x, y, z) * (1 + small))
 
 
 def test_the_velocity_of_a_column_of_one_rock():

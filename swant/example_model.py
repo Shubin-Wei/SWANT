@@ -1,15 +1,20 @@
 """The 3-D Vs model of the synthetic examples (swant example) and the travel times of Rayleigh waves through it.
 
 A half-graben with a granite in its footwall, in an area of about 14 x 14 km and 3 km deep.  x is east, y north, z depth
-(km).  The velocities are measured ones:
+(km).  The shapes are those of such an area: a winding fault, a basin that is deepest beside it and has a step in its
+floor, a granite with an uneven outline and a domed top.  The velocities are measured ones:
   rock     around the structures: the generic rock profile of Boore and Joyner (1997, doi:10.1785/BSSA0870020327)
   basin    sediments of 0.5 km/s at the surface and 1.0 km/s more per km, as in the boreholes of the Kanto basin
            (about 2 km/s at 1.5 km; Yoshimoto and Takemura 2014, doi:10.1186/1880-5981-66-100)
   granite  2.80 km/s at 0.775 km and 3.25 km/s at 2.15 km, the log of the SAFOD pilot hole (Boness and Zoback 2004,
            doi:10.1029/2003GL019020)
-  fault    a damage zone 1.5 km wide, 45 % slower in its middle at the surface and not slower below 3 km, as the
-           Calico fault (40-50 %; Cochran et al. 2009, doi:10.1130/G25306A.1; 3 km: Yang et al. 2011,
-           doi:10.1111/j.1365-246X.2011.05055.x)
+  fault    a damage zone up to 45 % slower in its middle at the surface and not slower below 3 km, as the Calico fault
+           (1.5 km wide, 40-50 %; Cochran et al. 2009, doi:10.1130/G25306A.1; 3 km: Yang et al. 2011,
+           doi:10.1111/j.1365-246X.2011.05055.x).  It is weaker in places along the fault (San Jacinto fault, Yang et al.
+           2014, doi:10.1002/2014JB011548) and narrower below (Finzi et al. 2009, doi:10.1007/s00024-009-0522-1)
+  small    variations of 5 % (standard deviation) everywhere, with the von Karman spectrum of borehole logs: Hurst
+  scales   exponent 0.05, correlation length 0.15 km in depth and five times that along the layers (Savran and Olsen
+           2019, doi:10.1093/gji/ggz399).  The velocity maps hold no wavelengths below 0.4 km, so the spectrum ends there
 """
 
 import numpy as np
@@ -22,6 +27,10 @@ TRACE = 0.8  # km east of the centre, where the fault crosses y = 0
 BASIN_DEPTH, BASIN_WIDTH, BASIN_HALF_LENGTH = 0.6, 5.5, 5.5  # km, deepest at the fault
 GRANITE_CENTRE, GRANITE_AXES, GRANITE_TOP = (-3.4, 0.6), (2.2, 3.0), 0.3  # km, across and along the fault
 DAMAGE, DAMAGE_WIDTH, DAMAGE_DEPTH = 0.45, 1.5, 3.0
+SIGMA, HURST, LENGTHS = 0.05, 0.05, np.array([0.75, 0.75, 0.15])  # of the small scales; km in x, y and z
+LARGEST_K = (
+    2 * np.pi * 0.75 / 0.4
+)  # of the small scales: wavelengths of 0.4 km along the layers and 0.08 km across them
 
 
 def rock(z):
@@ -37,24 +46,73 @@ def _edge(d, width):
 
 
 def across_along(x, y):
-    """Distances (km) from the trace of the fault, to the east-south-east, and along it, to the north-north-east."""
+    """Distances (km) from the mean trace of the fault, to the east-south-east, and along it, to the north-north-east."""
     e, c, s = x - TRACE, np.cos(STRIKE), np.sin(STRIKE)
     return e * c - y * s, e * s + y * c
 
 
-def vs(x, y, z):
-    """Vs (km/s) of the model."""
+def basin_floor(p, q):
+    """Depth (km) of the floor at p (km) from the winding fault: two blocks with a step between them, deepest at q = -1."""
+    s = np.where(q < -1, (q + 1) / (BASIN_HALF_LENGTH - 1), (q + 1) / (BASIN_HALF_LENGTH + 1))
+    along = np.sqrt(np.clip(1 - s**2, 1e-6, 1))
+    u = p / (BASIN_WIDTH * along * (1 + 0.15 * np.sin(1.1 * q + 0.5)))
+    shape = 0.7 * np.clip(1 - u, 0, 1) + 0.3 * _edge(u - 0.45, 0.08)
+    return BASIN_DEPTH * shape * along * (1 - 0.1 * np.sin(2.1 * p + 1.3 * q) ** 2)
+
+
+def structures(x, y, z):
+    """Vs (km/s) of the model without its small scales."""
     p, q = across_along(x, y)
-    from_fault = p - z / np.tan(DIP)
-    base = BASIN_DEPTH * np.clip(1 - p / BASIN_WIDTH, 0, 1) * np.sqrt(np.clip(1 - (q / BASIN_HALF_LENGTH) ** 2, 0, 1))
+    p_fault = p - 0.35 * np.sin(0.55 * q + 0.6) - 0.12 * np.sin(1.5 * q + 2.0)  # from the winding fault
+    from_fault = p_fault - z / np.tan(DIP)
+    base = basin_floor(p_fault, q)
     basin = (base > 0.01) * _edge(z - base, 0.05) * _edge(-from_fault, 0.4)
-    ring = np.hypot((p - GRANITE_CENTRE[0]) / GRANITE_AXES[0], (q - GRANITE_CENTRE[1]) / GRANITE_AXES[1])
-    granite = _edge((ring - 1) * min(GRANITE_AXES), 0.4) * _edge(GRANITE_TOP - z, 0.2)
-    damage = DAMAGE * np.clip(1 - z / DAMAGE_DEPTH, 0, 1)
-    damage = damage * np.cos(np.pi * np.clip(from_fault * np.sin(DIP) / DAMAGE_WIDTH, -0.5, 0.5)) ** 2
+    a, b = (p - GRANITE_CENTRE[0]) / GRANITE_AXES[0], (q - GRANITE_CENTRE[1]) / GRANITE_AXES[1]
+    turn = np.arctan2(b, a)
+    outline = 1 + 0.15 * np.cos(2 * turn + 1) + 0.10 * np.cos(3 * turn + 2) + 0.06 * np.cos(5 * turn)
+    ring = np.hypot(a, b) / (outline + 0.1 * z)  # its sides dip outwards
+    granite = _edge((ring - 1) * min(GRANITE_AXES), 0.4) * _edge(GRANITE_TOP + 0.4 * ring**2 - z, 0.2)
+    shallow = np.clip(1 - z / DAMAGE_DEPTH, 0, 1)
+    damage = DAMAGE * shallow * (0.8 + 0.2 * np.sin(0.9 * q + 1.0))
+    width = DAMAGE_WIDTH * (0.4 + 0.6 * shallow)
+    damage = damage * np.cos(np.pi * np.clip(from_fault * np.sin(DIP) / width, -0.5, 0.5)) ** 2
     around = rock(z)
     hard = (around + granite * np.maximum(np.minimum(2.55 + 0.327 * z, 3.5) - around, 0)) * (1 - damage)
     return hard + basin * (0.5 + 1.0 * z - hard)
+
+
+def _waves(n=600, seed=3):
+    """Wave vectors [n, 3] (1/km) and phases of plane waves whose sum has the von Karman spectrum of the small scales,
+    (1 + k^2)^-(HURST + 3/2) with k the wavenumber times the correlation length (Savran and Olsen 2019, eq. 2)."""
+    rng = np.random.default_rng(seed)
+    k = np.linspace(0, LARGEST_K, 4000)
+    share = np.cumsum(k**2 * (1 + k**2) ** -(HURST + 1.5))
+    way = rng.standard_normal((n, 3))
+    size = np.interp(rng.uniform(size=n), share / share[-1], k)
+    return way * (size / np.linalg.norm(way, axis=1))[:, None] / LENGTHS, rng.uniform(0, 2 * np.pi, n)
+
+
+@njit(cache=True, parallel=True)
+def _sum(x, y, z, k, phase):
+    out = np.empty(x.size)
+    for i in prange(x.size):
+        total = 0.0
+        for j in range(len(k)):
+            total += np.cos(k[j, 0] * x[i] + k[j, 1] * y[i] + k[j, 2] * z[i] + phase[j])
+        out[i] = total * np.sqrt(2 / len(k))
+    return out
+
+
+def small_scales(x, y, z):
+    """The relative variations of Vs, cut at 2.5 standard deviations."""
+    x, y, z = np.broadcast_arrays(x, y, z)
+    v = _sum(*(np.ascontiguousarray(a, float).ravel() for a in (x, y, z)), *_waves())
+    return SIGMA * np.clip(v, -2.5, 2.5).reshape(x.shape)
+
+
+def vs(x, y, z):
+    """Vs (km/s) of the model."""
+    return structures(x, y, z) * (1 + small_scales(x, y, z))
 
 
 TOPS = np.r_[np.arange(0, 1, 0.05), np.arange(1, 3, 0.1), np.arange(3, 8.1, 0.5)]  # km, of the layers of a column
