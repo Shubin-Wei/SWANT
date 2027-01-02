@@ -77,7 +77,7 @@ def test_figures_that_fail_leave_the_results_finished_and_are_drawn_later(cfg, m
     assert cli.main(["clean", "-c", cfg["_file"]]) == 3
     said = capsys.readouterr().err
     assert "swant clean: the results are complete, the figures are not (KeyError: 'no such font')" in said
-    assert "`swant figures --steps clean`" in said and "log.txt" in said
+    assert "`swant figures -c CONFIG --steps clean`" in said and "log.txt" in said
     need(cfg, "1_clean")
     log = Path(cfg["output_dir"], "1_clean", "log.txt").read_text()
     assert "days:" in log and "STOPPED" in log and "in broken" in log

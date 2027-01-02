@@ -337,8 +337,8 @@ class Step:
             self.draw_all()
         except Exception as exc:
             raise FigureError(
-                "the results are complete, the figures are not (%s: %s): `swant figures --steps %s` draws them without"
-                " computing again" % (type(exc).__name__, exc, name)
+                "the results are complete, the figures are not (%s: %s): `swant figures -c CONFIG --steps %s` draws"
+                " them without computing again" % (type(exc).__name__, exc, name)
             ) from exc
 
     def draw_all(self):

@@ -206,6 +206,9 @@ def test_changes_are_relative_to_the_mean_under_the_stations(monkeypatch):
     np.testing.assert_allclose(change[:, :, 0], 0, atol=1e-9)
     np.testing.assert_allclose(change[-1, :, 1] - change[0, :, 1], 100 * 0.3 / v[:, :, 1].mean(), rtol=0.05)
     assert change[0, 0, 1] < 0 < change[-1, 0, 1] and drawn[0].limits[0] == -drawn[0].limits[1]
+    v[5, 4, 1] = np.nan  # a node that swant twostep did not invert
+    inv_figures.changes(config.defaults(), (lon, lat, dep, v), corners, "Vs", "x")
+    assert np.isfinite(drawn[-1].limits).all() and np.isnan(drawn[-1].model[3]).sum() == 1
 
 
 def test_the_sections_lie_where_they_are_asked_for_or_between_the_stations():

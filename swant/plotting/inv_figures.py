@@ -113,10 +113,10 @@ def make(cfg, step):
 
 def changes(cfg, model, sta, name, out, log=print):
     """The sections of the model relative to its mean under the stations at each depth: the lateral differences, which the
-    increase with depth hides in the velocities."""
+    increase with depth hides in the velocities.  Nodes without a value are left out of the mean."""
     lon, lat, dep, v = model
     is_line = cfg["data"]["array"] == "line"
-    under = _inside(sta, lon, lat, len(dep), is_line)
+    under = _inside(sta, lon, lat, len(dep), is_line) & np.isfinite(v)
     change = 100 * (v / np.array([v[:, :, k][under[:, :, k]].mean() for k in range(len(dep))]) - 1)
     most = maps.rounded_range(0.0, max(0.1, float(np.percentile(np.abs(change[under]), 98))))[1]
     label = "@~D@~%s (%%)" % name
