@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.12", "3.13", "3.14", "3.15"]
+        python-version: ["3.12", "3.13", "3.14"]  # 3.15 in the job conda: PyPI has no h5py for it yet
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
