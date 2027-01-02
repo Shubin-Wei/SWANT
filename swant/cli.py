@@ -28,7 +28,8 @@ Choose a checkerboard cell size (checker --size) at least twice the inversion gr
 checker --recover, --only or --without a box tests the model of swant inv itself, or one anomaly of it.
 swant joint takes the configuration of the Rayleigh waves; its checkerboard test: swant checker --joint.
 """ % "\n".join(
-    "  %-34s  %-36s -> OUT/%s" % (" ".join(["swant", name, "-c CONFIG", *required(info)]), info.text, info.folder)
+    "  %-34s  %-36s -> OUT/%s"
+    % (" ".join(["swant", name, "-c CONFIG", *required(info)]), info.text, info.folder + "_*" * (name == "checker"))
     for name, info in STEPS.items()
 )
 CONFIG_HELP = {
