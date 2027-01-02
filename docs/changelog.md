@@ -4,7 +4,7 @@
 
 `swant --version` prints your version. A correction raises the last number of a version, a new function the middle one. The first one changes when configurations of earlier versions no longer work.
 
-## 1.0.0 (not yet released)
+## 1.0.0 (2027-01-02)
 
 The numbering of the versions starts again with this release; it follows version 4.2.0. Configurations and results of 4.2.0 can still be used.
 
