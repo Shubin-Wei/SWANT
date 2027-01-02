@@ -125,7 +125,7 @@ swant starts -c my.yaml --change 20      # 20 % instead of 10 %
 
 *Left: the starting models. Right: the mean velocity of each final model.*
 
-Where the final models agree, the data decide the velocity. In this example the starting models differ by 7–19 % (standard deviation) and the final ones by less than 4 %. Below 4 km the final models part again. The numbers are in `output/5_starts/data/starts.csv`, the misfits in `fits.csv`.
+Where the final models agree, the data decide the velocity. In this example the starting models differ by 7–17 % (standard deviation) and the final ones by less than 4 %. Below about 3 km the final models part again. The numbers are in `output/5_starts/data/starts.csv`, the misfits in `fits.csv`.
 
 :::{note}
 The velocity of the half-space is not inverted, so the models always part near the bottom. If one final model fits clearly worse, its inversion has not converged; compare the others.
